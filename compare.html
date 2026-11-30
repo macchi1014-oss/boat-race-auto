@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3・2・1 vs 2・2・2 比較</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f5f8;color:#202938;font-family:Arial,"Noto Sans JP",sans-serif}
+header{background:#172b4d;color:white;padding:22px 16px}
+header h1{font-size:22px;margin:0 0 8px}
+header p{font-size:13px;margin:0;color:#d5deeb}
+main{max-width:1100px;margin:auto;padding:16px}
+nav{margin-bottom:16px;font-size:14px}
+a{color:#1769aa;text-decoration:none}
+.note{background:#fff;border:1px solid #dce2ea;border-radius:10px;padding:13px;font-size:13px;line-height:1.7;margin-bottom:16px}
+.status{background:#fff;border-radius:10px;padding:25px 15px;text-align:center;color:#596579;margin-bottom:16px}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.card{background:white;border:1px solid #e0e5ec;border-radius:12px;padding:15px}
+.card h2{font-size:17px;margin:0 0 12px}
+.metric{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid #edf0f4;font-size:13px}
+.metric:last-child{border:0}
+.metric strong{font-size:15px;text-align:right}
+.section{background:white;border:1px solid #e0e5ec;border-radius:12px;padding:15px;margin-bottom:16px}
+.section h2{font-size:17px;margin:0 0 12px}
+.wins{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.win{background:#f4f6f9;border-radius:8px;padding:12px 6px;text-align:center;font-size:12px}
+.win strong{display:block;font-size:20px;margin-top:5px}
+.table-wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:850px;font-size:12px}
+th,td{padding:10px 8px;border-bottom:1px solid #e8ecf1;text-align:center;vertical-align:top}
+th{background:#f4f6f9;white-space:nowrap}
+td.candidates{text-align:left;max-width:230px;overflow-wrap:anywhere}
+.hit{color:#16834a;font-weight:bold}
+.miss{color:#8993a2}
+footer{text-align:center;color:#8993a2;font-size:12px;padding:10px 0 25px}
+@media(max-width:600px){.cards{grid-template-columns:1fr}.wins{grid-template-columns:repeat(2,minmax(0,1fr))}header h1{font-size:20px}}
+</style>
+</head>
+<body>
+<header>
+<h1>3・2・1 vs 2・2・2 比較</h1>
+<p>予想方式の成績を同じレースで比較するページ</p>
+</header>
+<main>
+<nav><a href="./index.html">← トップページへ</a>　|　<a href="./stats.html">通常成績ページ</a></nav>
+
+<div class="note">
+<strong>比較条件</strong><br>
+2026年12月1日以降の確定レースを対象に集計します。<br>
+各方式とも1レース6点・1点100円、合計600円でのシミュレーションです。実際の購入・払戻記録ではありません。
+</div>
+
+<div id="status" class="status">比較データを読み込んでいます…</div>
+
+<div id="results" hidden>
+<div class="cards">
+<div class="card">
+<h2>現在の方式：3・2・1</h2>
+<div class="metric"><span>的中数</span><strong id="aHits">-</strong></div>
+<div class="metric"><span>的中率</span><strong id="aRate">-</strong></div>
+<div class="metric"><span>投資額</span><strong id="aStake">-</strong></div>
+<div class="metric"><span>払戻額</span><strong id="aReturn">-</strong></div>
+<div class="metric"><span>回収率</span><strong id="aRoi">-</strong></div>
+<div class="metric"><span>収支</span><strong id="aProfit">-</strong></div>
+</div>
+<div class="card">
+<h2>比較方式：2・2・2</h2>
+<div class="metric"><span>的中数</span><strong id="bHits">-</strong></div>
+<div class="metric"><span>的中率</span><strong id="bRate">-</strong></div>
+<div class="metric"><span>投資額</span><strong id="bStake">-</strong></div>
+<div class="metric"><span>払戻額</span><strong id="bReturn">-</strong></div>
+<div class="metric"><span>回収率</span><strong id="bRoi">-</strong></div>
+<div class="metric"><span>収支</span><strong id="bProfit">-</strong></div>
+</div>
+</div>
+
+<div class="section">
+<h2>レースごとの比較</h2>
+<div class="wins">
+<div class="win">3・2・1のみ的中<strong id="onlyA">0</strong></div>
+<div class="win">2・2・2のみ的中<strong id="onlyB">0</strong></div>
+<div class="win">両方的中<strong id="both">0</strong></div>
+<div class="win">両方不的中<strong id="neither">0</strong></div>
+</div>
+</div>
+
+<div class="section">
+<h2>レース別データ</h2>
+<div class="table-wrap">
+<table>
+<thead><tr>
+<th>日付</th><th>場・R</th><th>信頼度</th><th>実際の結果</th>
+<th>3・2・1の候補</th><th>2・2・2の候補</th>
+<th>払戻</th><th>3・2・1</th><th>2・2・2</th>
+</tr></thead>
+<tbody id="history"></tbody>
+</table>
+</div>
+</div>
+</div>
+
+<footer>Boat Race Auto Strategy Comparison</footer>
+</main>
+
+<script>
+const venueNames=["","桐生","戸田","江戸川","平和島","多摩川","浜名湖","蒲郡","常滑","津","三国","びわこ","住之江","尼崎","鳴門","丸亀","児島","宮島","徳山","下関","若松","芦屋","福岡","唐津","大村"];
+
+function parseCSV(text){
+ const rows=[];let row=[],cell="",quoted=false;
+ for(let i=0;i<text.length;i++){
+  const c=text[i],n=text[i+1];
+  if(c==='"'&&quoted&&n==='"'){cell+='"';i++}
+  else if(c==='"'){quoted=!quoted}
+  else if(c===","&&!quoted){row.push(cell);cell=""}
+  else if((c==="\n"||c==="\r")&&!quoted){
+   if(c==="\r"&&n==="\n")i++;
+   row.push(cell);if(row.some(v=>v!==""))rows.push(row);
+   row=[];cell="";
+  }else{cell+=c}
+ }
+ if(cell!==""||row.length){row.push(cell);rows.push(row)}
+ const headers=rows.shift()||[];
+ return rows.map(r=>Object.fromEntries(headers.map((h,i)=>[h,r[i]??""])));
+}
+function yen(v){return Number(v||0).toLocaleString("ja-JP")+"円"}
+function pct(v){return v.toFixed(1)+"%"}
+function safe(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function show(id,value){document.getElementById(id).textContent=value}
+function summary(rows,hitKey,returnKey){
+ const hits=rows.reduce((s,r)=>s+(Number(r[hitKey])||0),0);
+ const stake=rows.reduce((s,r)=>s+(Number(r.stake_yen)||600),0);
+ const returned=rows.reduce((s,r)=>s+(Number(r[returnKey])||0),0);
+ return {hits,stake,returned,profit:returned-stake,rate:rows.length?hits/rows.length*100:0,roi:stake?returned/stake*100:0};
+}
+function render(rows){
+ const a=summary(rows,"current_hit","current_return_yen");
+ const b=summary(rows,"compare_hit","compare_return_yen");
+ show("aHits",a.hits+"回");show("aRate",pct(a.rate));show("aStake",yen(a.stake));
+ show("aReturn",yen(a.returned));show("aRoi",pct(a.roi));show("aProfit",(a.profit>=0?"+":"")+yen(a.profit));
+ show("bHits",b.hits+"回");show("bRate",pct(b.rate));show("bStake",yen(b.stake));
+ show("bReturn",yen(b.returned));show("bRoi",pct(b.roi));show("bProfit",(b.profit>=0?"+":"")+yen(b.profit));
+
+ let onlyA=0,onlyB=0,both=0,neither=0;
+ rows.forEach(r=>{
+  const ah=Number(r.current_hit)===1,bh=Number(r.compare_hit)===1;
+  if(ah&&bh)both++;else if(ah)onlyA++;else if(bh)onlyB++;else neither++;
+ });
+ show("onlyA",onlyA);show("onlyB",onlyB);show("both",both);show("neither",neither);
+
+ const body=document.getElementById("history");
+ body.innerHTML=rows.slice().reverse().map(r=>{
+  const venue=venueNames[Number(r.stadium_number)]||("場"+r.stadium_number);
+  const ah=Number(r.current_hit)===1,bh=Number(r.compare_hit)===1;
+  return `<tr>
+  <td>${safe(r.date)}</td>
+  <td>${safe(venue)} ${safe(r.race_number)}R</td>
+  <td>${safe(r.confidence_score||"-")}</td>
+  <td>${safe(r.winning_combination)}</td>
+  <td class="candidates">${safe(r.current_candidates)}</td>
+  <td class="candidates">${safe(r.compare_candidates)}</td>
+  <td>${yen(r.payout_yen)}</td>
+  <td class="${ah?"hit":"miss"}">${ah?"的中":"不的中"}</td>
+  <td class="${bh?"hit":"miss"}">${bh?"的中":"不的中"}</td>
+  </tr>`;
+ }).join("");
+ document.getElementById("status").textContent=rows.length+"レースを集計しています。";
+ document.getElementById("results").hidden=false;
+}
+async function load(){
+ try{
+  const response=await fetch("./data/compare_results.csv?v="+Date.now());
+  if(!response.ok)throw new Error("CSV読み込み失敗");
+  const csv=await response.text();
+  const rows=parseCSV(csv).filter(r=>r.date>="2026-12-01");
+  if(!rows.length){
+   document.getElementById("status").textContent="集計待ち：12月1日以降の確定レースがまだありません。データが追加されると、ここに比較結果が表示されます。";
+   return;
+  }
+  render(rows);
+ }catch(e){
+  document.getElementById("status").textContent="データを読み込めませんでした。時間をおいて再読み込みしてください。";
+ }
+}
+load();
+</script>
+</body>
+</html>
