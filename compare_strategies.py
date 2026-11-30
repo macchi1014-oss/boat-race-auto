@@ -106,7 +106,8 @@ def main():
     for prediction in predictions:
         key = make_key(prediction)
         result = result_map.get(key)
-
+        if key[0] < "2026-12-01":
+            continue 
         if not result:
             continue
 
