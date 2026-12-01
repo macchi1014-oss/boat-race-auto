@@ -35,9 +35,11 @@ jobs:
           python-version: '3.11'
 
       - name: Probe Boat Ai DB at low frequency
+        if: github.event_name != 'push'
         run: python second_gen_boatrace_db_probe.py
 
       - name: Validate research-only safeguards and saved sample
+        if: github.event_name != 'push'
         run: |
           python - <<'PY'
           import csv
@@ -63,6 +65,7 @@ jobs:
           PY
 
       - name: Commit research sample
+        if: github.event_name != 'push'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
