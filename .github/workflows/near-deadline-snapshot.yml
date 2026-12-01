@@ -38,10 +38,10 @@ jobs:
         run: python second_gen_near_deadline_snapshot.py
       - name: Commit research snapshots
         run: |
-          if ! git diff --quiet -- data/race_snapshots_fast.jsonl; then
+          if ! git diff --quiet -- data/race_snapshots_fast.jsonl data/race_snapshot_capture_diagnostics.json; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add data/race_snapshots_fast.jsonl
+            git add data/race_snapshots_fast.jsonl data/race_snapshot_capture_diagnostics.json
             git commit -m "Capture near-deadline race snapshots"
             git fetch origin main
             git rebase origin/main
