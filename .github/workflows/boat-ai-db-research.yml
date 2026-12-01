@@ -5,10 +5,6 @@ on:
   schedule:
     # 08:30 JST, after the source database daily update window.
     - cron: "30 23 * * *"
-  push:
-    paths:
-      - "second_gen_boatrace_db_probe.py"
-      - ".github/workflows/boat-ai-db-research.yml"
 
 permissions:
   contents: write
@@ -35,7 +31,6 @@ jobs:
           python-version: '3.11'
 
       - name: Probe Boat Ai DB at low frequency
-        if: github.event_name != 'push'
         run: python second_gen_boatrace_db_probe.py
 
       - name: Validate research-only safeguards and saved sample
