@@ -45,6 +45,34 @@ jobs:
       - name: Build second-generation racer database
         run: python racer_history.py
 
+      - name: Audit pre-race course snapshot coverage
+        run: python second_gen_course_snapshot_coverage.py
+
+      - name: Validate pre-race course snapshot coverage safeguards
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          summary_path = Path("data/second_gen_course_snapshot_coverage.json")
+          csv_path = Path("data/second_gen_course_snapshot_coverage.csv")
+          if not summary_path.exists() or not csv_path.exists():
+              raise SystemExit("Course snapshot coverage outputs are missing")
+          summary = json.loads(summary_path.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions", "strictly_pre_deadline_snapshots_only"):
+              if summary.get(flag) is not True:
+                  raise SystemExit(f"Course snapshot coverage safeguard missing: {flag}")
+          if summary.get("validation_start_date") != "2026-12-02":
+              raise SystemExit("Unexpected course snapshot coverage start date")
+          if summary.get("races_with_six_pre_race_courses", 0) > summary.get("races_with_valid_pre_deadline_snapshot", 0):
+              raise SystemExit("Six-course race count exceeds valid snapshot race count")
+          print(
+              "Validated pre-race course coverage: "
+              f"{summary.get('races_with_six_pre_race_courses', 0)}/"
+              f"{summary.get('races_with_valid_pre_deadline_snapshot', 0)} races have all six courses."
+          )
+          PY
+
       - name: Analyze second-generation racer tendencies
         run: python second_gen_racer_tendencies.py
 
