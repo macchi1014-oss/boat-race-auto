@@ -45,6 +45,9 @@ jobs:
       - name: Build second-generation racer database
         run: python racer_history.py
 
+      - name: Analyze second-generation racer tendencies
+        run: python second_gen_racer_tendencies.py
+
       - name: Run leakage-safe second-generation backtest
         run: python second_gen_backtest.py
 
