@@ -1,21 +1,18 @@
-
 import csv
 import json
 import os
-from itertools import permutations
 
 DATA_DIR = "data"
 PREDICTION_FILE = os.path.join(DATA_DIR, "predictions.csv")
 RESULT_FILE = os.path.join(DATA_DIR, "race_results.csv")
-COMPARE_FILE = os.path.join(DATA_DIR, "compare_results.csv")
+AUDIT_FILE = os.path.join(DATA_DIR, "strategy_candidate_audit.csv")
+START_DATE = "2026-12-01"
 
 FIELDS = [
-    "date", "stadium_number", "race_number",
-    "confidence_score", "winning_combination", "payout_yen",
-    "current_candidates", "compare_candidates",
-    "current_hit", "current_return_yen",
-    "compare_hit", "compare_return_yen",
-    "stake_yen"
+    "date", "stadium_number", "race_number", "confidence_score",
+    "winning_combination", "payout_yen", "current_candidates",
+    "current_hit", "current_return_yen", "top4_candidate_pool",
+    "winner_all_in_top4", "pool_hit_is_not_ordered_trifecta",
 ]
 
 
@@ -30,156 +27,114 @@ def make_key(row):
     return (
         str(row.get("date", "")),
         str(row.get("stadium_number", "")),
-        str(row.get("race_number", ""))
+        str(row.get("race_number", "")),
     )
 
 
-def make_compare_candidates(details):
-    scores = {str(i): 0 for i in range(1, 7)}
-
+def score_candidate_pool(details):
+    """Rank the six lanes by summed evaluation points; this is a pool only."""
+    scores = {str(i): 0.0 for i in range(1, 7)}
     for metric in details.values():
-        points = metric.get("points") or {}
-        for lane, value in points.items():
-            if str(lane) in scores:
-                scores[str(lane)] += float(value or 0)
-
-    top_boats = sorted(
-        scores,
-        key=lambda lane: (-scores[lane], int(lane))
-    )[:4]
-
-    combinations = []
-    for first, second, third in permutations(top_boats, 3):
-        total = (
-            scores[first] * 2
-            + scores[second] * 2
-            + scores[third] * 2
-        )
-        combinations.append((total, first, second, third))
-
-    combinations.sort(
-        key=lambda item: (
-            -item[0],
-            int(item[1]),
-            int(item[2]),
-            int(item[3])
-        )
-    )
-
-    main = combinations[:3]
-    if len(main) != 3:
-        return []
-
-    main_axis = main[0][1]
-    main_set = {
-        f"{a}-{b}-{c}" for _, a, b, c in main
-    }
-
-    backup = []
-    for _, first, second, third in combinations:
-        combo = f"{first}-{second}-{third}"
-        if first == main_axis or combo in main_set:
+        if not isinstance(metric, dict):
             continue
-        backup.append(combo)
-        if len(backup) == 3:
-            break
+        points = metric.get("points") or {}
+        if not isinstance(points, dict):
+            continue
+        for lane, value in points.items():
+            lane = str(lane)
+            if lane in scores:
+                try:
+                    scores[lane] += float(value or 0)
+                except (TypeError, ValueError):
+                    pass
+    return sorted(scores, key=lambda lane: (-scores[lane], int(lane)))[:4]
 
-    if len(backup) != 3:
-        return []
 
-    return [
-        f"{a}-{b}-{c}" for _, a, b, c in main
-    ] + backup
+def parse_winner(value):
+    parts = str(value or "").replace(" ", "").split("-")
+    if len(parts) != 3 or any(p not in {"1", "2", "3", "4", "5", "6"} for p in parts):
+        return None
+    if len(set(parts)) != 3:
+        return None
+    return parts
 
 
 def main():
     predictions = read_csv(PREDICTION_FILE)
     results = read_csv(RESULT_FILE)
-
     result_map = {
         make_key(row): row for row in results
         if row.get("winning_combination")
     }
 
     records = []
-
     for prediction in predictions:
         key = make_key(prediction)
+        if key[0] < START_DATE:
+            continue
         result = result_map.get(key)
-        if key[0] < "2026-12-01":
-            continue 
         if not result:
             continue
-
         try:
-            details = json.loads(
-                prediction.get("evaluation_details") or "{}"
-            )
+            details = json.loads(prediction.get("evaluation_details") or "{}")
         except (json.JSONDecodeError, TypeError):
             continue
+        if not isinstance(details, dict):
+            continue
 
-        compare = make_compare_candidates(details)
-        if len(compare) != 6:
+        pool = score_candidate_pool(details)
+        if len(pool) != 4:
+            continue
+        winner = parse_winner(result.get("winning_combination"))
+        if winner is None:
             continue
 
         current = (
             (prediction.get("main_candidates") or "").split(";")
             + (prediction.get("backup_candidates") or "").split(";")
         )
-        current = [x for x in current if x]
-
-        winning = result["winning_combination"]
+        current = [x.strip() for x in current if x.strip()]
         payout = int(float(result.get("payout_yen") or 0))
-
-        current_hit = int(winning in current)
-        compare_hit = int(winning in compare)
+        current_hit = int(result["winning_combination"] in current)
+        winner_all_in_pool = int(set(winner).issubset(set(pool)))
 
         records.append({
             "date": key[0],
             "stadium_number": key[1],
             "race_number": key[2],
             "confidence_score": prediction.get("confidence_score", ""),
-            "winning_combination": winning,
+            "winning_combination": result["winning_combination"],
             "payout_yen": payout,
             "current_candidates": ";".join(current),
-            "compare_candidates": ";".join(compare),
             "current_hit": current_hit,
             "current_return_yen": payout if current_hit else 0,
-            "compare_hit": compare_hit,
-            "compare_return_yen": payout if compare_hit else 0,
-            "stake_yen": 600
+            "top4_candidate_pool": ";".join(pool),
+            "winner_all_in_top4": winner_all_in_pool,
+            "pool_hit_is_not_ordered_trifecta": 1,
         })
 
     os.makedirs(DATA_DIR, exist_ok=True)
-
-    with open(COMPARE_FILE, "w", newline="", encoding="utf-8-sig") as f:
+    with open(AUDIT_FILE, "w", newline="", encoding="utf-8-sig") as f:
         writer = csv.DictWriter(f, fieldnames=FIELDS)
         writer.writeheader()
         writer.writerows(records)
 
     count = len(records)
     current_hits = sum(int(r["current_hit"]) for r in records)
-    compare_hits = sum(int(r["compare_hit"]) for r in records)
     current_return = sum(int(r["current_return_yen"]) for r in records)
-    compare_return = sum(int(r["compare_return_yen"]) for r in records)
+    pool_hits = sum(int(r["winner_all_in_top4"]) for r in records)
     investment = count * 600
 
-    print("===== 3・2・1 と 2・2・2 比較 =====")
-    print(f"比較レース数: {count}")
-    print(f"投資額: {investment}円")
-    print(
-        f"現行3・2・1: {current_hits}的中 / "
-        f"払戻{current_return}円 / "
-        f"回収率{current_return / investment * 100:.1f}%"
-        if investment else "現行3・2・1: データなし"
-    )
-    print(
-        f"比較2・2・2: {compare_hits}的中 / "
-        f"払戻{compare_return}円 / "
-        f"回収率{compare_return / investment * 100:.1f}%"
-        if investment else "比較2・2・2: データなし"
-    )
-    print(f"保存先: {COMPARE_FILE}")
+    print("===== 候補4艇プール監査（研究専用） =====")
+    print(f"照合レース数: {count}")
+    print(f"現行6点: {current_hits}的中 / 払戻{current_return}円 / "
+          f"仮想回収率{current_return / investment * 100:.1f}%"
+          if investment else "現行6点: データなし")
+    print(f"上位4艇に実際の1〜3着が全て含まれたレース: "
+          f"{pool_hits}/{count} ({pool_hits / count * 100:.1f}%)"
+          if count else "候補4艇プール: データなし")
+    print("注意: 上位4艇プールは着順を予測せず、三連単の的中・払戻・回収率ではありません。")
+    print(f"保存先: {AUDIT_FILE}")
 
 
 if __name__ == "__main__":
