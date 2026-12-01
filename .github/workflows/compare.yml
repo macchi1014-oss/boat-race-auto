@@ -30,15 +30,16 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Run comparison
+      - name: Run candidate-pool audit
         run: python compare_strategies.py
 
-      - name: Save comparison data
+      - name: Save research audit
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/compare_results.csv
+          git add data/strategy_candidate_audit.csv
+          git rm --ignore-unmatch data/compare_results.csv
           if ! git diff --cached --quiet; then
-            git commit -m "Update strategy comparison"
+            git commit -m "Replace invalid equal-weight trifecta comparison"
             git push
           fi
