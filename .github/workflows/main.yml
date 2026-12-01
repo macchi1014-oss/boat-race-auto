@@ -587,6 +587,45 @@ jobs:
       - name: Run leakage-safe second-generation backtest
         run: python second_gen_backtest.py
 
+      - name: Calibrate score-gap confidence by chronological holdout
+        run: python second_gen_score_gap_calibration.py
+
+      - name: Validate score-gap calibration safeguards
+        run: |
+          python - <<'PY'
+          import csv
+          import json
+          from pathlib import Path
+
+          jp = Path("data/second_gen_score_gap_calibration.json")
+          cp = Path("data/second_gen_score_gap_calibration.csv")
+          if not jp.exists() or not cp.exists() or cp.stat().st_size == 0:
+              raise SystemExit("Score-gap calibration outputs are missing")
+          d = json.loads(jp.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions",
+                       "strict_chronological_split", "whole_calendar_dates_only",
+                       "fixed_score_gap_bands_predeclared",
+                       "test_outcomes_not_used_to_choose_bands"):
+              if d.get(flag) is not True:
+                  raise SystemExit(f"Score-gap calibration safeguard missing: {flag}")
+          if d["train_dates"][1] >= d["test_dates"][0]:
+              raise SystemExit("Score-gap calibration dates are not chronological")
+          if set(d.get("models", {})) != {"baseline", "second_gen"}:
+              raise SystemExit("Score-gap calibration models are incomplete")
+          for model in d["models"].values():
+              if set(model) != {"train", "test", "all"}:
+                  raise SystemExit("Score-gap calibration splits are incomplete")
+              for split in model.values():
+                  if set(split["score_gap_bands"]) != {"0-2", "3-5", "6-10", "11+"}:
+                      raise SystemExit("Score-gap calibration bands are incomplete")
+          with cp.open(newline="", encoding="utf-8-sig") as f:
+              rows = list(csv.DictReader(f))
+          if len(rows) != 24:
+              raise SystemExit("Score-gap calibration CSV row count is invalid")
+          print("Validated chronological score-gap calibration outputs.")
+          PY
+
+
       - name: Audit backtest drawdown, losing streaks, and ROI uncertainty
         run: python second_gen_risk_audit.py
 
