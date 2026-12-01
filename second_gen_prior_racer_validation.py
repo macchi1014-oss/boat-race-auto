@@ -83,7 +83,14 @@ def main():
             candidates = []
             for row in participants:
                 racer = str(row["racer_number"])
-                lane = str(row.get("course_number", "")).strip()
+                actual_lane = str(row.get("course_number", "")).strip()
+                # The target race's actual course is known only after the race.
+                # Use the deadline snapshot course; entry number is the safe fallback.
+                lane = str(row.get("snapshot_course_number", "")).strip()
+                lane_source = "deadline_snapshot"
+                if lane not in {"1", "2", "3", "4", "5", "6"}:
+                    lane = str(row.get("entry_number", "")).strip()
+                    lane_source = "entry_number_fallback"
                 o = overall[racer]
                 c = course[(racer, lane)]
                 overall_rate = (o["wins"] + PRIOR_STRENGTH * GLOBAL_WIN_PRIOR) / (o["starts"] + PRIOR_STRENGTH)
@@ -101,7 +108,8 @@ def main():
                 item = {
                     "date": date, "stadium_number": stadium,
                     "race_number": race_no, "racer_number": racer,
-                    "name": row.get("name", ""), "actual_course": lane,
+                    "name": row.get("name", ""), "feature_course": lane,
+                    "feature_course_source": lane_source, "actual_course": actual_lane,
                     "actual_finish": row.get("place_number", ""),
                     "prior_overall_starts": o["starts"],
                     "prior_overall_wins": o["wins"],
