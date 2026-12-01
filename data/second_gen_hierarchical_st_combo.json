@@ -1,0 +1,106 @@
+{
+  "research_only": true,
+  "does_not_change_live_predictions": true,
+  "strict_prior_date_only": true,
+  "same_day_results_excluded": true,
+  "pre_race_course_only": true,
+  "history_rows": 6192,
+  "target_dates": 7,
+  "paired_races": 1031,
+  "variants": {
+    "base_only": {
+      "races": 1031,
+      "winner_top1_percent": 33.07,
+      "winner_in_top4_percent": 84.97,
+      "six_ticket_hit_percent": 17.07,
+      "payout_matched_races": 1031,
+      "assumed_stake_yen": 618600,
+      "assumed_return_yen": 506910,
+      "assumed_profit_yen": -111690,
+      "assumed_roi_percent": 81.94
+    },
+    "base_plus_hier_t1_mean": {
+      "races": 1031,
+      "winner_top1_percent": 35.31,
+      "winner_in_top4_percent": 87.29,
+      "six_ticket_hit_percent": 16.29,
+      "payout_matched_races": 1031,
+      "assumed_stake_yen": 618600,
+      "assumed_return_yen": 379040,
+      "assumed_profit_yen": -239560,
+      "assumed_roi_percent": 61.27
+    },
+    "base_plus_hier_t1_combined": {
+      "races": 1031,
+      "winner_top1_percent": 36.76,
+      "winner_in_top4_percent": 86.71,
+      "six_ticket_hit_percent": 17.94,
+      "payout_matched_races": 1031,
+      "assumed_stake_yen": 618600,
+      "assumed_return_yen": 417700,
+      "assumed_profit_yen": -200900,
+      "assumed_roi_percent": 67.52
+    },
+    "base_plus_hier_t3_mean": {
+      "races": 1031,
+      "winner_top1_percent": 39.57,
+      "winner_in_top4_percent": 87.88,
+      "six_ticket_hit_percent": 19.59,
+      "payout_matched_races": 1031,
+      "assumed_stake_yen": 618600,
+      "assumed_return_yen": 417120,
+      "assumed_profit_yen": -201480,
+      "assumed_roi_percent": 67.43
+    },
+    "base_plus_hier_t3_combined": {
+      "races": 1031,
+      "winner_top1_percent": 40.93,
+      "winner_in_top4_percent": 88.07,
+      "six_ticket_hit_percent": 20.85,
+      "payout_matched_races": 1031,
+      "assumed_stake_yen": 618600,
+      "assumed_return_yen": 434590,
+      "assumed_profit_yen": -184010,
+      "assumed_roi_percent": 70.25
+    },
+    "base_plus_hier_t5_mean": {
+      "races": 1031,
+      "winner_top1_percent": 40.93,
+      "winner_in_top4_percent": 90.11,
+      "six_ticket_hit_percent": 20.47,
+      "payout_matched_races": 1031,
+      "assumed_stake_yen": 618600,
+      "assumed_return_yen": 409940,
+      "assumed_profit_yen": -208660,
+      "assumed_roi_percent": 66.27
+    },
+    "base_plus_hier_t5_combined": {
+      "races": 1031,
+      "winner_top1_percent": 41.8,
+      "winner_in_top4_percent": 90.88,
+      "six_ticket_hit_percent": 22.31,
+      "payout_matched_races": 1031,
+      "assumed_stake_yen": 618600,
+      "assumed_return_yen": 444770,
+      "assumed_profit_yen": -173830,
+      "assumed_roi_percent": 71.9
+    }
+  },
+  "definitions": {
+    "base_only": "national/local win rate + motor top-2 + pre-race average ST + timestamped exhibition time",
+    "hierarchical": "base metrics plus shrunk prior ST mean; combined also adds prior ST standard deviation",
+    "thresholds": [
+      1,
+      3,
+      5
+    ],
+    "prior_strength": 5.0,
+    "tickets": "3 main + 3 backup, 100 yen each; hypothetical only"
+  },
+  "caveats": [
+    "Short-window exploratory comparison; ranking and six-ticket payout results are not proof of future ROI.",
+    "All variants are paired on the same complete race set.",
+    "The hierarchy uses only earlier dates; pre-race course snapshot is preferred and entry lane is fallback.",
+    "ST mean and standard deviation are exploratory fixed-weight ranking features, not optimized on a holdout set."
+  ]
+}
