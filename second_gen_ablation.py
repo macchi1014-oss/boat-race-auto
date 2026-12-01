@@ -32,6 +32,7 @@ ADDED_METRICS = {
     "recent_finish": ("recent_avg_finish", False, 1, 3),
     "course_avg_st": ("course_avg_st", False, 1, 3),
     "course_st_consistency": ("course_st_stddev", False, 1, 3),
+    "st_consistency_fallback": ("st_consistency_fallback_stddev", False, 1, 3),
 }
 VARIANTS = {
     "baseline": [],
@@ -40,6 +41,7 @@ VARIANTS = {
     "recent_finish_only": ["recent_finish"],
     "course_avg_st_only": ["course_avg_st"],
     "course_st_consistency_only": ["course_st_consistency"],
+    "st_consistency_fallback_only": ["st_consistency_fallback"],
     "historical_features_only": [
         "course_top2", "recent_finish", "course_avg_st", "course_st_consistency"
     ],
@@ -158,6 +160,12 @@ def main():
                     or engine.number(row.get("snapshot_start_timing"))
                 )
                 boat.update(engine.historical_features(racer, course, stats))
+                # Research-only fallback: prefer course-specific ST variability,
+                # otherwise use the racer's overall recent ST variability.
+                boat["st_consistency_fallback_stddev"] = (
+                    engine.number(boat.get("course_st_stddev"))
+                    or engine.number(boat.get("overall_st_stddev"))
+                )
                 boats[lane] = boat
             if len(boats) != 6:
                 continue
