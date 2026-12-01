@@ -54,6 +54,213 @@
     "mean_winner_rank": 2,
     "mrr": 0.7004
   },
+  "high_coverage_fallback": {
+    "selection_rule": "training top1 hit rate, then MRR, then coverage",
+    "minimum_training_coverage_percent": 90,
+    "candidate_feature_sets_screened": 25,
+    "selected_features": [
+      "national_win_rate",
+      "local_win_rate"
+    ],
+    "selected_train_metrics": {
+      "eligible_races": 594,
+      "coverage_percent": 100.0,
+      "winner_top1_percent": 35.02,
+      "winner_top2_percent": 56.06,
+      "winner_top4_percent": 84.34,
+      "mean_winner_rank": 2.599,
+      "mrr": 0.5675
+    },
+    "selected_test_metrics": {
+      "eligible_races": 479,
+      "coverage_percent": 100.0,
+      "winner_top1_percent": 36.33,
+      "winner_top2_percent": 57.41,
+      "winner_top4_percent": 85.18,
+      "mean_winner_rank": 2.526,
+      "mrr": 0.5789
+    },
+    "selected_test_high_payout_metrics": {
+      "eligible_races": 69,
+      "coverage_percent": 100.0,
+      "winner_top1_percent": 20.29,
+      "winner_top2_percent": 31.88,
+      "winner_top4_percent": 63.77,
+      "mean_winner_rank": 3.42,
+      "mrr": 0.4273
+    },
+    "selected_test_below_10000_metrics": {
+      "eligible_races": 410,
+      "coverage_percent": 100.0,
+      "winner_top1_percent": 39.02,
+      "winner_top2_percent": 61.71,
+      "winner_top4_percent": 88.78,
+      "mean_winner_rank": 2.376,
+      "mrr": 0.6045
+    },
+    "current_model_test_reference_same_eligible_subset": {
+      "eligible_races": 479,
+      "current_axis_top1_percent": 34.66,
+      "current_top4_hit_percent": 84.34
+    },
+    "test_top1_gain_percentage_points_same_eligible_subset": 1.67,
+    "test_top4_gain_percentage_points_same_eligible_subset": 0.84,
+    "train_candidate_leaderboard": [
+      {
+        "features": [
+          "national_win_rate",
+          "local_win_rate"
+        ],
+        "train": {
+          "eligible_races": 594,
+          "coverage_percent": 100.0,
+          "winner_top1_percent": 35.02,
+          "winner_top2_percent": 56.06,
+          "winner_top4_percent": 84.34,
+          "mean_winner_rank": 2.599,
+          "mrr": 0.5675
+        }
+      },
+      {
+        "features": [
+          "national_win_rate",
+          "local_win_rate",
+          "motor_top_2_percent"
+        ],
+        "train": {
+          "eligible_races": 594,
+          "coverage_percent": 100.0,
+          "winner_top1_percent": 32.49,
+          "winner_top2_percent": 54.55,
+          "winner_top4_percent": 84.01,
+          "mean_winner_rank": 2.628,
+          "mrr": 0.554
+        }
+      },
+      {
+        "features": [
+          "national_win_rate"
+        ],
+        "train": {
+          "eligible_races": 594,
+          "coverage_percent": 100.0,
+          "winner_top1_percent": 31.82,
+          "winner_top2_percent": 52.86,
+          "winner_top4_percent": 83.5,
+          "mean_winner_rank": 2.697,
+          "mrr": 0.5444
+        }
+      },
+      {
+        "features": [
+          "national_win_rate",
+          "motor_top_2_percent"
+        ],
+        "train": {
+          "eligible_races": 594,
+          "coverage_percent": 100.0,
+          "winner_top1_percent": 31.31,
+          "winner_top2_percent": 53.37,
+          "winner_top4_percent": 83.5,
+          "mean_winner_rank": 2.677,
+          "mrr": 0.5441
+        }
+      },
+      {
+        "features": [
+          "national_win_rate",
+          "local_win_rate",
+          "average_start_timing"
+        ],
+        "train": {
+          "eligible_races": 594,
+          "coverage_percent": 100.0,
+          "winner_top1_percent": 31.14,
+          "winner_top2_percent": 53.54,
+          "winner_top4_percent": 82.83,
+          "mean_winner_rank": 2.673,
+          "mrr": 0.5435
+        }
+      },
+      {
+        "features": [
+          "national_win_rate",
+          "motor_top_2_percent",
+          "average_start_timing"
+        ],
+        "train": {
+          "eligible_races": 594,
+          "coverage_percent": 100.0,
+          "winner_top1_percent": 29.97,
+          "winner_top2_percent": 52.69,
+          "winner_top4_percent": 83.84,
+          "mean_winner_rank": 2.702,
+          "mrr": 0.5361
+        }
+      },
+      {
+        "features": [
+          "local_win_rate",
+          "motor_top_2_percent"
+        ],
+        "train": {
+          "eligible_races": 594,
+          "coverage_percent": 100.0,
+          "winner_top1_percent": 29.97,
+          "winner_top2_percent": 51.52,
+          "winner_top4_percent": 80.98,
+          "mean_winner_rank": 2.783,
+          "mrr": 0.5294
+        }
+      },
+      {
+        "features": [
+          "local_win_rate",
+          "motor_top_2_percent",
+          "average_start_timing"
+        ],
+        "train": {
+          "eligible_races": 594,
+          "coverage_percent": 100.0,
+          "winner_top1_percent": 29.46,
+          "winner_top2_percent": 51.01,
+          "winner_top4_percent": 79.63,
+          "mean_winner_rank": 2.83,
+          "mrr": 0.5243
+        }
+      },
+      {
+        "features": [
+          "local_win_rate"
+        ],
+        "train": {
+          "eligible_races": 594,
+          "coverage_percent": 100.0,
+          "winner_top1_percent": 29.29,
+          "winner_top2_percent": 51.52,
+          "winner_top4_percent": 80.3,
+          "mean_winner_rank": 2.823,
+          "mrr": 0.5239
+        }
+      },
+      {
+        "features": [
+          "national_win_rate",
+          "local_win_rate",
+          "boat_top_2_percent"
+        ],
+        "train": {
+          "eligible_races": 594,
+          "coverage_percent": 100.0,
+          "winner_top1_percent": 29.12,
+          "winner_top2_percent": 50.67,
+          "winner_top4_percent": 82.32,
+          "mean_winner_rank": 2.758,
+          "mrr": 0.5265
+        }
+      }
+    ]
+  },
   "selected_test_high_payout_metrics": {
     "eligible_races": 14,
     "coverage_percent": 20.29,
