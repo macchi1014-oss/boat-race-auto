@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""Research-only segmented analysis of second-generation feature ablation."""
+import csv
+import json
+from collections import defaultdict
+from pathlib import Path
+
+INPUT = Path("data/second_gen_ablation.csv")
+OUTPUT = Path("data/second_gen_ablation_segments.json")
+VARIANTS = [
+    "baseline", "preview_start_only", "course_top2_only", "recent_finish_only",
+    "course_avg_st_only", "course_st_consistency_only",
+    "historical_features_only", "full_second_gen",
+]
+
+
+def summarize(rows):
+    total = len(rows)
+    settled = [r for r in rows if r.get("payout_yen", "") != ""]
+    hits = [r for r in settled if r.get("combo_hit") == "1"]
+    returned = sum(int(float(r["payout_yen"])) for r in hits)
+    stake = len(settled) * 600
+    top1 = sum(r.get("winner_top1") == "1" for r in rows)
+    top4 = sum(r.get("winner_in_top4") == "1" for r in rows)
+    combo_hits = sum(r.get("combo_hit") == "1" for r in rows)
+    return {
+        "races": total,
+        "payout_matched_races": len(settled),
+        "winner_top1_rate_percent": round(top1 / total * 100, 2) if total else 0,
+        "winner_in_top4_rate_percent": round(top4 / total * 100, 2) if total else 0,
+        "six_ticket_hit_rate_percent": round(combo_hits / total * 100, 2) if total else 0,
+        "assumed_stake_yen": stake,
+        "assumed_return_yen": returned,
+        "assumed_profit_yen": returned - stake,
+        "assumed_roi_percent": round(returned / stake * 100, 2) if stake else 0,
+    }
+
+
+def main():
+    with INPUT.open(newline="", encoding="utf-8-sig") as f:
+        rows = list(csv.DictReader(f))
+    if not rows:
+        raise SystemExit("Ablation CSV is empty")
+
+    dates = sorted({r["date"] for r in rows})
+    midpoint = max(1, len(dates) // 2)
+    early_dates = set(dates[:midpoint])
+    late_dates = set(dates[midpoint:])
+
+    groups = defaultdict(list)
+    for row in rows:
+        date = row["date"]
+        race_no = int(row["race_number"])
+        groups[("venue", row["stadium_number"])].append(row)
+        groups[("period", "early" if date in early_dates else "late")].append(row)
+        band = "R1-R4" if race_no <= 4 else "R5-R8" if race_no <= 8 else "R9-R12"
+        groups[("race_band", band)].append(row)
+
+    output = {
+        "research_only": True,
+        "does_not_change_live_predictions": True,
+        "method": "same paired race identities; chronological no-same-day-leakage source data",
+        "date_ranges": {
+            "early": [min(early_dates), max(early_dates)] if early_dates else None,
+            "late": [min(late_dates), max(late_dates)] if late_dates else None,
+        },
+        "minimum_races_for_venue_interpretation": 30,
+        "groups": {},
+        "caveat": "会場・期間・レース番号別の探索的集計。少数サンプルの順位は採用判断に使わず、期間延長後に再検証する。",
+    }
+
+    for (kind, key), group_rows in sorted(groups.items()):
+        by_variant = defaultdict(list)
+        race_sets = defaultdict(set)
+        for row in group_rows:
+            variant = row["variant"]
+            by_variant[variant].append(row)
+            race_sets[variant].add((row["date"], row["stadium_number"], row["race_number"]))
+        if any(race_sets[v] != race_sets[VARIANTS[0]] for v in VARIANTS):
+            raise SystemExit(f"Unpaired race identities in {kind}:{key}")
+        metrics = {v: summarize(by_variant[v]) for v in VARIANTS}
+        base_roi = metrics["baseline"]["assumed_roi_percent"]
+        full_roi = metrics["full_second_gen"]["assumed_roi_percent"]
+        best_single = max(
+            ["preview_start_only", "course_top2_only", "recent_finish_only",
+             "course_avg_st_only", "course_st_consistency_only"],
+            key=lambda v: metrics[v]["assumed_roi_percent"],
+        )
+        output["groups"][f"{kind}:{key}"] = {
+            "group_type": kind,
+            "group_key": key,
+            "paired_races": len(race_sets[VARIANTS[0]]),
+            "interpretation_eligible": (
+                kind != "venue" or len(race_sets[VARIANTS[0]]) >= 30
+            ),
+            "best_single_feature_by_roi": best_single,
+            "full_vs_baseline_roi_delta_points": round(full_roi - base_roi, 2),
+            "variants": metrics,
+        }
+
+    OUTPUT.write_text(json.dumps(output, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"Segment analysis complete: {len(output['groups'])} groups")
+
+
+if __name__ == "__main__":
+    main()
