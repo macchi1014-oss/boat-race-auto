@@ -75,9 +75,15 @@ def main():
             "fallback_R5_R8_only": fallback if race_band == "R5-R8" else base,
         }
         for strategy, row in candidates.items():
-            result = dict(row)
-            result["strategy"] = strategy
-            result["race_band"] = race_band
+            result = {
+                "date": row["date"], "stadium_number": row["stadium_number"],
+                "race_number": row["race_number"], "strategy": strategy,
+                "race_band": race_band, "main_candidates": row["main_candidates"],
+                "backup_candidates": row["backup_candidates"],
+                "winning_combination": row["winning_combination"],
+                "winner_top1": row["winner_top1"], "winner_in_top4": row["winner_in_top4"],
+                "combo_hit": row["combo_hit"], "payout_yen": row["payout_yen"],
+            }
             output.append(result)
             strategies[strategy].append(result)
 
