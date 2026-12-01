@@ -119,7 +119,7 @@ def main():
     if records:
         with OUT.open("a", encoding="utf-8") as handle:
             for record in records:
-                handle.write(json.dumps(record, ensure_ascii=False) + "\\n")
+                handle.write(json.dumps(record, ensure_ascii=False) + "\n")
 
     diagnostics = {
         "research_only": True,
@@ -138,7 +138,7 @@ def main():
         "api_top_level_keys": sorted(data.keys()) if isinstance(data, dict) else [],
     }
     DIAGNOSTICS.write_text(
-        json.dumps(diagnostics, ensure_ascii=False, indent=2) + "\\n",
+        json.dumps(diagnostics, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
 
