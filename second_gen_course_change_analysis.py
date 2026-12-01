@@ -16,6 +16,7 @@ INPUT = Path("data/racer_history.csv")
 OUT = Path("data/second_gen_course_change_analysis.csv")
 RACER_OUT = Path("data/second_gen_racer_course_changes.csv")
 RACER_DIRECTION_OUT = Path("data/second_gen_racer_course_directions.csv")
+ELIGIBILITY_OUT = Path("data/second_gen_racer_course_direction_eligibility.csv")
 SUMMARY = Path("data/second_gen_course_change_analysis.json")
 FIELDS = [
     "group_type", "racer_number", "name", "entry_course", "actual_course",
@@ -148,11 +149,62 @@ def main():
         "by_direction": directions,
         "caveat": "進入コース変更と成績の回顧的な記述統計。選手・会場・番組・枠番の偏りや交絡があり、因果関係や予測効果を示さない。少数標本の率は不安定。本番予想には未使用。",
     }
+    # Explicit eligibility layer for future forward-only testing. This is NOT
+    # permission to use the profile in live predictions.
+    eligibility_rows = []
+    for profile in racer_direction_rows:
+        n = profile["starts"]
+        if n < 5:
+            tier = "reference_only"
+        elif n < 10:
+            tier = "low_sample"
+        elif n < 30:
+            tier = "provisional_forward_test"
+        else:
+            tier = "forward_test_candidate"
+        eligibility_rows.append({
+            "racer_number": profile["racer_number"],
+            "name": profile["name"],
+            "change_direction": profile["change_direction"],
+            "starts": n,
+            "wins": profile["wins"],
+            "win_rate_percent": profile["win_rate_percent"],
+            "top_2_percent": profile["top_2_percent"],
+            "top_3_percent": profile["top_3_percent"],
+            "average_finish": profile["average_finish"],
+            "average_result_st": profile["average_result_st"],
+            "sample_tier": tier,
+            "minimum_starts_for_forward_test_candidate": 30,
+            "live_prediction_feature_allowed": "false",
+            "forward_validation_required": "true",
+        })
+    eligibility_fields = [
+        "racer_number", "name", "change_direction", "starts", "wins",
+        "win_rate_percent", "top_2_percent", "top_3_percent",
+        "average_finish", "average_result_st", "sample_tier",
+        "minimum_starts_for_forward_test_candidate",
+        "live_prediction_feature_allowed", "forward_validation_required",
+    ]
+    with ELIGIBILITY_OUT.open("w", newline="", encoding="utf-8-sig") as f:
+        writer = csv.DictWriter(f, fieldnames=eligibility_fields)
+        writer.writeheader()
+        writer.writerows(eligibility_rows)
+
+    summary["direction_profile_eligibility"] = {
+        tier: sum(r["sample_tier"] == tier for r in eligibility_rows)
+        for tier in ("reference_only", "low_sample", "provisional_forward_test", "forward_test_candidate")
+    }
+    summary["eligibility_policy"] = {
+        "forward_test_candidate_minimum_starts": 30,
+        "live_prediction_feature_allowed": False,
+        "forward_validation_required": True,
+        "note": "30走以上は将来の前向き検証候補を示すだけで、本番予想への採用許可ではない。",
+    }
     SUMMARY.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
-    if valid_rows == 0 or not rows or not racer_rows or not racer_direction_rows:
+    if valid_rows == 0 or not rows or not racer_rows or not racer_direction_rows or not eligibility_rows:
         raise SystemExit("Course-change analysis produced no valid transition data.")
     print(json.dumps(summary, ensure_ascii=False, indent=2))
-    print(f"Saved {len(rows)} transition groups and {len(racer_rows)} racer-transition profiles.")
+    print(f"Saved {len(rows)} transition groups, {len(racer_rows)} racer-transition profiles, and {len(eligibility_rows)} eligibility profiles.")
 
 if __name__ == "__main__":
     main()
