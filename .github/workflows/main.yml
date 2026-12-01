@@ -17,6 +17,11 @@ on:
 permissions:
   contents: write
 
+# Prevent scheduled and push-triggered runs from committing the same data concurrently.
+concurrency:
+  group: boat-race-auto-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   run:
     runs-on: ubuntu-latest
