@@ -15,6 +15,7 @@ from pathlib import Path
 INPUT = Path("data/racer_history.csv")
 OUT = Path("data/second_gen_course_change_analysis.csv")
 RACER_OUT = Path("data/second_gen_racer_course_changes.csv")
+RACER_DIRECTION_OUT = Path("data/second_gen_racer_course_directions.csv")
 SUMMARY = Path("data/second_gen_course_change_analysis.json")
 FIELDS = [
     "group_type", "racer_number", "name", "entry_course", "actual_course",
@@ -67,7 +68,7 @@ def main():
         history = list(csv.DictReader(f))
     if not history:
         raise SystemExit("racer_history.csv is empty.")
-    aggregate, racer_groups = defaultdict(list), defaultdict(list)
+    aggregate, racer_groups, racer_direction_groups = defaultdict(list), defaultdict(list), defaultdict(list)
     valid_rows = 0
     for row in history:
         entry_n, actual_n = num(row.get("entry_number")), num(row.get("course_number"))
@@ -85,6 +86,8 @@ def main():
         aggregate[key].append(row)
         racer_key = (str(row.get("racer_number", "")), str(row.get("name", "")), entry, actual, direction)
         racer_groups[racer_key].append(row)
+        racer_direction_key = (str(row.get("racer_number", "")), str(row.get("name", "")), "ALL", "ALL", direction)
+        racer_direction_groups[racer_direction_key].append(row)
         valid_rows += 1
 
     rows = []
@@ -97,6 +100,13 @@ def main():
         if item: racer_rows.append(item)
     rows.sort(key=lambda x: (x["entry_course"], x["actual_course"]))
     racer_rows.sort(key=lambda x: (x["racer_number"], x["entry_course"], x["actual_course"]))
+    racer_direction_rows = []
+    for key, items in racer_direction_groups.items():
+        item = summarize(key, items, "racer_direction")
+        if item:
+            item["changed_starts"] = item["starts"] if key[4] != "unchanged" else 0
+            racer_direction_rows.append(item)
+    racer_direction_rows.sort(key=lambda x: (x["racer_number"], x["change_direction"]))
 
     def overall(direction):
         items = [r for r in history
@@ -111,7 +121,7 @@ def main():
         return result
 
     OUT.parent.mkdir(exist_ok=True)
-    for path, data in ((OUT, rows), (RACER_OUT, racer_rows)):
+    for path, data in ((OUT, rows), (RACER_OUT, racer_rows), (RACER_DIRECTION_OUT, racer_direction_rows)):
         with path.open("w", newline="", encoding="utf-8-sig") as f:
             writer = csv.DictWriter(f, fieldnames=FIELDS)
             writer.writeheader()
@@ -126,11 +136,20 @@ def main():
         "valid_history_rows": valid_rows,
         "transition_groups": len(rows),
         "racer_transition_profiles": len(racer_rows),
+        "racer_direction_profiles": len(racer_direction_rows),
+        "racer_direction_profile_reliability": {
+            direction: {
+                "profiles": sum(r["change_direction"] == direction for r in racer_direction_rows),
+                "at_least_5_starts": sum(r["change_direction"] == direction and r["starts"] >= 5 for r in racer_direction_rows),
+                "at_least_10_starts": sum(r["change_direction"] == direction and r["starts"] >= 10 for r in racer_direction_rows),
+                "at_least_30_starts": sum(r["change_direction"] == direction and r["starts"] >= 30 for r in racer_direction_rows),
+            } for direction in ("unchanged", "inner_shift", "outer_shift")
+        },
         "by_direction": directions,
         "caveat": "進入コース変更と成績の回顧的な記述統計。選手・会場・番組・枠番の偏りや交絡があり、因果関係や予測効果を示さない。少数標本の率は不安定。本番予想には未使用。",
     }
     SUMMARY.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
-    if valid_rows == 0 or not rows or not racer_rows:
+    if valid_rows == 0 or not rows or not racer_rows or not racer_direction_rows:
         raise SystemExit("Course-change analysis produced no valid transition data.")
     print(json.dumps(summary, ensure_ascii=False, indent=2))
     print(f"Saved {len(rows)} transition groups and {len(racer_rows)} racer-transition profiles.")
