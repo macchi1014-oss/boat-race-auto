@@ -61,7 +61,8 @@ jobs:
 
           summary_path = Path("data/second_gen_course_snapshot_coverage.json")
           csv_path = Path("data/second_gen_course_snapshot_coverage.csv")
-          if not summary_path.exists() or not csv_path.exists():
+          timing_csv_path = Path("data/second_gen_course_snapshot_timing.csv")
+          if not summary_path.exists() or not csv_path.exists() or not timing_csv_path.exists():
               raise SystemExit("Course snapshot coverage outputs are missing")
           summary = json.loads(summary_path.read_text(encoding="utf-8"))
           for flag in ("research_only", "does_not_change_live_predictions", "strictly_pre_deadline_snapshots_only"):
@@ -69,6 +70,25 @@ jobs:
                   raise SystemExit(f"Course snapshot coverage safeguard missing: {flag}")
           if summary.get("validation_start_date") != "2026-12-02":
               raise SystemExit("Unexpected course snapshot coverage start date")
+          expected_buckets = ["0-10分前", "10-20分前", "20-30分前", "30分超前"]
+          bucket_summary = summary.get("timing_bucket_summary", [])
+          if [item.get("timing_bucket") for item in bucket_summary] != expected_buckets:
+              raise SystemExit("Course snapshot timing buckets are missing or out of order")
+          with timing_csv_path.open(newline="", encoding="utf-8-sig") as handle:
+              timing_rows = list(csv.DictReader(handle))
+          if len(timing_rows) != sum(item.get("races_with_snapshot", 0) for item in bucket_summary):
+              raise SystemExit("Course snapshot timing CSV row count mismatch")
+          for row in timing_rows:
+              minutes = float(row["minutes_before_deadline"])
+              if not 0 < minutes:
+                  raise SystemExit("A timing row is not strictly before the deadline")
+              expected_bucket = (
+                  "0-10分前" if minutes <= 10 else
+                  "10-20分前" if minutes <= 20 else
+                  "20-30分前" if minutes <= 30 else "30分超前"
+              )
+              if row.get("timing_bucket") != expected_bucket:
+                  raise SystemExit("Course snapshot timing bucket does not match its timestamp")
           if summary.get("races_with_six_pre_race_courses", 0) > summary.get("races_with_valid_pre_deadline_snapshot", 0):
               raise SystemExit("Six-course race count exceeds valid snapshot race count")
           print(
