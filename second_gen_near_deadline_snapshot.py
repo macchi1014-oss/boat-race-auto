@@ -56,6 +56,8 @@ def main():
     in_window_count = 0
     preview_race_count = 0
     preview_racer_count = 0
+    preview_non_null_counts = {"course_number": 0, "start_timing": 0, "exhibition_time": 0}
+    preview_racer_rows = 0
     minutes_left_values = []
     sample_window_races = []
 
@@ -67,6 +69,11 @@ def main():
             if preview_racers:
                 preview_race_count += 1
                 preview_racer_count += len(preview_racers)
+                for preview_racer in preview_racers.values():
+                    preview_racer_rows += 1
+                    for field in preview_non_null_counts:
+                        if preview_racer.get(field) is not None:
+                            preview_non_null_counts[field] += 1
 
             deadline = parse_dt(race.get("closed_at"))
             if deadline is None:
@@ -131,6 +138,8 @@ def main():
         "races_in_window_count": in_window_count,
         "preview_race_count": preview_race_count,
         "preview_racer_count": preview_racer_count,
+        "preview_racer_rows_checked": preview_racer_rows,
+        "preview_non_null_field_counts": preview_non_null_counts,
         "new_snapshot_records": len(records),
         "minutes_left_min": min(minutes_left_values) if minutes_left_values else None,
         "minutes_left_max": max(minutes_left_values) if minutes_left_values else None,
@@ -145,6 +154,7 @@ def main():
     print(f"確認時刻(JST): {now.isoformat(timespec='seconds')}")
     print(f"API stadiums={len(stadiums)} races={race_count} valid_deadlines={valid_deadline_count}")
     print(f"preview_races={preview_race_count} preview_racers={preview_racer_count}")
+    print("展示項目の非null件数=" + json.dumps(preview_non_null_counts, ensure_ascii=False))
     print(f"締切35分以内={in_window_count}件 / 新規保存={len(records)}件")
     if minutes_left_values:
         print(f"締切までの分数範囲={min(minutes_left_values)}〜{max(minutes_left_values)}分")
