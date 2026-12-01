@@ -202,7 +202,7 @@ def main():
             changed_delta = changed_comparison["delta_fallback_minus_baseline"]
             changed_n = changed_comparison["paired_races"]
             settled_n = changed_comparison["baseline"]["payout_matched_races"]
-            if changed_n < 20 or settled_n < 20:
+            if changed_n < 30 or settled_n < 30:
                 assessment = "sample_insufficient"
             elif changed_delta["assumed_roi_percent"] >= 5 and changed_delta["six_ticket_hit_rate_percent"] >= 0:
                 assessment = "provisional_positive"
@@ -217,7 +217,7 @@ def main():
                 "hit_rate_delta_points": changed_delta["six_ticket_hit_rate_percent"],
                 "assumed_profit_delta_yen": changed_delta["assumed_profit_yen"],
                 "assessment": assessment,
-                "rule": "exploratory only: >=20 changed races and >=20 settled; positive requires ROI delta >=5 points and hit-rate delta >=0; negative if ROI delta <=-5 points or hit-rate delta <0",
+                "rule": "exploratory only: >=30 changed races and >=30 settled; positive requires ROI delta >=5 points and hit-rate delta >=0; negative if ROI delta <=-5 points or hit-rate delta <0",
             }
 
         output["groups"][f"{kind}:{key}"] = {
