@@ -81,6 +81,9 @@ jobs:
       - name: Test main-axis concentration allocation grid
         run: python second_gen_axis_condition_grid.py
 
+      - name: Test model-consensus and ST-stability allocation grid
+        run: python second_gen_consensus_allocation.py
+
       - name: Run leakage-safe second-generation backtest
         run: python second_gen_backtest.py
 
@@ -304,6 +307,45 @@ jobs:
               raise SystemExit("Axis-condition grid contains duplicate tickets")
           if any(row.get("main_axis_concentration") not in {"1", "2", "3"} for row in axis_grid_rows):
               raise SystemExit("Axis-condition grid contains invalid concentration values")
+
+          consensus_path = Path("data/second_gen_consensus_allocation.json")
+          consensus_csv = Path("data/second_gen_consensus_allocation.csv")
+          if not consensus_path.exists() or not consensus_csv.exists():
+              raise SystemExit("Consensus allocation outputs are missing")
+          consensus = json.loads(consensus_path.read_text(encoding="utf-8"))
+          for flag in (
+              "research_only", "does_not_change_live_predictions",
+              "strictly_pre_race_inputs", "same_race_set_per_policy",
+              "consensus_uses_pre_race_model_outputs_only",
+              "stability_uses_mean_vs_combined_pre_race_rankings_only",
+          ):
+              if consensus.get(flag) is not True:
+                  raise SystemExit(f"Consensus allocation safety flag is missing: {flag}")
+          if consensus.get("paired_races", 0) <= 0:
+              raise SystemExit("Consensus allocation has no paired races")
+          expected_consensus_policies = {
+              "baseline", "fixed_2_axes", "fixed_3_axes",
+              "consensus4_to2_else3", "consensus5_to2_else3",
+              "consensus6_to2_else3", "stable_consensus_to2_else3",
+              "large_rank_gap_to2_else3", "composite_to2_else3",
+          }
+          if set(consensus.get("variants", {})) != expected_ticket_variants:
+              raise SystemExit("Consensus allocation variants are incomplete")
+          for variant, item in consensus["variants"].items():
+              if item.get("paired_races") != consensus["paired_races"]:
+                  raise SystemExit(f"Consensus allocation race count mismatch: {variant}")
+              if set(item.get("policies", {})) != expected_consensus_policies:
+                  raise SystemExit(f"Consensus allocation policies are incomplete: {variant}")
+          with consensus_csv.open(newline="", encoding="utf-8-sig") as handle:
+              consensus_rows = list(csv.DictReader(handle))
+          if len(consensus_rows) != consensus["paired_races"] * len(expected_ticket_variants):
+              raise SystemExit("Consensus allocation CSV row count mismatch")
+          if any(row.get("all_policies_six_unique") != "1" for row in consensus_rows):
+              raise SystemExit("Consensus allocation contains duplicate tickets")
+          if any(not row.get("top1_consensus", "").isdigit() or int(row["top1_consensus"]) not in range(1, 8) for row in consensus_rows):
+              raise SystemExit("Consensus allocation has invalid top1 consensus")
+          if any(not row.get("st_axis_agreement", "").isdigit() or int(row["st_axis_agreement"]) not in range(0, 4) for row in consensus_rows):
+              raise SystemExit("Consensus allocation has invalid ST agreement")
 
           flow_summary_path = Path("data/second_gen_race_flow_summary.json")
           flow_races_path = Path("data/second_gen_race_flow_tendencies.csv")
