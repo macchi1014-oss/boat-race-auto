@@ -191,6 +191,19 @@ def main():
     high_metrics, _ = metrics(test_high, selected_features)
     low_metrics, _ = metrics(test_low, selected_features)
 
+    def current_reference(evaluated):
+        n = len(evaluated)
+        return {
+            "eligible_races": n,
+            "current_axis_top1_percent": round(100 * sum(r["current_axis_hit"] for r, _ in evaluated) / n, 2) if n else None,
+            "current_top4_hit_percent": round(100 * sum(r["current_top4_hit"] for r, _ in evaluated) / n, 2) if n else None,
+        }
+
+    high_eval = [(r, score_race(r, selected_features)) for r in test_high
+                 if score_race(r, selected_features) is not None]
+    low_eval = [(r, score_race(r, selected_features)) for r in test_low
+                if score_race(r, selected_features) is not None]
+
     rows_out = []
     for race in races:
         row = {k: race[k] for k in (
@@ -228,15 +241,18 @@ def main():
         "selected_test_metrics": test_metrics,
         "selected_test_high_payout_metrics": high_metrics,
         "selected_test_below_10000_metrics": low_metrics,
-        "current_model_test_reference": {
+        "current_model_test_reference_all_test_races": {
             "races": len(test),
             "axis_top1_percent": round(100 * sum(r["current_axis_hit"] for r in test) / len(test), 2) if test else None,
             "top4_hit_percent": round(100 * sum(r["current_top4_hit"] for r in test) / len(test), 2) if test else None,
         },
-        "test_model_improves_top4_over_current": (
-            test_metrics["winner_top4_percent"] >
-            (100 * sum(r["current_top4_hit"] for r in test) / len(test))
-        ) if test and test_metrics["winner_top4_percent"] is not None else False,
+        "current_model_test_reference_same_eligible_subset": current_reference(test_eval),
+        "current_model_test_reference_same_eligible_high_payout_subset": current_reference(high_eval),
+        "current_model_test_reference_same_eligible_below_10000_subset": current_reference(low_eval),
+        "test_model_top4_gain_percentage_points_same_eligible_subset": round(
+            test_metrics["winner_top4_percent"] -
+            current_reference(test_eval)["current_top4_hit_percent"], 2
+        ) if test_eval else None,
         "candidate_train_leaderboard": sorted(candidate_rows, key=lambda x: (
             x["train"]["winner_top1_percent"], x["train"]["mrr"]
         ), reverse=True)[:15],
