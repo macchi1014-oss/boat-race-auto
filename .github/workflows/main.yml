@@ -51,6 +51,9 @@ jobs:
       - name: Analyze second-generation race flow and winning techniques
         run: python second_gen_race_flow_analysis.py
 
+      - name: Validate chronological prior-date racer style signals
+        run: python second_gen_prior_racer_style_validation.py
+
       - name: Validate prior-date racer pattern features
         run: python second_gen_prior_racer_validation.py
 
@@ -401,6 +404,37 @@ jobs:
               raise SystemExit("Race-flow analysis safety flags are missing")
           if not flow_summary.get("valid_races_with_top_three", 0):
               raise SystemExit("Race-flow analysis contains no complete top-three races")
+
+          racer_style_json = Path("data/second_gen_prior_racer_style_validation.json")
+          racer_style_csv = Path("data/second_gen_prior_racer_style_validation.csv")
+          if not racer_style_json.exists() or not racer_style_csv.exists():
+              raise SystemExit("Prior-date racer style validation outputs are missing")
+          racer_style = json.loads(racer_style_json.read_text(encoding="utf-8"))
+          for flag in (
+              "research_only", "does_not_change_live_predictions",
+              "strictly_chronological_prior_date_features",
+              "current_race_results_used_only_for_evaluation",
+          ):
+              if racer_style.get(flag) is not True:
+                  raise SystemExit(f"Prior-date racer style safety flag is missing: {flag}")
+          expected_weights = {"0.0", "0.25", "0.5", "1.0", "2.0"}
+          if {str(x) for x in racer_style.get("weights", [])} != expected_weights:
+              raise SystemExit("Prior-date racer style weights are incomplete")
+          if racer_style.get("paired_races", 0) <= 0:
+              raise SystemExit("Prior-date racer style validation has no paired races")
+          with racer_style_csv.open(newline="", encoding="utf-8-sig") as handle:
+              racer_style_rows = list(csv.DictReader(handle))
+          if len(racer_style_rows) != racer_style["paired_races"] * len(expected_weights):
+              raise SystemExit("Prior-date racer style CSV row count mismatch")
+          if any(row.get("all_six_tickets_unique") != "1" for row in racer_style_rows):
+              raise SystemExit("Prior-date racer style contains duplicate tickets")
+          if any(row.get("weight") not in expected_weights for row in racer_style_rows):
+              raise SystemExit("Prior-date racer style contains an unknown profile weight")
+          if len({
+              (row.get("date"), row.get("stadium_number"), row.get("race_number"), row.get("weight"))
+              for row in racer_style_rows
+          }) != len(racer_style_rows):
+              raise SystemExit("Prior-date racer style contains duplicate race/weight rows")
 
           summary_path = Path("data/second_gen_ablation_summary.json")
           csv_path = Path("data/second_gen_ablation.csv")
