@@ -123,9 +123,12 @@ def build_history():
                 race_key_tuple = (date, stadium_no, race_no)
                 snap_pair = snapshots.get(race_key_tuple)
                 snap = snap_pair[1] if snap_pair else {}
-                snap_racers = snap.get("preview", {}).get("racers", {}) or {}
-                race_preview_racers = (race.get("preview") or {}).get("racers") or {}
-                pre_racers = race.get("racers") or {}
+                # All pre-race attributes must come from the timestamp-validated
+                # snapshot. Do not backfill from the final archived daily JSON.
+                if not snap:
+                    continue
+                snap_racers = (snap.get("preview") or {}).get("racers") or {}
+                pre_racers = snap.get("racers") or {}
 
                 for entry_key, result_racer in result_racers.items():
                     result_racer = result_racer or {}
@@ -135,7 +138,6 @@ def build_history():
                     entry = str(result_racer.get("entry_number") or entry_key)
                     pre = pre_racers.get(entry) or {}
                     snap_racer = snap_racers.get(entry) or {}
-                    race_preview_racer = race_preview_racers.get(entry) or {}
                     racer_number = result_racer.get("number") or pre.get("number")
                     if racer_number in (None, ""):
                         continue
@@ -184,11 +186,11 @@ def build_history():
                         "snapshot_exhibition_time": snap_racer.get("exhibition_time", ""),
                         "snapshot_weight": snap_racer.get("weight", ""),
                         "snapshot_tilt_adjustment": snap_racer.get("tilt_adjustment", ""),
-                        "race_preview_course_number": race_preview_racer.get("course_number", ""),
-                        "race_preview_start_timing": race_preview_racer.get("start_timing", ""),
-                        "race_preview_exhibition_time": race_preview_racer.get("exhibition_time", ""),
-                        "race_preview_weight": race_preview_racer.get("weight", ""),
-                        "race_preview_tilt_adjustment": race_preview_racer.get("tilt_adjustment", "")
+                        "race_preview_course_number": "",
+                        "race_preview_start_timing": "",
+                        "race_preview_exhibition_time": "",
+                        "race_preview_weight": "",
+                        "race_preview_tilt_adjustment": ""
                     }
                     rows[key] = row
     return list(rows.values())
