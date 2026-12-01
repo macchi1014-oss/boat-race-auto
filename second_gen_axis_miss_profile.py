@@ -75,6 +75,8 @@ def summarize(rows):
         result[feature + "_winner_minus_axis_mean"] = mean(diffs)
         result[feature + "_winner_better_count"] = better
         result[feature + "_winner_better_percent"] = rate(better, len(diffs))
+    result["six_ticket_hits"] = sum(r.get("six_ticket_hit") == 1 for r in rows)
+    result["axis_miss_races"] = sum(r.get("axis_miss") == 1 for r in rows)
     for name in ("winner_in_top4", "winner_pre_race_course_known",
                  "axis_pre_race_course_known", "winner_course_changed",
                  "axis_course_changed"):
@@ -117,11 +119,15 @@ def main():
         axis_correct = str(int(float(winner.get("entry_number")))) == axis_lane
         top4 = {x.strip() for x in (pred.get("top4_candidates") or "").split(";") if x.strip()}
         winner_lane = str(int(float(winner.get("entry_number"))))
+        winning_combo = pred.get("winning_combination", "")
+        all_tickets = [x.strip() for x in (pred.get("main_candidates", "") + ";" + pred.get("backup_candidates", "")).split(";") if x.strip()]
+        six_ticket_hit = int(winning_combo in all_tickets)
         row = {
             "date": k[0], "stadium_number": k[1], "race_number": k[2],
             "payout_yen": int(payout), "high_payout": int(payout >= HIGH_PAYOUT),
             "axis_lane": axis_lane, "winner_lane": winner_lane,
             "axis_correct": int(axis_correct), "axis_miss": int(not axis_correct),
+            "six_ticket_hit": six_ticket_hit,
             "winner_in_top4": int(winner_lane in top4),
         }
         for feature, (_, direction) in FEATURES.items():
@@ -152,7 +158,8 @@ def main():
     groups = {
         "all_races": races,
         "high_payout_all": [r for r in races if r["high_payout"]],
-        "high_payout_axis_misses": [r for r in races if r["high_payout"] and r["axis_miss"]],
+        "high_payout_axis_misses_unhit": [r for r in races if r["high_payout"] and r["axis_miss"] and not r["six_ticket_hit"]],
+        "high_payout_axis_misses_but_hit": [r for r in races if r["high_payout"] and r["axis_miss"] and r["six_ticket_hit"]],
         "high_payout_axis_correct": [r for r in races if r["high_payout"] and not r["axis_miss"]],
         "below_10000_axis_misses": [r for r in races if not r["high_payout"] and r["axis_miss"]],
     }
@@ -173,6 +180,7 @@ def main():
         },
         "caveats": [
             "Actual winner and payout are outcome labels only, not predictor inputs.",
+            "Axis-miss groups separate cases rescued by a backup ticket from cases where all six tickets missed.",
             "Snapshot fields fall back to race-preview fields; missing paired values are excluded per metric.",
             "Descriptive retrospective comparison, not a validated predictor or profitability claim.",
             "No main.py or live ticket/prediction logic is modified."
