@@ -198,6 +198,10 @@ jobs:
               raise SystemExit("Winner re-ranking train/test sets are empty")
           if not d.get("selected_features"):
               raise SystemExit("No winner re-ranking feature set was selected")
+          if not d.get("current_model_test_reference_same_eligible_subset"):
+              raise SystemExit("Same-subset baseline comparison is missing")
+          if d.get("test_model_top4_gain_percentage_points_same_eligible_subset") is None:
+              raise SystemExit("Same-subset top-four comparison is missing")
           with cp.open(newline="", encoding="utf-8-sig") as handle:
               rows = list(csv.DictReader(handle))
           if len(rows) != d.get("matched_races") or not rows:
