@@ -71,6 +71,22 @@ jobs:
                   raise SystemExit(f"ST fallback active/inactive counts do not reconcile: {group_name}")
               if counts.get("changed", 0) + counts.get("unchanged", 0) != group.get("paired_races"):
                   raise SystemExit(f"ST fallback changed/unchanged counts do not reconcile: {group_name}")
+              paired = analysis.get("paired_comparison")
+              expected_subsets = {"feature_active", "feature_inactive", "ticket_set_changed", "ticket_set_unchanged"}
+              if not isinstance(paired, dict) or set(paired) != expected_subsets:
+                  raise SystemExit(f"Missing paired ST fallback comparisons: {group_name}")
+              for subset_name, comparison in paired.items():
+                  if comparison.get("paired_races") != counts.get({
+                      "feature_active": "active",
+                      "feature_inactive": "inactive",
+                      "ticket_set_changed": "changed",
+                      "ticket_set_unchanged": "unchanged",
+                  }[subset_name]):
+                      raise SystemExit(f"Paired comparison count mismatch: {group_name}:{subset_name}")
+                  if comparison.get("baseline", {}).get("races") != comparison.get("paired_races"):
+                      raise SystemExit(f"Baseline subset count mismatch: {group_name}:{subset_name}")
+                  if comparison.get("st_consistency_fallback_only", {}).get("races") != comparison.get("paired_races"):
+                      raise SystemExit(f"Fallback subset count mismatch: {group_name}:{subset_name}")
 
           summary = json.loads(summary_path.read_text(encoding="utf-8"))
           variants = summary.get("variants", {})
