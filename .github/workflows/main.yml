@@ -51,6 +51,9 @@ jobs:
       - name: Analyze second-generation race flow and winning techniques
         run: python second_gen_race_flow_analysis.py
 
+      - name: Validate prior-date racer pattern features
+        run: python second_gen_prior_racer_validation.py
+
       - name: Run leakage-safe second-generation backtest
         run: python second_gen_backtest.py
 
@@ -72,6 +75,18 @@ jobs:
           import csv
           import json
           from pathlib import Path
+
+          prior_summary_path = Path("data/second_gen_prior_racer_validation.json")
+          prior_features_path = Path("data/second_gen_prior_racer_features.csv")
+          if not prior_summary_path.exists() or not prior_features_path.exists():
+              raise SystemExit("Prior-date racer validation outputs are missing")
+          prior_summary = json.loads(prior_summary_path.read_text(encoding="utf-8"))
+          if prior_summary.get("research_only") is not True or prior_summary.get("does_not_change_live_predictions") is not True:
+              raise SystemExit("Prior-date racer validation safety flags are missing")
+          if prior_summary.get("strict_prior_date_only") is not True or prior_summary.get("same_day_results_excluded") is not True:
+              raise SystemExit("Prior-date feature cutoff safeguards are missing")
+          if not prior_summary.get("evaluated_races_same_candidate_set", 0):
+              raise SystemExit("Prior-date racer validation has no paired races")
 
           flow_summary_path = Path("data/second_gen_race_flow_summary.json")
           flow_races_path = Path("data/second_gen_race_flow_tendencies.csv")
