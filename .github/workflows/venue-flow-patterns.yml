@@ -1,0 +1,56 @@
+name: Boat Race Research - Venue Flow Patterns
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'second_gen_venue_flow_patterns.py'
+      - '.github/workflows/venue-flow-patterns.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: boat-race-venue-flow-patterns
+  cancel-in-progress: false
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: Build venue flow patterns
+        run: python second_gen_venue_flow_patterns.py
+      - name: Validate venue research safeguards
+        run: |
+          python - <<'PY'
+          import csv, json
+          from pathlib import Path
+          p=Path("data/second_gen_venue_flow_patterns.json")
+          c=Path("data/second_gen_venue_flow_patterns.csv")
+          d=json.loads(p.read_text(encoding="utf-8"))
+          for k in ("research_only","does_not_change_live_predictions","retrospective_labels_only","raw_technique_codes_unmapped"):
+              if d.get(k) is not True: raise SystemExit("Missing safeguard: "+k)
+          if d["valid_races"] < 100 or d["venues_present"] < 5: raise SystemExit("Unexpectedly small venue sample")
+          with c.open(newline="",encoding="utf-8-sig") as f: rows=list(csv.DictReader(f))
+          if len(rows)!=d["output_rows"]: raise SystemExit("CSV count mismatch")
+          print("Validated",d["valid_races"],"races across",d["venues_present"],"venues")
+          PY
+      - name: Commit venue flow results
+        run: |
+          if [[ -n "$(git status --porcelain data/second_gen_venue_flow_patterns.*)" ]]; then
+            git config user.name github-actions[bot]
+            git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+            git add data/second_gen_venue_flow_patterns.json data/second_gen_venue_flow_patterns.csv
+            git commit -m "Update venue-specific race flow patterns"
+            git push
+          fi
