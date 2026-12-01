@@ -619,6 +619,17 @@ jobs:
               raise SystemExit("Course ST segment paired race count mismatch")
           if course_segment.get("feature_active_races", 0) <= 0:
               raise SystemExit("Course ST segment analysis has no feature-active races")
+          impact = course_segment.get("prediction_impact", {})
+          required_impact = ("prediction_changed_races", "prediction_unchanged_races",
+                             "combo_hits_gained", "combo_hits_lost", "top1_candidate_changed")
+          if any(key not in impact or impact[key] < 0 for key in required_impact):
+              raise SystemExit("Course ST prediction-impact diagnostics are incomplete")
+          if impact["prediction_changed_races"] + impact["prediction_unchanged_races"] != course_segment["feature_active_races"]:
+              raise SystemExit("Course ST prediction-impact race counts do not reconcile")
+          cross_groups = course_segment.get("cross_groups_min_10_races", [])
+          if any(g.get("races", 0) < 10 or g.get("dimension") != "race_segment_x_available_boats"
+                 for g in cross_groups):
+              raise SystemExit("Course ST cross-segment groups failed minimum-size validation")
           with course_segment_csv.open(newline="", encoding="utf-8-sig") as handle:
               course_segment_rows = list(csv.DictReader(handle))
           if len(course_segment_rows) != len(course_segment.get("groups", [])):
