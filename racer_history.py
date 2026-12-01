@@ -30,13 +30,17 @@ HISTORY_FIELDS = [
     "technique_number", "wind_speed", "wind_direction_number", "wave_height",
     "weather_number", "snapshot_captured_at", "snapshot_course_number",
     "snapshot_start_timing", "snapshot_exhibition_time",
-    "snapshot_weight", "snapshot_tilt_adjustment"
+    "snapshot_weight", "snapshot_tilt_adjustment",
+    "race_preview_course_number", "race_preview_start_timing",
+    "race_preview_exhibition_time", "race_preview_weight",
+    "race_preview_tilt_adjustment"
 ]
 PROFILE_FIELDS = [
     "racer_number", "name", "stadium_number", "course_number",
     "starts", "first_count", "second_count", "third_count",
     "win_rate_percent", "top_2_percent", "top_3_percent",
     "average_start_timing", "start_timing_stddev",
+    "exhibition_time_samples", "average_exhibition_time", "exhibition_time_stddev",
     "last_race_date"
 ]
 
@@ -118,6 +122,7 @@ def build_history():
                 snap_pair = snapshots.get(race_key_tuple)
                 snap = snap_pair[1] if snap_pair else {}
                 snap_racers = snap.get("preview", {}).get("racers", {}) or {}
+                race_preview_racers = (race.get("preview") or {}).get("racers") or {}
                 pre_racers = race.get("racers") or {}
 
                 for entry_key, result_racer in result_racers.items():
@@ -128,6 +133,7 @@ def build_history():
                     entry = str(result_racer.get("entry_number") or entry_key)
                     pre = pre_racers.get(entry) or {}
                     snap_racer = snap_racers.get(entry) or {}
+                    race_preview_racer = race_preview_racers.get(entry) or {}
                     racer_number = result_racer.get("number") or pre.get("number")
                     if racer_number in (None, ""):
                         continue
@@ -175,7 +181,12 @@ def build_history():
                         "snapshot_start_timing": snap_racer.get("start_timing", ""),
                         "snapshot_exhibition_time": snap_racer.get("exhibition_time", ""),
                         "snapshot_weight": snap_racer.get("weight", ""),
-                        "snapshot_tilt_adjustment": snap_racer.get("tilt_adjustment", "")
+                        "snapshot_tilt_adjustment": snap_racer.get("tilt_adjustment", ""),
+                        "race_preview_course_number": race_preview_racer.get("course_number", ""),
+                        "race_preview_start_timing": race_preview_racer.get("start_timing", ""),
+                        "race_preview_exhibition_time": race_preview_racer.get("exhibition_time", ""),
+                        "race_preview_weight": race_preview_racer.get("weight", ""),
+                        "race_preview_tilt_adjustment": race_preview_racer.get("tilt_adjustment", "")
                     }
                     rows[key] = row
     return list(rows.values())
@@ -191,10 +202,14 @@ def build_profiles(history):
     for (racer_number, stadium, course), items in groups.items():
         places = [int(float(x["place_number"])) for x in items]
         sts = []
+        exhibition_times = []
         for item in items:
             value = as_number(item.get("result_start_timing"))
             if value is not None and 0 <= value <= 1:
                 sts.append(value)
+            exhibition = as_number(item.get("race_preview_exhibition_time"))
+            if exhibition is not None and 0 < exhibition <= 20:
+                exhibition_times.append(exhibition)
         starts = len(places)
         name = next((x["name"] for x in reversed(items) if x["name"]), "")
         profiles.append({
@@ -211,6 +226,9 @@ def build_profiles(history):
             "top_3_percent": round(100 * sum(p <= 3 for p in places) / starts, 2),
             "average_start_timing": round(statistics.mean(sts), 4) if sts else "",
             "start_timing_stddev": round(statistics.pstdev(sts), 4) if len(sts) >= 2 else "",
+            "exhibition_time_samples": len(exhibition_times),
+            "average_exhibition_time": round(statistics.mean(exhibition_times), 3) if exhibition_times else "",
+            "exhibition_time_stddev": round(statistics.pstdev(exhibition_times), 3) if len(exhibition_times) >= 2 else "",
             "last_race_date": max(x["date"] for x in items)
         })
     return profiles
@@ -231,6 +249,9 @@ def main():
     write_csv(PROFILE_FILE, PROFILE_FIELDS, profiles)
     print(f"第2世代 選手履歴: {len(history)}件")
     print(f"第2世代 選手プロフィール: {len(profiles)}件")
+    print(f"締切前スナップショット: {sum(bool(x['snapshot_captured_at']) for x in history)}件")
+    print(f"スナップショット展示タイム: {sum(bool(x['snapshot_exhibition_time']) for x in history)}件")
+    print(f"保存JSONの展示タイム: {sum(bool(x['race_preview_exhibition_time']) for x in history)}件")
     print("登録番号をキーに履歴を再構築しました（重複なし）。")
 
 
