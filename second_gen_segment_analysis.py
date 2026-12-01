@@ -79,6 +79,22 @@ def main():
         if any(race_sets[v] != race_sets[VARIANTS[0]] for v in VARIANTS):
             raise SystemExit(f"Unpaired race identities in {kind}:{key}")
         metrics = {v: summarize(by_variant[v]) for v in VARIANTS}
+        baseline_metric_counts = {
+            (r["date"], r["stadium_number"], r["race_number"]): int(r.get("metrics_used") or 0)
+            for r in by_variant["baseline"]
+        }
+        for variant in VARIANTS:
+            active = sum(
+                int(r.get("metrics_used") or 0) > baseline_metric_counts.get(
+                    (r["date"], r["stadium_number"], r["race_number"]), 0
+                )
+                for r in by_variant[variant]
+            )
+            metrics[variant]["added_feature_active_races"] = active
+            metrics[variant]["added_feature_active_rate_percent"] = (
+                round(active / len(by_variant[variant]) * 100, 2)
+                if by_variant[variant] else 0
+            )
         base_roi = metrics["baseline"]["assumed_roi_percent"]
         full_roi = metrics["full_second_gen"]["assumed_roi_percent"]
         best_single = max(
