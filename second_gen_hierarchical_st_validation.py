@@ -66,7 +66,7 @@ def main():
     population = []
     methods = defaultdict(list)
     source_counts = defaultdict(lambda: defaultdict(int))
-    sample_groups = defaultdict(lambda: defaultdict(list))
+    sample_groups = defaultdict(list)
     feature_rows = []
     target_races = 0
     dates = sorted(by_date)
@@ -141,7 +141,7 @@ def main():
                             for method, value in scored.items():
                                 methods[method].append(value)
                             source_counts[str(threshold)][winner_item[prefix + "source"]] += 1
-                            sample_groups[f"{threshold}:{band(winner_item[prefix + 'samples'])}"][f"hierarchical_t{threshold}_combined"].append(
+                            sample_groups[f"{threshold}:{band(winner_item[prefix + 'samples'])}"].append(
                                 scored[f"hierarchical_t{threshold}_combined"])
 
         # Reveal outcomes only after every race on this date has been evaluated.
