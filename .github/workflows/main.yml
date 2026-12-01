@@ -61,7 +61,8 @@ jobs:
           summary_path = Path("data/second_gen_course_change_analysis.json")
           transition_path = Path("data/second_gen_course_change_analysis.csv")
           racer_path = Path("data/second_gen_racer_course_changes.csv")
-          for path in (summary_path, transition_path, racer_path):
+          racer_direction_path = Path("data/second_gen_racer_course_directions.csv")
+          for path in (summary_path, transition_path, racer_path, racer_direction_path):
               if not path.exists() or path.stat().st_size == 0:
                   raise SystemExit(f"Course-change research output missing or empty: {path}")
           summary = json.loads(summary_path.read_text(encoding="utf-8"))
@@ -70,7 +71,7 @@ jobs:
                   raise SystemExit(f"Course-change safety flag missing: {flag}")
           if summary.get("valid_history_rows", 0) <= 0:
               raise SystemExit("No valid course-change history rows")
-          for path in (transition_path, racer_path):
+          for path in (transition_path, racer_path, racer_direction_path):
               with path.open(newline="", encoding="utf-8-sig") as handle:
                   if not next(csv.DictReader(handle), None):
                       raise SystemExit(f"Course-change CSV has no data rows: {path}")
