@@ -46,7 +46,10 @@ jobs:
       - name: Analyze second-generation results by venue and race segment
         run: python second_gen_segment_analysis.py
 
-      - name: Run conditional ST fallback experiment\n        run: python second_gen_conditional_experiment.py\n\n      - name: Validate second-generation research outputs
+      - name: Run conditional ST fallback experiment
+        run: python second_gen_conditional_experiment.py
+
+      - name: Validate second-generation research outputs
         run: |
           python - <<'PY'
           import csv
