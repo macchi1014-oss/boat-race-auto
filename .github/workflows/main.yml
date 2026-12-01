@@ -88,6 +88,19 @@ jobs:
                   if comparison.get("st_consistency_fallback_only", {}).get("races") != comparison.get("paired_races"):
                       raise SystemExit(f"Fallback subset count mismatch: {group_name}:{subset_name}")
 
+              if group.get("group_type") == "venue":
+                  diagnostic = group.get("st_fallback_venue_diagnostic", {})
+                  changed = paired["ticket_set_changed"]
+                  delta = changed.get("delta_fallback_minus_baseline", {})
+                  if diagnostic.get("changed_ticket_races") != changed.get("paired_races"):
+                      raise SystemExit(f"Venue diagnostic changed-race count mismatch: {group_name}")
+                  if diagnostic.get("roi_delta_points") != delta.get("assumed_roi_percent"):
+                      raise SystemExit(f"Venue diagnostic ROI delta mismatch: {group_name}")
+          venue_summary = segments.get("st_fallback_venue_diagnostics", {})
+          venue_items = venue_summary.get("venues", [])
+          if len(venue_items) != sum(g.get("group_type") == "venue" for g in segments.get("groups", {}).values()):
+              raise SystemExit("Venue diagnostic summary does not cover every venue group")
+
           summary = json.loads(summary_path.read_text(encoding="utf-8"))
           variants = summary.get("variants", {})
           expected = {
