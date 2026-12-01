@@ -175,6 +175,45 @@ jobs:
       - name: Audit fixed-budget main and backup stake allocation
         run: python second_gen_stake_allocation_audit.py
 
+      - name: Run chronological holdout for stake allocation
+        run: python second_gen_stake_allocation_forward_validation.py
+
+      - name: Validate stake allocation forward-validation safeguards
+        run: |
+          python - <<'PY'
+          import csv
+          import json
+          from pathlib import Path
+
+          jp = Path("data/second_gen_stake_allocation_forward_validation.json")
+          cp = Path("data/second_gen_stake_allocation_forward_validation.csv")
+          if not jp.exists() or not cp.exists():
+              raise SystemExit("Stake allocation forward-validation outputs are missing")
+          summary = json.loads(jp.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions",
+                       "strict_chronological_split", "policy_selected_on_train_only",
+                       "test_results_excluded_from_policy_selection",
+                       "same_race_set_across_variants"):
+              if summary.get(flag) is not True:
+                  raise SystemExit(f"Stake allocation forward-validation safeguard missing: {flag}")
+          if summary.get("train_races", 0) <= 0 or summary.get("test_races", 0) <= 0:
+              raise SystemExit("Stake allocation train/test split is empty")
+          if summary.get("train_date_range", ["", ""])[1] >= summary.get("test_date_range", ["", ""])[0]:
+              raise SystemExit("Stake allocation train/test dates are not strictly chronological")
+          expected = {"base_only", "base_plus_hier_t1_mean", "base_plus_hier_t1_combined",
+                      "base_plus_hier_t3_mean", "base_plus_hier_t3_combined",
+                      "base_plus_hier_t5_mean", "base_plus_hier_t5_combined"}
+          if set(summary.get("variants", {})) != expected:
+              raise SystemExit("Stake allocation forward-validation variants are incomplete")
+          with cp.open(newline="", encoding="utf-8-sig") as handle:
+              rows = list(csv.DictReader(handle))
+          if len(rows) != len(expected) * 10:
+              raise SystemExit("Stake allocation forward-validation CSV row count mismatch")
+          if any(row.get("policy_role") not in {"all_grid", "train_selected"} for row in rows):
+              raise SystemExit("Invalid stake allocation forward-validation policy role")
+          print(f"Validated chronological stake allocation holdout: {summary['train_races']} train / {summary['test_races']} test races.")
+          PY
+
       - name: Analyze longshot finisher profiles by ticket outcome
         run: python second_gen_longshot_profiles.py
 
