@@ -36,6 +36,37 @@ def summarize(rows):
     }
 
 
+def compare_subset(base_rows, test_rows):
+    """Compare both variants on exactly the same race identities."""
+    base_keys = {
+        (r["date"], r["stadium_number"], r["race_number"]) for r in base_rows
+    }
+    test_keys = {
+        (r["date"], r["stadium_number"], r["race_number"]) for r in test_rows
+    }
+    if base_keys != test_keys:
+        raise SystemExit("Baseline and ST fallback subset race identities differ")
+    baseline = summarize(base_rows)
+    fallback = summarize(test_rows)
+    delta_fields = [
+        "winner_top1_rate_percent",
+        "winner_in_top4_rate_percent",
+        "six_ticket_hit_rate_percent",
+        "assumed_roi_percent",
+        "assumed_profit_yen",
+    ]
+    delta = {
+        field: round(fallback[field] - baseline[field], 2)
+        for field in delta_fields
+    }
+    return {
+        "paired_races": len(base_keys),
+        "baseline": baseline,
+        "st_consistency_fallback_only": fallback,
+        "delta_fallback_minus_baseline": delta,
+    }
+
+
 def main():
     with INPUT.open(newline="", encoding="utf-8-sig") as f:
         rows = list(csv.DictReader(f))
@@ -121,11 +152,34 @@ def main():
             else:
                 unchanged_rows.append(row)
 
+        # Paired comparisons answer the causal diagnostic question more directly:
+        # compare baseline and fallback on the exact same subset of races.
+        base_active, base_inactive, base_changed, base_unchanged = [], [], [], []
+        for row in by_variant["baseline"]:
+            race_key = (row["date"], row["stadium_number"], row["race_number"])
+            fallback_row = next(
+                item for item in fallback_rows
+                if (item["date"], item["stadium_number"], item["race_number"]) == race_key
+            )
+            is_active = int(fallback_row.get("metrics_used") or 0) > int(row.get("metrics_used") or 0)
+            picks_changed = (
+                fallback_row.get("main_candidates") != row.get("main_candidates")
+                or fallback_row.get("backup_candidates") != row.get("backup_candidates")
+            )
+            (base_active if is_active else base_inactive).append(row)
+            (base_changed if picks_changed else base_unchanged).append(row)
+
         activation_analysis = {
             "feature_active": summarize(active_rows),
             "feature_inactive": summarize(inactive_rows),
             "ticket_set_changed": summarize(changed_rows),
             "ticket_set_unchanged": summarize(unchanged_rows),
+            "paired_comparison": {
+                "feature_active": compare_subset(base_active, active_rows),
+                "feature_inactive": compare_subset(base_inactive, inactive_rows),
+                "ticket_set_changed": compare_subset(base_changed, changed_rows),
+                "ticket_set_unchanged": compare_subset(base_unchanged, unchanged_rows),
+            },
             "counts": {
                 "active": len(active_rows),
                 "inactive": len(inactive_rows),
