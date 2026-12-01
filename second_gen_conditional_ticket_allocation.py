@@ -38,19 +38,8 @@ def make_backup(main, top4, target_axes):
             continue
         backup.append(combo)
         axes.add(item[1])
-        if len(axes) >= target_axes and len(backup) == 3:
+        if len(axes) >= target_axes:
             break
-    # If target axis quota not yet met, continue adding new axes first.
-    if len(axes) < target_axes:
-        for item in candidates:
-            combo = "-".join(item[1:])
-            if combo in backup:
-                continue
-            if item[1] not in axes:
-                backup.append(combo)
-                axes.add(item[1])
-            if len(backup) == 3 or len(axes) >= target_axes:
-                break
     for item in candidates:
         combo = "-".join(item[1:])
         if combo not in backup:
