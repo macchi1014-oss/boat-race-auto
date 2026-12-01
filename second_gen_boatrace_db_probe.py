@@ -17,8 +17,8 @@ from urllib.request import Request, urlopen
 
 BASE = "https://boatrace-db.jp/api"
 HISTORY = Path("data/racer_history.csv")
-STATE = Path("data/second_gen_boatraice_db_probe.json")
-CSV_OUT = Path("data/second_gen_boatraice_db_sample_results.csv")
+STATE = Path("data/second_gen_boatrace_db_probe.json")
+CSV_OUT = Path("data/second_gen_boatrace_db_sample_results.csv")
 MIN_INTERVAL_SECONDS = 20 * 60 * 60
 TIMEOUT = 20
 
