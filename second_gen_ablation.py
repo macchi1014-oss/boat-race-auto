@@ -162,9 +162,11 @@ def main():
                 boat.update(engine.historical_features(racer, course, stats))
                 # Research-only fallback: prefer course-specific ST variability,
                 # otherwise use the racer's overall recent ST variability.
+                course_st_stddev = engine.number(boat.get("course_st_stddev"))
                 boat["st_consistency_fallback_stddev"] = (
-                    engine.number(boat.get("course_st_stddev"))
-                    or engine.number(boat.get("overall_st_stddev"))
+                    course_st_stddev
+                    if course_st_stddev is not None
+                    else engine.number(boat.get("overall_st_stddev"))
                 )
                 boats[lane] = boat
             if len(boats) != 6:
