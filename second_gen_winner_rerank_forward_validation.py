@@ -204,6 +204,17 @@ def main():
     low_eval = [(r, score_race(r, selected_features)) for r in test_low
                 if score_race(r, selected_features) is not None]
 
+    test_current_top4_misses = [r for r in test if not r["current_top4_hit"]]
+    test_current_top4_hits = [r for r in test if r["current_top4_hit"]]
+    test_high_top4_misses = [r for r in test_high if not r["current_top4_hit"]]
+    omitted_winner_feature_diagnostics = {
+        name: {
+            "all_test_top4_misses": metrics(test_current_top4_misses, (name,))[0],
+            "all_test_top4_hits": metrics(test_current_top4_hits, (name,))[0],
+            "high_payout_test_top4_misses": metrics(test_high_top4_misses, (name,))[0],
+        } for name in FEATURES
+    }
+
     rows_out = []
     for race in races:
         row = {k: race[k] for k in (
@@ -261,6 +272,12 @@ def main():
                 "train": metrics(train, (name,))[0],
                 "test": metrics(test, (name,))[0],
             } for name in FEATURES
+        },
+        "current_top4_omission_diagnostics_test_only": {
+            "current_top4_miss_races": len(test_current_top4_misses),
+            "current_top4_hit_races": len(test_current_top4_hits),
+            "high_payout_current_top4_miss_races": len(test_high_top4_misses),
+            "per_feature_winner_rank_metrics": omitted_winner_feature_diagnostics,
         },
         "caveats": [
             "This is a small historical chronological holdout; the test period contains only the final three dates.",
