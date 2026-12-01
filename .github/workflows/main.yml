@@ -202,6 +202,9 @@ jobs:
               raise SystemExit("Same-subset baseline comparison is missing")
           if d.get("test_model_top4_gain_percentage_points_same_eligible_subset") is None:
               raise SystemExit("Same-subset top-four comparison is missing")
+          omission = d.get("current_top4_omission_diagnostics_test_only", {})
+          if not omission.get("per_feature_winner_rank_metrics"):
+              raise SystemExit("Current top-four omission diagnostics are missing")
           with cp.open(newline="", encoding="utf-8-sig") as handle:
               rows = list(csv.DictReader(handle))
           if len(rows) != d.get("matched_races") or not rows:
