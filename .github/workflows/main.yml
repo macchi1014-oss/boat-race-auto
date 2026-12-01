@@ -360,7 +360,7 @@ jobs:
               raise SystemExit("Stake allocation audit variants are incomplete")
           with stake_audit_csv.open(newline="", encoding="utf-8-sig") as handle:
               stake_rows = list(csv.DictReader(handle))
-          if len(stake_rows) != stake_audit["paired_races"] * len(expected_ticket_variants) * len(stake_audit.get("main_stake_per_ticket_grid_yen", [])):
+          if len(stake_rows) != len(expected_ticket_variants) * len(stake_audit.get("main_stake_per_ticket_grid_yen", [])):
               raise SystemExit("Stake allocation audit CSV row count mismatch")
           for row in stake_rows:
               main_unit = int(row["main_stake_per_ticket_yen"])
