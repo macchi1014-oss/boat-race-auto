@@ -321,7 +321,7 @@ def main():
         "paired_races": len(output) // 2,
         "evaluated_model_rows": len(output),
         "comparison_rule": "両モデルが予想を出せた同一レースのみを両モデル共通の評価対象とする",
-        "baseline_note": "第1世代風の比較基準。展示タイムは保存JSONの事前値を優先し、なければ締切前スナップショット値を使用。現行main.pyと完全同一の実装とは限らない。",
+        "baseline_note": "第1世代風の比較基準。展示タイム・展示ST・進入コースは、取得時刻と締切時刻を検証した締切前スナップショットのみを使用。スナップショットがない場合は展示情報を欠損扱いとし、進入コースは枠番を使用。現行main.pyと完全同一の実装とは限らない。",
         "baseline": summarize(output, "baseline"),
         "second_gen": summarize(output, "second_gen"),
         "caveat": "短期間の探索的バックテスト。実運用採用前に期間を延長し、会場・季節別の検証が必要。",
