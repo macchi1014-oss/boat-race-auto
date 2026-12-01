@@ -30,7 +30,8 @@ def lanes(combo):
 
 
 def ticket_set(value):
-    return [x.strip() for x in (value or "").split(";") if lanes(x.strip())]
+    return [parsed for x in (value or "").split(";")
+            if (parsed := lanes(x.strip())) is not None]
 
 
 def rate(n, d):
