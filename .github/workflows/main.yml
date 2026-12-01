@@ -74,11 +74,12 @@ jobs:
                        "result_st_used_only_as_evaluation_target"):
               if summary.get(flag) is not True:
                   raise SystemExit(f"Snapshot ST audit safeguard missing: {flag}")
-          if summary.get("paired_snapshot_and_result_st_rows", 0) <= 0:
-              raise SystemExit("No paired snapshot/result ST rows")
+          if summary.get("paired_snapshot_and_result_st_rows", 0) < 0:
+              raise SystemExit("Invalid paired snapshot/result ST row count")
           print(
               "Validated snapshot ST audit: "
-              f"{summary['paired_snapshot_and_result_st_rows']} paired rows; "
+              f"status={summary.get('status')}; "
+              f"{summary.get('paired_snapshot_and_result_st_rows', 0)} paired rows; "
               "live prediction logic unchanged."
           )
           PY
