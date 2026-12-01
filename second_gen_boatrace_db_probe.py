@@ -77,22 +77,22 @@ def main():
     }
 
     try:
-        status, raw = fetch(f"{BASE}/meta/")
         calls += 1
+        status, raw = fetch(f"{BASE}/meta/")
         meta = json.loads(raw.decode("utf-8"))
         result["meta_http_status"] = status
         result["meta_top_level_keys"] = sorted(meta.keys()) if isinstance(meta, dict) else []
         result["meta_sample"] = meta if isinstance(meta, dict) else {"type": type(meta).__name__}
 
-        status, raw = fetch(f"{BASE}/racer/{racer_number}/")
         calls += 1
+        status, raw = fetch(f"{BASE}/racer/{racer_number}/")
         profile = json.loads(raw.decode("utf-8"))
         result["racer_http_status"] = status
         result["racer_profile_top_level_keys"] = sorted(profile.keys()) if isinstance(profile, dict) else []
         result["racer_profile_sample"] = profile if isinstance(profile, dict) else {"type": type(profile).__name__}
 
-        status, raw = fetch(f"{BASE}/racer/{racer_number}/results/")
         calls += 1
+        status, raw = fetch(f"{BASE}/racer/{racer_number}/results/")
         text = raw.decode("utf-8-sig")
         reader = csv.DictReader(io.StringIO(text))
         rows = list(reader)
