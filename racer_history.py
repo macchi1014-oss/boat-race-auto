@@ -186,11 +186,14 @@ def build_history():
                         "snapshot_exhibition_time": snap_racer.get("exhibition_time", ""),
                         "snapshot_weight": snap_racer.get("weight", ""),
                         "snapshot_tilt_adjustment": snap_racer.get("tilt_adjustment", ""),
-                        "race_preview_course_number": "",
-                        "race_preview_start_timing": "",
-                        "race_preview_exhibition_time": "",
-                        "race_preview_weight": "",
-                        "race_preview_tilt_adjustment": ""
+                        # These fields come only from the latest snapshot
+                        # captured strictly before the deadline. Never backfill
+                        # them from the final daily JSON.
+                        "race_preview_course_number": snap_racer.get("course_number", ""),
+                        "race_preview_start_timing": snap_racer.get("start_timing", ""),
+                        "race_preview_exhibition_time": snap_racer.get("exhibition_time", ""),
+                        "race_preview_weight": snap_racer.get("weight", ""),
+                        "race_preview_tilt_adjustment": snap_racer.get("tilt_adjustment", "")
                     }
                     rows[key] = row
     return list(rows.values())
