@@ -224,6 +224,7 @@ jobs:
 
       - name: Validate course-aware hybrid safeguards
         run: |
+          python - <<'PY'
           import csv
           import json
           from pathlib import Path
@@ -259,6 +260,7 @@ jobs:
               f"{d['test_races_with_six_pre_race_courses']} eligible test races; "
               "live predictions unchanged."
           )
+          PY
 
       - name: Analyze main and backup ticket performance by payout band
         run: python second_gen_ticket_split_analysis.py
