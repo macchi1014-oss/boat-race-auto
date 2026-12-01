@@ -78,14 +78,19 @@ def main():
     ]
     by_lane = defaultdict(list)
     by_actual_course = defaultdict(list)
+    by_time_bucket = defaultdict(list)
     for row in paired:
         by_lane[str(row.get("entry_number", ""))].append(row)
         course = str(row.get("course_number", "")).strip()
         if course in {"1", "2", "3", "4", "5", "6"}:
             by_actual_course[course].append(row)
+        minutes = num(row.get("snapshot_minutes_before_deadline"))
+        if minutes is not None and minutes > 0:
+            bucket = "0-10分前" if minutes <= 10 else "10-20分前" if minutes <= 20 else "20-30分前" if minutes <= 30 else "30分超前"
+            by_time_bucket[bucket].append(row)
 
     output_rows = []
-    for group_type, groups in (("entry_lane", by_lane), ("actual_course_retrospective", by_actual_course)):
+    for group_type, groups in (("entry_lane", by_lane), ("actual_course_retrospective", by_actual_course), ("snapshot_timing", by_time_bucket)):
         for key, items in sorted(groups.items()):
             result = summarize(items, "snapshot_start_timing")
             output_rows.append({
@@ -110,6 +115,7 @@ def main():
         "official_average_st_vs_result_st_reference": average_baseline,
         "by_entry_lane": {k: summarize(v, "snapshot_start_timing") for k, v in sorted(by_lane.items())},
         "by_actual_course_retrospective_only": {k: summarize(v, "snapshot_start_timing") for k, v in sorted(by_actual_course.items())},
+        "by_snapshot_timing_bucket": {k: summarize(v, "snapshot_start_timing") for k, v in sorted(by_time_bucket.items())},
         "caveats": [
             "Snapshot ST is measured only when it came from a timestamped pre-deadline snapshot.",
             "Result ST is used only as the retrospective evaluation target, never as a same-race predictor.",
