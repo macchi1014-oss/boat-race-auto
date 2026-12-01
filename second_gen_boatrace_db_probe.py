@@ -48,6 +48,10 @@ def main():
     if STATE.exists():
         try:
             previous = json.loads(STATE.read_text(encoding="utf-8"))
+            # Only a successful probe starts the cooldown. Failed/empty attempts
+            # must remain retryable so a transient API issue cannot lock us out.
+            if previous.get("status") != "completed":
+                raise ValueError("Previous probe did not complete successfully")
             last = datetime.fromisoformat(previous.get("checked_at_utc", "").replace("Z", "+00:00"))
             age = (now - last).total_seconds()
             if 0 <= age < MIN_INTERVAL_SECONDS:
