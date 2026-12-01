@@ -77,6 +77,10 @@ def summarize(rows):
         result[feature + "_winner_better_percent"] = rate(better, len(diffs))
     result["six_ticket_hits"] = sum(r.get("six_ticket_hit") == 1 for r in rows)
     result["axis_miss_races"] = sum(r.get("axis_miss") == 1 for r in rows)
+    for rank in range(1, 5):
+        result[f"winner_top4_rank_{rank}_count"] = sum(
+            r.get("winner_top4_rank") == rank for r in rows
+        )
     for name in ("winner_in_top4", "winner_pre_race_course_known",
                  "axis_pre_race_course_known", "winner_course_changed",
                  "axis_course_changed"):
@@ -119,6 +123,8 @@ def main():
         axis_correct = str(int(float(winner.get("entry_number")))) == axis_lane
         top4 = {x.strip() for x in (pred.get("top4_candidates") or "").split(";") if x.strip()}
         winner_lane = str(int(float(winner.get("entry_number"))))
+        top4_list = [x.strip() for x in (pred.get("top4_candidates") or "").split(";") if x.strip()]
+        winner_top4_rank = top4_list.index(winner_lane) + 1 if winner_lane in top4_list else None
         winning_combo = pred.get("winning_combination", "")
         all_tickets = [x.strip() for x in (pred.get("main_candidates", "") + ";" + pred.get("backup_candidates", "")).split(";") if x.strip()]
         six_ticket_hit = int(winning_combo in all_tickets)
@@ -129,6 +135,7 @@ def main():
             "axis_correct": int(axis_correct), "axis_miss": int(not axis_correct),
             "six_ticket_hit": six_ticket_hit,
             "winner_in_top4": int(winner_lane in top4),
+            "winner_top4_rank": winner_top4_rank,
         }
         for feature, (_, direction) in FEATURES.items():
             av, wv = value(axis, feature), value(winner, feature)
