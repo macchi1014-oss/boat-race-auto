@@ -1,6 +1,7 @@
 import csv
 import json
 import os
+from datetime import datetime
 
 DATA_DIR = "data"
 PREDICTION_FILE = os.path.join(DATA_DIR, "predictions.csv")
@@ -9,7 +10,7 @@ AUDIT_FILE = os.path.join(DATA_DIR, "strategy_candidate_audit.csv")
 START_DATE = "2026-12-01"
 
 FIELDS = [
-    "date", "stadium_number", "race_number", "confidence_score",
+    "date", "stadium_number", "race_number", "closed_at", "generated_at", "prediction_before_deadline", "confidence_score",
     "winning_combination", "payout_yen", "current_candidates",
     "current_hit", "current_return_yen", "top4_candidate_pool",
     "winner_all_in_top4", "pool_hit_is_not_ordered_trifecta",
@@ -68,6 +69,8 @@ def main():
     }
 
     records = []
+    skipped_after_deadline = 0
+    skipped_invalid_time = 0
     for prediction in predictions:
         key = make_key(prediction)
         if key[0] < START_DATE:
@@ -75,6 +78,19 @@ def main():
         result = result_map.get(key)
         if not result:
             continue
+
+        # Only evaluate predictions generated before betting closed.
+        # This prevents late writes or post-race corrections from leaking into the audit.
+        try:
+            generated_at = datetime.strptime(prediction.get("generated_at", ""), "%Y-%m-%d %H:%M:%S")
+            closed_at = datetime.strptime(prediction.get("closed_at", ""), "%Y-%m-%d %H:%M:%S")
+        except (TypeError, ValueError):
+            skipped_invalid_time += 1
+            continue
+        if generated_at >= closed_at:
+            skipped_after_deadline += 1
+            continue
+
         try:
             details = json.loads(prediction.get("evaluation_details") or "{}")
         except (json.JSONDecodeError, TypeError):
@@ -102,6 +118,9 @@ def main():
             "date": key[0],
             "stadium_number": key[1],
             "race_number": key[2],
+            "closed_at": prediction.get("closed_at", ""),
+            "generated_at": prediction.get("generated_at", ""),
+            "prediction_before_deadline": 1,
             "confidence_score": prediction.get("confidence_score", ""),
             "winning_combination": result["winning_combination"],
             "payout_yen": payout,
@@ -126,7 +145,8 @@ def main():
     investment = count * 600
 
     print("===== 候補4艇プール監査（研究専用） =====")
-    print(f"照合レース数: {count}")
+    print(f"締切前予想のみの照合レース数: {count}")
+    print(f"締切後予想の除外: {skipped_after_deadline}件 / 時刻不正の除外: {skipped_invalid_time}件")
     print(f"現行6点: {current_hits}的中 / 払戻{current_return}円 / "
           f"仮想回収率{current_return / investment * 100:.1f}%"
           if investment else "現行6点: データなし")
