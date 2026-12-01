@@ -111,7 +111,8 @@ def main():
     races.sort(key=lambda r: (r["date"], int(r["stadium_number"]), int(r["race_number"])))
     dates = sorted({r["date"] for r in races})
     if len(dates) < 2:
-        raise SystemExit(f"Need at least two dates from {START_DATE}; found {dates}")
+        write_insufficient(races, dates, "At least two distinct validation dates are required.")
+        return
     split = max(1, min(len(dates) - 1, int(len(dates) * 0.70)))
     train_dates, test_dates = set(dates[:split]), set(dates[split:])
     train_all = [r for r in races if r["date"] in train_dates]
@@ -119,7 +120,12 @@ def main():
     train = [r for r in train_all if r["course"] is not None]
     test = [r for r in test_all if r["course"] is not None]
     if len(train) < 30 or not test:
-        raise SystemExit(f"Insufficient complete six-course races: train={len(train)}, test={len(test)}")
+        write_insufficient(
+            races, dates,
+            f"Insufficient complete six-course races: train={len(train)}, test={len(test)}",
+            train_dates, test_dates, len(train_all), len(test_all), len(train), len(test)
+        )
+        return
 
     leaderboard = []
     for w in WEIGHTS:
@@ -147,6 +153,7 @@ def main():
         })
 
     result = {
+        "status": "completed",
         "research_only": True,
         "does_not_change_live_predictions": True,
         "strict_chronological_whole_date_split": True,
@@ -183,6 +190,38 @@ def main():
         writer = csv.DictWriter(f, fieldnames=list(rows_out[0]))
         writer.writeheader()
         writer.writerows(rows_out)
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+
+
+def write_insufficient(races, dates, reason, train_dates=None, test_dates=None,
+                       train_all=0, test_all=0, train_eligible=0, test_eligible=0):
+    OUT_JSON.parent.mkdir(exist_ok=True)
+    result = {
+        "status": "insufficient_data",
+        "research_only": True,
+        "does_not_change_live_predictions": True,
+        "strict_chronological_whole_date_split": True,
+        "blend_weight_selected_on_training_only": True,
+        "pre_race_course_only": True,
+        "outcome_used_only_as_label": True,
+        "validation_start_date": START_DATE,
+        "dates": dates,
+        "train_dates": sorted(train_dates or []),
+        "test_dates": sorted(test_dates or []),
+        "train_races_with_baseline": train_all,
+        "test_races_with_baseline": test_all,
+        "train_races_with_six_pre_race_courses": train_eligible,
+        "test_races_with_six_pre_race_courses": test_eligible,
+        "test_course_coverage_percent": round(100 * test_eligible / test_all, 2) if test_all else None,
+        "reason": reason,
+        "caveat": "データ不足のためハイブリッド評価を実施していない。予測ロジックは変更していない。",
+    }
+    OUT_JSON.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    fields = ["date", "stadium_number", "race_number", "winner_lane",
+              "course_feature_available", "baseline_winner_rank",
+              "hybrid_winner_rank", "hybrid_course_weight"]
+    with OUT_CSV.open("w", newline="", encoding="utf-8-sig") as f:
+        csv.DictWriter(f, fieldnames=fields).writeheader()
     print(json.dumps(result, ensure_ascii=False, indent=2))
 
 
