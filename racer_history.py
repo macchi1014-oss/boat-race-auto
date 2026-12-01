@@ -40,8 +40,8 @@ PROFILE_FIELDS = [
     "starts", "first_count", "second_count", "third_count",
     "win_rate_percent", "top_2_percent", "top_3_percent",
     "average_start_timing", "start_timing_stddev",
-    "exhibition_time_samples", "average_exhibition_time", "exhibition_time_stddev",
-    "last_race_date"
+    "exhibition_time_samples", "preview_exhibition_samples", "snapshot_exhibition_samples",
+    "average_exhibition_time", "exhibition_time_stddev", "last_race_date"
 ]
 
 
@@ -203,6 +203,8 @@ def build_profiles(history):
         places = [int(float(x["place_number"])) for x in items]
         sts = []
         exhibition_times = []
+        preview_exhibition_samples = 0
+        snapshot_exhibition_samples = 0
         for item in items:
             value = as_number(item.get("result_start_timing"))
             if value is not None and 0 <= value <= 1:
@@ -210,6 +212,12 @@ def build_profiles(history):
             exhibition = as_number(item.get("race_preview_exhibition_time"))
             if exhibition is not None and 0 < exhibition <= 20:
                 exhibition_times.append(exhibition)
+                preview_exhibition_samples += 1
+            else:
+                exhibition = as_number(item.get("snapshot_exhibition_time"))
+                if exhibition is not None and 0 < exhibition <= 20:
+                    exhibition_times.append(exhibition)
+                    snapshot_exhibition_samples += 1
         starts = len(places)
         name = next((x["name"] for x in reversed(items) if x["name"]), "")
         profiles.append({
@@ -227,6 +235,8 @@ def build_profiles(history):
             "average_start_timing": round(statistics.mean(sts), 4) if sts else "",
             "start_timing_stddev": round(statistics.pstdev(sts), 4) if len(sts) >= 2 else "",
             "exhibition_time_samples": len(exhibition_times),
+            "preview_exhibition_samples": preview_exhibition_samples,
+            "snapshot_exhibition_samples": snapshot_exhibition_samples,
             "average_exhibition_time": round(statistics.mean(exhibition_times), 3) if exhibition_times else "",
             "exhibition_time_stddev": round(statistics.pstdev(exhibition_times), 3) if len(exhibition_times) >= 2 else "",
             "last_race_date": max(x["date"] for x in items)
