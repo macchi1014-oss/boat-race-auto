@@ -95,7 +95,7 @@ def main():
     overall = summarize(paired, "snapshot_start_timing")
     average_baseline = summarize(paired, "average_start_timing")
     result = {
-        "status": "completed",
+        "status": "completed" if paired else "insufficient_data",
         "research_only": True,
         "does_not_change_live_predictions": True,
         "pre_deadline_snapshot_predictor_only": True,
@@ -128,8 +128,6 @@ def main():
         writer.writeheader()
         writer.writerows(output_rows)
     print(json.dumps(result, ensure_ascii=False, indent=2))
-    if not paired:
-        raise SystemExit("No paired timestamped snapshot/result ST rows available")
 
 
 if __name__ == "__main__":
