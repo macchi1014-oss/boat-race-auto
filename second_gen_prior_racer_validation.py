@@ -56,6 +56,28 @@ def metric(ranked, winner_number):
             "top3": int(rank <= 3), "candidate_count": len(ranked)}
 
 
+def experience_band(starts):
+    if starts == 0:
+        return "0"
+    if starts < 5:
+        return "1-4"
+    if starts < 10:
+        return "5-9"
+    if starts < 30:
+        return "10-29"
+    return "30+"
+
+
+def summarize(values):
+    n = len(values)
+    return {
+        "races": n,
+        "winner_top1_percent": round(100 * sum(x["top1"] for x in values) / n, 2) if n else None,
+        "winner_top3_percent": round(100 * sum(x["top3"] for x in values) / n, 2) if n else None,
+        "mean_winner_rank": round(statistics.mean(x["winner_rank"] for x in values), 3) if n else None,
+    }
+
+
 def main():
     rows = load()
     by_date = defaultdict(list)
@@ -68,6 +90,9 @@ def main():
     technique_wins = defaultdict(lambda: defaultdict(int))
     feature_rows = []
     paired = {"course_shrunk_win_rate": [], "overall_shrunk_win_rate": []}
+    by_winner_experience = defaultdict(lambda: {
+        "course_shrunk_win_rate": [], "overall_shrunk_win_rate": []
+    })
     evaluated_races = 0
     target_races = 0
     dates = sorted(by_date)
@@ -138,6 +163,10 @@ def main():
                 if mc and mo:
                     paired["course_shrunk_win_rate"].append(mc)
                     paired["overall_shrunk_win_rate"].append(mo)
+                    winner_feature = next(x for x in candidates if x["racer_number"] == winner_number)
+                    band = experience_band(int(winner_feature["prior_course_starts"]))
+                    by_winner_experience[band]["course_shrunk_win_rate"].append(mc)
+                    by_winner_experience[band]["overall_shrunk_win_rate"].append(mo)
                     evaluated_races += 1
 
         # Reveal today's results only after feature generation for the entire date.
@@ -173,14 +202,16 @@ def main():
 
     comparisons = {}
     for name, values in paired.items():
-        n = len(values)
-        comparisons[name] = {
-            "races": n,
-            "winner_top1_percent": round(100 * sum(x["top1"] for x in values) / n, 2) if n else None,
-            "winner_top3_percent": round(100 * sum(x["top3"] for x in values) / n, 2) if n else None,
-            "mean_winner_rank": round(statistics.mean(x["winner_rank"] for x in values), 3) if n else None,
-            "mean_candidate_count": round(statistics.mean(x["candidate_count"] for x in values), 3) if n else None,
-        }
+        comparisons[name] = summarize(values)
+        comparisons[name]["mean_candidate_count"] = round(
+            statistics.mean(x["candidate_count"] for x in values), 3
+        ) if values else None
+    experience_comparisons = {
+        band: {name: summarize(values) for name, values in methods.items()}
+        for band, methods in sorted(by_winner_experience.items(),
+                                    key=lambda item: (0, int(item[0])) if item[0].isdigit()
+                                    else (1, item[0]))
+    }
     summary = {
         "research_only": True,
         "does_not_change_live_predictions": True,
@@ -194,6 +225,8 @@ def main():
         "prior_strength": PRIOR_STRENGTH,
         "global_win_rate_prior": GLOBAL_WIN_PRIOR,
         "comparisons": comparisons,
+        "winner_prior_course_experience_bands": experience_comparisons,
+        "experience_band_rule": "winner prior starts on the pre-race feature course: 0, 1-4, 5-9, 10-29, 30+",
         "features": [
             "prior overall and actual-course starts/wins",
             "Bayesian-shrunk overall and course-specific win rates",
