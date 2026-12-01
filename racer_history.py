@@ -82,7 +82,8 @@ def load_snapshots():
                 )
                 deadline = parse_datetime(item.get("closed_at"))
                 captured = parse_datetime(item.get("captured_at"))
-                if not captured or (deadline and captured >= deadline):
+                # Require both timestamps and a capture strictly before deadline.
+                if not deadline or not captured or captured >= deadline:
                     continue
                 previous = snapshots.get(key)
                 if not previous or captured > previous[0]:
@@ -220,15 +221,11 @@ def build_profiles(history):
             value = as_number(item.get("result_start_timing"))
             if value is not None and 0 <= value <= 1:
                 sts.append(value)
-            exhibition = as_number(item.get("race_preview_exhibition_time"))
+            # Untimestamped archived preview fields are not trusted as pre-race data.
+            exhibition = as_number(item.get("snapshot_exhibition_time"))
             if exhibition is not None and 0 < exhibition <= 20:
                 exhibition_times.append(exhibition)
-                preview_exhibition_samples += 1
-            else:
-                exhibition = as_number(item.get("snapshot_exhibition_time"))
-                if exhibition is not None and 0 < exhibition <= 20:
-                    exhibition_times.append(exhibition)
-                    snapshot_exhibition_samples += 1
+                snapshot_exhibition_samples += 1
         starts = len(places)
         name = next((x["name"] for x in reversed(items) if x["name"]), "")
         profiles.append({
