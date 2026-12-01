@@ -1,6 +1,7 @@
 """Lightweight research-only capture of near-deadline race snapshots."""
 import hashlib
 import json
+from collections import Counter
 from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -10,6 +11,7 @@ import requests
 JST = ZoneInfo("Asia/Tokyo")
 API_URL = "https://boatraceopenapi.github.io/api/v1/today.json"
 OUT = Path("data/race_snapshots_fast.jsonl")
+DIAGNOSTICS = Path("data/race_snapshot_capture_diagnostics.json")
 WINDOW_MINUTES = 35
 REPEAT_MINUTES = 4
 
@@ -31,7 +33,8 @@ def main():
     response = requests.get(API_URL, timeout=20)
     response.raise_for_status()
     data = response.json()
-    stadiums = data.get("programs", {}).get("stadiums", {}) or {}
+    programs = data.get("programs") or {}
+    stadiums = programs.get("stadiums") or {}
 
     latest = {}
     if OUT.exists():
@@ -48,14 +51,40 @@ def main():
                     continue
 
     records = []
+    race_count = 0
+    valid_deadline_count = 0
+    in_window_count = 0
+    preview_race_count = 0
+    preview_racer_count = 0
+    minutes_left_values = []
+    sample_window_races = []
+
     for stadium_no, stadium in stadiums.items():
         for race_no, race in (stadium.get("races") or {}).items():
+            race_count += 1
+            preview = race.get("preview") or {}
+            preview_racers = preview.get("racers") or {}
+            if preview_racers:
+                preview_race_count += 1
+                preview_racer_count += len(preview_racers)
+
             deadline = parse_dt(race.get("closed_at"))
             if deadline is None:
                 continue
+            valid_deadline_count += 1
             minutes_left = (deadline - now).total_seconds() / 60
             if not 0 < minutes_left <= WINDOW_MINUTES:
                 continue
+
+            in_window_count += 1
+            minutes_left_values.append(round(minutes_left, 2))
+            if len(sample_window_races) < 10:
+                sample_window_races.append({
+                    "date": race.get("date", ""),
+                    "stadium_number": str(stadium_no),
+                    "race_number": str(race_no),
+                    "minutes_left": round(minutes_left, 2),
+                })
 
             date = str(race.get("date", now.strftime("%Y-%m-%d")))
             key = (date, str(stadium_no), str(race_no))
@@ -65,7 +94,7 @@ def main():
                 "race_number": str(race_no),
                 "closed_at": race.get("closed_at", ""),
                 "racers": race.get("racers") or {},
-                "preview": race.get("preview") or {},
+                "preview": preview,
             }
             signature = hashlib.sha256(
                 json.dumps(payload, ensure_ascii=False, sort_keys=True).encode("utf-8")
@@ -90,8 +119,39 @@ def main():
     if records:
         with OUT.open("a", encoding="utf-8") as handle:
             for record in records:
-                handle.write(json.dumps(record, ensure_ascii=False) + "\n")
-    print(f"軽量・締切35分以内スナップショット: {len(records)}件")
+                handle.write(json.dumps(record, ensure_ascii=False) + "\\n")
+
+    diagnostics = {
+        "research_only": True,
+        "does_not_change_live_predictions": True,
+        "window_minutes": WINDOW_MINUTES,
+        "stadium_count": len(stadiums),
+        "race_count": race_count,
+        "valid_deadline_count": valid_deadline_count,
+        "races_in_window_count": in_window_count,
+        "preview_race_count": preview_race_count,
+        "preview_racer_count": preview_racer_count,
+        "new_snapshot_records": len(records),
+        "minutes_left_min": min(minutes_left_values) if minutes_left_values else None,
+        "minutes_left_max": max(minutes_left_values) if minutes_left_values else None,
+        "sample_window_races": sample_window_races,
+        "api_top_level_keys": sorted(data.keys()) if isinstance(data, dict) else [],
+    }
+    DIAGNOSTICS.write_text(
+        json.dumps(diagnostics, ensure_ascii=False, indent=2) + "\\n",
+        encoding="utf-8",
+    )
+
+    print(f"確認時刻(JST): {now.isoformat(timespec='seconds')}")
+    print(f"API stadiums={len(stadiums)} races={race_count} valid_deadlines={valid_deadline_count}")
+    print(f"preview_races={preview_race_count} preview_racers={preview_racer_count}")
+    print(f"締切35分以内={in_window_count}件 / 新規保存={len(records)}件")
+    if minutes_left_values:
+        print(f"締切までの分数範囲={min(minutes_left_values)}〜{max(minutes_left_values)}分")
+        print("対象レース例=" + json.dumps(sample_window_races, ensure_ascii=False))
+    else:
+        print("締切35分以内の対象が0件。APIのレース日付・締切時刻・取得時刻を診断ファイルに保存。")
+    print(f"診断ファイル: {DIAGNOSTICS}")
     print("研究専用。本番予想ロジック・予想結果には変更なし。")
 
 
