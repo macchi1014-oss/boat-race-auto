@@ -74,6 +74,12 @@ def summarize(items):
     result["outside_actual_course_rate_percent"] = round(
         100 * sum(1 for x in items if (num(x.get("course_number")) or 0) >= 4) / len(items), 2
     ) if items else None
+    result["actual_course_changed_rate_percent"] = round(
+        100 * sum(1 for x in items
+                  if num(x.get("course_number")) is not None
+                  and num(x.get("entry_number")) is not None
+                  and num(x.get("course_number")) != num(x.get("entry_number"))) / len(items), 2
+    ) if items else None
     result["pre_race_course_changed_rate_percent"] = round(
         100 * sum(1 for x in items
                   if num(x.get("snapshot_course_number")) is not None
@@ -147,6 +153,8 @@ def main():
                             "name": boat.get("name", ""),
                             "entry": boat.get("entry_number", ""),
                             "actual_course": boat.get("course_number", ""),
+                            "snapshot_course": boat.get("snapshot_course_number", ""),
+                            "race_preview_course": boat.get("race_preview_course_number", ""),
                             "national_win_rate": boat.get("national_win_rate", ""),
                             "local_win_rate": boat.get("local_win_rate", ""),
                             "motor_top_2_percent": boat.get("motor_top_2_percent", ""),
@@ -194,7 +202,7 @@ def main():
                         row[feature + "_n"] = metric[feature + "_n"]
                     for field in ("outside_entry_rate_percent",
                                   "outside_actual_course_rate_percent",
-                                  "pre_race_course_changed_rate_percent"):
+                                  "pre_race_course_changed_rate_percent", "actual_course_changed_rate_percent"):
                         row[field] = metric[field]
                     rows_out.append(row)
 
