@@ -101,6 +101,47 @@ def race_rank_summary(rows, predictor):
     }
 
 
+def race_finish_rank_summary(rows, predictor):
+    races = defaultdict(list)
+    for row in rows:
+        key = (row.get("date", ""), row.get("stadium_number", ""), row.get("race_number", ""))
+        x, finish = num(row.get(predictor)), num(row.get("place_number"))
+        if x is None or finish is None or not (MIN_ST <= x <= MAX_ST and 1 <= finish <= 6):
+            continue
+        races[key].append((x, finish, str(row.get("racer_number", ""))))
+    evaluated = []
+    for values in races.values():
+        if len(values) < 4:
+            continue
+        pred = sorted(values, key=lambda v: (v[0], v[2]))
+        actual = sorted(values, key=lambda v: (v[1], v[2]))
+        pred_order = [v[2] for v in pred]
+        actual_order = [v[2] for v in actual]
+        n = len(values)
+        pred_rank = {boat: i + 1 for i, boat in enumerate(pred_order)}
+        actual_rank = {boat: i + 1 for i, boat in enumerate(actual_order)}
+        d2 = sum((pred_rank[b] - actual_rank[b]) ** 2 for b in pred_rank)
+        rho = 1 - 6 * d2 / (n * (n * n - 1)) if n > 1 else 0
+        winner = actual_order[0]
+        evaluated.append({
+            "spearman": rho,
+            "winner_in_fastest_1": int(winner in pred_order[:1]),
+            "winner_in_fastest_2": int(winner in pred_order[:2]),
+            "winner_in_fastest_3": int(winner in pred_order[:3]),
+            "mean_finish_rank_of_fastest_3": statistics.mean(actual_rank[b] for b in pred_order[:3]),
+        })
+    if not evaluated:
+        return {"races": 0}
+    return {
+        "races": len(evaluated),
+        "mean_within_race_spearman_vs_finish": round(statistics.mean(x["spearman"] for x in evaluated), 4),
+        "winner_in_fastest_1_percent": round(100 * statistics.mean(x["winner_in_fastest_1"] for x in evaluated), 2),
+        "winner_in_fastest_2_percent": round(100 * statistics.mean(x["winner_in_fastest_2"] for x in evaluated), 2),
+        "winner_in_fastest_3_percent": round(100 * statistics.mean(x["winner_in_fastest_3"] for x in evaluated), 2),
+        "mean_finish_rank_of_fastest_3": round(statistics.mean(x["mean_finish_rank_of_fastest_3"] for x in evaluated), 3),
+    }
+
+
 def main():
     if not SOURCE.exists():
         raise SystemExit("racer_history.csv is missing")
@@ -157,6 +198,8 @@ def main():
         "official_average_st_vs_result_st_reference": average_baseline,
         "within_race_ranking_snapshot_st": race_rank_summary(paired, "snapshot_start_timing"),
         "within_race_ranking_average_st_reference": race_rank_summary(paired, "average_start_timing"),
+        "snapshot_st_vs_actual_finish": race_finish_rank_summary(paired, "snapshot_start_timing"),
+        "average_st_vs_actual_finish_reference": race_finish_rank_summary(paired, "average_start_timing"),
         "by_entry_lane": {k: summarize(v, "snapshot_start_timing") for k, v in sorted(by_lane.items())},
         "by_actual_course_retrospective_only": {k: summarize(v, "snapshot_start_timing") for k, v in sorted(by_actual_course.items())},
         "by_snapshot_timing_bucket": {k: summarize(v, "snapshot_start_timing") for k, v in sorted(by_time_bucket.items())},
