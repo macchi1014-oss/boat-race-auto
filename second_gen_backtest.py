@@ -139,7 +139,7 @@ def make_picks(boats, use_history):
         ("local_win_rate", True, 1, 6),
         ("motor_top_2_percent", True, 2, 6),
         ("average_start_timing", False, 1, 6),
-        ("second_gen_exhibition_time" if use_history else "race_preview_exhibition_time", False, 2, 6),
+        ("second_gen_exhibition_time", False, 2, 6),
     ]
     if use_history:
         metrics += [
@@ -256,7 +256,9 @@ def main():
             for row in rows:
                 lane = lane_key(row.get("entry_number"))
                 racer = str(row.get("racer_number", ""))
-                course = (lane_key(row.get("race_preview_course_number"))\n                          or lane_key(row.get("snapshot_course_number"))\n                          or lane)
+                course = (lane_key(row.get("race_preview_course_number"))
+                          or lane_key(row.get("snapshot_course_number"))
+                          or lane)
                 if not lane or not racer:
                     continue
                 boat = dict(row)
@@ -276,20 +278,20 @@ def main():
             baseline = make_picks(boats, False)
             second = make_picks(boats, True)
             payout = payout_map.get(key)
+            # Compare only races where both models produced a complete six-ticket set.
+            if not baseline or not second:
+                continue
             for model_name, picks in (("baseline", baseline), ("second_gen", second)):
-                if not picks:
-                    continue
                 combinations = (picks["main"] + ";" + picks["backup"]).split(";")
-                winner_top1 = str(picks["top1"] == actual.split("-")[0])
-                winner_in_top4 = str(actual.split("-")[0] in picks["top4"].split(";"))
+                winner_lane = actual.split("-")[0]
                 todays_predictions.append({
                     "date": date, "stadium_number": key[1], "race_number": key[2],
                     "model": model_name, "main_candidates": picks["main"],
                     "backup_candidates": picks["backup"], "top1_candidate": picks["top1"],
                     "top4_candidates": picks["top4"], "score_gap": picks["score_gap"],
                     "metrics_used": picks["metrics_used"], "winning_combination": actual,
-                    "winner_top1": "1" if winner_top1 == "True" else "0",
-                    "winner_in_top4": "1" if winner_in_top4 == "True" else "0",
+                    "winner_top1": "1" if picks["top1"] == winner_lane else "0",
+                    "winner_in_top4": "1" if winner_lane in picks["top4"].split(";") else "0",
                     "combo_hit": "1" if actual in combinations else "0",
                     "payout_yen": int(payout) if payout is not None else "",
                     "prior_history_rows": sum(number(b.get("prior_starts")) or 0 for b in boats.values()),
@@ -319,7 +321,10 @@ def main():
         "method": "chronological_by_day_no_same_day_history",
         "history_rows": len(history),
         "race_groups": len(races_by_date),
+        "paired_races": len(output) // 2,
         "evaluated_model_rows": len(output),
+        "comparison_rule": "両モデルが予想を出せた同一レースのみを両モデル共通の評価対象とする",
+        "baseline_note": "第1世代風の比較基準。展示タイムは保存JSONの事前値を優先し、なければ締切前スナップショット値を使用。現行main.pyと完全同一の実装とは限らない。",
         "baseline": summarize(output, "baseline"),
         "second_gen": summarize(output, "second_gen"),
         "caveat": "短期間の探索的バックテスト。実運用採用前に期間を延長し、会場・季節別の検証が必要。",
