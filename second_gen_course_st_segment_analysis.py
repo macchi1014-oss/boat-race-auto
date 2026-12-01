@@ -64,6 +64,42 @@ def main():
 
     active = [x for x in paired if int(x[2]["feature_active"]) == 1]
     inactive = [x for x in paired if int(x[2]["feature_active"]) == 0]
+    # Explain whether any ROI change comes from changed ticket combinations or hit transitions.
+    changed = [x for x in active if (
+        x[1]["main_candidates"] != x[2]["main_candidates"] or
+        x[1]["backup_candidates"] != x[2]["backup_candidates"]
+    )]
+    unchanged = [x for x in active if x not in changed]
+    gained = [x for x in active if int(x[1]["combo_hit"]) == 0 and int(x[2]["combo_hit"]) == 1]
+    lost = [x for x in active if int(x[1]["combo_hit"]) == 1 and int(x[2]["combo_hit"]) == 0]
+    both_hit = [x for x in active if int(x[1]["combo_hit"]) == 1 and int(x[2]["combo_hit"]) == 1]
+    both_miss = [x for x in active if int(x[1]["combo_hit"]) == 0 and int(x[2]["combo_hit"]) == 0]
+    impact = {
+        "prediction_changed_races": len(changed),
+        "prediction_unchanged_races": len(unchanged),
+        "combo_hits_gained": len(gained),
+        "combo_hits_lost": len(lost),
+        "both_hit": len(both_hit),
+        "both_missed": len(both_miss),
+        "changed_and_gained": sum(1 for x in gained if x in changed),
+        "changed_and_lost": sum(1 for x in lost if x in changed),
+        "changed_but_both_missed": sum(1 for x in both_miss if x in changed),
+        "changed_but_both_hit": sum(1 for x in both_hit if x in changed),
+        "top1_candidate_changed": sum(1 for x in active if x[1]["top1_candidate"] != x[2]["top1_candidate"]),
+        "top1_winner_found_baseline": sum(int(x[1]["winner_top1"]) for x in active),
+        "top1_winner_found_raw": sum(int(x[2]["winner_top1"]) for x in active),
+    }
+    cross_groups = []
+    cross_buckets = defaultdict(list)
+    for item in active:
+        race_no = int(item[0][2])
+        race_segment = "R1-R4" if race_no <= 4 else "R5-R8" if race_no <= 8 else "R9-R12"
+        boats = int(item[2]["feature_available_boats"])
+        cross_buckets[(race_segment, boats)].append(item)
+    for (race_segment, boats), items in sorted(cross_buckets.items()):
+        if len(items) >= 10:
+            cross_groups.append(summarize_group(items, "race_segment_x_available_boats",
+                                                 f"{race_segment} x {boats} boats"))
     groups = []
     for label, items in (("feature_active", active), ("feature_inactive", inactive)):
         groups.append(summarize_group(items, "availability", label))
@@ -92,6 +128,8 @@ def main():
         "feature_inactive_races": len(inactive),
         "stake_per_race_yen": STAKE,
         "method": "Baseline and raw course-ST policies are compared on identical race IDs; segment ROI uses six hypothetical tickets at 100 yen each.",
+        "prediction_impact": impact,
+        "cross_groups_min_10_races": cross_groups,
         "groups": groups,
         "caveat": "Descriptive subgroup diagnostics on a short retrospective window; small groups are unstable and are not evidence for production adoption."
     }
