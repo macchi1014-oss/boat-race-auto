@@ -1,0 +1,46 @@
+{
+  "research_only": true,
+  "does_not_change_live_predictions": true,
+  "source": "data/racer_history.csv; only rows created from timestamp-validated pre-deadline snapshots",
+  "history_rows": 6162,
+  "unique_racers": 1170,
+  "profile_rows": 10276,
+  "scopes": {
+    "overall": {
+      "profile_count": 1168,
+      "sample_reliability_counts": {
+        "参考値": 486,
+        "低": 665,
+        "中": 17,
+        "高": 0
+      }
+    },
+    "course": {
+      "profile_count": 4534,
+      "sample_reliability_counts": {
+        "参考値": 4521,
+        "低": 13,
+        "中": 0,
+        "高": 0
+      }
+    },
+    "venue_course": {
+      "profile_count": 4574,
+      "sample_reliability_counts": {
+        "参考値": 4561,
+        "低": 13,
+        "中": 0,
+        "高": 0
+      }
+    }
+  },
+  "metrics": [
+    "finish-position rates",
+    "average finish",
+    "result ST mean and variability",
+    "pre-race snapshot ST",
+    "pre-race snapshot exhibition time",
+    "entry-to-actual-course change rate"
+  ],
+  "caveat": "回顧的な選手傾向の記述統計。標本数・会場・コース構成の偏りがあり、単独で予想根拠や本番採用判断に使わない。予測利用にはレース日より前の履歴だけを使う時系列検証が必要。"
+}
