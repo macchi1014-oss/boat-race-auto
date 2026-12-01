@@ -78,6 +78,9 @@ jobs:
       - name: Test conditional backup ticket allocation
         run: python second_gen_conditional_ticket_allocation.py
 
+      - name: Test main-axis concentration allocation grid
+        run: python second_gen_axis_condition_grid.py
+
       - name: Run leakage-safe second-generation backtest
         run: python second_gen_backtest.py
 
@@ -268,6 +271,39 @@ jobs:
               raise SystemExit("Conditional ticket CSV row count mismatch")
           if any(row.get("all_policies_six_unique") != "1" for row in conditional_rows):
               raise SystemExit("Conditional ticket policy has duplicate tickets")
+
+          axis_grid_path = Path("data/second_gen_axis_condition_grid.json")
+          axis_grid_csv = Path("data/second_gen_axis_condition_grid.csv")
+          if not axis_grid_path.exists() or not axis_grid_csv.exists():
+              raise SystemExit("Axis-condition grid outputs are missing")
+          axis_grid = json.loads(axis_grid_path.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions", "strictly_pre_race_inputs", "same_race_set_per_policy"):
+              if axis_grid.get(flag) is not True:
+                  raise SystemExit(f"Axis-condition grid safety flag is missing: {flag}")
+          expected_axis_policies = {
+              "baseline", "fixed_2_axes", "fixed_3_axes",
+              "conc3_to2_else3", "conc3_to3_else2",
+              "conc2_to2_else3", "conc2_to3_else2",
+              "conc1_to2_else3", "conc1_to3_else2",
+          }
+          if set(axis_grid.get("variants", {})) != expected_ticket_variants:
+              raise SystemExit("Axis-condition grid variants are incomplete")
+          for variant, item in axis_grid["variants"].items():
+              if item.get("paired_races") != axis_grid.get("paired_races"):
+                  raise SystemExit(f"Axis-condition grid race count mismatch: {variant}")
+              if set(item.get("policies", {})) != expected_axis_policies:
+                  raise SystemExit(f"Axis-condition grid policies are incomplete: {variant}")
+              bucket_total = sum(group.get("races", 0) for group in item.get("by_main_axis_concentration", {}).values())
+              if bucket_total != item.get("paired_races"):
+                  raise SystemExit(f"Axis-condition concentration buckets do not reconcile: {variant}")
+          with axis_grid_csv.open(newline="", encoding="utf-8-sig") as handle:
+              axis_grid_rows = list(csv.DictReader(handle))
+          if len(axis_grid_rows) != axis_grid["paired_races"] * len(expected_ticket_variants):
+              raise SystemExit("Axis-condition grid CSV row count mismatch")
+          if any(row.get("all_policies_six_unique") != "1" for row in axis_grid_rows):
+              raise SystemExit("Axis-condition grid contains duplicate tickets")
+          if any(row.get("main_axis_concentration") not in {"1", "2", "3"} for row in axis_grid_rows):
+              raise SystemExit("Axis-condition grid contains invalid concentration values")
 
           flow_summary_path = Path("data/second_gen_race_flow_summary.json")
           flow_races_path = Path("data/second_gen_race_flow_tendencies.csv")
