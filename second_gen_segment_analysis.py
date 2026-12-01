@@ -95,6 +95,45 @@ def main():
                 round(active / len(by_variant[variant]) * 100, 2)
                 if by_variant[variant] else 0
             )
+        # Separate races where the fallback feature was available and where it
+        # actually changed the six-ticket set. This distinguishes data coverage
+        # from a real prediction effect.
+        baseline_by_key = {
+            (r["date"], r["stadium_number"], r["race_number"]): r
+            for r in by_variant["baseline"]
+        }
+        fallback_rows = by_variant["st_consistency_fallback_only"]
+        active_rows, inactive_rows, changed_rows, unchanged_rows = [], [], [], []
+        for row in fallback_rows:
+            race_key = (row["date"], row["stadium_number"], row["race_number"])
+            base_row = baseline_by_key[race_key]
+            is_active = int(row.get("metrics_used") or 0) > int(base_row.get("metrics_used") or 0)
+            if is_active:
+                active_rows.append(row)
+            else:
+                inactive_rows.append(row)
+            picks_changed = (
+                row.get("main_candidates") != base_row.get("main_candidates")
+                or row.get("backup_candidates") != base_row.get("backup_candidates")
+            )
+            if picks_changed:
+                changed_rows.append(row)
+            else:
+                unchanged_rows.append(row)
+
+        activation_analysis = {
+            "feature_active": summarize(active_rows),
+            "feature_inactive": summarize(inactive_rows),
+            "ticket_set_changed": summarize(changed_rows),
+            "ticket_set_unchanged": summarize(unchanged_rows),
+            "counts": {
+                "active": len(active_rows),
+                "inactive": len(inactive_rows),
+                "changed": len(changed_rows),
+                "unchanged": len(unchanged_rows),
+            },
+        }
+
         base_roi = metrics["baseline"]["assumed_roi_percent"]
         full_roi = metrics["full_second_gen"]["assumed_roi_percent"]
         best_single = max(
@@ -113,6 +152,7 @@ def main():
             "best_single_feature_by_roi": best_single,
             "full_vs_baseline_roi_delta_points": round(full_roi - base_roi, 2),
             "variants": metrics,
+            "st_consistency_fallback_activation_analysis": activation_analysis,
         }
 
     OUTPUT.write_text(json.dumps(output, ensure_ascii=False, indent=2), encoding="utf-8")
