@@ -283,6 +283,40 @@ jobs:
           print(f"Validated high-payout forward holdout: {d['train_races']} train / {d['test_races']} test races; signal selected on train only.")
           PY
 
+      - name: Run two-feature high-payout chronological holdout
+        run: python second_gen_high_payout_pair_forward_validation.py
+
+      - name: Validate two-feature high-payout holdout safeguards
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          jp = Path("data/second_gen_high_payout_pair_forward_validation.json")
+          cp = Path("data/second_gen_high_payout_pair_forward_validation.csv")
+          if not jp.exists() or not cp.exists() or cp.stat().st_size == 0:
+              raise SystemExit("Two-feature high-payout validation outputs are missing")
+          d = json.loads(jp.read_text(encoding="utf-8"))
+          flags = ("research_only", "does_not_change_live_predictions",
+                   "strict_chronological_split", "whole_calendar_dates_only",
+                   "pre_race_features_only", "payout_used_only_as_outcome_label",
+                   "feature_pair_and_directions_selected_on_train_only",
+                   "rank_reference_and_threshold_frozen_from_train_only")
+          for flag in flags:
+              if d.get(flag) is not True:
+                  raise SystemExit(f"Two-feature high-payout safeguard missing: {flag}")
+          if not d.get("train_dates") or not d.get("test_dates"):
+              raise SystemExit("Two-feature train/test date partitions are missing")
+          if max(d["train_dates"]) >= min(d["test_dates"]) or set(d["train_dates"]) & set(d["test_dates"]):
+              raise SystemExit("Two-feature high-payout chronological split is invalid")
+          if d.get("train_races", 0) <= 0 or d.get("test_races", 0) <= 0:
+              raise SystemExit("Two-feature high-payout train/test races are empty")
+          pair = d.get("selected_pair", {})
+          if len(pair.get("features", [])) != 2 or len(pair.get("directions", [])) != 2:
+              raise SystemExit("Selected high-payout feature pair is incomplete")
+          print(f"Validated two-feature high-payout holdout: {d['train_races']} train / {d['test_races']} test races.")
+          PY
+
       - name: Analyze longshot finisher profiles by ticket outcome
         run: python second_gen_longshot_profiles.py
 
