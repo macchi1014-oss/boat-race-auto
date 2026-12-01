@@ -28,7 +28,7 @@ jobs:
           python-version: '3.11'
 
       - name: Probe Boat Ai DB at low frequency
-        run: python second_gen_boatraice_db_probe.py
+        run: python second_gen_boatrace_db_probe.py
 
       - name: Validate research-only safeguards and saved sample
         run: |
@@ -37,7 +37,7 @@ jobs:
           import json
           from pathlib import Path
 
-          summary = json.loads(Path("data/second_gen_boatraice_db_probe.json").read_text(encoding="utf-8"))
+          summary = json.loads(Path("data/second_gen_boatrace_db_probe.json").read_text(encoding="utf-8"))
           for flag in ("research_only", "does_not_change_live_predictions", "does_not_backfill_pre_race_snapshots"):
               if summary.get(flag) is not True:
                   raise SystemExit(f"Missing safety flag: {flag}")
@@ -45,7 +45,7 @@ jobs:
               raise SystemExit(f"Probe did not complete: {summary.get('status')}")
           if summary.get("api_calls", 0) > 3:
               raise SystemExit("API request cap exceeded")
-          sample = Path("data/second_gen_boatraice_db_sample_results.csv")
+          sample = Path("data/second_gen_boatrace_db_sample_results.csv")
           if not sample.exists() or sample.stat().st_size == 0:
               raise SystemExit("Sample racer CSV was not saved")
           with sample.open(newline="", encoding="utf-8-sig") as handle:
@@ -59,7 +59,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/second_gen_boatraice_db_probe.json data/second_gen_boatraice_db_sample_results.csv
+          git add data/second_gen_boatrace_db_probe.json data/second_gen_boatrace_db_sample_results.csv
           if git diff --cached --quiet; then
             echo "No research sample changes to commit."
           else
