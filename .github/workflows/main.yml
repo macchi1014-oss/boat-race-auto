@@ -317,6 +317,41 @@ jobs:
           print(f"Validated two-feature high-payout holdout: {d['train_races']} train / {d['test_races']} test races.")
           PY
 
+      - name: Profile actual winner versus predicted first-place axis
+        run: python second_gen_axis_miss_profile.py
+
+      - name: Validate predicted-axis miss profile safeguards
+        run: |
+          python - <<'PY'
+          import csv
+          import json
+          from pathlib import Path
+
+          jp = Path("data/second_gen_axis_miss_profile.json")
+          cp = Path("data/second_gen_axis_miss_profile.csv")
+          if not jp.exists() or not cp.exists() or cp.stat().st_size == 0:
+              raise SystemExit("Predicted-axis profile outputs are missing")
+          d = json.loads(jp.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions",
+                       "strictly_descriptive", "pre_race_predictor_fields_only"):
+              if d.get(flag) is not True:
+                  raise SystemExit(f"Predicted-axis profile safeguard missing: {flag}")
+          groups = d.get("groups", {})
+          for name in ("all_races", "high_payout_all", "high_payout_axis_misses",
+                       "high_payout_axis_correct", "below_10000_axis_misses"):
+              if name not in groups:
+                  raise SystemExit(f"Predicted-axis profile group missing: {name}")
+          if (groups["high_payout_axis_misses"]["races"] +
+              groups["high_payout_axis_correct"]["races"] !=
+              groups["high_payout_all"]["races"]):
+              raise SystemExit("High-payout axis groups do not reconcile")
+          with cp.open(newline="", encoding="utf-8-sig") as handle:
+              rows = list(csv.DictReader(handle))
+          if len(rows) != d.get("matched_races") or not rows:
+              raise SystemExit("Predicted-axis profile CSV count mismatch")
+          print(f"Validated winner-versus-axis profiles for {len(rows)} races.")
+          PY
+
       - name: Decompose six-ticket miss causes
         run: python second_gen_miss_cause_analysis.py
 
