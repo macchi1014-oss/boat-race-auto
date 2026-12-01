@@ -43,6 +43,9 @@ jobs:
       - name: Run second-generation feature ablation
         run: python second_gen_ablation.py
 
+      - name: Analyze second-generation results by venue and race segment
+        run: python second_gen_segment_analysis.py
+
       - name: Validate second-generation research outputs
         run: |
           python - <<'PY'
@@ -52,8 +55,12 @@ jobs:
 
           summary_path = Path("data/second_gen_ablation_summary.json")
           csv_path = Path("data/second_gen_ablation.csv")
-          if not summary_path.exists() or not csv_path.exists():
-              raise SystemExit("Ablation output files are missing")
+          segments_path = Path("data/second_gen_ablation_segments.json")
+          if not summary_path.exists() or not csv_path.exists() or not segments_path.exists():
+              raise SystemExit("Ablation or segmented analysis output files are missing")
+          segments = json.loads(segments_path.read_text(encoding="utf-8"))
+          if segments.get("research_only") is not True or segments.get("does_not_change_live_predictions") is not True:
+              raise SystemExit("Segment analysis safety flags are missing")
 
           summary = json.loads(summary_path.read_text(encoding="utf-8"))
           variants = summary.get("variants", {})
