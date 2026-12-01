@@ -2,6 +2,10 @@ name: Boat Ai DB Research Probe
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - "second_gen_boatrace_db_probe.py"
+      - ".github/workflows/boat-ai-db-research.yml"
 
 permissions:
   contents: write
