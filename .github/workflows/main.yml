@@ -172,6 +172,9 @@ jobs:
       - name: Analyze main and backup ticket performance by payout band
         run: python second_gen_ticket_split_analysis.py
 
+      - name: Audit fixed-budget main and backup stake allocation
+        run: python second_gen_stake_allocation_audit.py
+
       - name: Analyze longshot finisher profiles by ticket outcome
         run: python second_gen_longshot_profiles.py
 
@@ -342,6 +345,30 @@ jobs:
                   raise SystemExit(f"Ticket split race count mismatch: {variant}")
               if set(item.get("payout_bands", {})) != {"low_0_2999", "mid_3000_9999", "high_10000_plus"}:
                   raise SystemExit(f"Ticket split payout bands are incomplete: {variant}")
+
+          stake_audit_path = Path("data/second_gen_stake_allocation_audit.json")
+          stake_audit_csv = Path("data/second_gen_stake_allocation_audit.csv")
+          if not stake_audit_path.exists() or not stake_audit_csv.exists():
+              raise SystemExit("Stake allocation audit outputs are missing")
+          stake_audit = json.loads(stake_audit_path.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions", "strictly_pre_race_ticket_sets", "same_race_set_per_policy"):
+              if stake_audit.get(flag) is not True:
+                  raise SystemExit(f"Stake allocation audit safeguard missing: {flag}")
+          if stake_audit.get("paired_races") != ticket_split.get("paired_races"):
+              raise SystemExit("Stake allocation audit race count mismatch")
+          if set(stake_audit.get("variants", {})) != expected_ticket_variants:
+              raise SystemExit("Stake allocation audit variants are incomplete")
+          with stake_audit_csv.open(newline="", encoding="utf-8-sig") as handle:
+              stake_rows = list(csv.DictReader(handle))
+          if len(stake_rows) != stake_audit["paired_races"] * len(expected_ticket_variants) * len(stake_audit.get("main_stake_per_ticket_grid_yen", [])):
+              raise SystemExit("Stake allocation audit CSV row count mismatch")
+          for row in stake_rows:
+              main_unit = int(row["main_stake_per_ticket_yen"])
+              backup_unit = int(row["backup_stake_per_ticket_yen"])
+              if 3 * main_unit + 3 * backup_unit != 600:
+                  raise SystemExit("Stake allocation audit violates fixed 600-yen budget")
+              if row.get("ticket_level_return_counting_overlap_twice") != "True":
+                  raise SystemExit("Stake allocation audit does not count duplicate winning tickets independently")
 
           diversification_json = Path("data/second_gen_ticket_diversification.json")
           diversification_csv = Path("data/second_gen_ticket_diversification.csv")
