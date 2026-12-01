@@ -69,6 +69,9 @@ jobs:
       - name: Analyze main and backup ticket performance by payout band
         run: python second_gen_ticket_split_analysis.py
 
+      - name: Analyze longshot finisher profiles by ticket outcome
+        run: python second_gen_longshot_profiles.py
+
       - name: Run leakage-safe second-generation backtest
         run: python second_gen_backtest.py
 
@@ -175,6 +178,24 @@ jobs:
           if hierarchical_combo.get("paired_races") != next(iter(combo_counts)):
               raise SystemExit("Hierarchical ST paired race count does not reconcile")
 
+          longshot_json = Path("data/second_gen_longshot_profiles.json")
+          longshot_csv = Path("data/second_gen_longshot_profiles.csv")
+          if not longshot_json.exists() or not longshot_csv.exists():
+              raise SystemExit("Longshot finisher profile outputs are missing")
+          longshot = json.loads(longshot_json.read_text(encoding="utf-8"))
+          if longshot.get("research_only") is not True or longshot.get("does_not_change_live_predictions") is not True:
+              raise SystemExit("Longshot profile safety flags are missing")
+          if longshot.get("strictly_descriptive") is not True:
+              raise SystemExit("Longshot profile descriptive-only flag is missing")
+          if set(longshot.get("variants", {})) != {
+              "base_only",
+              "base_plus_hier_t1_mean", "base_plus_hier_t1_combined",
+              "base_plus_hier_t3_mean", "base_plus_hier_t3_combined",
+              "base_plus_hier_t5_mean", "base_plus_hier_t5_combined",
+          }:
+              raise SystemExit("Longshot profile variants are incomplete")
+          if not longshot_csv.read_text(encoding="utf-8-sig").strip():
+              raise SystemExit("Longshot profile CSV is empty")
           ticket_split_path = Path("data/second_gen_ticket_split_analysis.json")
           ticket_split_csv = Path("data/second_gen_ticket_split_analysis.csv")
           if not ticket_split_path.exists() or not ticket_split_csv.exists():
