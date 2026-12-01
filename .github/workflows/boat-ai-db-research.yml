@@ -31,6 +31,7 @@ jobs:
           python-version: '3.11'
 
       - name: Probe Boat Ai DB at low frequency
+        if: github.event_name != 'push'
         run: python second_gen_boatrace_db_probe.py
 
       - name: Validate research-only safeguards and saved sample
