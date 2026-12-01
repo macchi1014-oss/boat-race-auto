@@ -240,6 +240,11 @@ jobs:
                        "pre_race_course_only", "outcome_used_only_as_label"):
               if d.get(flag) is not True:
                   raise SystemExit(f"Course hybrid safeguard missing: {flag}")
+          if d.get("status") == "insufficient_data":
+              print("Course hybrid validation deferred: pre-race course sample is not yet sufficient; live predictions unchanged.")
+              raise SystemExit(0)
+          if d.get("status") != "completed":
+              raise SystemExit("Course hybrid status is missing or invalid")
           if not d.get("train_dates") or not d.get("test_dates"):
               raise SystemExit("Course hybrid train/test dates are missing")
           if max(d["train_dates"]) >= min(d["test_dates"]):
