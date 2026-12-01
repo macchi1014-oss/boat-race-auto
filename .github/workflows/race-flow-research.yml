@@ -1,0 +1,78 @@
+name: Boat Race Research - Race Flow
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'second_gen_race_flow_cross_analysis.py'
+      - '.github/workflows/race-flow-research.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: boat-race-race-flow-research
+  cancel-in-progress: false
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: Build race-flow cross analysis
+        run: python second_gen_race_flow_cross_analysis.py
+      - name: Validate research-only outputs
+        run: |
+          python - <<'PY'
+          import csv
+          import json
+          from pathlib import Path
+
+          jp = Path("data/second_gen_race_flow_cross_analysis.json")
+          cp = Path("data/second_gen_race_flow_cross_analysis.csv")
+          if not jp.exists() or not cp.exists() or cp.stat().st_size == 0:
+              raise SystemExit("Race-flow cross-analysis output missing")
+          d = json.loads(jp.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions",
+                       "retrospective_labels_only", "technique_codes_are_raw_unmapped_values"):
+              if d.get(flag) is not True:
+                  raise SystemExit(f"Research safeguard missing: {flag}")
+          if d.get("valid_races_with_top_three", 0) < 100:
+              raise SystemExit("Unexpectedly small race sample")
+          if (sum(d.get("winner_course_counts", {}).values())
+              + d.get("missing_winner_course_races", 0)
+              != d.get("valid_races_with_top_three")):
+              raise SystemExit("Winner-course totals do not reconcile")
+          if (sum(d.get("winner_technique_code_counts", {}).values())
+              + d.get("missing_technique_races", 0)
+              != d.get("valid_races_with_top_three")):
+              raise SystemExit("Technique totals do not reconcile")
+          with cp.open(newline="", encoding="utf-8-sig") as f:
+              rows = list(csv.DictReader(f))
+          if len(rows) != d.get("csv_rows") or not rows:
+              raise SystemExit("CSV row count mismatch")
+          if any(r["table"] not in {
+              "winner_course_x_technique", "technique_x_winner_st_band",
+              "inside_outside_x_technique", "race_segment_x_technique",
+              "top3_course_sequence"} for r in rows):
+              raise SystemExit("Unexpected cross-analysis table")
+          print(f"Validated {d['valid_races_with_top_three']} races and {len(rows)} research rows; production predictions untouched.")
+          PY
+      - name: Commit research outputs
+        run: |
+          if [[ -n "$(git status --porcelain data/second_gen_race_flow_cross_analysis.*)" ]]; then
+            git config user.name github-actions[bot]
+            git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+            git add data/second_gen_race_flow_cross_analysis.json data/second_gen_race_flow_cross_analysis.csv
+            git commit -m "Update race flow cross analysis"
+            git push
+          fi
