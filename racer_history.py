@@ -40,7 +40,8 @@ PROFILE_FIELDS = [
     "starts", "first_count", "second_count", "third_count",
     "win_rate_percent", "top_2_percent", "top_3_percent",
     "average_start_timing", "start_timing_stddev",
-    "exhibition_time_samples", "preview_exhibition_samples", "snapshot_exhibition_samples",
+    "result_sample_reliability", "exhibition_time_samples", "preview_exhibition_samples",
+    "snapshot_exhibition_samples", "exhibition_sample_reliability",
     "average_exhibition_time", "exhibition_time_stddev", "last_race_date"
 ]
 
@@ -192,6 +193,16 @@ def build_history():
     return list(rows.values())
 
 
+def sample_reliability(samples):
+    if samples < 5:
+        return "参考値"
+    if samples < 10:
+        return "低"
+    if samples < 30:
+        return "中"
+    return "高"
+
+
 def build_profiles(history):
     groups = defaultdict(list)
     for row in history:
@@ -232,11 +243,13 @@ def build_profiles(history):
             "win_rate_percent": round(100 * sum(p == 1 for p in places) / starts, 2),
             "top_2_percent": round(100 * sum(p <= 2 for p in places) / starts, 2),
             "top_3_percent": round(100 * sum(p <= 3 for p in places) / starts, 2),
+            "result_sample_reliability": sample_reliability(starts),
             "average_start_timing": round(statistics.mean(sts), 4) if sts else "",
             "start_timing_stddev": round(statistics.pstdev(sts), 4) if len(sts) >= 2 else "",
             "exhibition_time_samples": len(exhibition_times),
             "preview_exhibition_samples": preview_exhibition_samples,
             "snapshot_exhibition_samples": snapshot_exhibition_samples,
+            "exhibition_sample_reliability": sample_reliability(len(exhibition_times)),
             "average_exhibition_time": round(statistics.mean(exhibition_times), 3) if exhibition_times else "",
             "exhibition_time_stddev": round(statistics.pstdev(exhibition_times), 3) if len(exhibition_times) >= 2 else "",
             "last_race_date": max(x["date"] for x in items)
