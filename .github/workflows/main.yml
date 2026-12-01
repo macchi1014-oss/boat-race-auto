@@ -67,8 +67,8 @@ jobs:
           expected = {
               "baseline", "preview_start_only", "course_top2_only",
               "recent_finish_only", "course_avg_st_only",
-              "course_st_consistency_only", "historical_features_only",
-              "full_second_gen",
+              "course_st_consistency_only", "st_consistency_fallback_only",
+              "historical_features_only", "full_second_gen",
           }
           if set(variants) != expected:
               raise SystemExit(f"Unexpected variants: {sorted(variants)}")
