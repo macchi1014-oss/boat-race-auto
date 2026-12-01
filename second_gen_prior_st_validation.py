@@ -69,6 +69,7 @@ def main():
         by_date[row.get("date", "")].append(row)
 
     history = defaultdict(list)
+    global_st_history = []
     evaluated = defaultdict(list)
     by_samples = defaultdict(lambda: defaultdict(list))
     feature_rows = []
@@ -77,6 +78,8 @@ def main():
 
     for date in dates:
         today = by_date[date]
+        global_mean = statistics.mean(global_st_history) if global_st_history else 0.17
+        global_std = statistics.pstdev(global_st_history) if len(global_st_history) >= 2 else 0.04
         races = defaultdict(list)
         for row in today:
             races[(row.get("stadium_number", ""), row.get("race_number", ""))].append(row)
@@ -92,9 +95,6 @@ def main():
                 n = len(sts)
                 mean = statistics.mean(sts) if sts else None
                 std = statistics.pstdev(sts) if n >= 2 else None
-                global_sts = [x for values in history.values() for x in values]
-                global_mean = statistics.mean(global_sts) if global_sts else 0.17
-                global_std = statistics.pstdev(global_sts) if len(global_sts) >= 2 else 0.04
                 shrunk_mean = ((sum(sts) + PRIOR_STRENGTH * global_mean) /
                                (n + PRIOR_STRENGTH))
                 # Variability is stabilized toward the current historical population.
@@ -142,6 +142,7 @@ def main():
             place = num(row.get("place_number"))
             if racer and st is not None and MIN_ST <= st <= MAX_ST and place is not None and 1 <= place <= 6:
                 history[racer].append(st)
+                global_st_history.append(st)
 
     FEATURES.parent.mkdir(exist_ok=True)
     fields = list(feature_rows[0]) if feature_rows else [
