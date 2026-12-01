@@ -219,6 +219,47 @@ jobs:
           print(f"Validated winner re-ranking: {d['train_races']} train / {d['test_races']} test races.")
           PY
 
+      - name: Run course-aware hybrid ranking forward validation
+        run: python second_gen_course_hybrid_forward_validation.py
+
+      - name: Validate course-aware hybrid safeguards
+        run: |
+          import csv
+          import json
+          from pathlib import Path
+
+          jp = Path("data/second_gen_course_hybrid_forward_validation.json")
+          cp = Path("data/second_gen_course_hybrid_forward_validation.csv")
+          if not jp.exists() or not cp.exists() or cp.stat().st_size == 0:
+              raise SystemExit("Course hybrid outputs are missing")
+          d = json.loads(jp.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions",
+                       "strict_chronological_whole_date_split",
+                       "blend_weight_selected_on_training_only",
+                       "pre_race_course_only", "outcome_used_only_as_label"):
+              if d.get(flag) is not True:
+                  raise SystemExit(f"Course hybrid safeguard missing: {flag}")
+          if not d.get("train_dates") or not d.get("test_dates"):
+              raise SystemExit("Course hybrid train/test dates are missing")
+          if max(d["train_dates"]) >= min(d["test_dates"]):
+              raise SystemExit("Course hybrid chronological split is invalid")
+          if d.get("train_races_with_six_pre_race_courses", 0) < 30:
+              raise SystemExit("Course hybrid training sample is too small")
+          if d.get("test_races_with_six_pre_race_courses", 0) <= 0:
+              raise SystemExit("No eligible test races with six pre-race courses")
+          if d.get("selected_course_weight") not in [i / 10 for i in range(11)]:
+              raise SystemExit("Invalid selected course blend weight")
+          with cp.open(newline="", encoding="utf-8-sig") as handle:
+              rows = list(csv.DictReader(handle))
+          if len(rows) != d.get("test_races_with_baseline", 0):
+              raise SystemExit("Course hybrid CSV row count mismatch")
+          print(
+              "Validated course hybrid: "
+              f"{d['train_races_with_six_pre_race_courses']} train / "
+              f"{d['test_races_with_six_pre_race_courses']} eligible test races; "
+              "live predictions unchanged."
+          )
+
       - name: Analyze main and backup ticket performance by payout band
         run: python second_gen_ticket_split_analysis.py
 
