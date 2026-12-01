@@ -248,6 +248,41 @@ jobs:
           print(f"Validated {summary['paired_races']} races across venue and race-segment groups.")
           PY
 
+      - name: Run chronological holdout for high-payout pre-race signals
+        run: python second_gen_high_payout_forward_validation.py
+
+      - name: Validate high-payout forward-validation safeguards
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          jp = Path("data/second_gen_high_payout_forward_validation.json")
+          cp = Path("data/second_gen_high_payout_forward_validation.csv")
+          if not jp.exists() or not cp.exists() or cp.stat().st_size == 0:
+              raise SystemExit("High-payout forward-validation outputs are missing")
+          d = json.loads(jp.read_text(encoding="utf-8"))
+          flags = ("research_only", "does_not_change_live_predictions",
+                   "strict_chronological_split", "whole_calendar_dates_only",
+                   "pre_race_features_only", "outcomes_used_only_as_labels",
+                   "feature_and_direction_selected_on_train_only",
+                   "threshold_selected_on_train_only")
+          for flag in flags:
+              if d.get(flag) is not True:
+                  raise SystemExit(f"High-payout forward-validation safeguard missing: {flag}")
+          if not d.get("train_dates") or not d.get("test_dates"):
+              raise SystemExit("Train/test date partitions are missing")
+          if max(d["train_dates"]) >= min(d["test_dates"]):
+              raise SystemExit("Chronological date split is invalid")
+          if set(d["train_dates"]) & set(d["test_dates"]):
+              raise SystemExit("Train/test date leakage detected")
+          if d.get("train_races", 0) <= 0 or d.get("test_races", 0) <= 0:
+              raise SystemExit("Train/test race counts must both be positive")
+          if not d.get("selected_signal", {}).get("feature"):
+              raise SystemExit("Training-selected pre-race signal is missing")
+          print(f"Validated high-payout forward holdout: {d['train_races']} train / {d['test_races']} test races; signal selected on train only.")
+          PY
+
       - name: Analyze longshot finisher profiles by ticket outcome
         run: python second_gen_longshot_profiles.py
 
