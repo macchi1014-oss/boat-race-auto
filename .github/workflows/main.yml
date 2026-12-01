@@ -337,11 +337,13 @@ jobs:
               if d.get(flag) is not True:
                   raise SystemExit(f"Predicted-axis profile safeguard missing: {flag}")
           groups = d.get("groups", {})
-          for name in ("all_races", "high_payout_all", "high_payout_axis_misses",
-                       "high_payout_axis_correct", "below_10000_axis_misses"):
+          for name in ("all_races", "high_payout_all", "high_payout_axis_misses_unhit",
+                       "high_payout_axis_misses_but_hit", "high_payout_axis_correct",
+                       "below_10000_axis_misses"):
               if name not in groups:
                   raise SystemExit(f"Predicted-axis profile group missing: {name}")
-          if (groups["high_payout_axis_misses"]["races"] +
+          if (groups["high_payout_axis_misses_unhit"]["races"] +
+              groups["high_payout_axis_misses_but_hit"]["races"] +
               groups["high_payout_axis_correct"]["races"] !=
               groups["high_payout_all"]["races"]):
               raise SystemExit("High-payout axis groups do not reconcile")
