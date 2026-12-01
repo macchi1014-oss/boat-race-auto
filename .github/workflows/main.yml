@@ -102,6 +102,9 @@ jobs:
       - name: Test course ST reliability weighting
         run: python second_gen_course_st_reliability.py
 
+      - name: Analyze paired course ST availability segments
+        run: python second_gen_course_st_segment_analysis.py
+
       - name: Analyze second-generation results by venue and race segment
         run: python second_gen_segment_analysis.py
 
@@ -599,6 +602,31 @@ jobs:
           if len({(r.get("date"), r.get("stadium_number"), r.get("race_number"))
                   for r in reliability_rows}) != reliability["paired_races"]:
               raise SystemExit("Course ST reliability race identities do not reconcile")
+
+
+          course_segment_json = Path("data/second_gen_course_st_segment_analysis.json")
+          course_segment_csv = Path("data/second_gen_course_st_segment_analysis.csv")
+          if not course_segment_json.exists() or not course_segment_csv.exists():
+              raise SystemExit("Course ST segment analysis outputs are missing")
+          course_segment = json.loads(course_segment_json.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions",
+                       "strictly_chronological_prior_date_features",
+                       "same_day_results_excluded", "current_race_results_used_only_for_evaluation",
+                       "paired_policy_comparison"):
+              if course_segment.get(flag) is not True:
+                  raise SystemExit(f"Course ST segment safety flag is missing: {flag}")
+          if course_segment.get("paired_races") != reliability.get("paired_races"):
+              raise SystemExit("Course ST segment paired race count mismatch")
+          if course_segment.get("feature_active_races", 0) <= 0:
+              raise SystemExit("Course ST segment analysis has no feature-active races")
+          with course_segment_csv.open(newline="", encoding="utf-8-sig") as handle:
+              course_segment_rows = list(csv.DictReader(handle))
+          if len(course_segment_rows) != len(course_segment.get("groups", [])):
+              raise SystemExit("Course ST segment CSV/JSON group count mismatch")
+          if not {"feature_active", "feature_inactive"}.issubset(
+              {g.get("segment") for g in course_segment.get("groups", []) if g.get("dimension") == "availability"}
+          ):
+              raise SystemExit("Course ST active/inactive paired comparisons are incomplete")
 
           print(f"Validated {len(expected)} variants on {next(iter(counts.values()))} paired races.")
           PY
