@@ -1,0 +1,31 @@
+{
+  "research_only": true,
+  "does_not_change_live_predictions": true,
+  "strict_prior_date_only": true,
+  "same_day_results_excluded_from_features": true,
+  "pre_race_course_only": true,
+  "validation_start_date": "2026-12-02",
+  "minimum_prior_direction_starts_for_direction_specific_score": 5,
+  "shrinkage_prior_starts": 5,
+  "target_races_with_six_racers": 0,
+  "target_racer_rows": 0,
+  "target_rows_missing_pre_race_course": 0,
+  "comparisons": {
+    "prior_racer_overall_finish_baseline": {
+      "races": 0,
+      "racer_rows": 0,
+      "winner_rank1_rate_percent": 0,
+      "top3_ranked_racer_top3_rate_percent": 0,
+      "mean_winner_rank": null
+    },
+    "prior_racer_course_direction_profile": {
+      "races": 0,
+      "racer_rows": 0,
+      "winner_rank1_rate_percent": 0,
+      "top3_ranked_racer_top3_rate_percent": 0,
+      "mean_winner_rank": null
+    }
+  },
+  "method": "For each racer, compare prior-date overall average finish with a direction-specific prior average finish shrunk toward the racer's overall prior average. Direction is derived only from entry_number versus timestamp-validated snapshot_course_number. Six-racer fields are ranked within each race.",
+  "caveat": "前向き検証。対象レース当日以降の結果は特徴量に使わない。予測力の検証用であり、回収率や実購入成績を示さない。十分な標本数が集まるまで本番予想には採用しない。"
+}
