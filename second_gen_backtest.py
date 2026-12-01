@@ -256,7 +256,7 @@ def main():
             for row in rows:
                 lane = lane_key(row.get("entry_number"))
                 racer = str(row.get("racer_number", ""))
-                course = lane_key(row.get("race_preview_course_number")) or lane_key(row.get("course_number")) or lane
+                course = (lane_key(row.get("race_preview_course_number"))\n                          or lane_key(row.get("snapshot_course_number"))\n                          or lane)
                 if not lane or not racer:
                     continue
                 boat = dict(row)
