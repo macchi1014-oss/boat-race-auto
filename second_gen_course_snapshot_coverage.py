@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 
 JST = ZoneInfo("Asia/Tokyo")
 DATA = Path("data")
-SOURCE = DATA / "race_snapshots.jsonl"
+SOURCES = (DATA / "race_snapshots.jsonl", DATA / "race_snapshots_fast.jsonl")
 START_DATE = "2026-12-02"
 CSV_OUT = DATA / "second_gen_course_snapshot_coverage.csv"
 JSON_OUT = DATA / "second_gen_course_snapshot_coverage.json"
@@ -114,8 +114,10 @@ def main():
     raw_bucket_counts = Counter()
     invalid_timestamp_rows = 0
 
-    if SOURCE.exists():
-        with SOURCE.open(encoding="utf-8") as handle:
+    for source in SOURCES:
+        if not source.exists():
+            continue
+        with source.open(encoding="utf-8") as handle:
             for line in handle:
                 try:
                     item = json.loads(line)
