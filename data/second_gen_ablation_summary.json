@@ -1,0 +1,161 @@
+{
+  "method": "chronological_by_day_no_same_day_history",
+  "research_only": true,
+  "does_not_change_live_predictions": true,
+  "variant_definitions": {
+    "baseline": [
+      "base_metrics"
+    ],
+    "preview_start_only": [
+      "base_metrics",
+      "preview_start"
+    ],
+    "course_top2_only": [
+      "base_metrics",
+      "course_top2"
+    ],
+    "recent_finish_only": [
+      "base_metrics",
+      "recent_finish"
+    ],
+    "course_avg_st_only": [
+      "base_metrics",
+      "course_avg_st"
+    ],
+    "course_st_consistency_only": [
+      "base_metrics",
+      "course_st_consistency"
+    ],
+    "historical_features_only": [
+      "base_metrics",
+      "course_top2",
+      "recent_finish",
+      "course_avg_st",
+      "course_st_consistency"
+    ],
+    "full_second_gen": [
+      "base_metrics",
+      "preview_start",
+      "course_top2",
+      "recent_finish",
+      "course_avg_st",
+      "course_st_consistency"
+    ]
+  },
+  "paired_races": 1144,
+  "variants": {
+    "baseline": {
+      "races": 1144,
+      "winner_top1": 416,
+      "winner_top1_rate_percent": 36.36,
+      "winner_in_top4": 1002,
+      "winner_in_top4_rate_percent": 87.59,
+      "six_ticket_hits": 191,
+      "six_ticket_hit_rate_percent": 16.7,
+      "payout_matched_races": 1090,
+      "assumed_stake_yen": 654000,
+      "assumed_return_yen": 541870,
+      "assumed_profit_yen": -112130,
+      "assumed_roi_percent": 82.85
+    },
+    "preview_start_only": {
+      "races": 1144,
+      "winner_top1": 409,
+      "winner_top1_rate_percent": 35.75,
+      "winner_in_top4": 1001,
+      "winner_in_top4_rate_percent": 87.5,
+      "six_ticket_hits": 188,
+      "six_ticket_hit_rate_percent": 16.43,
+      "payout_matched_races": 1090,
+      "assumed_stake_yen": 654000,
+      "assumed_return_yen": 463420,
+      "assumed_profit_yen": -190580,
+      "assumed_roi_percent": 70.86
+    },
+    "course_top2_only": {
+      "races": 1144,
+      "winner_top1": 415,
+      "winner_top1_rate_percent": 36.28,
+      "winner_in_top4": 1003,
+      "winner_in_top4_rate_percent": 87.67,
+      "six_ticket_hits": 197,
+      "six_ticket_hit_rate_percent": 17.22,
+      "payout_matched_races": 1090,
+      "assumed_stake_yen": 654000,
+      "assumed_return_yen": 528960,
+      "assumed_profit_yen": -125040,
+      "assumed_roi_percent": 80.88
+    },
+    "recent_finish_only": {
+      "races": 1144,
+      "winner_top1": 414,
+      "winner_top1_rate_percent": 36.19,
+      "winner_in_top4": 999,
+      "winner_in_top4_rate_percent": 87.33,
+      "six_ticket_hits": 191,
+      "six_ticket_hit_rate_percent": 16.7,
+      "payout_matched_races": 1090,
+      "assumed_stake_yen": 654000,
+      "assumed_return_yen": 536830,
+      "assumed_profit_yen": -117170,
+      "assumed_roi_percent": 82.08
+    },
+    "course_avg_st_only": {
+      "races": 1144,
+      "winner_top1": 416,
+      "winner_top1_rate_percent": 36.36,
+      "winner_in_top4": 997,
+      "winner_in_top4_rate_percent": 87.15,
+      "six_ticket_hits": 195,
+      "six_ticket_hit_rate_percent": 17.05,
+      "payout_matched_races": 1090,
+      "assumed_stake_yen": 654000,
+      "assumed_return_yen": 556770,
+      "assumed_profit_yen": -97230,
+      "assumed_roi_percent": 85.13
+    },
+    "course_st_consistency_only": {
+      "races": 1144,
+      "winner_top1": 416,
+      "winner_top1_rate_percent": 36.36,
+      "winner_in_top4": 1002,
+      "winner_in_top4_rate_percent": 87.59,
+      "six_ticket_hits": 191,
+      "six_ticket_hit_rate_percent": 16.7,
+      "payout_matched_races": 1090,
+      "assumed_stake_yen": 654000,
+      "assumed_return_yen": 541870,
+      "assumed_profit_yen": -112130,
+      "assumed_roi_percent": 82.85
+    },
+    "historical_features_only": {
+      "races": 1144,
+      "winner_top1": 417,
+      "winner_top1_rate_percent": 36.45,
+      "winner_in_top4": 996,
+      "winner_in_top4_rate_percent": 87.06,
+      "six_ticket_hits": 193,
+      "six_ticket_hit_rate_percent": 16.87,
+      "payout_matched_races": 1090,
+      "assumed_stake_yen": 654000,
+      "assumed_return_yen": 547480,
+      "assumed_profit_yen": -106520,
+      "assumed_roi_percent": 83.71
+    },
+    "full_second_gen": {
+      "races": 1144,
+      "winner_top1": 415,
+      "winner_top1_rate_percent": 36.28,
+      "winner_in_top4": 1009,
+      "winner_in_top4_rate_percent": 88.2,
+      "six_ticket_hits": 194,
+      "six_ticket_hit_rate_percent": 16.96,
+      "payout_matched_races": 1090,
+      "assumed_stake_yen": 654000,
+      "assumed_return_yen": 513150,
+      "assumed_profit_yen": -140850,
+      "assumed_roi_percent": 78.46
+    }
+  },
+  "caveat": "短期間の探索的アブレーション。特徴量の採否は期間・会場を拡張した再検証後に判断する。"
+}
