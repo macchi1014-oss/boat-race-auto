@@ -8,6 +8,12 @@ on:
 permissions:
   contents: write
 
+# Share the same repository-wide write queue as Boat Race Auto.
+concurrency:
+  group: boat-race-auto-${{ github.ref }}
+  cancel-in-progress: false
+  queue: max
+
 jobs:
   compare:
     runs-on: ubuntu-latest
