@@ -1,0 +1,326 @@
+#!/usr/bin/env python3
+"""Chronological research backtest for the independent second-generation model.
+
+Only records from earlier calendar days are used as racer history for a race.
+The first-generation-style baseline and second-generation scores are evaluated
+on the same races and with the same six-ticket structure.
+"""
+import csv
+import json
+import math
+import os
+import statistics
+from collections import defaultdict, deque
+from itertools import permutations
+
+DATA_DIR = "data"
+HISTORY_FILE = os.path.join(DATA_DIR, "racer_history.csv")
+RESULT_FILE = os.path.join(DATA_DIR, "race_results.csv")
+OUTPUT_FILE = os.path.join(DATA_DIR, "second_gen_backtest.csv")
+SUMMARY_FILE = os.path.join(DATA_DIR, "second_gen_backtest_summary.json")
+STAKE_PER_RACE = 600
+PRIOR_STRENGTH = 5
+
+
+def number(value):
+    try:
+        if value is None or str(value).strip() == "":
+            return None
+        result = float(value)
+        return result if math.isfinite(result) else None
+    except (TypeError, ValueError):
+        return None
+
+
+def read_csv(path):
+    if not os.path.exists(path):
+        return []
+    with open(path, newline="", encoding="utf-8-sig") as handle:
+        return list(csv.DictReader(handle))
+
+
+def write_csv(path, fields, rows):
+    with open(path, "w", newline="", encoding="utf-8-sig") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def lane_key(value):
+    try:
+        return str(int(float(value)))
+    except (TypeError, ValueError):
+        return ""
+
+
+def new_stat():
+    return {"starts": 0, "first": 0, "top2": 0, "top3": 0,
+            "places": [], "sts": [], "course_changes": 0}
+
+
+def add_stat(stat, row):
+    place = number(row.get("place_number"))
+    if place is None or place < 1 or place > 6:
+        return
+    stat["starts"] += 1
+    stat["first"] += int(place == 1)
+    stat["top2"] += int(place <= 2)
+    stat["top3"] += int(place <= 3)
+    stat["places"].append(place)
+    if len(stat["places"]) > 30:
+        stat["places"].pop(0)
+    st = number(row.get("result_start_timing"))
+    if st is not None and 0 < st <= 1:
+        stat["sts"].append(st)
+        if len(stat["sts"]) > 30:
+            stat["sts"].pop(0)
+    entry = lane_key(row.get("entry_number"))
+    actual_course = lane_key(row.get("course_number"))
+    if entry and actual_course:
+        stat["course_changes"] += int(entry != actual_course)
+
+
+def smoothed_rate(successes, starts, prior_rate, strength=PRIOR_STRENGTH):
+    return (successes + strength * prior_rate) / (starts + strength)
+
+
+def historical_features(racer_number, course, stats):
+    overall = stats["overall"].get(racer_number)
+    by_course = stats["course"].get((racer_number, course))
+    if not overall or overall["starts"] == 0:
+        return {}
+    global_top2 = overall["top2"] / overall["starts"]
+    global_top3 = overall["top3"] / overall["starts"]
+    features = {
+        "prior_starts": overall["starts"],
+        "prior_top2_rate": global_top2,
+        "prior_top3_rate": global_top3,
+        "prior_course_change_rate": overall["course_changes"] / overall["starts"],
+    }
+    if overall["places"]:
+        features["recent_avg_finish"] = statistics.mean(overall["places"][-10:])
+    if overall["sts"]:
+        features["overall_avg_st"] = statistics.mean(overall["sts"])
+        if len(overall["sts"]) >= 3:
+            features["overall_st_stddev"] = statistics.pstdev(overall["sts"])
+    if by_course and by_course["starts"]:
+        n = by_course["starts"]
+        features["course_starts"] = n
+        features["course_top2_smoothed"] = smoothed_rate(
+            by_course["top2"], n, global_top2
+        )
+        features["course_top3_smoothed"] = smoothed_rate(
+            by_course["top3"], n, global_top3
+        )
+        if by_course["sts"]:
+            features["course_avg_st"] = statistics.mean(by_course["sts"])
+            if len(by_course["sts"]) >= 3:
+                features["course_st_stddev"] = statistics.pstdev(by_course["sts"])
+    return features
+
+
+def rank_points(boats, field, higher, weight, minimum=3):
+    values = []
+    for lane, boat in boats.items():
+        value = number(boat.get(field))
+        if value is not None:
+            values.append((lane, value))
+    if len(values) < minimum:
+        return {}
+    values.sort(key=lambda item: item[1], reverse=higher)
+    return {lane: (len(values) - index) * weight
+            for index, (lane, _value) in enumerate(values)}
+
+
+def make_picks(boats, use_history):
+    scores = {str(lane): 0 for lane in range(1, 7)}
+    metrics = [
+        ("national_win_rate", True, 2, 3),
+        ("local_win_rate", True, 1, 3),
+        ("motor_top_2_percent", True, 2, 3),
+        ("average_start_timing", False, 1, 3),
+        ("race_preview_exhibition_time", False, 2, 3),
+    ]
+    if use_history:
+        metrics += [
+            ("course_top2_smoothed", True, 2, 3),
+            ("recent_avg_finish", False, 1, 3),
+            ("course_avg_st", False, 1, 3),
+            ("course_st_stddev", False, 1, 3),
+            ("race_preview_start_timing", False, 1, 3),
+        ]
+    used = 0
+    for field, higher, weight, minimum in metrics:
+        points = rank_points(boats, field, higher, weight, minimum)
+        if points:
+            used += 1
+            for lane, value in points.items():
+                scores[lane] += value
+    if used < 3:
+        return None
+
+    top_boats = sorted(scores, key=lambda lane: (-scores[lane], int(lane)))[:4]
+    combos = []
+    for first, second, third in permutations(top_boats, 3):
+        total = scores[first] * 3 + scores[second] * 2 + scores[third]
+        combos.append((total, first, second, third))
+    combos.sort(key=lambda item: (-item[0], int(item[1]), int(item[2]), int(item[3])))
+    main = combos[:3]
+    if len(main) != 3:
+        return None
+    axis = main[0][1]
+    backup = [item for item in combos if item[1] != axis][:3]
+    if len(backup) != 3:
+        return None
+    return {
+        "main": ";".join("-".join(item[1:]) for item in main),
+        "backup": ";".join("-".join(item[1:]) for item in backup),
+        "top1": top_boats[0],
+        "top4": ";".join(top_boats),
+        "score_gap": scores[top_boats[0]] - scores[top_boats[1]],
+        "metrics_used": used,
+    }
+
+
+def winning_combo(rows):
+    finishers = []
+    for row in rows:
+        place = number(row.get("place_number"))
+        lane = lane_key(row.get("entry_number"))
+        if place in (1, 2, 3) and lane:
+            finishers.append((int(place), lane))
+    if len(finishers) != 3:
+        return ""
+    finishers.sort()
+    return "-".join(lane for _place, lane in finishers)
+
+
+def summarize(model_rows, model_name):
+    selected = [row for row in model_rows if row["model"] == model_name]
+    total = len(selected)
+    top1 = sum(row["winner_top1"] == "1" for row in selected)
+    top4 = sum(row["winner_in_top4"] == "1" for row in selected)
+    combo_hits = sum(row["combo_hit"] == "1" for row in selected)
+    settled = [row for row in selected if row["payout_yen"] != ""]
+    stake = len(settled) * STAKE_PER_RACE
+    returned = sum(number(row["payout_yen"]) or 0
+                   for row in settled if row["combo_hit"] == "1")
+    return {
+        "model": model_name,
+        "races": total,
+        "winner_top1": top1,
+        "winner_top1_rate_percent": round(top1 / total * 100, 2) if total else 0,
+        "winner_in_top4": top4,
+        "winner_in_top4_rate_percent": round(top4 / total * 100, 2) if total else 0,
+        "six_ticket_hits": combo_hits,
+        "six_ticket_hit_rate_percent": round(combo_hits / total * 100, 2) if total else 0,
+        "payout_matched_races": len(settled),
+        "assumed_stake_yen": stake,
+        "assumed_return_yen": int(returned),
+        "assumed_profit_yen": int(returned - stake),
+        "assumed_roi_percent": round(returned / stake * 100, 2) if stake else 0,
+    }
+
+
+def main():
+    history = read_csv(HISTORY_FILE)
+    if not history:
+        raise SystemExit("racer_history.csv が空か、読み込めません。")
+    result_rows = read_csv(RESULT_FILE)
+    payout_map = {
+        (r.get("date", ""), str(r.get("stadium_number", "")),
+         str(r.get("race_number", ""))): number(r.get("payout_yen"))
+        for r in result_rows
+    }
+
+    races_by_date = defaultdict(list)
+    for row in history:
+        key = (row.get("date", ""), str(row.get("stadium_number", "")),
+               str(row.get("race_number", "")))
+        races_by_date[key].append(row)
+
+    daily = defaultdict(list)
+    for key, rows in races_by_date.items():
+        daily[key[0]].append((key, rows))
+
+    stats = {"overall": defaultdict(new_stat), "course": defaultdict(new_stat)}
+    output = []
+    for date in sorted(daily):
+        # Every race on a date sees only history from earlier dates.
+        todays_predictions = []
+        for key, rows in sorted(daily[date], key=lambda item: (int(item[0][1]), int(item[0][2]))):
+            boats = {}
+            actual = winning_combo(rows)
+            if not actual:
+                continue
+            for row in rows:
+                lane = lane_key(row.get("entry_number"))
+                racer = str(row.get("racer_number", ""))
+                course = lane_key(row.get("race_preview_course_number")) or lane_key(row.get("course_number")) or lane
+                if not lane or not racer:
+                    continue
+                boat = dict(row)
+                boat.update(historical_features(racer, course, stats))
+                boats[lane] = boat
+            if len(boats) != 6:
+                continue
+
+            baseline = make_picks(boats, False)
+            second = make_picks(boats, True)
+            payout = payout_map.get(key)
+            for model_name, picks in (("baseline", baseline), ("second_gen", second)):
+                if not picks:
+                    continue
+                combinations = (picks["main"] + ";" + picks["backup"]).split(";")
+                winner_top1 = str(picks["top1"] == actual.split("-")[0])
+                winner_in_top4 = str(actual.split("-")[0] in picks["top4"].split(";"))
+                todays_predictions.append({
+                    "date": date, "stadium_number": key[1], "race_number": key[2],
+                    "model": model_name, "main_candidates": picks["main"],
+                    "backup_candidates": picks["backup"], "top1_candidate": picks["top1"],
+                    "top4_candidates": picks["top4"], "score_gap": picks["score_gap"],
+                    "metrics_used": picks["metrics_used"], "winning_combination": actual,
+                    "winner_top1": "1" if winner_top1 == "True" else "0",
+                    "winner_in_top4": "1" if winner_in_top4 == "True" else "0",
+                    "combo_hit": "1" if actual in combinations else "0",
+                    "payout_yen": int(payout) if payout is not None else "",
+                    "prior_history_rows": sum(number(b.get("prior_starts")) or 0 for b in boats.values()),
+                })
+
+        output.extend(todays_predictions)
+        # Update historical statistics only after all races on this date are scored.
+        for _key, rows in daily[date]:
+            for row in rows:
+                racer = str(row.get("racer_number", ""))
+                course = lane_key(row.get("course_number"))
+                if not racer:
+                    continue
+                add_stat(stats["overall"][racer], row)
+                if course:
+                    add_stat(stats["course"][(racer, course)], row)
+
+    fields = [
+        "date", "stadium_number", "race_number", "model",
+        "main_candidates", "backup_candidates", "top1_candidate", "top4_candidates",
+        "score_gap", "metrics_used", "winning_combination",
+        "winner_top1", "winner_in_top4", "combo_hit", "payout_yen",
+        "prior_history_rows",
+    ]
+    write_csv(OUTPUT_FILE, fields, output)
+    summary = {
+        "method": "chronological_by_day_no_same_day_history",
+        "history_rows": len(history),
+        "race_groups": len(races_by_date),
+        "evaluated_model_rows": len(output),
+        "baseline": summarize(output, "baseline"),
+        "second_gen": summarize(output, "second_gen"),
+        "caveat": "短期間の探索的バックテスト。実運用採用前に期間を延長し、会場・季節別の検証が必要。",
+    }
+    with open(SUMMARY_FILE, "w", encoding="utf-8") as handle:
+        json.dump(summary, handle, ensure_ascii=False, indent=2)
+    print("第2世代 時系列バックテスト完了")
+    print(json.dumps(summary, ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()
