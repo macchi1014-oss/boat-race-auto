@@ -135,11 +135,11 @@ def rank_points(boats, field, higher, weight, minimum=3):
 def make_picks(boats, use_history):
     scores = {str(lane): 0 for lane in range(1, 7)}
     metrics = [
-        ("national_win_rate", True, 2, 3),
-        ("local_win_rate", True, 1, 3),
-        ("motor_top_2_percent", True, 2, 3),
-        ("average_start_timing", False, 1, 3),
-        ("race_preview_exhibition_time", False, 2, 3),
+        ("national_win_rate", True, 2, 6),
+        ("local_win_rate", True, 1, 6),
+        ("motor_top_2_percent", True, 2, 6),
+        ("average_start_timing", False, 1, 6),
+        ("second_gen_exhibition_time" if use_history else "race_preview_exhibition_time", False, 2, 6),
     ]
     if use_history:
         metrics += [
@@ -260,6 +260,14 @@ def main():
                 if not lane or not racer:
                     continue
                 boat = dict(row)
+                boat["second_gen_exhibition_time"] = (
+                    number(row.get("race_preview_exhibition_time"))
+                    or number(row.get("snapshot_exhibition_time"))
+                )
+                boat["race_preview_start_timing"] = (
+                    number(row.get("race_preview_start_timing"))
+                    or number(row.get("snapshot_start_timing"))
+                )
                 boat.update(historical_features(racer, course, stats))
                 boats[lane] = boat
             if len(boats) != 6:
