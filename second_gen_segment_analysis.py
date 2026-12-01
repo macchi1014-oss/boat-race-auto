@@ -10,7 +10,11 @@ OUTPUT = Path("data/second_gen_ablation_segments.json")
 VARIANTS = [
     "baseline", "snapshot_start_only", "course_top2_only", "recent_finish_only",
     "course_avg_st_only", "course_st_consistency_only",
-    "st_consistency_fallback_only", "historical_features_only", "full_second_gen",
+    "st_consistency_fallback_only", "historical_features_only",
+    "course_avg_st_plus_course_top2", "course_avg_st_plus_recent_finish",
+    "course_avg_st_plus_course_top2_recent_finish",
+    "course_avg_st_plus_snapshot_start", "course_avg_st_plus_st_consistency",
+    "full_second_gen",
 ]
 
 
