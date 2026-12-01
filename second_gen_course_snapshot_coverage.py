@@ -72,7 +72,9 @@ def main():
     rows = []
     total_preview_racers = 0
     total_course_values = 0
+    total_snapshot_racer_course_values = 0
     course_counts = Counter()
+    snapshot_racer_course_counts = Counter()
     for key, (captured, item) in sorted(latest.items()):
         preview_racers = (item.get("preview") or {}).get("racers") or {}
         snapshot_racers = item.get("racers") or {}
@@ -85,8 +87,11 @@ def main():
                 available += 1
                 course_counts[str(course)] += 1
             racer = snapshot_racers.get(entry) or {}
-            if valid_course(racer.get("course_number")) is not None:
+            snapshot_course = valid_course(racer.get("course_number"))
+            if snapshot_course is not None:
                 snapshot_available += 1
+                total_snapshot_racer_course_values += 1
+                snapshot_racer_course_counts[str(snapshot_course)] += 1
         total_preview_racers += len(preview_racers)
         total_course_values += available
         rows.append({
@@ -115,10 +120,12 @@ def main():
         "races_with_six_pre_race_courses": sum(r["has_six_pre_race_courses"] for r in rows),
         "races_with_partial_course_data": sum(0 < r["course_available_count"] < 6 for r in rows),
         "races_with_zero_course_data": sum(r["course_available_count"] == 0 for r in rows),
-        "course_values_available": total_course_values,
+        "preview_course_values_available": total_course_values,
         "preview_racer_objects": total_preview_racers,
+        "raw_racer_course_values_available_diagnostic_only": total_snapshot_racer_course_values,
+        "raw_racer_course_number_counts_diagnostic_only": dict(sorted(snapshot_racer_course_counts.items())),
+        "preview_course_number_counts": dict(sorted(course_counts.items())),
         "invalid_or_missing_timestamp_records_ignored": invalid_timestamp_rows,
-        "course_number_counts": dict(sorted(course_counts.items())),
         "coverage_percent": round(100 * total_course_values / (races * 6), 2) if races else None,
         "caveat": "締切前スナップショットのコース情報の取得状況を監視する研究用集計。予測精度・回収率を示さず、本番予想には影響しない。",
     }
