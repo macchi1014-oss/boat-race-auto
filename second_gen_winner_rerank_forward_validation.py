@@ -186,6 +186,31 @@ def main():
     selected_features = tuple(chosen["features"])
     test_metrics, test_eval = metrics(test, selected_features)
 
+    # High-coverage fallback: only routinely available pre-race statistics.
+    # Search one-, two-, and three-feature rank averages; require >=90% train coverage.
+    fallback_features = (
+        "national_win_rate", "local_win_rate", "motor_top_2_percent",
+        "boat_top_2_percent", "average_start_timing",
+    )
+    fallback_candidates = []
+    for size in (1, 2, 3):
+        for feature_set in itertools.combinations(fallback_features, size):
+            train_result, _ = metrics(train, feature_set)
+            if train_result["coverage_percent"] is not None and train_result["coverage_percent"] >= 90:
+                fallback_candidates.append({
+                    "features": list(feature_set),
+                    "train": train_result,
+                })
+    if not fallback_candidates:
+        raise SystemExit("No high-coverage fallback candidate met the 90% train coverage rule")
+    fallback_chosen = max(fallback_candidates, key=lambda x: (
+        x["train"]["winner_top1_percent"],
+        x["train"]["mrr"],
+        x["train"]["coverage_percent"],
+    ))
+    fallback_selected_features = tuple(fallback_chosen["features"])
+    fallback_test_metrics, fallback_test_eval = metrics(test, fallback_selected_features)
+
     test_high = [r for r in test if r["high_payout"]]
     test_low = [r for r in test if not r["high_payout"]]
     high_metrics, _ = metrics(test_high, selected_features)
@@ -201,6 +226,8 @@ def main():
 
     high_eval = [(r, score_race(r, selected_features)) for r in test_high
                  if score_race(r, selected_features) is not None]
+    fallback_high_metrics, fallback_high_eval = metrics(test_high, fallback_selected_features)
+    fallback_low_metrics, fallback_low_eval = metrics(test_low, fallback_selected_features)
     low_eval = [(r, score_race(r, selected_features)) for r in test_low
                 if score_race(r, selected_features) is not None]
 
@@ -250,6 +277,30 @@ def main():
         "selected_features": list(selected_features),
         "selected_train_metrics": chosen["train"],
         "selected_test_metrics": test_metrics,
+        "high_coverage_fallback": {
+            "selection_rule": "training top1 hit rate, then MRR, then coverage",
+            "minimum_training_coverage_percent": 90,
+            "candidate_feature_sets_screened": len(fallback_candidates),
+            "selected_features": list(fallback_selected_features),
+            "selected_train_metrics": fallback_chosen["train"],
+            "selected_test_metrics": fallback_test_metrics,
+            "selected_test_high_payout_metrics": fallback_high_metrics,
+            "selected_test_below_10000_metrics": fallback_low_metrics,
+            "current_model_test_reference_same_eligible_subset": current_reference(fallback_test_eval),
+            "test_top1_gain_percentage_points_same_eligible_subset": round(
+                fallback_test_metrics["winner_top1_percent"] -
+                current_reference(fallback_test_eval)["current_axis_top1_percent"], 2
+            ) if fallback_test_eval else None,
+            "test_top4_gain_percentage_points_same_eligible_subset": round(
+                fallback_test_metrics["winner_top4_percent"] -
+                current_reference(fallback_test_eval)["current_top4_hit_percent"], 2
+            ) if fallback_test_eval else None,
+            "train_candidate_leaderboard": sorted(
+                fallback_candidates,
+                key=lambda x: (x["train"]["winner_top1_percent"], x["train"]["mrr"]),
+                reverse=True
+            )[:10],
+        },
         "selected_test_high_payout_metrics": high_metrics,
         "selected_test_below_10000_metrics": low_metrics,
         "current_model_test_reference_all_test_races": {
