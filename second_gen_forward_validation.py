@@ -120,25 +120,71 @@ def main():
             for name in strategies
         },
         "by_date": {},
+        "by_race_band": {},
+        "paired_deltas": {},
         "caveat": "前向き検証専用。開始日より前のレースは含めず、確定済みレースのみ追記する。十分な標本数が集まるまで本番採用判断に使わない。",
     }
     dates = sorted({r["date"] for r in combined if r["date"] >= VALIDATION_START_DATE})
     for date in dates:
-        summary["by_date"][date] = {
+        daily = {
             name: stats([r for r in combined
                          if r["date"] == date and r["strategy"] == name])
             for name in strategies
         }
+        summary["by_date"][date] = daily
+        summary["by_date"][date]["roi_delta_points"] = round(
+            daily["fixed_R5_R8_ST_fallback"]["assumed_roi_percent"]
+            - daily["baseline"]["assumed_roi_percent"], 2
+        )
+        summary["by_date"][date]["profit_delta_yen"] = (
+            daily["fixed_R5_R8_ST_fallback"]["assumed_profit_yen"]
+            - daily["baseline"]["assumed_profit_yen"]
+        )
+
+    for race_band in ("R1-R4", "R5-R8", "R9-R12"):
+        band_rows = [r for r in combined if r["race_band"] == race_band]
+        summary["by_race_band"][race_band] = {
+            name: stats([r for r in band_rows if r["strategy"] == name])
+            for name in strategies
+        }
+
+    all_keys = sorted({
+        (r["date"], r["stadium_number"], r["race_number"])
+        for r in combined
+    })
+    for subset, keys in (
+        ("overall", set(all_keys)),
+        ("R1-R4", {k for k in all_keys if int(k[2]) <= 4}),
+        ("R5-R8", {k for k in all_keys if 5 <= int(k[2]) <= 8}),
+        ("R9-R12", {k for k in all_keys if int(k[2]) >= 9}),
+    ):
+        subset_rows = [r for r in combined
+                       if (r["date"], r["stadium_number"], r["race_number"]) in keys]
+        a = stats([r for r in subset_rows if r["strategy"] == strategies[0]])
+        b = stats([r for r in subset_rows if r["strategy"] == strategies[1]])
+        summary["paired_deltas"][subset] = {
+            "paired_races": len(keys),
+            "roi_delta_points": round(b["assumed_roi_percent"] - a["assumed_roi_percent"], 2),
+            "hit_rate_delta_points": round(b["hit_rate_percent"] - a["hit_rate_percent"], 2),
+            "profit_delta_yen": b["assumed_profit_yen"] - a["assumed_profit_yen"],
+        }
 
     if any(r["date"] < VALIDATION_START_DATE for r in combined):
         raise SystemExit("Pre-validation data detected in forward validation file.")
+    race_strategy_sets = defaultdict(set)
+    for row in combined:
+        race_key = (row["date"], row["stadium_number"], row["race_number"])
+        if row["strategy"] not in strategies:
+            raise SystemExit(f"Unexpected strategy in stored validation: {row['strategy']}")
+        race_strategy_sets[race_key].add(row["strategy"])
+    for race_key, present in race_strategy_sets.items():
+        if present != set(strategies):
+            raise SystemExit(f"Unpaired strategy records for {race_key}: {sorted(present)}")
     for name in strategies:
         keys = [(r["date"], r["stadium_number"], r["race_number"])
                 for r in combined if r["strategy"] == name]
         if len(keys) != len(set(keys)):
             raise SystemExit(f"Duplicate race records detected for {name}.")
-    if len(combined) % 2:
-        raise SystemExit("Forward validation strategy rows are not paired.")
     SUMMARY.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"Forward validation updated: {len(dates)} dates, {len(added)} new strategy rows.")
     print(json.dumps(summary, ensure_ascii=False, indent=2))
