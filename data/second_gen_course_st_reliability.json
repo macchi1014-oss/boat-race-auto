@@ -1,0 +1,105 @@
+{
+  "research_only": true,
+  "does_not_change_live_predictions": true,
+  "strictly_chronological_prior_date_features": true,
+  "same_day_results_excluded": true,
+  "current_race_results_used_only_for_evaluation": true,
+  "method": "course average ST shrunk toward each racer's overall prior ST by starts/(starts+k); fallback policy uses overall prior ST when course history is absent",
+  "paired_races": 1054,
+  "policies": [
+    "baseline",
+    "course_st_raw",
+    "course_st_shrink_k2",
+    "course_st_shrink_k5",
+    "course_st_shrink_k10",
+    "course_st_shrink_k20",
+    "course_st_fallback_k5"
+  ],
+  "results": {
+    "baseline": {
+      "races": 1054,
+      "winner_top1_rate_percent": 33.02,
+      "winner_in_top4_rate_percent": 85.01,
+      "six_ticket_hit_rate_percent": 17.27,
+      "feature_active_races": 0,
+      "feature_active_rate_percent": 0.0,
+      "assumed_stake_yen": 632400,
+      "assumed_return_yen": 521480,
+      "assumed_profit_yen": -110920,
+      "assumed_roi_percent": 82.46
+    },
+    "course_st_raw": {
+      "races": 1054,
+      "winner_top1_rate_percent": 33.21,
+      "winner_in_top4_rate_percent": 85.29,
+      "six_ticket_hit_rate_percent": 18.22,
+      "feature_active_races": 237,
+      "feature_active_rate_percent": 22.49,
+      "assumed_stake_yen": 632400,
+      "assumed_return_yen": 538200,
+      "assumed_profit_yen": -94200,
+      "assumed_roi_percent": 85.1
+    },
+    "course_st_shrink_k2": {
+      "races": 1054,
+      "winner_top1_rate_percent": 31.88,
+      "winner_in_top4_rate_percent": 85.29,
+      "six_ticket_hit_rate_percent": 16.98,
+      "feature_active_races": 733,
+      "feature_active_rate_percent": 69.54,
+      "assumed_stake_yen": 632400,
+      "assumed_return_yen": 514900,
+      "assumed_profit_yen": -117500,
+      "assumed_roi_percent": 81.42
+    },
+    "course_st_shrink_k5": {
+      "races": 1054,
+      "winner_top1_rate_percent": 31.97,
+      "winner_in_top4_rate_percent": 85.2,
+      "six_ticket_hit_rate_percent": 17.08,
+      "feature_active_races": 733,
+      "feature_active_rate_percent": 69.54,
+      "assumed_stake_yen": 632400,
+      "assumed_return_yen": 516780,
+      "assumed_profit_yen": -115620,
+      "assumed_roi_percent": 81.72
+    },
+    "course_st_shrink_k10": {
+      "races": 1054,
+      "winner_top1_rate_percent": 31.88,
+      "winner_in_top4_rate_percent": 85.01,
+      "six_ticket_hit_rate_percent": 17.17,
+      "feature_active_races": 733,
+      "feature_active_rate_percent": 69.54,
+      "assumed_stake_yen": 632400,
+      "assumed_return_yen": 525500,
+      "assumed_profit_yen": -106900,
+      "assumed_roi_percent": 83.1
+    },
+    "course_st_shrink_k20": {
+      "races": 1054,
+      "winner_top1_rate_percent": 31.97,
+      "winner_in_top4_rate_percent": 85.01,
+      "six_ticket_hit_rate_percent": 17.36,
+      "feature_active_races": 733,
+      "feature_active_rate_percent": 69.54,
+      "assumed_stake_yen": 632400,
+      "assumed_return_yen": 528960,
+      "assumed_profit_yen": -103440,
+      "assumed_roi_percent": 83.64
+    },
+    "course_st_fallback_k5": {
+      "races": 1054,
+      "winner_top1_rate_percent": 31.97,
+      "winner_in_top4_rate_percent": 85.2,
+      "six_ticket_hit_rate_percent": 17.08,
+      "feature_active_races": 733,
+      "feature_active_rate_percent": 69.54,
+      "assumed_stake_yen": 632400,
+      "assumed_return_yen": 516780,
+      "assumed_profit_yen": -115620,
+      "assumed_roi_percent": 81.72
+    }
+  },
+  "caveat": "Retrospective short-window research only; all policies are hypothetical six-ticket x 100 yen and must pass forward validation before any production consideration."
+}
