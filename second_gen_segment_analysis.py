@@ -196,6 +196,30 @@ def main():
              "st_consistency_fallback_only"],
             key=lambda v: metrics[v]["assumed_roi_percent"],
         )
+        venue_diagnostic = None
+        if kind == "venue":
+            changed_comparison = activation_analysis["paired_comparison"]["ticket_set_changed"]
+            changed_delta = changed_comparison["delta_fallback_minus_baseline"]
+            changed_n = changed_comparison["paired_races"]
+            settled_n = changed_comparison["baseline"]["payout_matched_races"]
+            if changed_n < 20 or settled_n < 20:
+                assessment = "sample_insufficient"
+            elif changed_delta["assumed_roi_percent"] >= 5 and changed_delta["six_ticket_hit_rate_percent"] >= 0:
+                assessment = "provisional_positive"
+            elif changed_delta["assumed_roi_percent"] <= -5 or changed_delta["six_ticket_hit_rate_percent"] < 0:
+                assessment = "provisional_negative"
+            else:
+                assessment = "mixed_or_small_effect"
+            venue_diagnostic = {
+                "changed_ticket_races": changed_n,
+                "payout_matched_changed_races": settled_n,
+                "roi_delta_points": changed_delta["assumed_roi_percent"],
+                "hit_rate_delta_points": changed_delta["six_ticket_hit_rate_percent"],
+                "assumed_profit_delta_yen": changed_delta["assumed_profit_yen"],
+                "assessment": assessment,
+                "rule": "exploratory only: >=20 changed races and >=20 settled; positive requires ROI delta >=5 points and hit-rate delta >=0; negative if ROI delta <=-5 points or hit-rate delta <0",
+            }
+
         output["groups"][f"{kind}:{key}"] = {
             "group_type": kind,
             "group_key": key,
@@ -207,7 +231,26 @@ def main():
             "full_vs_baseline_roi_delta_points": round(full_roi - base_roi, 2),
             "variants": metrics,
             "st_consistency_fallback_activation_analysis": activation_analysis,
+            **({"st_fallback_venue_diagnostic": venue_diagnostic} if venue_diagnostic is not None else {}),
         }
+
+    venue_diagnostics = [
+        {"stadium_number": group["group_key"], **group["st_fallback_venue_diagnostic"]}
+        for group in output["groups"].values()
+        if group["group_type"] == "venue"
+    ]
+    output["st_fallback_venue_diagnostics"] = {
+        "method": "paired comparison on races where the six-ticket set changed",
+        "assessment_counts": {
+            label: sum(item["assessment"] == label for item in venue_diagnostics)
+            for label in ["provisional_positive", "provisional_negative", "mixed_or_small_effect", "sample_insufficient"]
+        },
+        "venues": sorted(
+            venue_diagnostics,
+            key=lambda item: (item["assessment"] != "provisional_positive", -item["roi_delta_points"], item["stadium_number"]),
+        ),
+        "caveat": "会場別の探索的診断。20レース以上でも少数期間の結果であり、本番採用や会場別設定の固定には使わない。",
+    }
 
     OUTPUT.write_text(json.dumps(output, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"Segment analysis complete: {len(output['groups'])} groups")
