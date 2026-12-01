@@ -105,7 +105,10 @@ def main():
                  and ((num(r.get("course_number")) == num(r.get("entry_number")) and direction == "unchanged")
                       or (num(r.get("course_number")) < num(r.get("entry_number")) and direction == "inner_shift")
                       or (num(r.get("course_number")) > num(r.get("entry_number")) and direction == "outer_shift"))]
-        return summarize(("", "", "ALL", "ALL", direction), items, direction) if items else None
+        result = summarize(("", "", "ALL", "ALL", direction), items, direction) if items else None
+        if result:
+            result["changed_starts"] = result["starts"] if direction != "unchanged" else 0
+        return result
 
     OUT.parent.mkdir(exist_ok=True)
     for path, data in ((OUT, rows), (RACER_OUT, racer_rows)):
