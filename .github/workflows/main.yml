@@ -62,7 +62,8 @@ jobs:
           transition_path = Path("data/second_gen_course_change_analysis.csv")
           racer_path = Path("data/second_gen_racer_course_changes.csv")
           racer_direction_path = Path("data/second_gen_racer_course_directions.csv")
-          for path in (summary_path, transition_path, racer_path, racer_direction_path):
+          eligibility_path = Path("data/second_gen_racer_course_direction_eligibility.csv")
+          for path in (summary_path, transition_path, racer_path, racer_direction_path, eligibility_path):
               if not path.exists() or path.stat().st_size == 0:
                   raise SystemExit(f"Course-change research output missing or empty: {path}")
           summary = json.loads(summary_path.read_text(encoding="utf-8"))
@@ -71,11 +72,20 @@ jobs:
                   raise SystemExit(f"Course-change safety flag missing: {flag}")
           if summary.get("valid_history_rows", 0) <= 0:
               raise SystemExit("No valid course-change history rows")
-          for path in (transition_path, racer_path, racer_direction_path):
+          for path in (transition_path, racer_path, racer_direction_path, eligibility_path):
               with path.open(newline="", encoding="utf-8-sig") as handle:
                   if not next(csv.DictReader(handle), None):
                       raise SystemExit(f"Course-change CSV has no data rows: {path}")
-          print("Course-change research outputs validated; live prediction logic untouched.")
+          with eligibility_path.open(newline="", encoding="utf-8-sig") as handle:
+              eligibility = list(csv.DictReader(handle))
+          if any(row.get("live_prediction_feature_allowed") != "false" for row in eligibility):
+              raise SystemExit("A course-direction profile was incorrectly allowed in live predictions")
+          if any(int(row["minimum_starts_for_forward_test_candidate"]) != 30 for row in eligibility):
+              raise SystemExit("Unexpected course-direction eligibility threshold")
+          policy = summary.get("eligibility_policy", {})
+          if policy.get("live_prediction_feature_allowed") is not False or policy.get("forward_test_candidate_minimum_starts") != 30:
+              raise SystemExit("Course-direction eligibility safety policy mismatch")
+          print(f"Validated {len(eligibility)} eligibility profiles; live prediction logic remains untouched.")
           PY
 
       - name: Analyze second-generation race flow and winning techniques
