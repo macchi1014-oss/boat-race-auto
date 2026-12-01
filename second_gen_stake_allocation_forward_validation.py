@@ -75,10 +75,14 @@ def main():
     if not SOURCE.exists():
         raise SystemExit("Hierarchical ST combination CSV is missing")
     grouped, race_keys = load_rows()
-    split_at = int(len(race_keys) * SPLIT)
-    if split_at < 1 or split_at >= len(race_keys):
-        raise SystemExit("Insufficient races for chronological train/test split")
-    train_keys, test_keys = race_keys[:split_at], race_keys[split_at:]
+    # Split on whole calendar dates so no same-day races leak across train/test.
+    dates = sorted({key[0] for key in race_keys})
+    split_at = int(len(dates) * SPLIT)
+    if split_at < 1 or split_at >= len(dates):
+        raise SystemExit("Insufficient dates for chronological train/test split")
+    train_dates, test_dates = set(dates[:split_at]), set(dates[split_at:])
+    train_keys = [key for key in race_keys if key[0] in train_dates]
+    test_keys = [key for key in race_keys if key[0] in test_dates]
     results, output_rows = {}, []
     for variant in VARIANTS:
         by_key = grouped[variant]
@@ -129,10 +133,10 @@ def main():
         "same_race_set_across_variants": True,
         "fixed_budget_per_race_yen": 600,
         "ticket_count": "3 main + 3 backup",
-        "split_method": "Chronological 70% earliest races train, 30% latest races holdout test",
+        "split_method": "Chronological 70% earliest calendar dates train, 30% latest calendar dates holdout test; no date is shared across splits",
         "split_ratio_train": SPLIT,
         "total_races": len(race_keys),
-        "train_races": len(train_keys), "test_races": len(test_keys),
+        "train_races": len(train_keys), "test_races": len(test_keys),\n        "train_dates": len(train_dates), "test_dates": len(test_dates),
         "train_date_range": [train_keys[0][0], train_keys[-1][0]],
         "test_date_range": [test_keys[0][0], test_keys[-1][0]],
         "main_stake_grid_yen": MAIN_STAKES,
