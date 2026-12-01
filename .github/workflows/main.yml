@@ -539,6 +539,39 @@ jobs:
       - name: Test main-axis concentration allocation grid
         run: python second_gen_axis_condition_grid.py
 
+      - name: Run chronological holdout for main-axis allocation policies
+        run: python second_gen_axis_policy_forward_validation.py
+
+      - name: Validate main-axis allocation holdout safeguards
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          path = Path("data/second_gen_axis_policy_forward_validation.json")
+          csv_path = Path("data/second_gen_axis_policy_forward_validation.csv")
+          if not path.exists() or not csv_path.exists() or csv_path.stat().st_size == 0:
+              raise SystemExit("Axis policy holdout outputs are missing")
+          data = json.loads(path.read_text(encoding="utf-8"))
+          flags = ("research_only", "does_not_change_live_predictions",
+                   "strict_chronological_split", "whole_calendar_dates_only",
+                   "policy_selection_uses_training_only",
+                   "test_outcomes_not_used_for_policy_selection",
+                   "same_race_set_for_all_policies")
+          for flag in flags:
+              if data.get(flag) is not True:
+                  raise SystemExit(f"Axis policy holdout safeguard missing: {flag}")
+          if data.get("train_races", 0) < data.get("minimum_training_races", 1):
+              raise SystemExit("Axis policy training sample is below minimum")
+          if data.get("test_races", 0) <= 0:
+              raise SystemExit("Axis policy test sample is empty")
+          if max(data["train_dates"]) >= min(data["test_dates"]):
+              raise SystemExit("Axis policy date split is not chronological")
+          if data.get("selected_policy_on_training") not in data.get("training_metrics", {}):
+              raise SystemExit("Selected axis policy is not in training results")
+          print("Validated chronological main-axis allocation holdout; live picks unchanged.")
+          PY
+
       - name: Test model-consensus and ST-stability allocation grid
         run: python second_gen_consensus_allocation.py
 
