@@ -1,0 +1,43 @@
+{
+  "research_only": true,
+  "does_not_change_live_predictions": true,
+  "strict_prior_date_only": true,
+  "same_day_results_excluded": true,
+  "source_rows": 6174,
+  "target_dates": 7,
+  "target_races": 1029,
+  "feature_rows": 6174,
+  "evaluated_races_same_candidate_set": 1029,
+  "prior_strength": 8.0,
+  "global_win_rate_prior": 0.16666666666666666,
+  "comparisons": {
+    "course_shrunk_win_rate": {
+      "races": 1029,
+      "winner_top1_percent": 21.19,
+      "winner_top3_percent": 56.27,
+      "mean_winner_rank": 3.228,
+      "mean_candidate_count": 6
+    },
+    "overall_shrunk_win_rate": {
+      "races": 1029,
+      "winner_top1_percent": 17.3,
+      "winner_top3_percent": 53.55,
+      "mean_winner_rank": 3.384,
+      "mean_candidate_count": 6
+    }
+  },
+  "features": [
+    "prior overall and actual-course starts/wins",
+    "Bayesian-shrunk overall and course-specific win rates",
+    "prior result ST mean and standard deviation",
+    "prior winning-technique code distribution (descriptive only)",
+    "course-history sample reliability"
+  ],
+  "caveats": [
+    "This is a ranking diagnostic, not a trifecta ROI test.",
+    "Technique-code history is descriptive and is not included in either ranking score.",
+    "Ties are resolved by racer number; no odds, motor, exhibition, or live model data are included.",
+    "Historical associations do not establish causality or future predictive value.",
+    "All features for a target date exclude every result from that same date."
+  ]
+}
