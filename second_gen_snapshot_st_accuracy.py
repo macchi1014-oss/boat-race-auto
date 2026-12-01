@@ -59,6 +59,48 @@ def summarize(rows, predictor):
     }
 
 
+def race_rank_summary(rows, predictor):
+    races = defaultdict(list)
+    for row in rows:
+        key = (row.get("date", ""), row.get("stadium_number", ""), row.get("race_number", ""))
+        x, y = num(row.get(predictor)), num(row.get("result_start_timing"))
+        if x is None or y is None or not (MIN_ST <= x <= MAX_ST and MIN_ST <= y <= MAX_ST):
+            continue
+        races[key].append((x, y, str(row.get("racer_number", ""))))
+    evaluated = []
+    for key, values in races.items():
+        if len(values) < 3:
+            continue
+        # Lower ST is ranked better. Stable racer-number tie-break keeps output reproducible.
+        pred = sorted(values, key=lambda v: (v[0], v[2]))
+        actual = sorted(values, key=lambda v: (v[1], v[2]))
+        pred_order = [v[2] for v in pred]
+        actual_order = [v[2] for v in actual]
+        n = len(values)
+        pred_rank = {boat: i + 1 for i, boat in enumerate(pred_order)}
+        actual_rank = {boat: i + 1 for i, boat in enumerate(actual_order)}
+        d2 = sum((pred_rank[b] - actual_rank[b]) ** 2 for b in pred_rank)
+        rho = 1 - 6 * d2 / (n * (n * n - 1)) if n > 1 else 0
+        pred_top1, actual_top1 = set(pred_order[:1]), set(actual_order[:1])
+        pred_top2, actual_top2 = set(pred_order[:2]), set(actual_order[:2])
+        pred_top3, actual_top3 = set(pred_order[:3]), set(actual_order[:3])
+        evaluated.append({
+            "spearman": rho,
+            "top1_match": int(bool(pred_top1 & actual_top1)),
+            "top2_overlap": len(pred_top2 & actual_top2) / 2,
+            "top3_overlap": len(pred_top3 & actual_top3) / 3,
+        })
+    if not evaluated:
+        return {"races": 0}
+    return {
+        "races": len(evaluated),
+        "mean_within_race_spearman": round(statistics.mean(x["spearman"] for x in evaluated), 4),
+        "top1_match_percent": round(100 * statistics.mean(x["top1_match"] for x in evaluated), 2),
+        "top2_overlap_percent": round(100 * statistics.mean(x["top2_overlap"] for x in evaluated), 2),
+        "top3_overlap_percent": round(100 * statistics.mean(x["top3_overlap"] for x in evaluated), 2),
+    }
+
+
 def main():
     if not SOURCE.exists():
         raise SystemExit("racer_history.csv is missing")
@@ -113,6 +155,8 @@ def main():
         "paired_coverage_of_history_percent": round(100 * len(paired) / total, 2) if total else 0,
         "snapshot_st_vs_result_st": overall,
         "official_average_st_vs_result_st_reference": average_baseline,
+        "within_race_ranking_snapshot_st": race_rank_summary(paired, "snapshot_start_timing"),
+        "within_race_ranking_average_st_reference": race_rank_summary(paired, "average_start_timing"),
         "by_entry_lane": {k: summarize(v, "snapshot_start_timing") for k, v in sorted(by_lane.items())},
         "by_actual_course_retrospective_only": {k: summarize(v, "snapshot_start_timing") for k, v in sorted(by_actual_course.items())},
         "by_snapshot_timing_bucket": {k: summarize(v, "snapshot_start_timing") for k, v in sorted(by_time_bucket.items())},
