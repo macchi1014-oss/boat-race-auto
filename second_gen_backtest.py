@@ -147,7 +147,7 @@ def make_picks(boats, use_history):
             ("recent_avg_finish", False, 1, 3),
             ("course_avg_st", False, 1, 3),
             ("course_st_stddev", False, 1, 3),
-            ("race_preview_start_timing", False, 1, 3),
+            ("snapshot_start_timing", False, 1, 3),
         ]
     used = 0
     for field, higher, weight, minimum in metrics:
@@ -256,19 +256,16 @@ def main():
             for row in rows:
                 lane = lane_key(row.get("entry_number"))
                 racer = str(row.get("racer_number", ""))
-                course = (lane_key(row.get("race_preview_course_number"))
-                          or lane_key(row.get("snapshot_course_number"))
-                          or lane)
+                # Only timestamped pre-deadline snapshots may override entry lane.
+                course = lane_key(row.get("snapshot_course_number")) or lane
                 if not lane or not racer:
                     continue
                 boat = dict(row)
-                boat["second_gen_exhibition_time"] = (
-                    number(row.get("race_preview_exhibition_time"))
-                    or number(row.get("snapshot_exhibition_time"))
+                boat["second_gen_exhibition_time"] = number(
+                    row.get("snapshot_exhibition_time")
                 )
-                boat["race_preview_start_timing"] = (
-                    number(row.get("race_preview_start_timing"))
-                    or number(row.get("snapshot_start_timing"))
+                boat["snapshot_start_timing"] = number(
+                    row.get("snapshot_start_timing")
                 )
                 boat.update(historical_features(racer, course, stats))
                 boats[lane] = boat
