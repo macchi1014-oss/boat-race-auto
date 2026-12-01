@@ -103,6 +103,7 @@ def main():
     race_counts = defaultdict(set)
     payout_counts = defaultdict(int)
     detailed_examples = []
+    high_payout_cases = []
 
     for race_key, variant_rows in pick_map.items():
         field = participants.get(race_key, [])
@@ -131,6 +132,30 @@ def main():
                        "main_hit" if main_hit else
                        "backup_hit" if backup_hit else "miss")
             payout_counts[(variant, band)] += 1
+            if payout >= 10000:
+                high_payout_cases.append({
+                    "date": race_key[0], "stadium_number": race_key[1],
+                    "race_number": race_key[2], "variant": variant,
+                    "payout_yen": payout, "outcome": outcome,
+                    "winning_combination": winning,
+                    "main_candidates": pred.get("main_candidates", ""),
+                    "backup_candidates": pred.get("backup_candidates", ""),
+                    "top_three": [
+                        {
+                            "finish": place,
+                            "racer_number": boat.get("racer_number", ""),
+                            "name": boat.get("name", ""),
+                            "entry": boat.get("entry_number", ""),
+                            "actual_course": boat.get("course_number", ""),
+                            "national_win_rate": boat.get("national_win_rate", ""),
+                            "local_win_rate": boat.get("local_win_rate", ""),
+                            "motor_top_2_percent": boat.get("motor_top_2_percent", ""),
+                            "average_start_timing": boat.get("average_start_timing", ""),
+                            "pre_race_start_timing": boat.get("snapshot_start_timing", ""),
+                            "exhibition_time": boat.get("snapshot_exhibition_time", ""),
+                        } for place, boat in finishers[:3]
+                    ],
+                })
             detailed_examples.append({
                 "date": race_key[0], "stadium_number": race_key[1],
                 "race_number": race_key[2], "variant": variant,
@@ -184,6 +209,7 @@ def main():
             for (variant, band), count in sorted(payout_counts.items())
         },
         "missing_top_three_races": missing_races,
+        "high_payout_case_examples": high_payout_cases,
         "feature_definitions": {
             "pre_race_start_timing": "timestamped snapshot ST before race deadline",
             "exhibition_time": "timestamped snapshot exhibition time before race deadline",
