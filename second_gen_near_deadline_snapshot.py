@@ -139,12 +139,12 @@ def main():
         if OUT.exists() and OUT.stat().st_size > 0:
             with OUT.open("rb+") as handle:
                 handle.seek(-1, 2)
-                if handle.read(1) not in (b"\\n", b"\\r"):
+                if handle.read(1) not in (b"\n", b"\r"):
                     handle.seek(0, 2)
-                    handle.write(b"\\n")
+                    handle.write(b"\n")
         with OUT.open("a", encoding="utf-8") as handle:
             for record in records:
-                handle.write(json.dumps(record, ensure_ascii=False) + "\\n")
+                handle.write(json.dumps(record, ensure_ascii=False) + "\n")
 
     diagnostics = {
         "research_only": True,
