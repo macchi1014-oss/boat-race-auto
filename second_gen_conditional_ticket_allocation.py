@@ -51,6 +51,32 @@ def make_backup(main, top4, target_axes):
     return backup, len(axes)
 
 
+def normalize_backup(main, backup, top4):
+    """Remove main overlap and duplicates, preserving order and filling from ranked top4."""
+    unique, seen = [], set(main)
+    for combo in backup:
+        if combo not in seen:
+            unique.append(combo)
+            seen.add(combo)
+    if len(unique) < 3:
+        rank = {lane: i for i, lane in enumerate(top4)}
+        ordered = sorted(
+            ((3 * rank[a] + 2 * rank[b] + rank[c], a, b, c)
+             for a, b, c in permutations(top4, 3)),
+            key=lambda x: (x[0], int(x[1]), int(x[2]), int(x[3]))
+        )
+        for item in ordered:
+            combo = "-".join(item[1:])
+            if combo not in seen:
+                unique.append(combo)
+                seen.add(combo)
+            if len(unique) == 3:
+                break
+    if len(unique) != 3:
+        raise ValueError("Could not normalize baseline backup to three unique tickets")
+    return unique
+
+
 def stats(rows, policy):
     hits = [r for r in rows if r[f"{policy}_hit"] == 1]
     main_hits = [r for r in rows if r["winning_combination"] in r["_main"]]
@@ -97,7 +123,7 @@ def main():
             concentration = max(main_axes.count(axis) for axis in set(main_axes))
             target_axes = 2 if concentration == 3 else 3
             policies = {
-                "baseline": (baseline_backup, len({x.split("-")[0] for x in baseline_backup})),
+                "baseline": (normalize_backup(main, baseline_backup, top4), len({x.split("-")[0] for x in normalize_backup(main, baseline_backup, top4)})),
                 "fixed_2_axes": make_backup(main, top4, 2),
                 "fixed_3_axes": make_backup(main, top4, 3),
                 "adaptive_main_concentration": make_backup(main, top4, target_axes),
