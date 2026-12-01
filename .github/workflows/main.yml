@@ -347,6 +347,12 @@ jobs:
               groups["high_payout_axis_correct"]["races"] !=
               groups["high_payout_all"]["races"]):
               raise SystemExit("High-payout axis groups do not reconcile")
+          top4_rank_total = sum(
+              groups["high_payout_axis_misses_unhit"].get(f"winner_top4_rank_{rank}_count", 0)
+              for rank in range(1, 5)
+          )
+          if top4_rank_total != groups["high_payout_axis_misses_unhit"].get("winner_in_top4_count", 0):
+              raise SystemExit("High-payout winner top-four ranks do not reconcile")
           with cp.open(newline="", encoding="utf-8-sig") as handle:
               rows = list(csv.DictReader(handle))
           if len(rows) != d.get("matched_races") or not rows:
