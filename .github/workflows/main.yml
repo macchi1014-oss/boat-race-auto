@@ -57,6 +57,9 @@ jobs:
       - name: Run conditional ST fallback experiment
         run: python second_gen_conditional_experiment.py
 
+      - name: Run forward-only second-generation validation
+        run: python second_gen_forward_validation.py
+
       - name: Validate second-generation research outputs
         run: |
           python - <<'PY'
