@@ -169,6 +169,42 @@ jobs:
       - name: Compare hierarchical ST with motor and exhibition metrics
         run: python second_gen_hierarchical_st_combo.py
 
+      - name: Run chronological winner re-ranking experiment
+        run: python second_gen_winner_rerank_forward_validation.py
+
+      - name: Validate winner re-ranking forward-validation safeguards
+        run: |
+          python - <<'PY'
+          import csv
+          import json
+          from pathlib import Path
+
+          jp = Path("data/second_gen_winner_rerank_forward_validation.json")
+          cp = Path("data/second_gen_winner_rerank_forward_validation.csv")
+          if not jp.exists() or not cp.exists() or cp.stat().st_size == 0:
+              raise SystemExit("Winner re-ranking outputs are missing")
+          d = json.loads(jp.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions",
+                       "strict_chronological_date_split", "whole_dates_only",
+                       "feature_set_selected_on_training_only",
+                       "pre_race_predictors_only", "outcome_used_only_as_label"):
+              if d.get(flag) is not True:
+                  raise SystemExit(f"Winner re-ranking safeguard missing: {flag}")
+          if not d.get("train_dates") or not d.get("test_dates"):
+              raise SystemExit("Winner re-ranking train/test dates are missing")
+          if max(d["train_dates"]) >= min(d["test_dates"]):
+              raise SystemExit("Winner re-ranking chronological split is invalid")
+          if d.get("train_races", 0) <= 0 or d.get("test_races", 0) <= 0:
+              raise SystemExit("Winner re-ranking train/test sets are empty")
+          if not d.get("selected_features"):
+              raise SystemExit("No winner re-ranking feature set was selected")
+          with cp.open(newline="", encoding="utf-8-sig") as handle:
+              rows = list(csv.DictReader(handle))
+          if len(rows) != d.get("matched_races") or not rows:
+              raise SystemExit("Winner re-ranking CSV count mismatch")
+          print(f"Validated winner re-ranking: {d['train_races']} train / {d['test_races']} test races.")
+          PY
+
       - name: Analyze main and backup ticket performance by payout band
         run: python second_gen_ticket_split_analysis.py
 
