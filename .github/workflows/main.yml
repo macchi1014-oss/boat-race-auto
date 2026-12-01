@@ -104,7 +104,7 @@ jobs:
           summary = json.loads(summary_path.read_text(encoding="utf-8"))
           variants = summary.get("variants", {})
           expected = {
-              "baseline", "preview_start_only", "course_top2_only",
+              "baseline", "snapshot_start_only", "course_top2_only",
               "recent_finish_only", "course_avg_st_only",
               "course_st_consistency_only", "st_consistency_fallback_only",
               "historical_features_only", "full_second_gen",
