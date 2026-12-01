@@ -27,7 +27,7 @@ BASE_METRICS = [
     ("second_gen_exhibition_time", False, 2, 6),
 ]
 ADDED_METRICS = {
-    "preview_start": ("race_preview_start_timing", False, 1, 3),
+    "snapshot_start": ("snapshot_start_timing", False, 1, 3),
     "course_top2": ("course_top2_smoothed", True, 2, 3),
     "recent_finish": ("recent_avg_finish", False, 1, 3),
     "course_avg_st": ("course_avg_st", False, 1, 3),
@@ -36,7 +36,7 @@ ADDED_METRICS = {
 }
 VARIANTS = {
     "baseline": [],
-    "preview_start_only": ["preview_start"],
+    "snapshot_start_only": ["snapshot_start"],
     "course_top2_only": ["course_top2"],
     "recent_finish_only": ["recent_finish"],
     "course_avg_st_only": ["course_avg_st"],
@@ -143,21 +143,16 @@ def main():
             for row in rows:
                 lane = engine.lane_key(row.get("entry_number"))
                 racer = str(row.get("racer_number", ""))
-                course = (
-                    engine.lane_key(row.get("race_preview_course_number"))
-                    or engine.lane_key(row.get("snapshot_course_number"))
-                    or lane
-                )
+                # Only timestamped pre-deadline snapshots may override entry lane.
+                course = engine.lane_key(row.get("snapshot_course_number")) or lane
                 if not lane or not racer:
                     continue
                 boat = dict(row)
-                boat["second_gen_exhibition_time"] = (
-                    engine.number(row.get("race_preview_exhibition_time"))
-                    or engine.number(row.get("snapshot_exhibition_time"))
+                boat["second_gen_exhibition_time"] = engine.number(
+                    row.get("snapshot_exhibition_time")
                 )
-                boat["race_preview_start_timing"] = (
-                    engine.number(row.get("race_preview_start_timing"))
-                    or engine.number(row.get("snapshot_start_timing"))
+                boat["snapshot_start_timing"] = engine.number(
+                    row.get("snapshot_start_timing")
                 )
                 boat.update(engine.historical_features(racer, course, stats))
                 # Research-only fallback: prefer course-specific ST variability,
