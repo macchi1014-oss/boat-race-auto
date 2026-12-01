@@ -45,6 +45,11 @@ VARIANTS = {
     "historical_features_only": [
         "course_top2", "recent_finish", "course_avg_st", "course_st_consistency"
     ],
+    "course_avg_st_plus_course_top2": ["course_avg_st", "course_top2"],
+    "course_avg_st_plus_recent_finish": ["course_avg_st", "recent_finish"],
+    "course_avg_st_plus_course_top2_recent_finish": ["course_avg_st", "course_top2", "recent_finish"],
+    "course_avg_st_plus_snapshot_start": ["course_avg_st", "snapshot_start"],
+    "course_avg_st_plus_st_consistency": ["course_avg_st", "course_st_consistency"],
     "full_second_gen": list(ADDED_METRICS),
 }
 
