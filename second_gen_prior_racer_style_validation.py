@@ -57,7 +57,7 @@ def rank_points(values, higher=True):
     return {lane: len(ordered) - i for i, lane in enumerate(ordered)}
 
 
-def profile_score(prior_rows, racer, entry):
+def profile_score(prior_rows, racer, target_course):
     own = [r for r in prior_rows if str(r.get("racer_number", "")) == racer]
     if not own:
         return None, 0
@@ -76,8 +76,15 @@ def profile_score(prior_rows, racer, entry):
     sts = [num(row.get("result_start_timing")) for row, _ in valid]
     sts = [x for x in sts if x is not None and 0 < x <= 1]
 
-    lane_rows = [(row, place) for row, place in valid
-                 if str(row.get("entry_number", "")).strip() == entry]
+    # Match historical starts by the course recorded in the strictly pre-deadline
+    # snapshot. Entry number is only a fallback when that snapshot course is absent.
+    lane_rows = []
+    for row, place in valid:
+        historical_course = str(row.get("snapshot_course_number", "")).strip()
+        if historical_course not in {"1", "2", "3", "4", "5", "6"}:
+            historical_course = str(row.get("entry_number", "")).strip()
+        if historical_course == target_course:
+            lane_rows.append((row, place))
     lane_n = len(lane_rows)
     lane_wins = sum(place == 1 for _, place in lane_rows)
 
@@ -96,7 +103,7 @@ def profile_score(prior_rows, racer, entry):
         "avg_finish": avg_finish,
         "st_mean": st_mean,
         "starts": starts,
-        "entry_starts": lane_n,
+        "course_starts": lane_n,
     }, starts
 
 
@@ -191,10 +198,13 @@ def main():
         prior_history_boats = 0
         for boat in field:
             lane = str(boat.get("entry_number", "")).strip()
+            target_course = str(boat.get("snapshot_course_number", "")).strip()
+            if target_course not in {"1", "2", "3", "4", "5", "6"}:
+                target_course = lane
             racer = str(boat.get("racer_number", "")).strip()
             if not lane or not racer:
                 continue
-            record, starts = profile_score(prior_rows, racer, lane)
+            record, starts = profile_score(prior_rows, racer, target_course)
             records[lane] = record
             prior_history_boats += int(record is not None)
 
@@ -268,6 +278,8 @@ def main():
         "research_only": True,
         "does_not_change_live_predictions": True,
         "strictly_chronological_prior_date_features": True,
+        "prior_course_assignment_from_pre_deadline_snapshot": True,
+        "same_day_results_excluded_from_features": True,
         "current_race_results_used_only_for_evaluation": True,
         "paired_races": len({(r["date"], r["stadium_number"], r["race_number"])
                              for r in race_records if r["weight"] == 0.0}),
@@ -277,14 +289,14 @@ def main():
         "by_date": by_date,
         "feature_definitions": {
             "overall_win": "Prior-date racer win rate with beta-style shrinkage toward 1/6.",
-            "entry_win": "Prior-date win rate from the same entry lane with shrinkage toward 1/6.",
+            "entry_win": "Prior-date win rate from the same pre-deadline snapshot course, with entry number fallback, shrunk toward 1/6.",
             "top2": "Prior-date top-two rate with shrinkage toward 1/3.",
             "avg_finish": "Prior-date average finish with shrinkage toward 3.5.",
             "st_mean": "Prior-date result ST mean with shrinkage toward 0.17.",
-            "profile_rank": "Weighted relative rank across the six racers: overall win 0.30, entry-lane win 0.25, top-two 0.20, average finish 0.15, ST mean 0.10.",
+            "profile_rank": "Weighted relative rank across the six racers: overall win 0.30, snapshot-course win 0.25, top-two 0.20, average finish 0.15, ST mean 0.10.",
         },
         "caveats": [
-            "Every racer feature uses records strictly earlier than the target race date; same-day history is excluded.",
+            "Every racer feature uses records strictly earlier than the target race date; same-day history is excluded. Historical course matching uses the pre-deadline snapshot course, with entry number only as a fallback.",
             "Historical sample spans only the currently collected dates and may be sparse.",
             "The six-ticket profile model is a controlled research construction, not the production ticket generator.",
             "ROI is hypothetical at six tickets x 100 yen per race; no actual betting records.",
