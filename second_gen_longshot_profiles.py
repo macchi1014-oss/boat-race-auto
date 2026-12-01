@@ -132,7 +132,7 @@ def main():
                        "main_hit" if main_hit else
                        "backup_hit" if backup_hit else "miss")
             payout_counts[(variant, band)] += 1
-            if payout >= 10000:
+            if payout >= 10000 and (main_hit or backup_hit) and len(high_payout_cases) < 100:
                 high_payout_cases.append({
                     "date": race_key[0], "stadium_number": race_key[1],
                     "race_number": race_key[2], "variant": variant,
