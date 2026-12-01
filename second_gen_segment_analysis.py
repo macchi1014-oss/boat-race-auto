@@ -8,7 +8,7 @@ from pathlib import Path
 INPUT = Path("data/second_gen_ablation.csv")
 OUTPUT = Path("data/second_gen_ablation_segments.json")
 VARIANTS = [
-    "baseline", "preview_start_only", "course_top2_only", "recent_finish_only",
+    "baseline", "snapshot_start_only", "course_top2_only", "recent_finish_only",
     "course_avg_st_only", "course_st_consistency_only",
     "st_consistency_fallback_only", "historical_features_only", "full_second_gen",
 ]
@@ -191,7 +191,7 @@ def main():
         base_roi = metrics["baseline"]["assumed_roi_percent"]
         full_roi = metrics["full_second_gen"]["assumed_roi_percent"]
         best_single = max(
-            ["preview_start_only", "course_top2_only", "recent_finish_only",
+            ["snapshot_start_only", "course_top2_only", "recent_finish_only",
              "course_avg_st_only", "course_st_consistency_only",
              "st_consistency_fallback_only"],
             key=lambda v: metrics[v]["assumed_roi_percent"],
