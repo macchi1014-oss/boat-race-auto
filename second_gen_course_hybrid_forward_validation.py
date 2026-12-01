@@ -41,7 +41,11 @@ def rank_map(rows, field, higher):
 
 def course_rank_map(rows):
     vals = [(r["entry_number"], num(r.get("snapshot_course_number"))) for r in rows]
-    if any(v is None or not 1 <= v <= 6 for _, v in vals):
+    if any(v is None or not v.is_integer() or not 1 <= v <= 6 for _, v in vals):
+        return None
+    # A valid six-lane course assignment must contain each course exactly once.
+    # Reject duplicates rather than silently turning them into artificial ranks.
+    if {int(v) for _, v in vals} != set(range(1, 7)):
         return None
     ordered = sorted(vals, key=lambda x: (x[1], int(x[0])))
     return {lane: i for i, (lane, _) in enumerate(ordered, 1)}
