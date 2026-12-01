@@ -10,7 +10,7 @@ OUTPUT = Path("data/second_gen_ablation_segments.json")
 VARIANTS = [
     "baseline", "preview_start_only", "course_top2_only", "recent_finish_only",
     "course_avg_st_only", "course_st_consistency_only",
-    "historical_features_only", "full_second_gen",
+    "st_consistency_fallback_only", "historical_features_only", "full_second_gen",
 ]
 
 
@@ -99,7 +99,8 @@ def main():
         full_roi = metrics["full_second_gen"]["assumed_roi_percent"]
         best_single = max(
             ["preview_start_only", "course_top2_only", "recent_finish_only",
-             "course_avg_st_only", "course_st_consistency_only"],
+             "course_avg_st_only", "course_st_consistency_only",
+             "st_consistency_fallback_only"],
             key=lambda v: metrics[v]["assumed_roi_percent"],
         )
         output["groups"][f"{kind}:{key}"] = {
