@@ -84,6 +84,9 @@ jobs:
       - name: Test model-consensus and ST-stability allocation grid
         run: python second_gen_consensus_allocation.py
 
+      - name: Evaluate second-generation race selection and pass filters
+        run: python second_gen_race_selection.py
+
       - name: Run leakage-safe second-generation backtest
         run: python second_gen_backtest.py
 
@@ -346,6 +349,47 @@ jobs:
               raise SystemExit("Consensus allocation has invalid top1 consensus")
           if any(not row.get("st_axis_agreement", "").isdigit() or int(row["st_axis_agreement"]) not in range(0, 4) for row in consensus_rows):
               raise SystemExit("Consensus allocation has invalid ST agreement")
+
+          selection_path = Path("data/second_gen_race_selection.json")
+          selection_csv = Path("data/second_gen_race_selection.csv")
+          if not selection_path.exists() or not selection_csv.exists():
+              raise SystemExit("Race-selection outputs are missing")
+          selection = json.loads(selection_path.read_text(encoding="utf-8"))
+          for flag in (
+              "research_only", "does_not_change_live_predictions",
+              "strictly_pre_race_selection_features", "outcomes_used_only_for_evaluation",
+              "same_race_set_per_variant",
+          ):
+              if selection.get(flag) is not True:
+                  raise SystemExit(f"Race-selection safety flag is missing: {flag}")
+          if selection.get("paired_races", 0) <= 0:
+              raise SystemExit("Race-selection experiment has no paired races")
+          expected_selection_filters = {
+              "all_races", "consensus_ge4", "consensus_ge5", "consensus_ge6",
+              "st_axis_agreement_ge2", "st_top4_stability_ge_half",
+              "consensus5_and_stable", "consensus5_and_rank_gap3",
+          }
+          if set(selection.get("variants", {})) != expected_ticket_variants:
+              raise SystemExit("Race-selection variants are incomplete")
+          for variant, item in selection["variants"].items():
+              if item.get("paired_races") != selection["paired_races"]:
+                  raise SystemExit(f"Race-selection race count mismatch: {variant}")
+              if set(item.get("filters", {})) != expected_selection_filters:
+                  raise SystemExit(f"Race-selection filters are incomplete: {variant}")
+              for filter_name, metrics in item["filters"].items():
+                  if metrics.get("selected_races", 0) < 0 or metrics.get("selected_races", 0) > selection["paired_races"]:
+                      raise SystemExit(f"Invalid selected-race count: {variant}/{filter_name}")
+          with selection_csv.open(newline="", encoding="utf-8-sig") as handle:
+              selection_rows = list(csv.DictReader(handle))
+          expected_selection_rows = selection["paired_races"] * len(expected_ticket_variants) * len(expected_selection_filters)
+          if len(selection_rows) != expected_selection_rows:
+              raise SystemExit("Race-selection CSV row count mismatch")
+          if any(row.get("all_six_tickets_unique") != "1" for row in selection_rows):
+              raise SystemExit("Race-selection contains duplicate tickets")
+          if any(row.get("selected_for_bet") not in {"0", "1"} for row in selection_rows):
+              raise SystemExit("Race-selection contains invalid bet/pass flags")
+          if any(row.get("filter") not in expected_selection_filters for row in selection_rows):
+              raise SystemExit("Race-selection contains unknown filters")
 
           flow_summary_path = Path("data/second_gen_race_flow_summary.json")
           flow_races_path = Path("data/second_gen_race_flow_tendencies.csv")
