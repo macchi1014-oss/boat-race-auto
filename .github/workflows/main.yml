@@ -66,6 +66,9 @@ jobs:
       - name: Compare hierarchical ST with motor and exhibition metrics
         run: python second_gen_hierarchical_st_combo.py
 
+      - name: Analyze main and backup ticket performance by payout band
+        run: python second_gen_ticket_split_analysis.py
+
       - name: Run leakage-safe second-generation backtest
         run: python second_gen_backtest.py
 
@@ -171,6 +174,29 @@ jobs:
               raise SystemExit("Hierarchical ST variants are not paired on a common non-empty race set")
           if hierarchical_combo.get("paired_races") != next(iter(combo_counts)):
               raise SystemExit("Hierarchical ST paired race count does not reconcile")
+
+          ticket_split_path = Path("data/second_gen_ticket_split_analysis.json")
+          ticket_split_csv = Path("data/second_gen_ticket_split_analysis.csv")
+          if not ticket_split_path.exists() or not ticket_split_csv.exists():
+              raise SystemExit("Ticket split analysis outputs are missing")
+          ticket_split = json.loads(ticket_split_path.read_text(encoding="utf-8"))
+          if ticket_split.get("research_only") is not True or ticket_split.get("does_not_change_live_predictions") is not True:
+              raise SystemExit("Ticket split analysis safety flags are missing")
+          if ticket_split.get("paired_races", 0) <= 0:
+              raise SystemExit("Ticket split analysis has no paired races")
+          expected_ticket_variants = {
+              "base_only",
+              "base_plus_hier_t1_mean", "base_plus_hier_t1_combined",
+              "base_plus_hier_t3_mean", "base_plus_hier_t3_combined",
+              "base_plus_hier_t5_mean", "base_plus_hier_t5_combined",
+          }
+          if set(ticket_split.get("variants", {})) != expected_ticket_variants:
+              raise SystemExit("Ticket split analysis variants are incomplete")
+          for variant, item in ticket_split["variants"].items():
+              if item.get("overall", {}).get("races") != ticket_split["paired_races"]:
+                  raise SystemExit(f"Ticket split race count mismatch: {variant}")
+              if set(item.get("payout_bands", {})) != {"low_0_2999", "mid_3000_9999", "high_10000_plus"}:
+                  raise SystemExit(f"Ticket split payout bands are incomplete: {variant}")
 
           flow_summary_path = Path("data/second_gen_race_flow_summary.json")
           flow_races_path = Path("data/second_gen_race_flow_tendencies.csv")
