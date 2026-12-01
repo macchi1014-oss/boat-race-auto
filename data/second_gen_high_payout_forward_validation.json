@@ -1,0 +1,64 @@
+{
+  "research_only": true,
+  "does_not_change_live_predictions": true,
+  "strict_chronological_split": true,
+  "whole_calendar_dates_only": true,
+  "pre_race_features_only": true,
+  "outcomes_used_only_as_labels": true,
+  "feature_and_direction_selected_on_train_only": true,
+  "threshold_selected_on_train_only": true,
+  "variant": "base_only",
+  "payout_threshold_yen": 10000,
+  "top_fraction_target": 0.25,
+  "paired_races": 1073,
+  "train_dates": [
+    "2026-11-25",
+    "2026-11-26",
+    "2026-11-27",
+    "2026-11-28"
+  ],
+  "test_dates": [
+    "2026-11-29",
+    "2026-11-30",
+    "2026-12-01"
+  ],
+  "train_races": 594,
+  "test_races": 479,
+  "selected_signal": {
+    "feature": "exhibition_time_axis",
+    "direction": "lower",
+    "train_auc": 0.5740740740740741,
+    "train_valid_n": 70,
+    "threshold": 6.67
+  },
+  "train": {
+    "races": 594,
+    "high_payout_races": 103,
+    "high_payout_rate_percent": 17.34,
+    "selected_races": 18,
+    "selected_high_payout_races": 5,
+    "selected_high_payout_rate_percent": 27.78,
+    "selected_coverage_percent": 3.03,
+    "high_payout_recall_percent": 4.85,
+    "lift_vs_base": 1.602
+  },
+  "test": {
+    "races": 479,
+    "high_payout_races": 69,
+    "high_payout_rate_percent": 14.41,
+    "selected_races": 19,
+    "selected_high_payout_races": 2,
+    "selected_high_payout_rate_percent": 10.53,
+    "selected_coverage_percent": 3.97,
+    "high_payout_recall_percent": 2.9,
+    "lift_vs_base": 0.731
+  },
+  "candidate_count": 34,
+  "caveats": [
+    "Only one univariate signal is selected from the training period; no multi-feature model is inferred.",
+    "A small number of calendar dates limits generalization confidence.",
+    "High payout is not the same as positive expected value; odds and stake profitability are not predicted.",
+    "The holdout is evaluated once after freezing the training-selected feature and threshold.",
+    "No live picks, ticket construction, or main.py logic is changed."
+  ]
+}
