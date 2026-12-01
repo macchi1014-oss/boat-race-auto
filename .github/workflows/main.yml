@@ -72,6 +72,9 @@ jobs:
       - name: Analyze longshot finisher profiles by ticket outcome
         run: python second_gen_longshot_profiles.py
 
+      - name: Test diversified backup ticket construction
+        run: python second_gen_ticket_diversification.py
+
       - name: Run leakage-safe second-generation backtest
         run: python second_gen_backtest.py
 
@@ -218,6 +221,25 @@ jobs:
                   raise SystemExit(f"Ticket split race count mismatch: {variant}")
               if set(item.get("payout_bands", {})) != {"low_0_2999", "mid_3000_9999", "high_10000_plus"}:
                   raise SystemExit(f"Ticket split payout bands are incomplete: {variant}")
+
+          diversification_json = Path("data/second_gen_ticket_diversification.json")
+          diversification_csv = Path("data/second_gen_ticket_diversification.csv")
+          if not diversification_json.exists() or not diversification_csv.exists():
+              raise SystemExit("Ticket diversification outputs are missing")
+          diversification = json.loads(diversification_json.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions", "strictly_pre_race_inputs", "same_race_set_per_pair"):
+              if diversification.get(flag) is not True:
+                  raise SystemExit(f"Ticket diversification safety flag is missing: {flag}")
+          if diversification.get("paired_races", 0) <= 0:
+              raise SystemExit("Ticket diversification has no paired races")
+          if set(diversification.get("variants", {})) != expected_ticket_variants:
+              raise SystemExit("Ticket diversification variants are incomplete")
+          with diversification_csv.open(newline="", encoding="utf-8-sig") as handle:
+              diversification_rows = list(csv.DictReader(handle))
+          if len(diversification_rows) != diversification["paired_races"] * len(expected_ticket_variants):
+              raise SystemExit("Ticket diversification CSV row count mismatch")
+          if any(row.get("all_six_unique") != "1" or row.get("diversified_backup_axes") != "3" for row in diversification_rows):
+              raise SystemExit("Diversified tickets are not six unique tickets with three distinct backup axes")
 
           flow_summary_path = Path("data/second_gen_race_flow_summary.json")
           flow_races_path = Path("data/second_gen_race_flow_tendencies.csv")
