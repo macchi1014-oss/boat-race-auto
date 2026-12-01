@@ -2,6 +2,9 @@ name: Boat Ai DB Research Probe
 
 on:
   workflow_dispatch:
+  schedule:
+    # 08:30 JST, after the source database daily update window.
+    - cron: "30 23 * * *"
   push:
     paths:
       - "second_gen_boatrace_db_probe.py"
