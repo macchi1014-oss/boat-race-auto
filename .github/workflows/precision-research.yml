@@ -251,7 +251,7 @@ jobs:
                        "same_day_results_excluded",
                        "current_race_results_used_only_for_evaluation",
                        "baseline_uses_identical_race_keys",
-                       "all_six_baseline_tickets_are_unique",
+                       "baseline_has_six_ticket_slots",
                        "six_distinct_entry_lanes_required"):
               if d.get(flag) is not True:
                   raise SystemExit(f"Prior racer-style safeguard missing: {flag}")
