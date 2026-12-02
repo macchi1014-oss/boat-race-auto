@@ -290,6 +290,30 @@ jobs:
           print(f"Validated winner re-ranking: {d['train_races']} train / {d['test_races']} test races.")
           PY
 
+      - name: Compare pre-race course order with lane-one baseline
+        run: python second_gen_course_lane_baseline_audit.py
+
+      - name: Validate course-versus-lane baseline safeguards
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          path = Path("data/second_gen_course_lane_baseline_audit.json")
+          if not path.exists():
+              raise SystemExit("Course-versus-lane baseline audit output is missing")
+          d = json.loads(path.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions",
+                       "strictly_pre_deadline_snapshot_course_only",
+                       "outcomes_used_only_as_labels"):
+              if d.get(flag) is not True:
+                  raise SystemExit(f"Course-versus-lane safeguard missing: {flag}")
+          if d.get("test", {}).get("races", 0) <= 0:
+              raise SystemExit("Course-versus-lane test set is empty")
+          if not d.get("test", {}).get("course1") or not d.get("test", {}).get("lane1"):
+              raise SystemExit("Course-one and lane-one baselines are required")
+          print(f"Validated course/lane baseline: {d['test']['races']} test races.")
+          PY
+
       - name: Run course-aware hybrid ranking forward validation
         run: python second_gen_course_hybrid_forward_validation.py
 
