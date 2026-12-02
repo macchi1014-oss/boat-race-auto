@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>精度改善・検証レポート | Boat Race Auto</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f9;color:#202938;font-family:Arial,"Noto Sans JP",sans-serif}
+header{background:#172b4d;color:#fff;padding:22px 16px}header h1{font-size:22px;margin:0 0 8px}a{color:#80bfff}
+main{max-width:1050px;margin:auto;padding:16px}.note{background:#fff8df;border-radius:9px;padding:12px;font-size:13px;margin-bottom:14px}
+section,.card{background:white;border-radius:10px;padding:15px;margin:12px 0;box-shadow:0 2px 7px #0001}
+h2{font-size:17px;margin:0 0 12px}h3{font-size:15px;margin:16px 0 8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}.card small{color:#667085}.num{font-size:23px;font-weight:bold;margin-top:6px}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:9px 7px;border-bottom:1px solid #e8ebf0}th{background:#f5f7fa}
+.wrap{overflow-x:auto}.muted{color:#667085;font-size:12px}.good{color:#07834c}.bad{color:#c43c3c}.warn{color:#946200}
+.status{padding:10px;background:#edf3fb;border-radius:8px;font-size:13px}
+@media(min-width:700px){main{padding:22px}}
+</style>
+</head>
+<body>
+<header><h1>精度改善・検証レポート</h1><a href="./stats.html">← 予想実績ページへ戻る</a></header>
+<main>
+<div class="note"><b>重要：</b>ここに表示する回収率・収支は、過去データを使った仮想シミュレーションです。実際の舟券購入実績ではありません。検証結果だけを理由に本番予想ロジックを自動変更しません。</div>
+<div id="status" class="status">研究データを読み込み中...</div>
+<section><h2>総合リスク監査</h2><div id="risk" class="grid"></div><div id="riskDetails" class="wrap"></div></section>
+<section><h2>同点選手の順位付け比較</h2><div id="tie" class="grid"></div><div id="tieDetails" class="wrap"></div></section>
+<section><h2>過去ST傾向の追加評価</h2><div id="st" class="wrap"></div><p class="muted">事前日までの履歴だけを使用。着順予測の順位診断と6点買い目の仮想収支は別指標として扱います。</p></section>
+<section><h2>1着候補の再順位付け</h2><div id="rerank" class="wrap"></div></section>
+<p class="muted">更新：GitHub Actionsの精度研究が完了すると、このページの数値も自動更新されます。欠損データがある場合は「未取得」と表示します。</p>
+</main>
+<script>
+const yen=n=>"¥"+Number(n||0).toLocaleString("ja-JP");
+const pct=n=>Number(n||0).toFixed(2)+"%";
+const el=id=>document.getElementById(id);
+const card=(label,value,sub="")=>'<div class="card"><small>'+label+'</small><div class="num">'+value+'</div><div class="muted">'+sub+'</div></div>';
+const table=(heads,rows)=>'<table><thead><tr>'+heads.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+async function load(path){const r=await fetch('./data/'+path+'?t='+Date.now());if(!r.ok)throw Error(path+' not found');return r.json()}
+(async()=>{
+ const names=['second_gen_risk_audit.json','second_gen_tie_rank_forward_validation.json','second_gen_hierarchical_st_combo.json','second_gen_winner_rerank_forward_validation.json'];
+ const results=await Promise.allSettled(names.map(load));
+ const data={};names.forEach((n,i)=>{if(results[i].status==='fulfilled')data[n]=results[i].value});
+ const missing=names.filter(n=>!data[n]);
+ el('status').textContent=missing.length?'一部データ未取得：'+missing.join(' / '):'全4種類の研究データを読み込みました。表示値はすべて仮想検証です。';
+ const risk=data[names[0]];
+ if(risk){
+  const b=risk.models.baseline,s=risk.models.second_gen;
+  el('risk').innerHTML=card('従来方式 ROI',pct(b.assumed_roi_percent),'収支 '+yen(b.assumed_profit_yen))+
+   card('第2世代 ROI',pct(s.assumed_roi_percent),'収支 '+yen(s.assumed_profit_yen))+
+   card('従来方式 最大連敗',b.max_consecutive_miss_races+'レース','最大ドローダウン '+yen(b.max_drawdown_yen))+
+   card('第2世代 最大連敗',s.max_consecutive_miss_races+'レース','最大ドローダウン '+yen(s.max_drawdown_yen));
+  el('riskDetails').innerHTML='<h3>日付単位で丸ごと再抽出する検証（今回追加）</h3>'+table(['方式','日付クラスター数','ROI 95%区間','日付を1日ずつ除外したROI範囲'],['baseline','second_gen'].map(k=>{const x=risk.models[k],c=x.date_cluster_bootstrap||{};return [k,pct(c.clusters||0),c.roi_percentile_95_percent?c.roi_percentile_95_percent.map(pct).join(' ～ '):'未取得',x.leave_one_date_out_roi_range_percent?x.leave_one_date_out_roi_range_percent.map(pct).join(' ～ '):'未取得']})));
+ }
+ const tie=data[names[1]];
+ if(tie){
+  const o=tie.test.production_ordinal,a=tie.test.average_ties,d=tie.paired_diagnostics?.test||{};
+  el('tie').innerHTML=card('従来方式 ROI',pct(o.roi_percent),yen(o.profit_yen)+' / '+o.races+'レース')+
+   card('平均順位方式 ROI',pct(a.roi_percent),yen(a.profit_yen)+' / '+a.races+'レース')+
+   card('的中数の差',(a.hits-o.hits)+'レース','平均順位方式 − 従来方式')+
+   card('買い目変更率',pct(tie.ticket_change_rate_percent),'全期間 '+tie.matched_races+'レース');
+  el('tieDetails').innerHTML=table(['比較項目','結果'],[
+   ['平均順位方式だけ的中',d.average_only_hits+'レース（払戻 '+yen(d.average_only_return_yen)+'）'],
+   ['従来方式だけ的中',d.ordinal_only_hits+'レース（払戻 '+yen(d.ordinal_only_return_yen)+'）'],
+   ['平均順位方式だけの最大払戻',''+(d.largest_average_only_hit?d.largest_average_only_hit.date+' 若松 '+d.largest_average_only_hit.race_number+'R / '+yen(d.largest_average_only_hit.payout_yen):'なし')],
+   ['最大払戻を除いた平均順位方式 ROI',pct(d.average_roi_excluding_largest_average_only_hit_percent)]
+  ]);
+ }
+ const st=data[names[2]];
+ if(st){
+  const v=st.variants;
+  el('st').innerHTML=table(['方式','1着候補 Top1','1着候補 Top4','6点的中率','仮想回収率','仮想収支'],Object.entries(v).map(([k,x])=>[k,pct(x.winner_top1_percent),pct(x.winner_in_top4_percent),pct(x.six_ticket_hit_percent),pct(x.assumed_roi_percent),yen(x.assumed_profit_yen)]));
+ }
+ const rr=data[names[3]];
+ if(rr){
+  const x=rr.high_coverage_fallback?.selected_test_metrics||{};
+  const cur=rr.high_coverage_fallback?.current_model_test_reference_same_eligible_subset||{};
+  el('rerank').innerHTML=table(['テスト対象','カバー率','1着Top1','1着Top4','現行との差'],[
+   ['学習期間だけで選んだ高カバー方式',pct(x.coverage_percent),pct(x.winner_top1_percent),pct(x.winner_top4_percent),'Top1 '+(rr.high_coverage_fallback.test_top1_gain_percentage_points_same_eligible_subset||0)+'pt / Top4 '+(rr.high_coverage_fallback.test_top4_gain_percentage_points_same_eligible_subset||0)+'pt'],
+   ['現行方式（同一対象）',pct(100),pct(cur.current_axis_top1_percent),pct(cur.current_top4_hit_percent),'比較基準']
+  ])+'<p class="muted">選ばれた特徴量：'+(rr.high_coverage_fallback.selected_features||[]).join(' ＋ ')+'</p>';
+ }
+})().catch(e=>{el('status').textContent='読み込みエラー：'+e.message});
+</script>
+</body></html>
