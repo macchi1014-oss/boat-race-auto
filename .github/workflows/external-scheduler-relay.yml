@@ -1,0 +1,34 @@
+name: External Scheduler Relay
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: external-scheduler-relay
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Dispatch near-deadline snapshot and main pipeline when due
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          minute=$(date -u +%M)
+          echo "UTC minute: $minute"
+
+          gh workflow run near-deadline-snapshot.yml --repo "$GH_REPO" --ref main
+
+          if [ "$((10#$minute % 15))" -eq 0 ]; then
+            gh workflow run main.yml --repo "$GH_REPO" --ref main
+            echo "Dispatched main pipeline."
+          else
+            echo "Main pipeline not due on this 5-minute tick."
+          fi
