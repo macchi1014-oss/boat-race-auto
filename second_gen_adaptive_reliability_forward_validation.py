@@ -31,25 +31,74 @@ def metric(rows):
     }
 
 
+def split(value):
+    return [x.strip() for x in (value or "").split(";") if x.strip()]
+
+
 def main():
+    with PICKS.open(newline="", encoding="utf-8-sig") as f:
+        picks = list(csv.DictReader(f))
+    base_rows = {}
+    for row in picks:
+        if row.get("variant") != VARIANT:
+            continue
+        key = (row["date"], row["stadium_number"], row["race_number"])
+        if key in base_rows:
+            raise SystemExit(f"Duplicate base-only reference race: {key}")
+        base_rows[key] = row
+
+    # Match both strategies on exactly the same races with six distinct
+    # baseline tickets, using the same backup de-duplication rule as walk-forward.
+    eligible_base = {}
+    for key, row in base_rows.items():
+        main_t = split(row.get("main_candidates"))
+        backup = list(dict.fromkeys(x for x in split(row.get("backup_candidates"))
+                                    if x not in main_t))
+        top4 = split(row.get("top4_candidates"))
+        if (len(main_t) == 3 and len(set(main_t)) == 3
+                and len(backup) == 3 and len(top4) == 4
+                and row.get("payout_yen") not in ("", None)
+                and row.get("winning_combination")):
+            eligible_base[key] = {
+                "row": row, "tickets": set(main_t + backup),
+            }
+
     with SOURCE.open(newline="", encoding="utf-8-sig") as f:
-        adaptive = list(csv.DictReader(f))
-    by_date = defaultdict(list)
+        all_adaptive = list(csv.DictReader(f))
+    adaptive = []
+    for row in all_adaptive:
+        key = (row["date"], row["stadium_number"], row["race_number"])
+        if key in eligible_base:
+            if row.get("six_unique") != "1" or len(split(row.get("six_tickets"))) != 6:
+                raise SystemExit(f"Adaptive six-ticket construction is invalid: {key}")
+            adaptive.append(row)
+
+    if not adaptive:
+        raise SystemExit("No matched eligible races for adaptive/baseline comparison")
+    by_policy = defaultdict(list)
     for row in adaptive:
-        by_date[row["date"]].append(row)
-    dates = sorted(by_date)
+        by_policy[(row["weight"], row["shrink_k"])].append(row)
+    policies = sorted(by_policy, key=lambda x: (float(x[0]), int(x[1])))
+    policy_keys = {}
+    for policy, rows in by_policy.items():
+        keys = [(r["date"], r["stadium_number"], r["race_number"]) for r in rows]
+        if len(keys) != len(set(keys)):
+            raise SystemExit(f"Duplicate adaptive race keys for policy {policy}")
+        policy_keys[policy] = set(keys)
+    reference_keys = next(iter(policy_keys.values()))
+    if any(keys != reference_keys for keys in policy_keys.values()):
+        raise SystemExit("Adaptive policies do not use identical race samples")
+
+    dates = sorted({r["date"] for r in adaptive})
     if len(dates) < 4:
         raise SystemExit("Not enough whole dates for chronological holdout")
     split_at = max(1, min(len(dates) - 1, int(len(dates) * 0.7)))
     train_dates, test_dates = dates[:split_at], dates[split_at:]
     train_set, test_set = set(train_dates), set(test_dates)
 
-    policies = sorted({(r["weight"], r["shrink_k"]) for r in adaptive},
-                      key=lambda x: (float(x[0]), int(x[1])))
     summaries = []
     for weight, shrink in policies:
-        rows = [r for r in adaptive
-                if r["weight"] == weight and r["shrink_k"] == shrink]
+        rows = by_policy[(weight, shrink)]
         train = [r for r in rows if r["date"] in train_set]
         test = [r for r in rows if r["date"] in test_set]
         summaries.append({
@@ -62,32 +111,23 @@ def main():
         -x["weight"], -x["shrink_k"]))
     selected_test = selected["test"]
 
-    with PICKS.open(newline="", encoding="utf-8-sig") as f:
-        picks = list(csv.DictReader(f))
-    base_rows = {}
-    for row in picks:
-        if row.get("variant") != VARIANT:
-            continue
-        key = (row["date"], row["stadium_number"], row["race_number"])
-        if key in base_rows:
-            raise SystemExit(f"Duplicate base-only reference race: {key}")
-        if row.get("payout_yen") in ("", None) or not row.get("winning_combination"):
-            continue
-        main = [x for x in row.get("main_candidates", "").split(";") if x]
-        backup = [x for x in row.get("backup_candidates", "").split(";") if x]
-        if len(main) != 3 or len(backup) != 3 or len(set(main + backup)) != 6:
-            continue
-        base_rows[key] = row
     baseline_test = []
-    for (date, _, _), row in base_rows.items():
+    for key in reference_keys:
+        date = key[0]
         if date not in test_set:
             continue
+        base = eligible_base[key]
+        row = base["row"]
         baseline_test.append({
-            "hit": int(row["winning_combination"] in
-                       set(row["main_candidates"].split(";") + row["backup_candidates"].split(";"))),
+            "hit": int(row["winning_combination"] in base["tickets"]),
             "payout_yen": int(float(row["payout_yen"])),
         })
     baseline_metric = metric(baseline_test)
+    if selected_test["races"] != baseline_metric["races"]:
+        raise SystemExit("Adaptive and baseline test sample sizes differ")
+    if selected["train"]["races"] != sum(
+            1 for key in reference_keys if key[0] in train_set):
+        raise SystemExit("Adaptive training sample does not match eligible baseline races")
 
     result = {
         "research_only": True,
@@ -97,6 +137,10 @@ def main():
         "parameters_selected_on_train_only": True,
         "selected_parameters_frozen_before_test": True,
         "outcomes_used_only_for_policy_selection_and_evaluation": True,
+        "matched_six_ticket_baseline_sample": True,
+        "all_adaptive_policies_use_identical_race_keys": True,
+        "train_test_sample_counts_match_baseline": True,
+        "eligible_matched_races": len(reference_keys),
         "train_dates": [train_dates[0], train_dates[-1]],
         "test_dates": [test_dates[0], test_dates[-1]],
         "train_date_count": len(train_dates),
@@ -111,6 +155,7 @@ def main():
         "policy_grid": summaries,
         "caveats": [
             "Uses hypothetical six tickets at 100 yen each, not actual purchase records.",
+            "Adaptive and baseline results are compared only on the same races with six distinct baseline tickets.",
             "Short date range; the frozen holdout is not evidence of durable profitability.",
             "The adaptive profile ranking is research-only and differs from the production ticket generator.",
         ],
