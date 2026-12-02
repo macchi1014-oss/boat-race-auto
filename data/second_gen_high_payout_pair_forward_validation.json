@@ -9,7 +9,7 @@
   "rank_reference_and_threshold_frozen_from_train_only": true,
   "variant": "base_only",
   "payout_threshold_yen": 10000,
-  "paired_races": 1078,
+  "paired_races": 1079,
   "train_dates": [
     "2026-11-25",
     "2026-11-26",
@@ -23,42 +23,42 @@
     "2026-12-02"
   ],
   "train_races": 786,
-  "test_races": 292,
+  "test_races": 293,
   "candidate_pair_count": 544,
   "selected_pair": {
     "features": [
-      "local_win_rate_field_range",
-      "pre_race_st_axis"
+      "exhibition_time_field_mean",
+      "motor_top_2_percent_field_mean"
     ],
     "directions": [
       "lower",
-      "higher"
+      "lower"
     ],
-    "train_auc": 0.6317058468957203,
-    "train_valid_n": 100,
-    "train_score_threshold": 0.66
+    "train_auc": 0.6273115220483642,
+    "train_valid_n": 93,
+    "train_score_threshold": 0.607527
   },
   "train": {
-    "races": 100,
-    "high_payout_races": 21,
-    "base_rate_percent": 21.0,
-    "selected_races": 26,
-    "selected_high_payout_races": 8,
-    "selected_high_payout_rate_percent": 30.77,
-    "coverage_percent": 26.0,
-    "recall_percent": 38.1,
-    "lift_vs_base": 1.465
+    "races": 93,
+    "high_payout_races": 19,
+    "base_rate_percent": 20.43,
+    "selected_races": 25,
+    "selected_high_payout_races": 7,
+    "selected_high_payout_rate_percent": 28.0,
+    "coverage_percent": 26.88,
+    "recall_percent": 36.84,
+    "lift_vs_base": 1.371
   },
   "test": {
-    "races": 67,
+    "races": 65,
     "high_payout_races": 11,
-    "base_rate_percent": 16.42,
+    "base_rate_percent": 16.92,
     "selected_races": 18,
-    "selected_high_payout_races": 5,
-    "selected_high_payout_rate_percent": 27.78,
-    "coverage_percent": 26.87,
-    "recall_percent": 45.45,
-    "lift_vs_base": 1.692
+    "selected_high_payout_races": 3,
+    "selected_high_payout_rate_percent": 16.67,
+    "coverage_percent": 27.69,
+    "recall_percent": 27.27,
+    "lift_vs_base": 0.985
   },
   "caveats": [
     "Two-feature rank-average is a small exploratory model, not a production predictor.",
