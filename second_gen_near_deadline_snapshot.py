@@ -30,74 +30,97 @@ def parse_dt(value):
 
 
 def audit_schedule_runs():
-    """Audit expected five-minute UTC schedule ticks using GitHub Actions history."""
+    """Audit scheduled and non-scheduled workflow starts, including queue delay."""
     repository = os.environ.get("GITHUB_REPOSITORY", "")
     token = os.environ.get("GITHUB_TOKEN", "")
     if not repository or not token:
         return {"available": False, "reason": "missing_repository_or_token"}
 
-    url = f"https://api.github.com/repos/{repository}/actions/workflows/near-deadline-snapshot.yml/runs"
     headers = {
         "Accept": "application/vnd.github+json",
         "Authorization": f"Bearer {token}",
         "X-GitHub-Api-Version": "2022-11-28",
     }
-    try:
-        response = requests.get(
-            url,
-            headers=headers,
-            params={"event": "schedule", "per_page": 100},
-            timeout=15,
-        )
-        response.raise_for_status()
-        runs = response.json().get("workflow_runs") or []
-        parsed = []
-        for run in runs:
-            created = parse_dt(run.get("created_at"))
-            if created:
-                parsed.append({
-                    "run_id": run.get("id"),
-                    "created_at": created.astimezone(ZoneInfo("UTC")),
-                    "status": run.get("status"),
-                    "conclusion": run.get("conclusion"),
-                })
-        parsed.sort(key=lambda item: item["created_at"])
-        gaps = []
-        for previous, current in zip(parsed, parsed[1:]):
-            gap_minutes = (current["created_at"] - previous["created_at"]).total_seconds() / 60
-            if gap_minutes > 7:
-                missing = []
-                tick = previous["created_at"].replace(second=0, microsecond=0) + timedelta(minutes=1)
-                while tick < current["created_at"]:
-                    if tick.minute % 5 == 2:
-                        missing.append(tick.isoformat())
-                    tick += timedelta(minutes=1)
-                gaps.append({
-                    "from": previous["created_at"].isoformat(),
-                    "to": current["created_at"].isoformat(),
-                    "gap_minutes": round(gap_minutes, 2),
-                    "missed_expected_ticks": missing,
-                    "missed_tick_count": len(missing),
-                })
-        return {
-            "available": True,
-            "workflow": "near-deadline-snapshot.yml",
-            "schedule_run_count_checked": len(parsed),
-            "latest_schedule_run": parsed[-1]["created_at"].isoformat() if parsed else None,
-            "max_gap_minutes": round(max(
-                ((b["created_at"] - a["created_at"]).total_seconds() / 60
-                 for a, b in zip(parsed, parsed[1:])), default=0
-            ), 2),
-            "gaps_over_7_minutes": gaps[-20:],
-            "note": "Expected UTC schedule ticks are minutes 2, 7, 12, ..., 57. Gaps are based on recorded schedule-event run creation times.",
-        }
-    except Exception as exc:
-        return {
-            "available": False,
-            "reason": "github_actions_api_error",
-            "error": f"{type(exc).__name__}: {exc}",
-        }
+    workflow_files = {
+        "boat_race_auto": "main.yml",
+        "near_deadline_snapshot": "near-deadline-snapshot.yml",
+    }
+    output = {
+        "available": True,
+        "audit_scope": "first 100 workflow runs per workflow; all event types",
+        "workflows": {},
+    }
 
+    for label, workflow_file in workflow_files.items():
+        url = f"https://api.github.com/repos/{repository}/actions/workflows/{workflow_file}/runs"
+        try:
+            response = requests.get(
+                url, headers=headers, params={"per_page": 100}, timeout=15
+            )
+            response.raise_for_status()
+            runs = response.json().get("workflow_runs") or []
+            normalized = []
+            event_counts = Counter()
+            for run in runs:
+                created = parse_dt(run.get("created_at"))
+                started = parse_dt(run.get("run_started_at"))
+                event = str(run.get("event") or "unknown")
+                event_counts[event] += 1
+                if created:
+                    normalized.append({
+                        "run_id": run.get("id"),
+                        "event": event,
+                        "created_at": created.astimezone(ZoneInfo("UTC")).isoformat(),
+                        "run_started_at": started.astimezone(ZoneInfo("UTC")).isoformat() if started else None,
+                        "queue_delay_seconds": round((started-created).total_seconds(), 1) if started else None,
+                        "status": run.get("status"),
+                        "conclusion": run.get("conclusion"),
+                    })
+
+            scheduled = sorted(
+                (item for item in normalized if item["event"] == "schedule"),
+                key=lambda item: item["created_at"],
+            )
+            gaps = []
+            for previous, current in zip(scheduled, scheduled[1:]):
+                previous_dt = parse_dt(previous["created_at"])
+                current_dt = parse_dt(current["created_at"])
+                gap = (current_dt-previous_dt).total_seconds()/60
+                if gap > 7:
+                    gaps.append({
+                        "from": previous["created_at"],
+                        "to": current["created_at"],
+                        "gap_minutes": round(gap, 2),
+                        "previous_run_id": previous["run_id"],
+                        "current_run_id": current["run_id"],
+                    })
+
+            delays = [item["queue_delay_seconds"] for item in normalized
+                      if item["queue_delay_seconds"] is not None]
+            output["workflows"][label] = {
+                "workflow_file": workflow_file,
+                "runs_checked": len(normalized),
+                "event_counts": dict(event_counts),
+                "latest_runs": sorted(normalized, key=lambda item: item["created_at"])[-20:],
+                "schedule_run_count": len(scheduled),
+                "latest_schedule_run": scheduled[-1]["created_at"] if scheduled else None,
+                "max_schedule_gap_minutes": round(max(
+                    ((parse_dt(b["created_at"])-parse_dt(a["created_at"])).total_seconds()/60
+                     for a,b in zip(scheduled,scheduled[1:])), default=0
+                ), 2),
+                "schedule_gaps_over_7_minutes": gaps[-30:],
+                "queue_delay_seconds": {
+                    "sample_count": len(delays),
+                    "median": sorted(delays)[len(delays)//2] if delays else None,
+                    "max": max(delays) if delays else None,
+                },
+            }
+        except Exception as exc:
+            output["workflows"][label] = {
+                "available": False,
+                "error": f"{type(exc).__name__}: {exc}",
+            }
+    return output
 
 def main():
     now = datetime.now(JST)
