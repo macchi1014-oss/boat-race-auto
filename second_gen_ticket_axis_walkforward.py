@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Daily policy selection is frozen per target date using prior settled races only.
 """Research-only daily walk-forward test for backup first-place-axis breadth.
 
 For each target calendar date, select an axis-count policy using settled races
