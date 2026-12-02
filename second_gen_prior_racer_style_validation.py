@@ -266,24 +266,30 @@ def main():
             for weight in WEIGHTS
         }
 
-    # The actual baseline six tickets are scored separately for a fair reference.
+    # Score baseline only on the exact race keys used by profile-weight tests.
+    evaluated_keys = {
+        (r["date"], r["stadium_number"], r["race_number"])
+        for r in race_records if r["weight"] == WEIGHTS[0]
+    }
     baseline_rows = []
-    for key, models in grouped.items():
-        if set(models) != set(VARIANTS):
-            continue
-        row = models["base_only"]
+    for key in sorted(evaluated_keys):
+        row = grouped[key]["base_only"]
         actual = row.get("winning_combination", "")
         payout = num(row.get("payout_yen"))
-        main, backup = split(row.get("main_candidates")), split(row.get("backup_candidates"))
-        if actual and payout is not None and len(main) == 3 and len(backup) == 3:
-            baseline_rows.append({
-                "date": key[0], "stadium_number": key[1], "race_number": key[2],
-                "combo_hit": int(actual in set(main + backup)),
-                "winner_top1": int(actual.split("-")[0] == str(row.get("top1_candidate", ""))),
-                "winner_in_top4": int(actual.split("-")[0] in split(row.get("top4_candidates"))),
-                "payout_yen": int(payout),
-                "prior_history_boats": 0,
-            })
+        main = split(row.get("main_candidates"))
+        backup = list(dict.fromkeys(x for x in split(row.get("backup_candidates")) if x not in main))
+        if (not actual or payout is None or len(main) != 3 or len(set(main)) != 3
+                or len(backup) != 3 or len(set(main + backup)) != 6):
+            raise SystemExit(f"Baseline comparison sample changed unexpectedly: {key}")
+        baseline_rows.append({
+            "date": key[0], "stadium_number": key[1], "race_number": key[2],
+            "combo_hit": int(actual in set(main + backup)),
+            "winner_top1": int(actual.split("-")[0] == str(row.get("top1_candidate", ""))),
+            "winner_in_top4": int(actual.split("-")[0] in split(row.get("top4_candidates"))),
+            "payout_yen": int(payout), "prior_history_boats": 0,
+        })
+    if len(baseline_rows) != len(evaluated_keys):
+        raise SystemExit("Baseline/profile comparison sample counts do not match")
     result = {
         "research_only": True,
         "does_not_change_live_predictions": True,
@@ -291,8 +297,10 @@ def main():
         "prior_course_assignment_from_pre_deadline_snapshot": True,
         "same_day_results_excluded_from_features": True,
         "current_race_results_used_only_for_evaluation": True,
-        "paired_races": len({(r["date"], r["stadium_number"], r["race_number"])
-                             for r in race_records if r["weight"] == 0.0}),
+        "paired_races": len(evaluated_keys),
+        "baseline_uses_identical_race_keys": True,
+        "all_six_baseline_tickets_are_unique": True,
+        "six_distinct_entry_lanes_required": True,
         "weights": list(WEIGHTS),
         "baseline_live_ticket_reference": metrics(baseline_rows),
         "by_profile_weight": by_weight,
