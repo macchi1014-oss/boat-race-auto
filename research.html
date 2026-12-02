@@ -48,7 +48,7 @@ async function load(path){const r=await fetch('./data/'+path+'?t='+Date.now());i
    card('第2世代 ROI',pct(s.assumed_roi_percent),'収支 '+yen(s.assumed_profit_yen))+
    card('従来方式 最大連敗',b.max_consecutive_miss_races+'レース','最大ドローダウン '+yen(b.max_drawdown_yen))+
    card('第2世代 最大連敗',s.max_consecutive_miss_races+'レース','最大ドローダウン '+yen(s.max_drawdown_yen));
-  el('riskDetails').innerHTML='<h3>日付単位で丸ごと再抽出する検証（今回追加）</h3>'+table(['方式','日付クラスター数','ROI 95%区間','日付を1日ずつ除外したROI範囲'],['baseline','second_gen'].map(k=>{const x=risk.models[k],c=x.date_cluster_bootstrap||{};return [k,pct(c.clusters||0),c.roi_percentile_95_percent?c.roi_percentile_95_percent.map(pct).join(' ～ '):'未取得',x.leave_one_date_out_roi_range_percent?x.leave_one_date_out_roi_range_percent.map(pct).join(' ～ '):'未取得']})));
+  el('riskDetails').innerHTML='<h3>日付単位で丸ごと再抽出する検証（今回追加）</h3>'+table(['方式','日付クラスター数','ROI 95%区間','日付を1日ずつ除外したROI範囲'],['baseline','second_gen'].map(k=>{const x=risk.models[k],c=x.date_cluster_bootstrap||{};return [k,String(c.clusters||0)+'日',c.roi_percentile_95_percent?c.roi_percentile_95_percent.map(pct).join(' ～ '):'未取得',x.leave_one_date_out_roi_range_percent?x.leave_one_date_out_roi_range_percent.map(pct).join(' ～ '):'未取得']})));
  }
  const tie=data[names[1]];
  if(tie){
