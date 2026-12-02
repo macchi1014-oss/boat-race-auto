@@ -178,7 +178,10 @@ def main():
     grouped = defaultdict(dict)
     for row in picks:
         if row.get("variant") in VARIANTS:
-            grouped[race_key(row)][row["variant"]] = row
+            key = race_key(row)
+            if row["variant"] in grouped[key]:
+                raise SystemExit(f"Duplicate race/variant source row: {key}, {row['variant']}")
+            grouped[key][row["variant"]] = row
 
     race_records = []
     for key in sorted(grouped):
@@ -195,6 +198,7 @@ def main():
         prior_rows = [r for date, rows in history_by_date.items()
                       if date < key[0] for r in rows]
         records = {}
+        racer_ids = set()
         prior_history_boats = 0
         for boat in field:
             lane = str(boat.get("entry_number", "")).strip()
@@ -202,11 +206,17 @@ def main():
             if target_course not in {"1", "2", "3", "4", "5", "6"}:
                 target_course = lane
             racer = str(boat.get("racer_number", "")).strip()
-            if not lane or not racer:
-                continue
-            record, starts = profile_score(prior_rows, racer, target_course)
+            if lane not in {"1", "2", "3", "4", "5", "6"} or not racer:
+                records = {}
+                break
+            if lane in records or racer in racer_ids:
+                raise SystemExit(f"Duplicate lane or racer in target field: {key}")
+            racer_ids.add(racer)
+            record, _ = profile_score(prior_rows, racer, target_course)
             records[lane] = record
             prior_history_boats += int(record is not None)
+        if set(records) != {"1", "2", "3", "4", "5", "6"} or len(racer_ids) != 6:
+            continue
 
         profile_points = make_profile_points(records)
         base_top4 = split(base.get("top4_candidates"))
