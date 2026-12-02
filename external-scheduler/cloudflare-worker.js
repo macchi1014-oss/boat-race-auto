@@ -47,10 +47,7 @@ export default {
       jobs.push(dispatchWorkflow("main.yml", env, controller.scheduledTime));
     }
 
-    if (
-      controller.cron === "*/5 * * * *" ||
-      controller.cron === "*/15 * * * *"
-    ) {
+    if (controller.cron === "*/5 * * * *") {
       jobs.push(
         dispatchWorkflow(
           "near-deadline-snapshot.yml",
