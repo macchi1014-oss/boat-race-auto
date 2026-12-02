@@ -8,7 +8,7 @@ DATA_DIR = "data"
 PREDICTION_FILE = os.path.join(DATA_DIR, "predictions.csv")
 RESULT_FILE = os.path.join(DATA_DIR, "race_results.csv")
 AUDIT_FILE = os.path.join(DATA_DIR, "first_axis_reliability_audit.csv")
-START_DATE = "2026-12-01"
+START_DATE = "2026-11-24"
 
 FIELDS = [
     "date", "stadium_number", "race_number", "generated_at", "closed_at",
@@ -172,6 +172,22 @@ def main():
         summarize(rows, f"展示タイム取得 {count}艇", lambda r, c=count: r["exhibition_count"] == c)
     summarize(rows, "低スコア差かつ非1号艇軸（崩れ候補）",
               lambda r: r["score_gap"] < 5 and r["axis_is_lane1"] == 0)
+    print("\\n===== 日別の再現性チェック =====")
+    by_date = defaultdict(list)
+    for row in rows:
+        by_date[row["date"]].append(row)
+    for day in sorted(by_date):
+        day_rows = by_date[day]
+        n = len(day_rows)
+        axis_hits = sum(r["axis_hit"] for r in day_rows)
+        runner_hits = sum(r["runner_up_axis_hit"] for r in day_rows)
+        non1 = [r for r in day_rows if r["axis_is_lane1"] == 0]
+        non1_hits = sum(r["axis_hit"] for r in non1)
+        non1_runner = sum(r["runner_up_axis_hit"] for r in non1)
+        if non1:
+            print(f"{day}: 全体 {axis_hits}/{n} ({axis_hits/n*100:.1f}%), 次点 {runner_hits}/{n} ({runner_hits/n*100:.1f}%), 非1号艇軸 {non1_hits}/{len(non1)} ({non1_hits/len(non1)*100:.1f}%) vs 次点 {non1_runner}/{len(non1)} ({non1_runner/len(non1)*100:.1f}%)")
+        else:
+            print(f"{day}: 全体 {axis_hits}/{n} ({axis_hits/n*100:.1f}%), 次点 {runner_hits}/{n} ({runner_hits/n*100:.1f}%), 非1号艇軸なし")
     print("注意: 次点軸は診断用の比較対象。実運用の買い目・軸は変更しません。")
     print(f"保存先: {AUDIT_FILE}")
 
