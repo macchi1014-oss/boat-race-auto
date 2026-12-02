@@ -83,12 +83,34 @@ def main():
         scores = rank_pool(details)
         pool = sorted(scores, key=lambda x: (-scores[x], int(x)))[:4]
         rows = ranked_combos(scores, pool)
-        main_axis = rows[0][1]
-        backup_axis = next((r[1] for r in rows if r[1] != main_axis), None)
-        if not backup_axis:
+        main = rows[:3]
+        main_axis = main[0][1]
+        main_set = {f"{a}-{b}-{c}" for _, a, b, c in main}
+        backup_candidates = [
+            r for r in rows
+            if r[1] != main_axis and f"{r[1]}-{r[2]}-{r[3]}" not in main_set
+        ]
+        if len(backup_candidates) < 3:
             continue
-        baseline = rows[:3] + [r for r in rows if r[1] != main_axis][:3]
-        alternative = diverse_axis(rows, main_axis) + diverse_axis(rows, backup_axis)
+        baseline = main + backup_candidates[:3]
+
+        # Keep the live main three unchanged. Diversify only the backup three:
+        # prefer distinct third-place boats, then fill any remaining slots by score.
+        alternative_backup = []
+        used_thirds = set()
+        for r in backup_candidates:
+            if r[3] not in used_thirds:
+                alternative_backup.append(r)
+                used_thirds.add(r[3])
+            if len(alternative_backup) == 3:
+                break
+        if len(alternative_backup) < 3:
+            for r in backup_candidates:
+                if r not in alternative_backup:
+                    alternative_backup.append(r)
+                if len(alternative_backup) == 3:
+                    break
+        alternative = main + alternative_backup
         if len(baseline) != 6 or len(alternative) != 6:
             continue
         payout = int(float(result_map[k].get("payout_yen") or 0))
