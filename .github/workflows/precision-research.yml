@@ -39,6 +39,19 @@ jobs:
           if [ -f requirements.txt ]; then
             pip install -r requirements.txt
           fi
+
+      - name: Compile research Python scripts before expensive analysis
+        run: |
+          python - <<'PY'
+          import glob
+          import py_compile
+          scripts = sorted(glob.glob("second_gen_*.py") + glob.glob("first_axis_*.py"))
+          if not scripts:
+              raise SystemExit("No research scripts found for syntax validation")
+          for path in scripts:
+              py_compile.compile(path, doraise=True)
+          print(f"Syntax-checked {len(scripts)} research scripts before running analysis.")
+          PY
       - name: Build second-generation racer database
         run: python racer_history.py
       - name: Audit snapshot ST and separate flying-start markers
