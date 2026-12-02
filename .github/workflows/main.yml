@@ -50,6 +50,31 @@ jobs:
       - name: Build second-generation racer database
         run: python racer_history.py
 
+      - name: Audit snapshot ST and separate flying-start markers
+        run: python second_gen_snapshot_st_quality.py
+
+      - name: Validate snapshot ST quality safeguards
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          path = Path("data/second_gen_snapshot_st_quality.json")
+          csv_path = Path("data/second_gen_snapshot_st_quality.csv")
+          if not path.exists() or not csv_path.exists() or csv_path.stat().st_size == 0:
+              raise SystemExit("Snapshot ST quality outputs are missing")
+          d = json.loads(path.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions",
+                       "strictly_pre_deadline_snapshot_source",
+                       "flying_start_marker_separated_from_numeric_st"):
+              if d.get(flag) is not True:
+                  raise SystemExit(f"Snapshot ST quality safeguard missing: {flag}")
+          if d.get("negative_numeric_rows", 0) or d.get("out_of_range_numeric_rows", 0):
+              raise SystemExit("Invalid numeric snapshot ST values remain")
+          if d.get("snapshot_observed_rows", 0) != d.get("valid_numeric_st_rows", 0) + d.get("flying_marker_rows", 0) + d.get("missing_st_rows", 0):
+              raise SystemExit("Snapshot ST quality row counts do not reconcile")
+          print(f"Validated {d['valid_numeric_st_rows']} numeric ST rows and {d['flying_marker_rows']} separate F markers; live predictions unchanged.")
+          PY
+
       - name: Audit pre-deadline snapshot ST accuracy
         run: python second_gen_snapshot_st_accuracy.py
 
