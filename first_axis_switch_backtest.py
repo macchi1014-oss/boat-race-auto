@@ -71,7 +71,14 @@ def ranked_combinations(scores):
 
 
 def tickets_for_axis(combos, axis):
-    main = [x for x in combos if x[1] == axis][:3]
+    # For the baseline, reproduce main.py exactly: global top 3, then
+    # the next 3 ranked combinations whose first-place axis differs.
+    # For a counterfactual, take the top 3 combinations on the forced axis,
+    # then fill backup with the highest-ranked combinations on other axes.
+    if axis == combos[0][1]:
+        main = combos[:3]
+    else:
+        main = [x for x in combos if x[1] == axis][:3]
     main_set = {f"{a}-{b}-{c}" for _, a, b, c in main}
     backup = []
     for _, first, second, third in combos:
