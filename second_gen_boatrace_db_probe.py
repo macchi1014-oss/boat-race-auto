@@ -50,8 +50,8 @@ def main():
             previous = json.loads(STATE.read_text(encoding="utf-8"))
             # Only a successful probe starts the cooldown. Failed/empty attempts
             # must remain retryable so a transient API issue cannot lock us out.
-            if previous.get("status") != "completed":
-                raise ValueError("Previous probe did not complete successfully")
+            if previous.get("status") not in ("completed", "rate_limited"):
+                raise ValueError("Previous probe did not complete or was not rate-limited")
             last = datetime.fromisoformat(previous.get("checked_at_utc", "").replace("Z", "+00:00"))
             age = (now - last).total_seconds()
             if 0 <= age < MIN_INTERVAL_SECONDS:
@@ -113,13 +113,18 @@ def main():
             "api_calls": calls,
             "status": "completed" if rows else "empty_results",
         })
-    except (HTTPError, URLError, TimeoutError, OSError, ValueError, RuntimeError) as exc:
+    except HTTPError as exc:
+        result.update({"api_calls": calls, "error": f"{type(exc).__name__}: {exc}"})
+        if exc.code == 429:
+            # Respect upstream throttling: do not retry daily; start the 20-hour cooldown.
+            result["status"] = "rate_limited"
+    except (URLError, TimeoutError, OSError, ValueError, RuntimeError) as exc:
         result.update({"api_calls": calls, "error": f"{type(exc).__name__}: {exc}"})
 
     STATE.parent.mkdir(parents=True, exist_ok=True)
     STATE.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(result, ensure_ascii=False, indent=2))
-    if result["status"] != "completed":
+    if result["status"] not in ("completed", "rate_limited"):
         raise SystemExit(1)
 
 
