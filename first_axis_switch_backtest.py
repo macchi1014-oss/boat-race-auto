@@ -14,7 +14,7 @@ TICKETS = 6
 THRESHOLDS = (2, 3, 5, 8, 10)
 
 FIELDS = [
-    "date", "stadium_number", "race_number", "axis_lane", "runner_up_lane",
+    "date", "stadium_number", "race_number", "policy_threshold", "axis_lane", "runner_up_lane",
     "score_gap", "switch_trigger", "winning_combination", "payout_yen",
     "current_candidates", "switched_candidates", "current_hit",
     "switched_hit", "current_return_yen", "switched_return_yen",
@@ -201,6 +201,7 @@ def main():
             hit = int(rec["winning_combination"] in candidates)
             row = dict(rec)
             row.update({
+                "policy_threshold": threshold,
                 "switch_trigger": int(trigger and alternative is not None),
                 "switched_candidates": ";".join(candidates),
                 "switched_hit": hit,
