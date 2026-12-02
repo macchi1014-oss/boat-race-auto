@@ -111,10 +111,23 @@ def main():
                 if len(alternative_backup) == 3:
                     break
         alternative = main + alternative_backup
-        if len(baseline) != 6 or len(alternative) != 6:
+        # Experimental longshot policy: keep the main three, allocate two
+        # backups to the best alternate axis and one to a third distinct axis.
+        alternate_axis = backup_candidates[0][1]
+        third_axis_candidate = next(
+            (r for r in backup_candidates if r[1] != alternate_axis),
+            None,
+        )
+        third_axis_policy = (
+            main
+            + [r for r in backup_candidates if r[1] == alternate_axis][:2]
+            + ([third_axis_candidate] if third_axis_candidate else [])
+        )
+        if len(baseline) != 6 or len(alternative) != 6 or len(third_axis_policy) != 6:
             continue
         payout = int(float(result_map[k].get("payout_yen") or 0))
-        for name, tickets in (("baseline", baseline), ("third_diverse", alternative)):
+        for name, tickets in (("baseline", baseline), ("third_diverse", alternative),
+                              ("third_axis_backup", third_axis_policy)):
             m = metrics(tickets, actual)
             records.append({
                 "date": k[0], "stadium_number": k[1], "race_number": k[2],
