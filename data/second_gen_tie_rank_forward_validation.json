@@ -78,6 +78,65 @@
       "roi_percent": 88.4
     }
   },
+  "paired_diagnostics": {
+    "train": {
+      "races": 842,
+      "average_only_hits": 13,
+      "ordinal_only_hits": 21,
+      "both_hit": 141,
+      "neither_hit": 667,
+      "average_only_return_yen": 80380,
+      "ordinal_only_return_yen": 78130,
+      "return_delta_average_minus_ordinal_yen": 2250,
+      "largest_average_only_hit": {
+        "date": "2026-11-29",
+        "stadium_number": "20",
+        "race_number": "7",
+        "payout_yen": 16220
+      },
+      "average_roi_excluding_largest_average_only_hit_percent": 96.97,
+      "average_return_excluding_largest_average_only_hit_yen": 489910,
+      "ordinal_return_yen": 503880
+    },
+    "test": {
+      "races": 419,
+      "average_only_hits": 6,
+      "ordinal_only_hits": 12,
+      "both_hit": 67,
+      "neither_hit": 334,
+      "average_only_return_yen": 35330,
+      "ordinal_only_return_yen": 28690,
+      "return_delta_average_minus_ordinal_yen": 6640,
+      "largest_average_only_hit": {
+        "date": "2026-12-02",
+        "stadium_number": "20",
+        "race_number": "12",
+        "payout_yen": 22330
+      },
+      "average_roi_excluding_largest_average_only_hit_percent": 55.83,
+      "average_return_excluding_largest_average_only_hit_yen": 140350,
+      "ordinal_return_yen": 156040
+    },
+    "all_period": {
+      "races": 1261,
+      "average_only_hits": 19,
+      "ordinal_only_hits": 33,
+      "both_hit": 208,
+      "neither_hit": 1001,
+      "average_only_return_yen": 115710,
+      "ordinal_only_return_yen": 106820,
+      "return_delta_average_minus_ordinal_yen": 8890,
+      "largest_average_only_hit": {
+        "date": "2026-12-02",
+        "stadium_number": "20",
+        "race_number": "12",
+        "payout_yen": 22330
+      },
+      "average_roi_excluding_largest_average_only_hit_percent": 85.45,
+      "average_return_excluding_largest_average_only_hit_yen": 646480,
+      "ordinal_return_yen": 659920
+    }
+  },
   "ticket_sets_changed": 516,
   "ticket_change_rate_percent": 40.92,
   "races_with_metric_ties": 1167,
@@ -85,6 +144,7 @@
     "Historical evaluation_details are used as saved pre-race inputs; this is a paired retrospective reconstruction, not a fresh live feed replay.",
     "Average-rank ties are a candidate policy, not automatically superior.",
     "Short sample and high-payout concentration can dominate ROI; retain only if later forward validation confirms.",
-    "All returns are hypothetical at six tickets x 100 yen per race."
+    "All returns are hypothetical at six tickets x 100 yen per race.",
+    "Paired return differences can be dominated by one high-payout race; test diagnostics include ROI after excluding the largest average-only hit."
   ]
 }
