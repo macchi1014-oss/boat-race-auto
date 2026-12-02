@@ -46,12 +46,9 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
           GITHUB_RUN_ID: ${{ github.run_id }}
         run: python second_gen_near_deadline_snapshot.py
-      - name: Recalculate pre-deadline course coverage
-        run: python second_gen_course_snapshot_coverage.py
-
       - name: Commit research snapshots
         run: |
-          for file in data/race_snapshots_fast.jsonl data/race_snapshot_capture_diagnostics.json data/second_gen_course_snapshot_coverage.json data/second_gen_course_snapshot_coverage.csv data/second_gen_course_snapshot_timing.csv; do
+          for file in data/race_snapshots_fast.jsonl data/race_snapshot_capture_diagnostics.json; do
             if [ -f "$file" ]; then git add "$file"; fi
           done
           if ! git diff --cached --quiet; then
