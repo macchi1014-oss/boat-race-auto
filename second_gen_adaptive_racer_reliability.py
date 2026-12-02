@@ -74,8 +74,12 @@ def main():
             lane = str(boat.get("entry_number", "")).strip()
             racer = str(boat.get("racer_number", "")).strip()
             if lane and racer:
+                if lane in records:
+                    raise SystemExit(f"Duplicate entry lane in target field: {key}, lane {lane}")
                 record, _ = base.profile_score(prior, racer, lane)
                 records[lane] = record
+        if set(records) != {"1", "2", "3", "4", "5", "6"}:
+            continue
         points = base.make_profile_points(records)
         row = models["base_only"]
         top4 = base.split(row.get("top4_candidates"))
