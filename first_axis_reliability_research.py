@@ -172,6 +172,10 @@ def main():
         summarize(rows, f"展示タイム取得 {count}艇", lambda r, c=count: r["exhibition_count"] == c)
     summarize(rows, "低スコア差かつ非1号艇軸（崩れ候補）",
               lambda r: r["score_gap"] < 5 and r["axis_is_lane1"] == 0)
+    summarize(rows, "非1号艇軸・完全同点（差=0）",
+              lambda r: r["score_gap"] == 0 and r["axis_is_lane1"] == 0)
+    summarize(rows, "非1号艇軸・僅差（1以上5未満）",
+              lambda r: 1 <= r["score_gap"] < 5 and r["axis_is_lane1"] == 0)
     print("\\n===== 非1号艇軸のスコア差しきい値比較 =====")
     for threshold in (1, 2, 3, 5, 8, 10):
         group = [r for r in rows if r["axis_is_lane1"] == 0 and r["score_gap"] < threshold]
