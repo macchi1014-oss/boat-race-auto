@@ -8,6 +8,7 @@ on:
       - '.github/workflows/compare.yml'
       - 'compare_strategies.py'
       - 'third_position_diversification_research.py'
+      - 'first_axis_reliability_research.py'
   schedule:
     - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
@@ -43,11 +44,14 @@ jobs:
       - name: Run third-position diversification test
         run: python third_position_diversification_research.py
 
+      - name: Run first-axis reliability audit
+        run: python first_axis_reliability_research.py
+
       - name: Save research audit
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/strategy_candidate_audit.csv data/third_position_diversification_audit.csv
+          git add data/strategy_candidate_audit.csv data/third_position_diversification_audit.csv data/first_axis_reliability_audit.csv
           git rm --ignore-unmatch data/compare_results.csv
           if ! git diff --cached --quiet; then
             git commit -m "Replace invalid equal-weight trifecta comparison"
