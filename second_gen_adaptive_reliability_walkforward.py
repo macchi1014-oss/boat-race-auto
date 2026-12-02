@@ -65,8 +65,13 @@ def main():
         source = list(csv.DictReader(f))
     matched = []
     for row in source:
-        if race_key(row) not in eligible:
+        key = race_key(row)
+        if key not in eligible:
             continue
+        baseline_row = eligible[key]["row"]
+        if (row.get("winning_combination") != baseline_row.get("winning_combination")
+                or int(float(row["payout_yen"])) != int(float(baseline_row["payout_yen"]))):
+            raise SystemExit(f"Adaptive/baseline outcome labels differ: {key}")
         if row.get("six_unique") != "1" or len(split(row.get("six_tickets"))) != 6:
             raise SystemExit(f"Invalid adaptive six-ticket row: {race_key(row)}")
         matched.append(row)
