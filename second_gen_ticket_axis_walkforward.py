@@ -71,11 +71,18 @@ def main():
         source = list(csv.DictReader(handle))
 
     grouped = {}
+    source_variant_rows = 0
     for row in source:
         if row.get("variant") != VARIANT:
             continue
+        source_variant_rows += 1
         key = (row["date"], row["stadium_number"], row["race_number"])
+        if key in grouped:
+            raise SystemExit(f"Duplicate {VARIANT} race row: {key}")
         grouped[key] = row
+
+    if source_variant_rows != len(grouped):
+        raise SystemExit("Source variant row count does not reconcile with unique race keys")
 
     records = []
     for (date, stadium, race), row in sorted(grouped.items()):
@@ -144,6 +151,10 @@ def main():
         "pre_race_ticket_inputs_only": True,
         "payout_used_only_as_outcome_label": True,
         "variant": VARIANT,
+        "source_variant_rows": source_variant_rows,
+        "unique_source_races": len(grouped),
+        "duplicate_race_keys": 0,
+        "usable_ticket_races": len(records),
         "minimum_prior_settled_races": MIN_TRAIN_RACES,
         "evaluated_date_range": [daily[0]["date"], daily[-1]["date"]],
         "evaluated_dates": len(daily),
