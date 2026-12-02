@@ -34,8 +34,10 @@ def main():
         raw = (row.get("snapshot_start_timing_source") or "").strip().upper()
         value = number(row.get("snapshot_start_timing"))
         flag = str(row.get("snapshot_flying_flag") or "").strip()
-        if raw or value is not None or flag:
-            totals["snapshot_observed_rows"] += 1
+        observed = bool(raw or value is not None or flag)
+        if not observed:
+            continue
+        totals["snapshot_observed_rows"] += 1
         if flag == "1" or raw.startswith("F"):
             totals["flying_marker_rows"] += 1
         elif value is None:
