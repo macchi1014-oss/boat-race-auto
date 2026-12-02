@@ -217,7 +217,7 @@ def main():
         if diagnostic["average_only_hits"] + diagnostic["ordinal_only_hits"] + diagnostic["both_hit"] + diagnostic["neither_hit"] != len(subset):
             raise SystemExit(f"Paired hit decomposition does not reconcile: {label}")
         expected_delta = (
-            summarize(subset, "average_ties")["return_yen"]
+            summarize(subset, "average")["return_yen"]
             - summarize(subset, "old")["return_yen"]
         )
         if diagnostic["return_delta_average_minus_ordinal_yen"] != expected_delta:
