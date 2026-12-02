@@ -172,6 +172,16 @@ def main():
         summarize(rows, f"展示タイム取得 {count}艇", lambda r, c=count: r["exhibition_count"] == c)
     summarize(rows, "低スコア差かつ非1号艇軸（崩れ候補）",
               lambda r: r["score_gap"] < 5 and r["axis_is_lane1"] == 0)
+    print("\\n===== 非1号艇軸のスコア差しきい値比較 =====")
+    for threshold in (1, 2, 3, 5, 8, 10):
+        group = [r for r in rows if r["axis_is_lane1"] == 0 and r["score_gap"] < threshold]
+        n = len(group)
+        if n:
+            axis_hits = sum(r["axis_hit"] for r in group)
+            runner_hits = sum(r["runner_up_axis_hit"] for r in group)
+            print(f"差<{threshold}: n={n}, 現行軸 {axis_hits}/{n} ({axis_hits/n*100:.1f}%), 次点 {runner_hits}/{n} ({runner_hits/n*100:.1f}%)")
+        else:
+            print(f"差<{threshold}: n=0")
     print("\\n===== 日別の再現性チェック =====")
     by_date = defaultdict(list)
     for row in rows:
