@@ -1,0 +1,94 @@
+{
+  "research_only": true,
+  "generated_at": "2026-12-02",
+  "scope": "Direct GitHub Actions run-metadata audit for schedule creation versus runner queue delay",
+  "workflows": {
+    "boat_race_auto": {
+      "workflow_file": ".github/workflows/main.yml",
+      "configured_cron": "*/15 * * * *",
+      "schedule_runs_checked": 11,
+      "event_counts_in_first_100_runs": {
+        "push": 89,
+        "schedule": 11
+      },
+      "max_schedule_creation_gap_minutes": 149.08,
+      "expected_interval_minutes": 15,
+      "all_schedule_runs_created_to_started_delay_seconds": 0,
+      "schedule_run_ids": [
+        46674514095,
+        46698588026,
+        46721733125,
+        46746078173,
+        46764901300,
+        46780855142,
+        46799887354,
+        46816741553,
+        46835084097,
+        46858911097,
+        46882100079
+      ],
+      "schedule_run_conclusions": [
+        "failure",
+        "success",
+        "success",
+        "success",
+        "success",
+        "success",
+        "success",
+        "success",
+        "success",
+        "success",
+        "success"
+      ]
+    },
+    "near_deadline_snapshot": {
+      "workflow_file": ".github/workflows/near-deadline-snapshot.yml",
+      "configured_cron": "2-59/5 * * * *",
+      "schedule_runs_checked": 9,
+      "event_counts_in_first_100_runs": {
+        "push": 19,
+        "workflow_run": 5,
+        "schedule": 9
+      },
+      "max_schedule_creation_gap_minutes": 158.57,
+      "expected_interval_minutes": 5,
+      "all_schedule_runs_created_to_started_delay_seconds": 0,
+      "schedule_run_ids": [
+        46721486975,
+        46744942575,
+        46763597330,
+        46778720643,
+        46798583382,
+        46813800671,
+        46831570503,
+        46856159594,
+        46878554772
+      ],
+      "schedule_run_conclusions": [
+        "success",
+        "success",
+        "success",
+        "success",
+        "success",
+        "success",
+        "success",
+        "success",
+        "success"
+      ]
+    }
+  },
+  "findings": [
+    "For all 20 schedule-triggered runs inspected, created_at and run_started_at are identical; observed queue delay is 0 seconds.",
+    "The configured schedule cadence is not reflected in schedule-event creation: Boat Race Auto has a maximum observed gap of 149.08 minutes against 15 minutes; Near Deadline Snapshot has a maximum observed gap of 158.57 minutes against 5 minutes.",
+    "The evidence points to schedule events not being created at the configured cadence, rather than those recorded schedule events waiting in the runner queue.",
+    "The exact upstream reason for the missing schedule events is not established by run metadata; do not claim a confirmed GitHub outage or a single root cause.",
+    "Near Deadline Snapshot also has workflow_run and push starts, but those do not provide a dependable five-minute polling cadence."
+  ],
+  "next_steps": [
+    "Keep production prediction logic unchanged.",
+    "Continue collecting event-level run metadata and compare schedule event creation with runner start timestamps.",
+    "If dependable near-deadline polling is required, evaluate an independent scheduler/trigger; do not assume changing the cron expression alone will fix missing schedule events."
+  ],
+  "does_not_change_live_predictions": true,
+  "does_not_change_main_py": true
+}
