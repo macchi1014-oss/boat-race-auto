@@ -242,11 +242,18 @@ jobs:
           for flag in ("research_only", "does_not_change_live_predictions",
                        "strict_chronological_split", "whole_calendar_dates_only",
                        "parameters_selected_on_train_only",
-                       "selected_parameters_frozen_before_test"):
+                       "selected_parameters_frozen_before_test",
+                       "matched_six_ticket_baseline_sample",
+                       "all_adaptive_policies_use_identical_race_keys",
+                       "train_test_sample_counts_match_baseline"):
               if d.get(flag) is not True:
                   raise SystemExit(f"Adaptive reliability safeguard missing: {flag}")
           if max(d["train_dates"]) >= min(d["test_dates"]):
               raise SystemExit("Adaptive reliability train/test dates overlap")
+          if d.get("eligible_matched_races", 0) <= 0:
+              raise SystemExit("Adaptive reliability matched sample is empty")
+          if d["selected_policy"]["train"]["races"] + d["selected_policy"]["test"]["races"] != d["eligible_matched_races"]:
+              raise SystemExit("Adaptive reliability train/test counts do not reconcile")
           if d["selected_policy"]["train"]["races"] <= 0 or d["selected_policy"]["test"]["races"] <= 0:
               raise SystemExit("Adaptive reliability selected policy has an empty split")
           with cp.open(newline="", encoding="utf-8-sig") as f:
