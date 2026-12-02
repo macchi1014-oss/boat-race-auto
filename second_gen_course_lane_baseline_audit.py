@@ -87,6 +87,8 @@ def main():
         for row in entrants:
             lane = str(row.get("entry_number", "")).strip()
             course = num(row.get("snapshot_course_number"))
+            if course is None:
+                course = num(row.get("race_preview_course_number"))
             if not lane or course is None or course not in range(1, 7):
                 course_by_lane = {}
                 break
