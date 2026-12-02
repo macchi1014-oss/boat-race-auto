@@ -248,7 +248,8 @@ jobs:
           d = json.loads(jp.read_text(encoding="utf-8"))
           for flag in ("research_only", "does_not_change_live_predictions",
                        "strictly_chronological_prior_date_features",
-                       "same_day_results_excluded",
+                       "prior_course_assignment_from_pre_deadline_snapshot",
+                       "same_day_results_excluded_from_features",
                        "current_race_results_used_only_for_evaluation",
                        "baseline_uses_identical_race_keys",
                        "baseline_has_six_ticket_slots",
