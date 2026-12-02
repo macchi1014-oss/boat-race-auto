@@ -4,6 +4,11 @@ name: Boat Race Auto
 on:
   schedule:
     - cron: '*/15 * * * *'
+  workflow_run:
+    workflows:
+      - Near Deadline Snapshot Capture
+    types:
+      - completed
   push:
     branches:
       - main
@@ -23,6 +28,7 @@ concurrency:
 
 jobs:
   run:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
