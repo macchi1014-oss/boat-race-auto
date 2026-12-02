@@ -224,6 +224,22 @@ def main():
         stats(triggered, "切替対象レース・変更後6点", "switched")
         changed = sum(1 for r in triggered if r["current_candidates"] != r["switched_candidates"])
         print(f"買い目構成が変わった対象レース: {changed}/{len(triggered)}")
+        if threshold == 2:
+            print("日別チェック（差1・非1号艇軸のみ切替）:")
+            by_day = {}
+            for row in policy_rows:
+                by_day.setdefault(row["date"], []).append(row)
+            for day in sorted(by_day):
+                day_rows = by_day[day]
+                n = len(day_rows)
+                base_hit = sum(int(r["current_hit"]) for r in day_rows)
+                alt_hit = sum(int(r["switched_hit"]) for r in day_rows)
+                base_ret = sum(int(r["current_return_yen"]) for r in day_rows)
+                alt_ret = sum(int(r["switched_return_yen"]) for r in day_rows)
+                changed = [r for r in day_rows if int(r["switch_trigger"])]
+                print(f"  {day}: 全{n}R / 対象{len(changed)}R / "
+                      f"全体的中 現行{base_hit}→切替{alt_hit} / "
+                      f"全体払戻 現行{base_ret:,}→切替{alt_ret:,}円")
         output.extend(policy_rows)
 
     with open(AUDIT_FILE, "w", newline="", encoding="utf-8-sig") as f:
