@@ -107,6 +107,37 @@ def summarize(rows, key):
     }
 
 
+def paired_diagnostics(rows):
+    old_return = sum(r["payout"] for r in rows if r["old"]["hit"])
+    average_return = sum(r["payout"] for r in rows if r["average"]["hit"])
+    average_only = [r for r in rows if r["average"]["hit"] and not r["old"]["hit"]]
+    ordinal_only = [r for r in rows if r["old"]["hit"] and not r["average"]["hit"]]
+    both = sum(r["old"]["hit"] and r["average"]["hit"] for r in rows)
+    neither = sum(not r["old"]["hit"] and not r["average"]["hit"] for r in rows)
+    largest = max(average_only, key=lambda r: r["payout"], default=None)
+    adjusted_return = average_return - (largest["payout"] if largest else 0)
+    stake = len(rows) * STAKE
+    return {
+        "races": len(rows),
+        "average_only_hits": len(average_only),
+        "ordinal_only_hits": len(ordinal_only),
+        "both_hit": both,
+        "neither_hit": neither,
+        "average_only_return_yen": sum(r["payout"] for r in average_only),
+        "ordinal_only_return_yen": sum(r["payout"] for r in ordinal_only),
+        "return_delta_average_minus_ordinal_yen": average_return - old_return,
+        "largest_average_only_hit": ({
+            "date": largest["date"], "stadium_number": largest["stadium"],
+            "race_number": largest["race"], "payout_yen": largest["payout"],
+        } if largest else None),
+        "average_roi_excluding_largest_average_only_hit_percent": (
+            round(100 * adjusted_return / stake, 2) if stake else None
+        ),
+        "average_return_excluding_largest_average_only_hit_yen": adjusted_return,
+        "ordinal_return_yen": old_return,
+    }
+
+
 def main():
     if not SOURCE.exists():
         raise SystemExit(f"Missing source: {SOURCE}")
@@ -165,6 +196,11 @@ def main():
             "production_ordinal": summarize(rows, "old"),
             "average_ties": summarize(rows, "average"),
         },
+        "paired_diagnostics": {
+            "train": paired_diagnostics(train),
+            "test": paired_diagnostics(test),
+            "all_period": paired_diagnostics(rows),
+        },
         "ticket_sets_changed": changed,
         "ticket_change_rate_percent": round(100*changed/len(rows), 2),
         "races_with_metric_ties": ties,
@@ -172,9 +208,20 @@ def main():
             "Historical evaluation_details are used as saved pre-race inputs; this is a paired retrospective reconstruction, not a fresh live feed replay.",
             "Average-rank ties are a candidate policy, not automatically superior.",
             "Short sample and high-payout concentration can dominate ROI; retain only if later forward validation confirms.",
-            "All returns are hypothetical at six tickets x 100 yen per race."
+            "All returns are hypothetical at six tickets x 100 yen per race.",
+            "Paired return differences can be dominated by one high-payout race; test diagnostics include ROI after excluding the largest average-only hit."
         ],
     }
+    for label, subset in (("train", train), ("test", test), ("all_period", rows)):
+        diagnostic = result["paired_diagnostics"][label]
+        if diagnostic["average_only_hits"] + diagnostic["ordinal_only_hits"] + diagnostic["both_hit"] + diagnostic["neither_hit"] != len(subset):
+            raise SystemExit(f"Paired hit decomposition does not reconcile: {label}")
+        expected_delta = (
+            summarize(subset, "average_ties")["return_yen"]
+            - summarize(subset, "old")["return_yen"]
+        )
+        if diagnostic["return_delta_average_minus_ordinal_yen"] != expected_delta:
+            raise SystemExit(f"Paired return delta does not reconcile: {label}")
     OUT_JSON.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     with OUT_CSV.open("w", newline="", encoding="utf-8-sig") as f:
         w = csv.DictWriter(f, fieldnames=[
