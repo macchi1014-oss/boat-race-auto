@@ -1,0 +1,67 @@
+{
+  "research_only": true,
+  "does_not_change_live_predictions": true,
+  "strictly_pre_deadline_snapshot_source": true,
+  "flying_start_marker_separated_from_numeric_st": true,
+  "numeric_st_range_seconds": [
+    0,
+    1.0
+  ],
+  "history_rows": 6492,
+  "snapshot_observed_rows": 1004,
+  "valid_numeric_st_rows": 744,
+  "flying_marker_rows": 260,
+  "missing_st_rows": 0,
+  "out_of_range_numeric_rows": 0,
+  "negative_numeric_rows": 0,
+  "course_numeric_st_summary": [
+    {
+      "course": "1",
+      "valid_numeric_st_rows": 114,
+      "mean_numeric_st": 0.0929,
+      "min_numeric_st": 0.0,
+      "max_numeric_st": 0.36
+    },
+    {
+      "course": "2",
+      "valid_numeric_st_rows": 139,
+      "mean_numeric_st": 0.0985,
+      "min_numeric_st": 0.0,
+      "max_numeric_st": 0.45
+    },
+    {
+      "course": "3",
+      "valid_numeric_st_rows": 119,
+      "mean_numeric_st": 0.099,
+      "min_numeric_st": 0.0,
+      "max_numeric_st": 0.45
+    },
+    {
+      "course": "4",
+      "valid_numeric_st_rows": 125,
+      "mean_numeric_st": 0.1089,
+      "min_numeric_st": 0.0,
+      "max_numeric_st": 0.35
+    },
+    {
+      "course": "5",
+      "valid_numeric_st_rows": 118,
+      "mean_numeric_st": 0.105,
+      "min_numeric_st": 0.0,
+      "max_numeric_st": 0.65
+    },
+    {
+      "course": "6",
+      "valid_numeric_st_rows": 129,
+      "mean_numeric_st": 0.1147,
+      "min_numeric_st": 0.0,
+      "max_numeric_st": 0.37
+    }
+  ],
+  "caveats": [
+    "F.XX is retained as a separate flying-start flag and excluded from numeric ST means.",
+    "Only timestamp-validated pre-deadline snapshot fields are analyzed.",
+    "Late start timings above 0.30 seconds are retained; the audit only flags values above 1.00 seconds.",
+    "This audit does not change production prediction features or ticket construction."
+  ]
+}
