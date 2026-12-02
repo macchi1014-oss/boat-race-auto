@@ -220,7 +220,10 @@ def main():
                 triggered.append(row)
         print(f"\\n--- 非1号艇軸かつ 1<=スコア差<{threshold} で次点軸へ切替 ---")
         stats(policy_rows, "切替ポリシー（全レース）", "switched")
-        stats(triggered, "切替対象レースのみ", "switched")
+        stats(triggered, "切替対象レース・現行6点", "current")
+        stats(triggered, "切替対象レース・変更後6点", "switched")
+        changed = sum(1 for r in triggered if r["current_candidates"] != r["switched_candidates"])
+        print(f"買い目構成が変わった対象レース: {changed}/{len(triggered)}")
         output.extend(policy_rows)
 
     with open(AUDIT_FILE, "w", newline="", encoding="utf-8-sig") as f:
