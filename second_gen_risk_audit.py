@@ -95,6 +95,33 @@ def summarize(rows, model):
         })
 
     positive_days = sum(r["profit_yen"] > 0 for r in daily_rows)
+
+    # Resample whole dates, not individual races, to preserve within-day dependence.
+    date_groups = list(daily_groups.values())
+    cluster_rng = random.Random(SEED + 1)
+    cluster_roi = []
+    for _ in range(BOOTSTRAPS):
+        sampled_days = [date_groups[cluster_rng.randrange(len(date_groups))]
+                        for _ in range(len(date_groups))]
+        sampled_races = [race for day in sampled_days for race in day]
+        sampled_stake = len(sampled_races) * STAKE
+        sampled_return = sum(r["return_yen"] for r in sampled_races)
+        if sampled_stake:
+            cluster_roi.append(sampled_return / sampled_stake * 100)
+
+    leave_one_date_out = []
+    for omitted_date in sorted(daily_groups):
+        retained = [r for r in selected if r["date"] != omitted_date]
+        retained_stake = len(retained) * STAKE
+        retained_return = sum(r["return_yen"] for r in retained)
+        leave_one_date_out.append({
+            "omitted_date": omitted_date,
+            "races": len(retained),
+            "profit_yen": retained_return - retained_stake,
+            "roi_percent": round(retained_return / retained_stake * 100, 2)
+            if retained_stake else None,
+        })
+
     return {
         "model": model,
         "races": n,
@@ -128,6 +155,21 @@ def summarize(rows, model):
             ],
             "warning": "IID race-level bootstrap; does not model dependence by date, venue, weather, or race meeting.",
         },
+        "date_cluster_bootstrap": {
+            "replicates": BOOTSTRAPS,
+            "seed": SEED + 1,
+            "clusters": len(date_groups),
+            "roi_percentile_95_percent": [
+                round(percentile(cluster_roi, 0.025), 2),
+                round(percentile(cluster_roi, 0.975), 2),
+            ],
+            "warning": "Whole-date cluster bootstrap preserves within-day dependence but has few date clusters; interval is exploratory.",
+        },
+        "leave_one_date_out": leave_one_date_out,
+        "leave_one_date_out_roi_range_percent": [
+            min(x["roi_percent"] for x in leave_one_date_out),
+            max(x["roi_percent"] for x in leave_one_date_out),
+        ] if leave_one_date_out else [None, None],
     }, daily_rows
 
 
@@ -186,7 +228,8 @@ def main():
         "bootstrap_method": "race-level percentile bootstrap with fixed seed",
         "caveats": [
             "Short historical window; risk estimates are exploratory.",
-            "Race-level IID bootstrap ignores same-day and same-venue dependence.",
+            "Race-level IID bootstrap ignores same-day and same-venue dependence; date-cluster bootstrap is also reported.",
+            "Date-cluster bootstrap has only a small number of day clusters and remains exploratory.",
             "High-payout concentration can make ROI highly unstable.",
             "No staking policy is recommended from this report alone.",
         ],
