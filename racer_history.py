@@ -14,7 +14,12 @@ from zoneinfo import ZoneInfo
 
 JST = ZoneInfo("Asia/Tokyo")
 DATA_DIR = "data"
-SNAPSHOT_FILE = os.path.join(DATA_DIR, "race_snapshots.jsonl")
+SNAPSHOT_FILES = [
+    os.path.join(DATA_DIR, "race_snapshots.jsonl"),
+    # High-frequency near-deadline research captures; merge by race key and
+    # retain the latest timestamp-valid capture across both sources.
+    os.path.join(DATA_DIR, "race_snapshots_fast.jsonl"),
+]
 HISTORY_FILE = os.path.join(DATA_DIR, "racer_history.csv")
 PROFILE_FILE = os.path.join(DATA_DIR, "racer_profiles.csv")
 
@@ -69,27 +74,28 @@ def parse_datetime(value):
 
 def load_snapshots():
     snapshots = {}
-    if not os.path.exists(SNAPSHOT_FILE):
-        return snapshots
-    with open(SNAPSHOT_FILE, encoding="utf-8") as handle:
-        for line in handle:
-            try:
-                item = json.loads(line)
-                key = (
-                    str(item.get("date", "")),
-                    str(item.get("stadium_number", "")),
-                    str(item.get("race_number", ""))
-                )
-                deadline = parse_datetime(item.get("closed_at"))
-                captured = parse_datetime(item.get("captured_at"))
-                # Require both timestamps and a capture strictly before deadline.
-                if not deadline or not captured or captured >= deadline:
+    for snapshot_file in SNAPSHOT_FILES:
+        if not os.path.exists(snapshot_file):
+            continue
+        with open(snapshot_file, encoding="utf-8") as handle:
+            for line in handle:
+                try:
+                    item = json.loads(line)
+                    key = (
+                        str(item.get("date", "")),
+                        str(item.get("stadium_number", "")),
+                        str(item.get("race_number", ""))
+                    )
+                    deadline = parse_datetime(item.get("closed_at"))
+                    captured = parse_datetime(item.get("captured_at"))
+                    # Require both timestamps and a capture strictly before deadline.
+                    if not deadline or not captured or captured >= deadline:
+                        continue
+                    previous = snapshots.get(key)
+                    if not previous or captured > previous[0]:
+                        snapshots[key] = (captured, item)
+                except (json.JSONDecodeError, TypeError):
                     continue
-                previous = snapshots.get(key)
-                if not previous or captured > previous[0]:
-                    snapshots[key] = (captured, item)
-            except (json.JSONDecodeError, TypeError):
-                continue
     return snapshots
 
 
