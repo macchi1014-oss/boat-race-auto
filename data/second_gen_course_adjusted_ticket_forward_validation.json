@@ -1,0 +1,102 @@
+{
+  "research_only": true,
+  "does_not_change_live_predictions": true,
+  "validation_type": "chronological_holdout_ticket_backtest",
+  "train_period": "2026-11-25..2026-11-30",
+  "test_period": "2026-12-01..2026-12-02",
+  "training_racer_rows": 723,
+  "training_course_win_rates": {
+    "1": {
+      "starts": 121,
+      "wins": 65,
+      "win_rate_pct": 53.72,
+      "added_rank_points": 6
+    },
+    "2": {
+      "starts": 121,
+      "wins": 15,
+      "win_rate_pct": 12.4,
+      "added_rank_points": 4
+    },
+    "3": {
+      "starts": 121,
+      "wins": 14,
+      "win_rate_pct": 11.57,
+      "added_rank_points": 3
+    },
+    "4": {
+      "starts": 121,
+      "wins": 16,
+      "win_rate_pct": 13.22,
+      "added_rank_points": 5
+    },
+    "5": {
+      "starts": 121,
+      "wins": 8,
+      "win_rate_pct": 6.61,
+      "added_rank_points": 2
+    },
+    "6": {
+      "starts": 118,
+      "wins": 3,
+      "win_rate_pct": 2.54,
+      "added_rank_points": 1
+    }
+  },
+  "test": {
+    "races_found": 70,
+    "races_with_six_racers_and_result": 69,
+    "excluded_incomplete_races": 1,
+    "assumed_tickets_per_race": 6,
+    "assumed_stake_per_ticket_yen": 100,
+    "total_stake_per_race_yen": 600
+  },
+  "policies": {
+    "baseline": {
+      "races": 69,
+      "hits": 11,
+      "hit_rate_pct": 15.94,
+      "stake_yen": 41400,
+      "return_yen": 15130,
+      "profit_yen": -26270,
+      "roi_pct": 36.55
+    },
+    "first_axis_only_course_adjustment": {
+      "races": 69,
+      "hits": 17,
+      "hit_rate_pct": 24.64,
+      "stake_yen": 41400,
+      "return_yen": 27990,
+      "profit_yen": -13410,
+      "roi_pct": 67.61,
+      "roi_delta_percentage_points": 31.06,
+      "changed_ticket_races": 62
+    },
+    "all_positions_course_adjustment": {
+      "races": 69,
+      "hits": 16,
+      "hit_rate_pct": 23.19,
+      "stake_yen": 41400,
+      "return_yen": 23370,
+      "profit_yen": -18030,
+      "roi_pct": 56.45,
+      "roi_delta_percentage_points": 19.9,
+      "changed_ticket_races": 64
+    }
+  },
+  "method": [
+    "Reconstructed the main.py five-metric rank-point scoring: national_win_rate (weight 2), local_win_rate (1), motor_top_2_percent (2), average_start_timing (1, lower is better), race_preview_exhibition_time (2, lower is better).",
+    "Only races with all six racer rows and all six values for each metric were scored, matching main.py's full-field metric handling.",
+    "Generated six ordered trifecta tickets using the main.py top-four candidate permutations, three main tickets and three backup tickets with a different first-place axis.",
+    "Course adjustment rank points (6 to 1) were assigned by course-specific win rate calculated only from dates through 2026-11-30. No test-date results were used in the course profile.",
+    "Compared the exact same 69 races and actual trifecta payouts; payout_yen is treated as return for one 100-yen winning ticket."
+  ],
+  "caveats": [
+    "Only two test dates and 69 races; results are exploratory and not evidence of stable long-run improvement.",
+    "Course-specific rates are based on about 118-121 starts per course, still limited.",
+    "The current stored preview course data is a pre-deadline snapshot field; this test does not prove it will be available for every future race.",
+    "Both adjusted methods remained unprofitable on this test set; ROI improvement does not mean positive expected value.",
+    "This is a research reconstruction from racer_history.csv and race_results.csv, not a replay of stored predictions.csv entries."
+  ],
+  "recommendation": "Continue research-only validation; do not change main.py or live picks yet."
+}
