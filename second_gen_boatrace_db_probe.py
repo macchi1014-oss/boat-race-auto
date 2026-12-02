@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
-"""Research-only, low-frequency probe of the public Boat Ai DB API.
+"""Research-only, low-frequency Boat Ai DB schema/aggregate probe.
 
-This script makes at most three requests per successful probe (metadata,
-one representative racer profile, and that racer's result CSV). It does not
-feed production predictions or backfill pre-race snapshots.
+The upstream API is called at most three times per successful probe and no raw
+API response or row-level CSV is committed to this public repository.
 """
 import csv
 import io
 import json
-import time
+import re
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
@@ -18,7 +17,6 @@ from urllib.request import Request, urlopen
 BASE = "https://boatrace-db.jp/api"
 HISTORY = Path("data/racer_history.csv")
 STATE = Path("data/second_gen_boatrace_db_probe.json")
-CSV_OUT = Path("data/second_gen_boatrace_db_sample_results.csv")
 MIN_INTERVAL_SECONDS = 20 * 60 * 60
 TIMEOUT = 20
 
@@ -43,19 +41,47 @@ def choose_racer():
     return counts.most_common(1)[0][0], sum(counts.values())
 
 
+def find_column(headers, candidates):
+    normalized = {str(h).strip().lower(): h for h in headers}
+    for candidate in candidates:
+        if candidate.lower() in normalized:
+            return normalized[candidate.lower()]
+    for h in headers:
+        low = str(h).strip().lower()
+        if any(token.lower() in low for token in candidates):
+            return h
+    return None
+
+
+def normalize_date(value):
+    value = str(value or "").strip()
+    if not value:
+        return None
+    for fmt in ("%Y-%m-%d", "%Y%m%d", "%Y/%m/%d", "%Y.%m.%d"):
+        try:
+            return datetime.strptime(value[:10], fmt).date().isoformat()
+        except ValueError:
+            pass
+    digits = re.sub(r"\D", "", value)
+    if len(digits) >= 8:
+        try:
+            return datetime.strptime(digits[:8], "%Y%m%d").date().isoformat()
+        except ValueError:
+            pass
+    return None
+
+
 def main():
     now = datetime.now(timezone.utc)
     if STATE.exists():
         try:
             previous = json.loads(STATE.read_text(encoding="utf-8"))
-            # Only a successful probe starts the cooldown. Failed/empty attempts
-            # must remain retryable so a transient API issue cannot lock us out.
             if previous.get("status") not in ("completed", "rate_limited"):
-                raise ValueError("Previous probe did not complete or was not rate-limited")
+                raise ValueError("Previous probe was not completed or rate-limited")
             last = datetime.fromisoformat(previous.get("checked_at_utc", "").replace("Z", "+00:00"))
             age = (now - last).total_seconds()
             if 0 <= age < MIN_INTERVAL_SECONDS:
-                print(f"Skipped: previous probe was {age / 3600:.1f} hours ago; API rate guard is active.")
+                print(f"Skipped: previous probe was {age / 3600:.1f} hours ago; API cooldown is active.")
                 return
         except (ValueError, TypeError, json.JSONDecodeError):
             pass
@@ -66,9 +92,11 @@ def main():
         "research_only": True,
         "does_not_change_live_predictions": True,
         "does_not_backfill_pre_race_snapshots": True,
+        "raw_api_payloads_persisted": False,
         "source": "艇愛ボートレースDB",
         "source_url": "https://boatrace-db.jp/",
         "api_base": BASE,
+        "attribution": "データ提供：艇愛ボートレースDB (https://boatrace-db.jp/)",
         "checked_at_utc": now.isoformat().replace("+00:00", "Z"),
         "request_limit": "At most three API requests per probe; local 20-hour cooldown.",
         "local_history_rows_scanned": history_rows,
@@ -82,14 +110,19 @@ def main():
         meta = json.loads(raw.decode("utf-8"))
         result["meta_http_status"] = status
         result["meta_top_level_keys"] = sorted(meta.keys()) if isinstance(meta, dict) else []
-        result["meta_sample"] = meta if isinstance(meta, dict) else {"type": type(meta).__name__}
+        if isinstance(meta, dict):
+            # Keep only compact, scalar coverage metadata; never persist raw payloads.
+            result["coverage_metadata"] = {
+                str(k): v for k, v in meta.items()
+                if isinstance(v, (str, int, float, bool)) or v is None
+            }
 
         calls += 1
         status, raw = fetch(f"{BASE}/racer/{racer_number}/")
         profile = json.loads(raw.decode("utf-8"))
         result["racer_http_status"] = status
         result["racer_profile_top_level_keys"] = sorted(profile.keys()) if isinstance(profile, dict) else []
-        result["racer_profile_sample"] = profile if isinstance(profile, dict) else {"type": type(profile).__name__}
+        result["racer_profile_type"] = type(profile).__name__
 
         calls += 1
         status, raw = fetch(f"{BASE}/racer/{racer_number}/results/")
@@ -99,24 +132,33 @@ def main():
         headers = reader.fieldnames or []
         if not headers:
             raise RuntimeError("Racer results CSV has no header")
-        CSV_OUT.parent.mkdir(parents=True, exist_ok=True)
-        CSV_OUT.write_text(text, encoding="utf-8-sig")
-        dates = [row.get("date") or row.get("年月日") or "" for row in rows]
+
+        date_col = find_column(headers, ["date", "race_date", "年月日", "開催日"])
+        place_col = find_column(headers, ["place_number", "rank", "着順", "順位"])
+        technique_col = find_column(headers, ["technique_number", "technique", "決まり手"])
+        dates = [normalize_date(row.get(date_col)) for row in rows] if date_col else []
+        dates = [d for d in dates if d]
+        annual = Counter(d[:4] for d in dates)
+        places = Counter(str(row.get(place_col, "")).strip() for row in rows) if place_col else Counter()
+        techniques = Counter(str(row.get(technique_col, "")).strip() for row in rows) if technique_col else Counter()
         result.update({
             "results_http_status": status,
             "results_csv_columns": headers,
             "results_row_count": len(rows),
-            "results_date_min": min((x for x in dates if x), default=None),
-            "results_date_max": max((x for x in dates if x), default=None),
-            "results_sample_rows": rows[:3],
-            "saved_sample_csv": str(CSV_OUT),
+            "results_date_min": min(dates, default=None),
+            "results_date_max": max(dates, default=None),
+            "results_year_counts": dict(sorted(annual.items())),
+            "finish_position_counts": dict(places.most_common(20)),
+            "technique_counts": dict(techniques.most_common(20)),
+            "date_column_detected": date_col,
+            "finish_column_detected": place_col,
+            "technique_column_detected": technique_col,
             "api_calls": calls,
             "status": "completed" if rows else "empty_results",
         })
     except HTTPError as exc:
-        result.update({"api_calls": calls, "error": f"{type(exc).__name__}: {exc}"})
+        result.update({"api_calls": calls, "error": f"{type(exc).__name__}: HTTP {exc.code}"})
         if exc.code == 429:
-            # Respect upstream throttling: do not retry daily; start the 20-hour cooldown.
             result["status"] = "rate_limited"
     except (URLError, TimeoutError, OSError, ValueError, RuntimeError) as exc:
         result.update({"api_calls": calls, "error": f"{type(exc).__name__}: {exc}"})
