@@ -116,6 +116,29 @@ def main():
 
     if not races:
         raise SystemExit("No paired chronological races available.")
+
+    # Fail closed if any policy has missing/duplicate race rows or if a race's
+    # outcome label differs between parameter variants.
+    policy_keys = {}
+    outcome_by_key = {}
+    for row in races:
+        policy = (row["weight"], row["shrink_k"])
+        key = (row["date"], row["stadium_number"], row["race_number"])
+        policy_keys.setdefault(policy, []).append(key)
+        outcome = (row["winning_combination"], row["payout_yen"])
+        if key in outcome_by_key and outcome_by_key[key] != outcome:
+            raise SystemExit(f"Outcome label differs across adaptive policies: {key}")
+        outcome_by_key[key] = outcome
+    reference_keys = set(policy_keys[(WEIGHTS[0], SHRINK_K[0])])
+    for policy, keys in policy_keys.items():
+        if len(keys) != len(set(keys)):
+            raise SystemExit(f"Duplicate adaptive race rows for policy {policy}")
+        if set(keys) != reference_keys:
+            raise SystemExit(f"Adaptive policy sample mismatch: {policy}")
+    expected_policy_rows = len(reference_keys) * len(WEIGHTS) * len(SHRINK_K)
+    if len(races) != expected_policy_rows:
+        raise SystemExit("Adaptive policy row count does not reconcile")
+
     by_policy = {}
     for k in SHRINK_K:
         for weight in WEIGHTS:
@@ -139,8 +162,10 @@ def main():
         "strictly_chronological_prior_date_features": True,
         "same_day_results_excluded": True,
         "current_race_results_used_only_for_evaluation": True,
-        "paired_races": len({(r["date"], r["stadium_number"], r["race_number"])
-                             for r in races if r["weight"] == WEIGHTS[0] and r["shrink_k"] == SHRINK_K[0]}),
+        "all_policies_use_identical_race_keys": True,
+        "no_duplicate_policy_race_keys": True,
+        "outcome_labels_match_across_policies": True,
+        "paired_races": len(reference_keys),
         "weights": list(WEIGHTS), "shrink_k": list(SHRINK_K),
         "baseline_live_ticket_reference": summarize(baseline_rows),
         "policies": by_policy,
