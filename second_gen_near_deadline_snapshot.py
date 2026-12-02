@@ -1,6 +1,7 @@
 """Lightweight research-only capture of near-deadline race snapshots."""
 import hashlib
 import json
+import os
 from collections import Counter
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -26,6 +27,76 @@ def parse_dt(value):
         return dt.astimezone(JST)
     except (TypeError, ValueError):
         return None
+
+
+def audit_schedule_runs():
+    """Audit expected five-minute UTC schedule ticks using GitHub Actions history."""
+    repository = os.environ.get("GITHUB_REPOSITORY", "")
+    token = os.environ.get("GITHUB_TOKEN", "")
+    if not repository or not token:
+        return {"available": False, "reason": "missing_repository_or_token"}
+
+    url = f"https://api.github.com/repos/{repository}/actions/workflows/near-deadline-snapshot.yml/runs"
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "Authorization": f"Bearer {token}",
+        "X-GitHub-Api-Version": "2022-11-28",
+    }
+    try:
+        response = requests.get(
+            url,
+            headers=headers,
+            params={"event": "schedule", "per_page": 100},
+            timeout=15,
+        )
+        response.raise_for_status()
+        runs = response.json().get("workflow_runs") or []
+        parsed = []
+        for run in runs:
+            created = parse_dt(run.get("created_at"))
+            if created:
+                parsed.append({
+                    "run_id": run.get("id"),
+                    "created_at": created.astimezone(ZoneInfo("UTC")),
+                    "status": run.get("status"),
+                    "conclusion": run.get("conclusion"),
+                })
+        parsed.sort(key=lambda item: item["created_at"])
+        gaps = []
+        for previous, current in zip(parsed, parsed[1:]):
+            gap_minutes = (current["created_at"] - previous["created_at"]).total_seconds() / 60
+            if gap_minutes > 7:
+                missing = []
+                tick = previous["created_at"].replace(second=0, microsecond=0) + timedelta(minutes=1)
+                while tick < current["created_at"]:
+                    if tick.minute % 5 == 2:
+                        missing.append(tick.isoformat())
+                    tick += timedelta(minutes=1)
+                gaps.append({
+                    "from": previous["created_at"].isoformat(),
+                    "to": current["created_at"].isoformat(),
+                    "gap_minutes": round(gap_minutes, 2),
+                    "missed_expected_ticks": missing,
+                    "missed_tick_count": len(missing),
+                })
+        return {
+            "available": True,
+            "workflow": "near-deadline-snapshot.yml",
+            "schedule_run_count_checked": len(parsed),
+            "latest_schedule_run": parsed[-1]["created_at"].isoformat() if parsed else None,
+            "max_gap_minutes": round(max(
+                ((b["created_at"] - a["created_at"]).total_seconds() / 60
+                 for a, b in zip(parsed, parsed[1:])), default=0
+            ), 2),
+            "gaps_over_7_minutes": gaps[-20:],
+            "note": "Expected UTC schedule ticks are minutes 2, 7, 12, ..., 57. Gaps are based on recorded schedule-event run creation times.",
+        }
+    except Exception as exc:
+        return {
+            "available": False,
+            "reason": "github_actions_api_error",
+            "error": f"{type(exc).__name__}: {exc}",
+        }
 
 
 def main():
@@ -146,8 +217,11 @@ def main():
             for record in records:
                 handle.write(json.dumps(record, ensure_ascii=False) + "\n")
 
+    schedule_audit = audit_schedule_runs()
+
     diagnostics = {
         "research_only": True,
+        "schedule_run_audit": schedule_audit,
         "does_not_change_live_predictions": True,
         "window_minutes": WINDOW_MINUTES,
         "stadium_count": len(stadiums),
@@ -172,6 +246,7 @@ def main():
     )
 
     print(f"確認時刻(JST): {now.isoformat(timespec='seconds')}")
+    print("GitHub Actions schedule起動監査=" + json.dumps(schedule_audit, ensure_ascii=False))
     print(f"API stadiums={len(stadiums)} races={race_count} valid_deadlines={valid_deadline_count}")
     print(f"preview_races={preview_race_count} preview_racers={preview_racer_count}")
     print("展示項目の非null件数(全レース)=" + json.dumps(preview_non_null_counts, ensure_ascii=False))
