@@ -1,0 +1,111 @@
+{
+  "report": "second_gen_prior_course_snapshot_stratification",
+  "generated_at_jst": "2026-12-02",
+  "research_only": true,
+  "does_not_change_live_predictions": true,
+  "source": {
+    "file": "data/second_gen_prior_racer_features.csv",
+    "blob_sha": "44f0c4dfaed0f203955c201118846c93d8a5e3fe",
+    "rows": 6492,
+    "races": 1082
+  },
+  "purpose": "Separate the prior-date course-specific win-rate ranking diagnostic by whether six pre-deadline snapshot course numbers were available, and quantify entry-number fallback misclassification against retrospective actual course.",
+  "ranking_comparison": {
+    "metric_definition": "Rank six racers by descending prior Bayesian-shrunk course win rate or overall win rate; ties by ascending racer number. Evaluate the actual winner's rank. This is ranking accuracy, not trifecta ROI.",
+    "all_races": {
+      "races": 1082,
+      "course_rate": {
+        "winner_top1_percent": 21.44,
+        "winner_top3_percent": 56.01,
+        "mean_winner_rank": 3.243
+      },
+      "overall_rate": {
+        "winner_top1_percent": 17.65,
+        "winner_top3_percent": 53.97,
+        "mean_winner_rank": 3.365
+      }
+    },
+    "six_snapshot_courses": {
+      "races": 164,
+      "course_rate": {
+        "winner_top1_percent": 20.73,
+        "winner_top3_percent": 53.05,
+        "mean_winner_rank": 3.287
+      },
+      "overall_rate": {
+        "winner_top1_percent": 16.46,
+        "winner_top3_percent": 49.39,
+        "mean_winner_rank": 3.463
+      }
+    },
+    "no_snapshot_course_fallback_to_entry": {
+      "races": 914,
+      "course_rate": {
+        "winner_top1_percent": 21.55,
+        "winner_top3_percent": 56.46,
+        "mean_winner_rank": 3.236
+      },
+      "overall_rate": {
+        "winner_top1_percent": 17.83,
+        "winner_top3_percent": 54.7,
+        "mean_winner_rank": 3.35
+      }
+    },
+    "partial_snapshot": {
+      "races": 4,
+      "course_rate": {
+        "winner_top1_percent": 25,
+        "winner_top3_percent": 75,
+        "mean_winner_rank": 3
+      },
+      "overall_rate": {
+        "winner_top1_percent": 25,
+        "winner_top3_percent": 75,
+        "mean_winner_rank": 2.75
+      },
+      "caveat": "Very small sample; not interpretable."
+    }
+  },
+  "course_assignment_quality": {
+    "all_races": {
+      "racer_rows": 6492,
+      "feature_course_vs_actual_course_mismatch_rows": 525,
+      "mismatch_percent": 8.09,
+      "races_with_any_course_change": 180,
+      "race_change_percent": 16.64
+    },
+    "six_snapshot_courses": {
+      "racer_rows": 984,
+      "mismatch_rows": 29,
+      "mismatch_percent": 2.95,
+      "races_with_any_course_change": 13,
+      "race_change_percent": 7.93
+    },
+    "no_snapshot_course_fallback_to_entry": {
+      "racer_rows": 5484,
+      "mismatch_rows": 496,
+      "mismatch_percent": 9.04,
+      "races_with_any_course_change": 167,
+      "race_change_percent": 18.27
+    },
+    "partial_snapshot": {
+      "racer_rows": 24,
+      "mismatch_rows": 0,
+      "mismatch_percent": 0,
+      "races_with_any_course_change": 0,
+      "race_change_percent": 0,
+      "caveat": "Only four races."
+    }
+  },
+  "interpretation": [
+    "Course-specific prior win-rate ranking is directionally better than overall prior win-rate ranking in both the full-snapshot subgroup and the entry-number-fallback subgroup in this sample.",
+    "The entry-number fallback differs from retrospective actual course in 9.04% of racer rows and occurs in 18.27% of races with at least one course change. This is a label comparison for data-quality auditing; actual course is not a valid pre-race predictor.",
+    "The six-course snapshot subgroup has a lower mismatch rate (2.95%) but still contains 13 races with at least one snapshot-to-actual course change, so snapshot course should remain a pre-race feature and must not be overwritten with actual course.",
+    "The 164-race subgroup is not large enough to establish robust performance or profitability."
+  ],
+  "next_actions": [
+    "Keep live main.py and live ticket construction unchanged.",
+    "Improve pre-deadline course-number capture coverage, then repeat the same frozen ranking comparison on a larger chronological holdout.",
+    "Keep snapshot course and actual course as separate fields; never backfill prediction-time features with actual post-race course."
+  ]
+}
