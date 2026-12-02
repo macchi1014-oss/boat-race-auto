@@ -225,6 +225,42 @@ jobs:
       - name: Test adaptive racer-history reliability weighting
         run: python second_gen_adaptive_racer_reliability.py
 
+      - name: Forward-validate adaptive racer reliability parameters
+        run: python second_gen_adaptive_reliability_forward_validation.py
+
+      - name: Validate adaptive racer reliability holdout safeguards
+        run: |
+          python - <<'PY'
+          import csv
+          import json
+          from pathlib import Path
+          jp = Path("data/second_gen_adaptive_reliability_forward_validation.json")
+          cp = Path("data/second_gen_adaptive_reliability_forward_validation.csv")
+          if not jp.exists() or not cp.exists() or cp.stat().st_size == 0:
+              raise SystemExit("Adaptive reliability forward-validation outputs are missing")
+          d = json.loads(jp.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions",
+                       "strict_chronological_split", "whole_calendar_dates_only",
+                       "parameters_selected_on_train_only",
+                       "selected_parameters_frozen_before_test"):
+              if d.get(flag) is not True:
+                  raise SystemExit(f"Adaptive reliability safeguard missing: {flag}")
+          if max(d["train_dates"]) >= min(d["test_dates"]):
+              raise SystemExit("Adaptive reliability train/test dates overlap")
+          if d["selected_policy"]["train"]["races"] <= 0 or d["selected_policy"]["test"]["races"] <= 0:
+              raise SystemExit("Adaptive reliability selected policy has an empty split")
+          with cp.open(newline="", encoding="utf-8-sig") as f:
+              rows = list(csv.DictReader(f))
+          if sum(int(r["selected_on_train"]) for r in rows) != 1:
+              raise SystemExit("Adaptive reliability must select exactly one train policy")
+          selected = next(r for r in rows if int(r["selected_on_train"]))
+          if int(selected["test_races"]) != d["selected_policy"]["test"]["races"]:
+              raise SystemExit("Adaptive reliability CSV/JSON test sample mismatch")
+          if int(d["selected_policy"]["test"]["races"]) != int(d["baseline_test"]["races"]):
+              raise SystemExit("Adaptive reliability and baseline test samples differ")
+          print("Validated frozen adaptive reliability policy on a matched chronological holdout.")
+          PY
+
       - name: Validate prior-date racer pattern features
         run: python second_gen_prior_racer_validation.py
 
