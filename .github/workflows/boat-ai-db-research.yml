@@ -69,5 +69,8 @@ jobs:
             echo "No research summary changes to commit."
           else
             git commit -m "Update Boat Ai DB research summary"
+            # Rebase onto concurrent prediction/research commits before pushing.
+            git fetch origin main
+            git rebase origin/main
             git push
           fi
