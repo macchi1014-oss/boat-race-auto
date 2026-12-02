@@ -69,6 +69,10 @@ def main():
     for row in all_adaptive:
         key = (row["date"], row["stadium_number"], row["race_number"])
         if key in eligible_base:
+            baseline_row = eligible_base[key]["row"]
+            if (row.get("winning_combination") != baseline_row.get("winning_combination")
+                    or int(float(row["payout_yen"])) != int(float(baseline_row["payout_yen"]))):
+                raise SystemExit(f"Adaptive/baseline outcome labels differ: {key}")
             if row.get("six_unique") != "1" or len(split(row.get("six_tickets"))) != 6:
                 raise SystemExit(f"Adaptive six-ticket construction is invalid: {key}")
             adaptive.append(row)
