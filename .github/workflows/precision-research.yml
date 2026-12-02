@@ -318,6 +318,53 @@ jobs:
           print(f"Validated {d['train_races']} train / {d['test_races']} test races; selected {d['selected_axis_count']} axes on train only.")
           PY
 
+      - name: Run daily walk-forward ticket-axis validation
+        run: python second_gen_ticket_axis_walkforward.py
+
+      - name: Validate daily walk-forward ticket-axis safeguards
+        run: |
+          python - <<'PY'
+          import csv
+          import json
+          from pathlib import Path
+          summary_path = Path("data/second_gen_ticket_axis_walkforward.json")
+          csv_path = Path("data/second_gen_ticket_axis_walkforward.csv")
+          if not summary_path.exists() or not csv_path.exists() or csv_path.stat().st_size == 0:
+              raise SystemExit("Daily ticket-axis walk-forward outputs are missing")
+          d = json.loads(summary_path.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions",
+                       "strict_prior_calendar_dates_only",
+                       "policy_selected_using_prior_settled_races_only",
+                       "policy_frozen_for_entire_target_date",
+                       "pre_race_ticket_inputs_only", "payout_used_only_as_outcome_label"):
+              if d.get(flag) is not True:
+                  raise SystemExit(f"Walk-forward safety flag missing: {flag}")
+          if d.get("evaluated_dates", 0) <= 0:
+              raise SystemExit("No walk-forward target dates were evaluated")
+          if d.get("minimum_prior_settled_races", 0) < 100:
+              raise SystemExit("Walk-forward prior sample threshold is too small")
+          with csv_path.open(newline="", encoding="utf-8-sig") as handle:
+              rows = list(csv.DictReader(handle))
+          if len(rows) != d["evaluated_dates"]:
+              raise SystemExit("Walk-forward daily CSV count does not match summary")
+          previous_date = ""
+          for row in rows:
+              if row["date"] <= previous_date:
+                  raise SystemExit("Walk-forward dates are not strictly increasing")
+              previous_date = row["date"]
+              if int(row["train_races"]) < d["minimum_prior_settled_races"]:
+                  raise SystemExit("A target date has insufficient prior training races")
+              if int(row["selected_axis_count"]) not in (1, 2, 3):
+                  raise SystemExit("Invalid daily selected axis count")
+          metrics = d["aggregate_test_metrics"]
+          if set(metrics) != {"walkforward_selected", "baseline", "axes_1", "axes_2", "axes_3"}:
+              raise SystemExit("Walk-forward aggregate policies are incomplete")
+          for name, metric in metrics.items():
+              if metric["settled_races"] > metric["races"]:
+                  raise SystemExit(f"Settled race count exceeds total for {name}")
+          print(f"Validated {d['evaluated_dates']} daily walk-forward decisions; live predictions unchanged.")
+          PY
+
       - name: Compare pre-race course order with lane-one baseline
         run: python second_gen_course_lane_baseline_audit.py
 
