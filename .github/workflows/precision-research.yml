@@ -318,6 +318,41 @@ jobs:
           print(f"Validated {d['train_races']} train / {d['test_races']} test races; selected {d['selected_axis_count']} axes on train only.")
           PY
 
+      - name: Audit prior-date sample depth for daily ticket-axis walk-forward
+        run: python second_gen_ticket_axis_walkforward_sample_audit.py
+
+      - name: Validate daily ticket-axis sample-depth audit
+        run: |
+          python - <<'PY'
+          import csv
+          import json
+          from pathlib import Path
+          jp = Path("data/second_gen_ticket_axis_walkforward_sample_audit.json")
+          cp = Path("data/second_gen_ticket_axis_walkforward_sample_audit.csv")
+          if not jp.exists() or not cp.exists() or cp.stat().st_size == 0:
+              raise SystemExit("Walk-forward sample-depth audit outputs are missing")
+          d = json.loads(jp.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions",
+                       "strict_prior_calendar_dates_only", "settled_prior_races_only"):
+              if d.get(flag) is not True:
+                  raise SystemExit(f"Sample-depth audit safeguard missing: {flag}")
+          if d.get("eligible_target_dates", 0) <= 0:
+              raise SystemExit("No eligible target dates in sample-depth audit")
+          if d.get("minimum_prior_settled_races") != 100:
+              raise SystemExit("Unexpected sample-depth minimum")
+          with cp.open(newline="", encoding="utf-8-sig") as handle:
+              rows = list(csv.DictReader(handle))
+          if len(rows) != d.get("source_dates"):
+              raise SystemExit("Sample-depth CSV/date count mismatch")
+          eligible = [r for r in rows if r["eligible_for_walkforward"] == "True"]
+          if len(eligible) != d["eligible_target_dates"]:
+              raise SystemExit("Eligible target-date count mismatch")
+          for row in rows:
+              if row["eligible_for_walkforward"] == "True" and int(row["prior_settled_races"]) < 100:
+                  raise SystemExit("An eligible date lacks 100 prior settled races")
+          print(f"Validated {len(eligible)} eligible dates from {d['source_races']} historical races.")
+          PY
+
       - name: Run daily walk-forward ticket-axis validation
         run: python second_gen_ticket_axis_walkforward.py
 
