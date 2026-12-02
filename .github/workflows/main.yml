@@ -46,9 +46,6 @@ jobs:
       - name: Run prediction system
         run: python main.py
 
-      - name: Build second-generation racer database
-        run: python racer_history.py
-
       - name: Save data
         run: |
           git config user.name "github-actions[bot]"
