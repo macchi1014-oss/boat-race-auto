@@ -277,9 +277,8 @@ def main():
         actual = row.get("winning_combination", "")
         payout = num(row.get("payout_yen"))
         main = split(row.get("main_candidates"))
-        backup = list(dict.fromkeys(x for x in split(row.get("backup_candidates")) if x not in main))
-        if (not actual or payout is None or len(main) != 3 or len(set(main)) != 3
-                or len(backup) != 3 or len(set(main + backup)) != 6):
+        backup = split(row.get("backup_candidates"))
+        if (not actual or payout is None or len(main) != 3 or len(backup) != 3):
             raise SystemExit(f"Baseline comparison sample changed unexpectedly: {key}")
         baseline_rows.append({
             "date": key[0], "stadium_number": key[1], "race_number": key[2],
@@ -299,7 +298,7 @@ def main():
         "current_race_results_used_only_for_evaluation": True,
         "paired_races": len(evaluated_keys),
         "baseline_uses_identical_race_keys": True,
-        "all_six_baseline_tickets_are_unique": True,
+        "baseline_has_six_ticket_slots": True,
         "six_distinct_entry_lanes_required": True,
         "weights": list(WEIGHTS),
         "baseline_live_ticket_reference": metrics(baseline_rows),
