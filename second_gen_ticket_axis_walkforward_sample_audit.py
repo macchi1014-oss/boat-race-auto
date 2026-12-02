@@ -13,12 +13,19 @@ MIN_PRIOR_SETTLED = 100
 
 def main():
     grouped = {}
+    source_base_only_rows = 0
     with SOURCE.open(newline="", encoding="utf-8-sig") as handle:
         for row in csv.DictReader(handle):
             if row.get("variant") != "base_only":
                 continue
+            source_base_only_rows += 1
             key = (row["date"], row["stadium_number"], row["race_number"])
+            if key in grouped:
+                raise SystemExit(f"Duplicate base_only race row: {key}")
             grouped[key] = row
+
+    if source_base_only_rows != len(grouped):
+        raise SystemExit("base_only source row count does not reconcile with unique race keys")
 
     by_date = defaultdict(list)
     for (date, _, _), row in grouped.items():
@@ -50,6 +57,8 @@ def main():
         "settled_prior_races_only": True,
         "minimum_prior_settled_races": MIN_PRIOR_SETTLED,
         "source_races": len(grouped),
+        "source_base_only_rows": source_base_only_rows,
+        "duplicate_race_keys": 0,
         "source_date_range": [dates[0], dates[-1]],
         "source_dates": len(dates),
         "eligible_target_dates": len(eligible),
