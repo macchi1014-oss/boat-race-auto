@@ -42,7 +42,7 @@ def main():
             totals["missing_st_rows"] += 1
         elif value < 0:
             totals["negative_numeric_rows"] += 1
-        elif value > 0.30:
+        elif value > 1.0:
             totals["out_of_range_numeric_rows"] += 1
         else:
             totals["valid_numeric_st_rows"] += 1
@@ -56,7 +56,7 @@ def main():
     for course in sorted(groups, key=lambda x: (not x.isdigit(), int(x) if x.isdigit() else x)):
         values = groups[course]
         course_rows.append({"course": course, "valid_numeric_st_rows": len(values), "mean_numeric_st": round(statistics.mean(values), 4), "min_numeric_st": round(min(values), 4), "max_numeric_st": round(max(values), 4)})
-    summary = {"research_only": True, "does_not_change_live_predictions": True, "strictly_pre_deadline_snapshot_source": True, "flying_start_marker_separated_from_numeric_st": True, "numeric_st_range_seconds": [0, 0.30], **totals, "course_numeric_st_summary": course_rows, "caveats": ["F.XX is retained as a separate flying-start flag and excluded from numeric ST means.", "Only timestamp-validated pre-deadline snapshot fields are analyzed.", "This audit does not change production prediction features or ticket construction."]}
+    summary = {"research_only": True, "does_not_change_live_predictions": True, "strictly_pre_deadline_snapshot_source": True, "flying_start_marker_separated_from_numeric_st": True, "numeric_st_range_seconds": [0, 1.0], **totals, "course_numeric_st_summary": course_rows, "caveats": ["F.XX is retained as a separate flying-start flag and excluded from numeric ST means.", "Only timestamp-validated pre-deadline snapshot fields are analyzed.", "Late start timings above 0.30 seconds are retained; the audit only flags values above 1.00 seconds.", "This audit does not change production prediction features or ticket construction."]}
     JSON_OUT.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
     with CSV_OUT.open("w", newline="", encoding="utf-8-sig") as handle:
         writer = csv.DictWriter(handle, fieldnames=["course", "valid_numeric_st_rows", "mean_numeric_st", "min_numeric_st", "max_numeric_st"])
