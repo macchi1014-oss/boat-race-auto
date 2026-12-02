@@ -1,0 +1,102 @@
+{
+  "research_only": true,
+  "does_not_change_live_predictions": true,
+  "strict_chronological_split": true,
+  "whole_calendar_dates_only": true,
+  "weight_selected_on_train_only": true,
+  "selected_weight_frozen_before_test": true,
+  "matched_baseline_same_race_keys": true,
+  "outcome_labels_match": true,
+  "baseline_has_six_ticket_slots": true,
+  "train_dates": [
+    "2026-11-25",
+    "2026-11-26",
+    "2026-11-27",
+    "2026-11-28",
+    "2026-11-29"
+  ],
+  "test_dates": [
+    "2026-11-30",
+    "2026-12-01",
+    "2026-12-02"
+  ],
+  "selected_weight": 0.5,
+  "train_metrics_by_weight": {
+    "0.0": {
+      "races": 786,
+      "hits": 168,
+      "hit_rate_percent": 21.37,
+      "stake_yen": 471600,
+      "return_yen": 369690,
+      "profit_yen": -101910,
+      "roi_percent": 78.39
+    },
+    "0.25": {
+      "races": 786,
+      "hits": 168,
+      "hit_rate_percent": 21.37,
+      "stake_yen": 471600,
+      "return_yen": 369690,
+      "profit_yen": -101910,
+      "roi_percent": 78.39
+    },
+    "0.5": {
+      "races": 786,
+      "hits": 171,
+      "hit_rate_percent": 21.76,
+      "stake_yen": 471600,
+      "return_yen": 402270,
+      "profit_yen": -69330,
+      "roi_percent": 85.3
+    },
+    "1.0": {
+      "races": 786,
+      "hits": 167,
+      "hit_rate_percent": 21.25,
+      "stake_yen": 471600,
+      "return_yen": 371820,
+      "profit_yen": -99780,
+      "roi_percent": 78.84
+    },
+    "2.0": {
+      "races": 786,
+      "hits": 163,
+      "hit_rate_percent": 20.74,
+      "stake_yen": 471600,
+      "return_yen": 330230,
+      "profit_yen": -141370,
+      "roi_percent": 70.02
+    }
+  },
+  "selected_train": {
+    "races": 786,
+    "hits": 171,
+    "hit_rate_percent": 21.76,
+    "stake_yen": 471600,
+    "return_yen": 402270,
+    "profit_yen": -69330,
+    "roi_percent": 85.3
+  },
+  "test": {
+    "races": 418,
+    "hits": 96,
+    "hit_rate_percent": 22.97,
+    "stake_yen": 250800,
+    "return_yen": 186900,
+    "profit_yen": -63900,
+    "roi_percent": 74.52
+  },
+  "baseline_test": {
+    "races": 418,
+    "hits": 73,
+    "hit_rate_percent": 17.46,
+    "stake_yen": 250800,
+    "return_yen": 135410,
+    "profit_yen": -115390,
+    "roi_percent": 53.99
+  },
+  "test_roi_delta_vs_baseline_points": 20.53,
+  "candidate_races": 1204,
+  "test_races": 418,
+  "caveat": "Short historical window; hypothetical six tickets x 100 yen; no production changes."
+}
