@@ -134,7 +134,7 @@ def main():
     with open(OUT, "w", newline="", encoding="utf-8-sig") as f:
         w = csv.DictWriter(f, fieldnames=fields); w.writeheader(); w.writerows(records)
     print("===== 3着位置分散テスト（研究専用・本番予想は変更なし） =====")
-    for name in ("baseline", "third_diverse"):
+    for name in ("baseline", "third_diverse", "third_axis_backup"):
         group = [r for r in records if r["policy"] == name]
         n = len(group)
         if not n:
