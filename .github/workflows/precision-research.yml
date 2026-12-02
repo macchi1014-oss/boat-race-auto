@@ -1,0 +1,1361 @@
+name: Precision Research
+
+on:
+  schedule:
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/precision-research.yml'
+      - 'second_gen_*.py'
+      - 'first_axis_*.py'
+      - 'racer_history.py'
+      - 'requirements.txt'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: precision-research-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        run: |
+          if [ -f requirements.txt ]; then
+            pip install -r requirements.txt
+          fi
+      - name: Build second-generation racer database
+        run: python racer_history.py
+      - name: Audit snapshot ST and separate flying-start markers
+        run: python second_gen_snapshot_st_quality.py
+
+      - name: Validate snapshot ST quality safeguards
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          path = Path("data/second_gen_snapshot_st_quality.json")
+          csv_path = Path("data/second_gen_snapshot_st_quality.csv")
+          if not path.exists() or not csv_path.exists() or csv_path.stat().st_size == 0:
+              raise SystemExit("Snapshot ST quality outputs are missing")
+          d = json.loads(path.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions",
+                       "strictly_pre_deadline_snapshot_source",
+                       "flying_start_marker_separated_from_numeric_st"):
+              if d.get(flag) is not True:
+                  raise SystemExit(f"Snapshot ST quality safeguard missing: {flag}")
+          if d.get("negative_numeric_rows", 0) or d.get("out_of_range_numeric_rows", 0):
+              raise SystemExit("Invalid numeric snapshot ST values remain")
+          if d.get("snapshot_observed_rows", 0) != d.get("valid_numeric_st_rows", 0) + d.get("flying_marker_rows", 0) + d.get("missing_st_rows", 0):
+              raise SystemExit("Snapshot ST quality row counts do not reconcile")
+          print(f"Validated {d['valid_numeric_st_rows']} numeric ST rows and {d['flying_marker_rows']} separate F markers; live predictions unchanged.")
+          PY
+
+      - name: Audit pre-deadline snapshot ST accuracy
+        run: python second_gen_snapshot_st_accuracy.py
+
+      - name: Validate snapshot ST accuracy audit safeguards
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          path = Path("data/second_gen_snapshot_st_accuracy.json")
+          csv_path = Path("data/second_gen_snapshot_st_accuracy.csv")
+          if not path.exists() or not csv_path.exists() or csv_path.stat().st_size == 0:
+              raise SystemExit("Snapshot ST audit outputs are missing")
+          summary = json.loads(path.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions",
+                       "pre_deadline_snapshot_predictor_only",
+                       "result_st_used_only_as_evaluation_target"):
+              if summary.get(flag) is not True:
+                  raise SystemExit(f"Snapshot ST audit safeguard missing: {flag}")
+          if summary.get("paired_snapshot_and_result_st_rows", 0) < 0:
+              raise SystemExit("Invalid paired snapshot/result ST row count")
+          print(
+              "Validated snapshot ST audit: "
+              f"status={summary.get('status')}; "
+              f"{summary.get('paired_snapshot_and_result_st_rows', 0)} paired rows; "
+              "live prediction logic unchanged."
+          )
+          PY
+
+      - name: Audit pre-race course snapshot coverage
+        run: python second_gen_course_snapshot_coverage.py
+
+      - name: Validate pre-race course snapshot coverage safeguards
+        run: |
+          python - <<'PY'
+          import csv
+          import json
+          from pathlib import Path
+
+          summary_path = Path("data/second_gen_course_snapshot_coverage.json")
+          csv_path = Path("data/second_gen_course_snapshot_coverage.csv")
+          timing_csv_path = Path("data/second_gen_course_snapshot_timing.csv")
+          if not summary_path.exists() or not csv_path.exists() or not timing_csv_path.exists():
+              raise SystemExit("Course snapshot coverage outputs are missing")
+          summary = json.loads(summary_path.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions", "strictly_pre_deadline_snapshots_only"):
+              if summary.get(flag) is not True:
+                  raise SystemExit(f"Course snapshot coverage safeguard missing: {flag}")
+          if summary.get("validation_start_date") != "2026-12-02":
+              raise SystemExit("Unexpected course snapshot coverage start date")
+          expected_buckets = ["0-10分前", "10-20分前", "20-30分前", "30分超前"]
+          bucket_summary = summary.get("timing_bucket_summary", [])
+          if [item.get("timing_bucket") for item in bucket_summary] != expected_buckets:
+              raise SystemExit("Course snapshot timing buckets are missing or out of order")
+          with timing_csv_path.open(newline="", encoding="utf-8-sig") as handle:
+              timing_rows = list(csv.DictReader(handle))
+          if len(timing_rows) != sum(item.get("races_with_snapshot", 0) for item in bucket_summary):
+              raise SystemExit("Course snapshot timing CSV row count mismatch")
+          for row in timing_rows:
+              minutes = float(row["minutes_before_deadline"])
+              if not 0 < minutes:
+                  raise SystemExit("A timing row is not strictly before the deadline")
+              expected_bucket = (
+                  "0-10分前" if minutes <= 10 else
+                  "10-20分前" if minutes <= 20 else
+                  "20-30分前" if minutes <= 30 else "30分超前"
+              )
+              if row.get("timing_bucket") != expected_bucket:
+                  raise SystemExit("Course snapshot timing bucket does not match its timestamp")
+          if summary.get("races_with_six_pre_race_courses", 0) > summary.get("races_with_valid_pre_deadline_snapshot", 0):
+              raise SystemExit("Six-course race count exceeds valid snapshot race count")
+          print(
+              "Validated pre-race course coverage: "
+              f"{summary.get('races_with_six_pre_race_courses', 0)}/"
+              f"{summary.get('races_with_valid_pre_deadline_snapshot', 0)} races have all six courses."
+          )
+          PY
+
+      - name: Analyze second-generation racer tendencies
+        run: python second_gen_racer_tendencies.py
+
+      - name: Analyze racer entry-to-course change outcomes
+        run: python second_gen_course_change_analysis.py
+
+      - name: Run leakage-safe course-direction forward validation
+        run: python second_gen_course_direction_forward_validation.py
+
+      - name: Validate course-direction forward validation safeguards
+        run: |
+          python - <<'PY'
+          import csv
+          import json
+          from pathlib import Path
+
+          summary_path = Path("data/second_gen_course_direction_forward_validation.json")
+          output_path = Path("data/second_gen_course_direction_forward_validation.csv")
+          if not summary_path.exists() or not output_path.exists():
+              raise SystemExit("Course-direction forward validation outputs are missing")
+          summary = json.loads(summary_path.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions", "strict_prior_date_only", "same_day_results_excluded_from_features", "pre_race_course_only"):
+              if summary.get(flag) is not True:
+                  raise SystemExit(f"Course-direction forward validation safeguard missing: {flag}")
+          if summary.get("validation_start_date") != "2026-12-02":
+              raise SystemExit("Unexpected course-direction forward validation start date")
+          with output_path.open(newline="", encoding="utf-8-sig") as handle:
+              rows = list(csv.DictReader(handle))
+          if any(row.get("date", "") < "2026-12-02" for row in rows):
+              raise SystemExit("Pre-validation race found in course-direction forward validation")
+          if any(not row.get("pre_race_course") for row in rows):
+              raise SystemExit("A validation row lacks its pre-race course")
+          print(f"Validated {summary.get('target_races_with_six_racers', 0)} forward races; live predictions unchanged.")
+          PY
+
+      - name: Validate racer course-change research outputs
+        run: |
+          python - <<'PY'
+          import csv
+          import json
+          from pathlib import Path
+
+          summary_path = Path("data/second_gen_course_change_analysis.json")
+          transition_path = Path("data/second_gen_course_change_analysis.csv")
+          racer_path = Path("data/second_gen_racer_course_changes.csv")
+          racer_direction_path = Path("data/second_gen_racer_course_directions.csv")
+          eligibility_path = Path("data/second_gen_racer_course_direction_eligibility.csv")
+          for path in (summary_path, transition_path, racer_path, racer_direction_path, eligibility_path):
+              if not path.exists() or path.stat().st_size == 0:
+                  raise SystemExit(f"Course-change research output missing or empty: {path}")
+          summary = json.loads(summary_path.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions", "strictly_descriptive"):
+              if summary.get(flag) is not True:
+                  raise SystemExit(f"Course-change safety flag missing: {flag}")
+          if summary.get("valid_history_rows", 0) <= 0:
+              raise SystemExit("No valid course-change history rows")
+          for path in (transition_path, racer_path, racer_direction_path, eligibility_path):
+              with path.open(newline="", encoding="utf-8-sig") as handle:
+                  if not next(csv.DictReader(handle), None):
+                      raise SystemExit(f"Course-change CSV has no data rows: {path}")
+          with eligibility_path.open(newline="", encoding="utf-8-sig") as handle:
+              eligibility = list(csv.DictReader(handle))
+          if any(row.get("live_prediction_feature_allowed") != "false" for row in eligibility):
+              raise SystemExit("A course-direction profile was incorrectly allowed in live predictions")
+          if any(int(row["minimum_starts_for_forward_test_candidate"]) != 30 for row in eligibility):
+              raise SystemExit("Unexpected course-direction eligibility threshold")
+          policy = summary.get("eligibility_policy", {})
+          if policy.get("live_prediction_feature_allowed") is not False or policy.get("forward_test_candidate_minimum_starts") != 30:
+              raise SystemExit("Course-direction eligibility safety policy mismatch")
+          print(f"Validated {len(eligibility)} eligibility profiles; live prediction logic remains untouched.")
+          PY
+
+      - name: Analyze second-generation race flow and winning techniques
+        run: python second_gen_race_flow_analysis.py
+
+      - name: Validate chronological prior-date racer style signals
+        run: python second_gen_prior_racer_style_validation.py
+
+      - name: Test adaptive racer-history reliability weighting
+        run: python second_gen_adaptive_racer_reliability.py
+
+      - name: Validate prior-date racer pattern features
+        run: python second_gen_prior_racer_validation.py
+
+      - name: Validate prior-date ST mean and consistency features
+        run: python second_gen_prior_st_validation.py
+
+      - name: Validate venue-course prior-date ST features
+        run: python second_gen_venue_course_st_validation.py
+
+      - name: Validate hierarchical prior-date ST features
+        run: python second_gen_hierarchical_st_validation.py
+
+      - name: Compare hierarchical ST with motor and exhibition metrics
+        run: python second_gen_hierarchical_st_combo.py
+
+      - name: Run chronological winner re-ranking experiment
+        run: python second_gen_winner_rerank_forward_validation.py
+
+      - name: Validate winner re-ranking forward-validation safeguards
+        run: |
+          python - <<'PY'
+          import csv
+          import json
+          from pathlib import Path
+
+          jp = Path("data/second_gen_winner_rerank_forward_validation.json")
+          cp = Path("data/second_gen_winner_rerank_forward_validation.csv")
+          if not jp.exists() or not cp.exists() or cp.stat().st_size == 0:
+              raise SystemExit("Winner re-ranking outputs are missing")
+          d = json.loads(jp.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions",
+                       "strict_chronological_date_split", "whole_dates_only",
+                       "feature_set_selected_on_training_only",
+                       "pre_race_predictors_only", "outcome_used_only_as_label"):
+              if d.get(flag) is not True:
+                  raise SystemExit(f"Winner re-ranking safeguard missing: {flag}")
+          if not d.get("train_dates") or not d.get("test_dates"):
+              raise SystemExit("Winner re-ranking train/test dates are missing")
+          if max(d["train_dates"]) >= min(d["test_dates"]):
+              raise SystemExit("Winner re-ranking chronological split is invalid")
+          if d.get("train_races", 0) <= 0 or d.get("test_races", 0) <= 0:
+              raise SystemExit("Winner re-ranking train/test sets are empty")
+          if not d.get("selected_features"):
+              raise SystemExit("No winner re-ranking feature set was selected")
+          if not d.get("current_model_test_reference_same_eligible_subset"):
+              raise SystemExit("Same-subset baseline comparison is missing")
+          if d.get("test_model_top4_gain_percentage_points_same_eligible_subset") is None:
+              raise SystemExit("Same-subset top-four comparison is missing")
+          omission = d.get("current_top4_omission_diagnostics_test_only", {})
+          if not omission.get("per_feature_winner_rank_metrics"):
+              raise SystemExit("Current top-four omission diagnostics are missing")
+          fallback = d.get("high_coverage_fallback", {})
+          if fallback.get("minimum_training_coverage_percent") != 90:
+              raise SystemExit("High-coverage fallback threshold is invalid")
+          if not fallback.get("selected_features") or not fallback.get("selected_test_metrics"):
+              raise SystemExit("High-coverage fallback results are missing")
+          if fallback.get("selected_test_metrics", {}).get("coverage_percent", 0) < 0:
+              raise SystemExit("High-coverage fallback test coverage is invalid")
+          with cp.open(newline="", encoding="utf-8-sig") as handle:
+              rows = list(csv.DictReader(handle))
+          if len(rows) != d.get("matched_races") or not rows:
+              raise SystemExit("Winner re-ranking CSV count mismatch")
+          print(f"Validated winner re-ranking: {d['train_races']} train / {d['test_races']} test races.")
+          PY
+
+      - name: Run course-aware hybrid ranking forward validation
+        run: python second_gen_course_hybrid_forward_validation.py
+
+      - name: Validate course-aware hybrid safeguards
+        run: |
+          python - <<'PY'
+          import csv
+          import json
+          from pathlib import Path
+
+          jp = Path("data/second_gen_course_hybrid_forward_validation.json")
+          cp = Path("data/second_gen_course_hybrid_forward_validation.csv")
+          if not jp.exists() or not cp.exists() or cp.stat().st_size == 0:
+              raise SystemExit("Course hybrid outputs are missing")
+          d = json.loads(jp.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions",
+                       "strict_chronological_whole_date_split",
+                       "blend_weight_selected_on_training_only",
+                       "pre_race_course_only", "outcome_used_only_as_label"):
+              if d.get(flag) is not True:
+                  raise SystemExit(f"Course hybrid safeguard missing: {flag}")
+          if d.get("status") == "insufficient_data":
+              print("Course hybrid validation deferred: pre-race course sample is not yet sufficient; live predictions unchanged.")
+              raise SystemExit(0)
+          if d.get("status") != "completed":
+              raise SystemExit("Course hybrid status is missing or invalid")
+          if not d.get("train_dates") or not d.get("test_dates"):
+              raise SystemExit("Course hybrid train/test dates are missing")
+          if max(d["train_dates"]) >= min(d["test_dates"]):
+              raise SystemExit("Course hybrid chronological split is invalid")
+          if d.get("train_races_with_six_pre_race_courses", 0) < 30:
+              raise SystemExit("Course hybrid training sample is too small")
+          if d.get("test_races_with_six_pre_race_courses", 0) <= 0:
+              raise SystemExit("No eligible test races with six pre-race courses")
+          if d.get("selected_course_weight") not in [i / 10 for i in range(11)]:
+              raise SystemExit("Invalid selected course blend weight")
+          with cp.open(newline="", encoding="utf-8-sig") as handle:
+              rows = list(csv.DictReader(handle))
+          if len(rows) != d.get("test_races_with_baseline", 0):
+              raise SystemExit("Course hybrid CSV row count mismatch")
+          print(
+              "Validated course hybrid: "
+              f"{d['train_races_with_six_pre_race_courses']} train / "
+              f"{d['test_races_with_six_pre_race_courses']} eligible test races; "
+              "live predictions unchanged."
+          )
+          PY
+
+      - name: Analyze main and backup ticket performance by payout band
+        run: python second_gen_ticket_split_analysis.py
+
+      - name: Audit fixed-budget main and backup stake allocation
+        run: python second_gen_stake_allocation_audit.py
+
+      - name: Run chronological holdout for stake allocation
+        run: python second_gen_stake_allocation_forward_validation.py
+
+      - name: Validate stake allocation forward-validation safeguards
+        run: |
+          python - <<'PY'
+          import csv
+          import json
+          from pathlib import Path
+
+          jp = Path("data/second_gen_stake_allocation_forward_validation.json")
+          cp = Path("data/second_gen_stake_allocation_forward_validation.csv")
+          if not jp.exists() or not cp.exists():
+              raise SystemExit("Stake allocation forward-validation outputs are missing")
+          summary = json.loads(jp.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions",
+                       "strict_chronological_split", "policy_selected_on_train_only",
+                       "test_results_excluded_from_policy_selection",
+                       "same_race_set_across_variants"):
+              if summary.get(flag) is not True:
+                  raise SystemExit(f"Stake allocation forward-validation safeguard missing: {flag}")
+          if summary.get("train_races", 0) <= 0 or summary.get("test_races", 0) <= 0:
+              raise SystemExit("Stake allocation train/test split is empty")
+          if summary.get("train_date_range", ["", ""])[1] >= summary.get("test_date_range", ["", ""])[0]:
+              raise SystemExit("Stake allocation train/test dates are not strictly chronological")
+          expected = {"base_only", "base_plus_hier_t1_mean", "base_plus_hier_t1_combined",
+                      "base_plus_hier_t3_mean", "base_plus_hier_t3_combined",
+                      "base_plus_hier_t5_mean", "base_plus_hier_t5_combined"}
+          if set(summary.get("variants", {})) != expected:
+              raise SystemExit("Stake allocation forward-validation variants are incomplete")
+          with cp.open(newline="", encoding="utf-8-sig") as handle:
+              rows = list(csv.DictReader(handle))
+          if len(rows) != len(expected) * 10:
+              raise SystemExit("Stake allocation forward-validation CSV row count mismatch")
+          if any(row.get("policy_role") not in {"all_grid", "train_selected"} for row in rows):
+              raise SystemExit("Invalid stake allocation forward-validation policy role")
+          print(f"Validated chronological stake allocation holdout: {summary['train_races']} train / {summary['test_races']} test races.")
+          PY
+
+      - name: Analyze pre-race features of high-payout races by venue and race segment
+        run: python second_gen_high_payout_pre_race_analysis.py
+
+      - name: Validate high-payout pre-race analysis safeguards
+        run: |
+          python - <<'PY'
+          import csv
+          import json
+          from pathlib import Path
+
+          jp = Path("data/second_gen_high_payout_pre_race_analysis.json")
+          cp = Path("data/second_gen_high_payout_pre_race_analysis.csv")
+          if not jp.exists() or not cp.exists() or cp.stat().st_size == 0:
+              raise SystemExit("High-payout pre-race analysis outputs are missing")
+          summary = json.loads(jp.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions",
+                       "strictly_pre_race_features", "outcomes_used_only_as_labels"):
+              if summary.get(flag) is not True:
+                  raise SystemExit(f"High-payout analysis safeguard missing: {flag}")
+          if summary.get("paired_races", 0) <= 0:
+              raise SystemExit("No paired races in high-payout analysis")
+          if summary.get("high_payout_threshold_yen") != 10000:
+              raise SystemExit("Unexpected high-payout threshold")
+          with cp.open(newline="", encoding="utf-8-sig") as handle:
+              rows = list(csv.DictReader(handle))
+          if not rows or any(r.get("payout_group") not in {"all", "below_10000_yen", "10000_yen_plus"} for r in rows):
+              raise SystemExit("High-payout analysis CSV is empty or malformed")
+          if not any(r.get("dimension") == "venue" for r in rows):
+              raise SystemExit("Venue groups missing from high-payout analysis")
+          if not any(r.get("dimension") == "race_segment" for r in rows):
+              raise SystemExit("Race-segment groups missing from high-payout analysis")
+          print(f"Validated {summary['paired_races']} races across venue and race-segment groups.")
+          PY
+
+      - name: Run chronological holdout for high-payout pre-race signals
+        run: python second_gen_high_payout_forward_validation.py
+
+      - name: Validate high-payout forward-validation safeguards
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          jp = Path("data/second_gen_high_payout_forward_validation.json")
+          cp = Path("data/second_gen_high_payout_forward_validation.csv")
+          if not jp.exists() or not cp.exists() or cp.stat().st_size == 0:
+              raise SystemExit("High-payout forward-validation outputs are missing")
+          d = json.loads(jp.read_text(encoding="utf-8"))
+          flags = ("research_only", "does_not_change_live_predictions",
+                   "strict_chronological_split", "whole_calendar_dates_only",
+                   "pre_race_features_only", "outcomes_used_only_as_labels",
+                   "feature_and_direction_selected_on_train_only",
+                   "threshold_selected_on_train_only")
+          for flag in flags:
+              if d.get(flag) is not True:
+                  raise SystemExit(f"High-payout forward-validation safeguard missing: {flag}")
+          if not d.get("train_dates") or not d.get("test_dates"):
+              raise SystemExit("Train/test date partitions are missing")
+          if max(d["train_dates"]) >= min(d["test_dates"]):
+              raise SystemExit("Chronological date split is invalid")
+          if set(d["train_dates"]) & set(d["test_dates"]):
+              raise SystemExit("Train/test date leakage detected")
+          if d.get("train_races", 0) <= 0 or d.get("test_races", 0) <= 0:
+              raise SystemExit("Train/test race counts must both be positive")
+          if not d.get("selected_signal", {}).get("feature"):
+              raise SystemExit("Training-selected pre-race signal is missing")
+          print(f"Validated high-payout forward holdout: {d['train_races']} train / {d['test_races']} test races; signal selected on train only.")
+          PY
+
+      - name: Run two-feature high-payout chronological holdout
+        run: python second_gen_high_payout_pair_forward_validation.py
+
+      - name: Validate two-feature high-payout holdout safeguards
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          jp = Path("data/second_gen_high_payout_pair_forward_validation.json")
+          cp = Path("data/second_gen_high_payout_pair_forward_validation.csv")
+          if not jp.exists() or not cp.exists() or cp.stat().st_size == 0:
+              raise SystemExit("Two-feature high-payout validation outputs are missing")
+          d = json.loads(jp.read_text(encoding="utf-8"))
+          flags = ("research_only", "does_not_change_live_predictions",
+                   "strict_chronological_split", "whole_calendar_dates_only",
+                   "pre_race_features_only", "payout_used_only_as_outcome_label",
+                   "feature_pair_and_directions_selected_on_train_only",
+                   "rank_reference_and_threshold_frozen_from_train_only")
+          for flag in flags:
+              if d.get(flag) is not True:
+                  raise SystemExit(f"Two-feature high-payout safeguard missing: {flag}")
+          if not d.get("train_dates") or not d.get("test_dates"):
+              raise SystemExit("Two-feature train/test date partitions are missing")
+          if max(d["train_dates"]) >= min(d["test_dates"]) or set(d["train_dates"]) & set(d["test_dates"]):
+              raise SystemExit("Two-feature high-payout chronological split is invalid")
+          if d.get("train_races", 0) <= 0 or d.get("test_races", 0) <= 0:
+              raise SystemExit("Two-feature high-payout train/test races are empty")
+          pair = d.get("selected_pair", {})
+          if len(pair.get("features", [])) != 2 or len(pair.get("directions", [])) != 2:
+              raise SystemExit("Selected high-payout feature pair is incomplete")
+          print(f"Validated two-feature high-payout holdout: {d['train_races']} train / {d['test_races']} test races.")
+          PY
+
+      - name: Profile actual winner versus predicted first-place axis
+        run: python second_gen_axis_miss_profile.py
+
+      - name: Validate predicted-axis miss profile safeguards
+        run: |
+          python - <<'PY'
+          import csv
+          import json
+          from pathlib import Path
+
+          jp = Path("data/second_gen_axis_miss_profile.json")
+          cp = Path("data/second_gen_axis_miss_profile.csv")
+          if not jp.exists() or not cp.exists() or cp.stat().st_size == 0:
+              raise SystemExit("Predicted-axis profile outputs are missing")
+          d = json.loads(jp.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions",
+                       "strictly_descriptive", "pre_race_predictor_fields_only"):
+              if d.get(flag) is not True:
+                  raise SystemExit(f"Predicted-axis profile safeguard missing: {flag}")
+          groups = d.get("groups", {})
+          for name in ("all_races", "high_payout_all", "high_payout_axis_misses_unhit",
+                       "high_payout_axis_misses_but_hit", "high_payout_axis_correct",
+                       "below_10000_axis_misses"):
+              if name not in groups:
+                  raise SystemExit(f"Predicted-axis profile group missing: {name}")
+          if (groups["high_payout_axis_misses_unhit"]["races"] +
+              groups["high_payout_axis_misses_but_hit"]["races"] +
+              groups["high_payout_axis_correct"]["races"] !=
+              groups["high_payout_all"]["races"]):
+              raise SystemExit("High-payout axis groups do not reconcile")
+          top4_rank_total = sum(
+              groups["high_payout_axis_misses_unhit"].get(f"winner_top4_rank_{rank}_count", 0)
+              for rank in range(1, 5)
+          )
+          if top4_rank_total != groups["high_payout_axis_misses_unhit"].get("winner_in_top4_count", 0):
+              raise SystemExit("High-payout winner top-four ranks do not reconcile")
+          with cp.open(newline="", encoding="utf-8-sig") as handle:
+              rows = list(csv.DictReader(handle))
+          if len(rows) != d.get("matched_races") or not rows:
+              raise SystemExit("Predicted-axis profile CSV count mismatch")
+          print(f"Validated winner-versus-axis profiles for {len(rows)} races.")
+          PY
+
+      - name: Decompose six-ticket miss causes
+        run: python second_gen_miss_cause_analysis.py
+
+      - name: Validate six-ticket miss cause analysis safeguards
+        run: |
+          python - <<'PY'
+          import csv
+          import json
+          from pathlib import Path
+
+          jp = Path("data/second_gen_miss_cause_analysis.json")
+          cp = Path("data/second_gen_miss_cause_analysis.csv")
+          if not jp.exists() or not cp.exists() or cp.stat().st_size == 0:
+              raise SystemExit("Miss-cause analysis outputs are missing")
+          d = json.loads(jp.read_text(encoding="utf-8"))
+          if d.get("research_only") is not True or d.get("does_not_change_live_predictions") is not True:
+              raise SystemExit("Miss-cause analysis safety flags are missing")
+          groups = d.get("groups", {})
+          for name in ("all_races", "high_payout_10000_plus", "below_10000"):
+              if name not in groups:
+                  raise SystemExit(f"Miss-cause group missing: {name}")
+              g = groups[name]
+              causes = sum(g.get(k, 0) for k in (
+                  "hits", "first_axis_miss", "second_position_miss",
+                  "third_position_miss", "pairing_miss"))
+              if causes != g.get("races"):
+                  raise SystemExit(f"Miss-cause counts do not reconcile for {name}")
+          with cp.open(newline="", encoding="utf-8-sig") as handle:
+              rows = list(csv.DictReader(handle))
+          if len(rows) != d.get("race_count") or not rows:
+              raise SystemExit("Miss-cause CSV row count mismatch")
+          allowed = {"hit", "first_axis_miss", "second_position_miss",
+                     "third_position_miss", "pairing_miss"}
+          if any(row.get("miss_cause") not in allowed for row in rows):
+              raise SystemExit("Unknown miss-cause category")
+          print(f"Validated miss-cause decomposition for {len(rows)} races.")
+          PY
+
+      - name: Analyze longshot finisher profiles by ticket outcome
+        run: python second_gen_longshot_profiles.py
+
+      - name: Test diversified backup ticket construction
+        run: python second_gen_ticket_diversification.py
+
+      - name: Test conditional backup ticket allocation
+        run: python second_gen_conditional_ticket_allocation.py
+
+      - name: Test main-axis concentration allocation grid
+        run: python second_gen_axis_condition_grid.py
+
+      - name: Run chronological holdout for main-axis allocation policies
+        run: python second_gen_axis_policy_forward_validation.py
+
+      - name: Validate main-axis allocation holdout safeguards
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          path = Path("data/second_gen_axis_policy_forward_validation.json")
+          csv_path = Path("data/second_gen_axis_policy_forward_validation.csv")
+          if not path.exists() or not csv_path.exists() or csv_path.stat().st_size == 0:
+              raise SystemExit("Axis policy holdout outputs are missing")
+          data = json.loads(path.read_text(encoding="utf-8"))
+          flags = ("research_only", "does_not_change_live_predictions",
+                   "strict_chronological_split", "whole_calendar_dates_only",
+                   "policy_selection_uses_training_only",
+                   "test_outcomes_not_used_for_policy_selection",
+                   "same_race_set_for_all_policies")
+          for flag in flags:
+              if data.get(flag) is not True:
+                  raise SystemExit(f"Axis policy holdout safeguard missing: {flag}")
+          if data.get("train_races", 0) < data.get("minimum_training_races", 1):
+              raise SystemExit("Axis policy training sample is below minimum")
+          if data.get("test_races", 0) <= 0:
+              raise SystemExit("Axis policy test sample is empty")
+          if max(data["train_dates"]) >= min(data["test_dates"]):
+              raise SystemExit("Axis policy date split is not chronological")
+          if data.get("selected_policy_on_training") not in data.get("training_metrics", {}):
+              raise SystemExit("Selected axis policy is not in training results")
+          print("Validated chronological main-axis allocation holdout; live picks unchanged.")
+          PY
+
+      - name: Run expanding-window walk-forward for axis allocation policies
+        run: python second_gen_axis_policy_walk_forward.py
+
+      - name: Validate axis allocation walk-forward safeguards
+        run: |
+          python - <<'PY'
+          import csv
+          import json
+          from pathlib import Path
+
+          jp = Path("data/second_gen_axis_policy_walk_forward.json")
+          cp = Path("data/second_gen_axis_policy_walk_forward.csv")
+          if not jp.exists() or not cp.exists() or cp.stat().st_size == 0:
+              raise SystemExit("Axis walk-forward outputs are missing")
+          d = json.loads(jp.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions",
+                       "expanding_window_walk_forward", "whole_calendar_dates_only",
+                       "policy_selected_from_prior_dates_only",
+                       "test_date_never_used_for_its_policy_selection",
+                       "same_test_races_for_all_policies"):
+              if d.get(flag) is not True:
+                  raise SystemExit(f"Axis walk-forward safeguard missing: {flag}")
+          if d.get("fold_count", 0) < 1 or d.get("out_of_sample_races", 0) <= 0:
+              raise SystemExit("Axis walk-forward has no out-of-sample results")
+          if len(d.get("folds", [])) != d["fold_count"]:
+              raise SystemExit("Axis walk-forward fold count mismatch")
+          for fold in d["folds"]:
+              if fold["train_dates"][1] >= fold["test_date"]:
+                  raise SystemExit("Axis walk-forward temporal leakage detected")
+              if fold["selected_policy"] not in fold["test_metrics"]:
+                  raise SystemExit("Unknown selected policy in test fold")
+          with cp.open(newline="", encoding="utf-8-sig") as handle:
+              rows = list(csv.DictReader(handle))
+          if len(rows) != d["fold_count"]:
+              raise SystemExit("Axis walk-forward CSV row count mismatch")
+          print("Validated expanding-window axis allocation walk-forward; live picks unchanged.")
+          PY
+
+      - name: Test model-consensus and ST-stability allocation grid
+        run: python second_gen_consensus_allocation.py
+
+      - name: Evaluate second-generation race selection and pass filters
+        run: python second_gen_race_selection.py
+
+      - name: Run chronological holdout for race-selection filters
+        run: python second_gen_race_selection_forward_validation.py
+
+      - name: Validate race-selection forward-validation safeguards
+        run: |
+          python - <<'PY'
+          import csv
+          import json
+          from pathlib import Path
+
+          jp = Path("data/second_gen_race_selection_forward_validation.json")
+          cp = Path("data/second_gen_race_selection_forward_validation.csv")
+          if not jp.exists() or not cp.exists():
+              raise SystemExit("Race-selection forward-validation outputs are missing")
+          summary = json.loads(jp.read_text(encoding="utf-8"))
+          flags = ("research_only", "does_not_change_live_predictions",
+                   "strict_chronological_split", "whole_calendar_dates_only",
+                   "filter_thresholds_predeclared", "filter_choice_uses_training_only",
+                   "test_outcomes_excluded_from_filter_choice",
+                   "same_race_date_split_across_variants")
+          for flag in flags:
+              if summary.get(flag) is not True:
+                  raise SystemExit(f"Race-selection safeguard missing: {flag}")
+          if summary.get("train_dates", 0) < 1 or summary.get("test_dates", 0) < 1:
+              raise SystemExit("Race-selection train/test date split is empty")
+          if summary["train_date_range"][1] >= summary["test_date_range"][0]:
+              raise SystemExit("Race-selection train/test dates are not chronological")
+          expected = {"base_only", "base_plus_hier_t1_mean", "base_plus_hier_t1_combined",
+                      "base_plus_hier_t3_mean", "base_plus_hier_t3_combined",
+                      "base_plus_hier_t5_mean", "base_plus_hier_t5_combined"}
+          if set(summary.get("variants", {})) != expected:
+              raise SystemExit("Race-selection variants are incomplete")
+          with cp.open(newline="", encoding="utf-8-sig") as handle:
+              rows = list(csv.DictReader(handle))
+          if not rows or any(r.get("split") not in {"train", "test"} for r in rows):
+              raise SystemExit("Race-selection forward-validation CSV is empty or malformed")
+          print(f"Validated race-selection holdout: {summary['train_dates']} train dates / {summary['test_dates']} test dates.")
+          PY
+
+      - name: Run leakage-safe second-generation backtest
+        run: python second_gen_backtest.py
+
+      - name: Calibrate score-gap confidence by chronological holdout
+        run: python second_gen_score_gap_calibration.py
+
+      - name: Validate score-gap calibration safeguards
+        run: |
+          python - <<'PY'
+          import csv
+          import json
+          from pathlib import Path
+
+          jp = Path("data/second_gen_score_gap_calibration.json")
+          cp = Path("data/second_gen_score_gap_calibration.csv")
+          if not jp.exists() or not cp.exists() or cp.stat().st_size == 0:
+              raise SystemExit("Score-gap calibration outputs are missing")
+          d = json.loads(jp.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions",
+                       "strict_chronological_split", "whole_calendar_dates_only",
+                       "fixed_score_gap_bands_predeclared",
+                       "test_outcomes_not_used_to_choose_bands"):
+              if d.get(flag) is not True:
+                  raise SystemExit(f"Score-gap calibration safeguard missing: {flag}")
+          if d["train_dates"][1] >= d["test_dates"][0]:
+              raise SystemExit("Score-gap calibration dates are not chronological")
+          if set(d.get("models", {})) != {"baseline", "second_gen"}:
+              raise SystemExit("Score-gap calibration models are incomplete")
+          for model in d["models"].values():
+              if set(model) != {"train", "test", "all"}:
+                  raise SystemExit("Score-gap calibration splits are incomplete")
+              for split in model.values():
+                  if set(split["score_gap_bands"]) != {"0-2", "3-5", "6-10", "11+"}:
+                      raise SystemExit("Score-gap calibration bands are incomplete")
+          with cp.open(newline="", encoding="utf-8-sig") as f:
+              rows = list(csv.DictReader(f))
+          if len(rows) != 24:
+              raise SystemExit("Score-gap calibration CSV row count is invalid")
+          print("Validated chronological score-gap calibration outputs.")
+          PY
+
+
+      - name: Audit backtest drawdown, losing streaks, and ROI uncertainty
+        run: python second_gen_risk_audit.py
+
+      - name: Validate research-only risk audit safeguards
+        run: |
+          python - <<'PY'
+          import csv
+          import json
+          from pathlib import Path
+
+          jp = Path("data/second_gen_risk_audit.json")
+          cp = Path("data/second_gen_risk_audit_daily.csv")
+          if not jp.exists() or not cp.exists() or cp.stat().st_size == 0:
+              raise SystemExit("Risk-audit outputs are missing")
+          d = json.loads(jp.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions",
+                       "hypothetical_only_not_actual_bets", "same_race_set_for_both_models"):
+              if d.get(flag) is not True:
+                  raise SystemExit(f"Risk-audit safeguard missing: {flag}")
+          if d.get("stake_yen_per_race") != 600:
+              raise SystemExit("Unexpected risk-audit stake assumption")
+          models = d.get("models", {})
+          if set(models) != {"baseline", "second_gen"}:
+              raise SystemExit("Risk-audit model set is incomplete")
+          if models["baseline"].get("races") != models["second_gen"].get("races"):
+              raise SystemExit("Risk-audit model race counts are not paired")
+          for model in models.values():
+              if model.get("bootstrap", {}).get("replicates") != 5000:
+                  raise SystemExit("Risk-audit bootstrap configuration is unexpected")
+              interval = model.get("bootstrap", {}).get("roi_percentile_95_percent", [])
+              if len(interval) != 2 or interval[0] > interval[1]:
+                  raise SystemExit("Risk-audit ROI interval is invalid")
+          with cp.open(newline="", encoding="utf-8-sig") as handle:
+              daily = list(csv.DictReader(handle))
+          if not daily or {r["model"] for r in daily} != {"baseline", "second_gen"}:
+              raise SystemExit("Risk-audit daily breakdown is incomplete")
+          print("Validated drawdown, losing-streak, and ROI-uncertainty research outputs.")
+          PY
+
+      - name: Run second-generation feature ablation
+        run: python second_gen_ablation.py
+
+      - name: Test course ST reliability weighting
+        run: python second_gen_course_st_reliability.py
+
+      - name: Analyze paired course ST availability segments
+        run: python second_gen_course_st_segment_analysis.py
+
+      - name: Analyze second-generation results by venue and race segment
+        run: python second_gen_segment_analysis.py
+
+      - name: Run conditional ST fallback experiment
+        run: python second_gen_conditional_experiment.py
+
+      - name: Run forward-only second-generation validation
+        run: python second_gen_forward_validation.py
+
+      - name: Validate second-generation research outputs
+        run: |
+          python - <<'PY'
+          import csv
+          import json
+          from pathlib import Path
+
+          prior_summary_path = Path("data/second_gen_prior_racer_validation.json")
+          prior_features_path = Path("data/second_gen_prior_racer_features.csv")
+          if not prior_summary_path.exists() or not prior_features_path.exists():
+              raise SystemExit("Prior-date racer validation outputs are missing")
+          prior_summary = json.loads(prior_summary_path.read_text(encoding="utf-8"))
+          if prior_summary.get("research_only") is not True or prior_summary.get("does_not_change_live_predictions") is not True:
+              raise SystemExit("Prior-date racer validation safety flags are missing")
+          if prior_summary.get("strict_prior_date_only") is not True or prior_summary.get("same_day_results_excluded") is not True:
+              raise SystemExit("Prior-date feature cutoff safeguards are missing")
+          if not prior_summary.get("evaluated_races_same_candidate_set", 0):
+              raise SystemExit("Prior-date racer validation has no paired races")
+
+          st_summary_path = Path("data/second_gen_prior_st_validation.json")
+          st_features_path = Path("data/second_gen_prior_st_features.csv")
+          if not st_summary_path.exists() or not st_features_path.exists():
+              raise SystemExit("Prior-date ST validation outputs are missing")
+          st_summary = json.loads(st_summary_path.read_text(encoding="utf-8"))
+          if st_summary.get("research_only") is not True or st_summary.get("does_not_change_live_predictions") is not True:
+              raise SystemExit("Prior-date ST validation safety flags are missing")
+          if st_summary.get("strict_prior_date_only") is not True or st_summary.get("same_day_results_excluded") is not True:
+              raise SystemExit("Prior-date ST cutoff safeguards are missing")
+          if not st_summary.get("evaluated_races_same_candidate_set", 0):
+              raise SystemExit("Prior-date ST validation has no paired races")
+          expected_st_methods = {"prior_st_mean_only", "prior_st_consistency_only", "prior_st_mean_plus_consistency"}
+          if set(st_summary.get("comparisons", {})) != expected_st_methods:
+              raise SystemExit("Prior-date ST comparison methods are incomplete")
+
+          venue_st_summary_path = Path("data/second_gen_venue_course_st_validation.json")
+          venue_st_features_path = Path("data/second_gen_venue_course_st_features.csv")
+          if not venue_st_summary_path.exists() or not venue_st_features_path.exists():
+              raise SystemExit("Venue-course ST validation outputs are missing")
+          venue_st_summary = json.loads(venue_st_summary_path.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions", "strict_prior_date_only", "same_day_results_excluded", "pre_race_course_only"):
+              if venue_st_summary.get(flag) is not True:
+                  raise SystemExit(f"Venue-course ST safety flag is missing: {flag}")
+          if not venue_st_summary.get("evaluated_races_same_candidate_set", 0):
+              raise SystemExit("Venue-course ST validation has no paired races")
+          expected_venue_st_methods = {"venue_course_st_mean", "venue_course_st_consistency", "venue_course_st_mean_plus_consistency"}
+          if set(venue_st_summary.get("comparisons", {})) != expected_venue_st_methods:
+              raise SystemExit("Venue-course ST comparison methods are incomplete")
+
+          hierarchical_summary_path = Path("data/second_gen_hierarchical_st_validation.json")
+          hierarchical_features_path = Path("data/second_gen_hierarchical_st_features.csv")
+          if not hierarchical_summary_path.exists() or not hierarchical_features_path.exists():
+              raise SystemExit("Hierarchical ST validation outputs are missing")
+          hierarchical_summary = json.loads(hierarchical_summary_path.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions", "strict_prior_date_only", "same_day_results_excluded", "pre_race_course_only"):
+              if hierarchical_summary.get(flag) is not True:
+                  raise SystemExit(f"Hierarchical ST safety flag is missing: {flag}")
+          if not hierarchical_summary.get("evaluated_races_same_candidate_set", 0):
+              raise SystemExit("Hierarchical ST validation has no paired races")
+          if hierarchical_summary.get("thresholds") != [1, 3, 5, 10]:
+              raise SystemExit("Hierarchical ST thresholds are incomplete")
+          expected_hierarchical_methods = {
+              f"hierarchical_t{threshold}_{metric}"
+              for threshold in (1, 3, 5, 10)
+              for metric in ("mean", "consistency", "combined")
+          }
+          if set(hierarchical_summary.get("comparisons", {})) != expected_hierarchical_methods:
+              raise SystemExit("Hierarchical ST comparison methods are incomplete")
+
+          hierarchical_combo_path = Path("data/second_gen_hierarchical_st_combo.json")
+          hierarchical_combo_csv = Path("data/second_gen_hierarchical_st_combo.csv")
+          if not hierarchical_combo_path.exists() or not hierarchical_combo_csv.exists():
+              raise SystemExit("Hierarchical ST combination outputs are missing")
+          hierarchical_combo = json.loads(hierarchical_combo_path.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions", "strict_prior_date_only", "same_day_results_excluded", "pre_race_course_only"):
+              if hierarchical_combo.get(flag) is not True:
+                  raise SystemExit(f"Hierarchical ST combination safety flag is missing: {flag}")
+          expected_combo_variants = {
+              "base_only",
+              "base_plus_hier_t1_mean", "base_plus_hier_t1_combined",
+              "base_plus_hier_t3_mean", "base_plus_hier_t3_combined",
+              "base_plus_hier_t5_mean", "base_plus_hier_t5_combined",
+          }
+          combo_variants = hierarchical_combo.get("variants", {})
+          if set(combo_variants) != expected_combo_variants:
+              raise SystemExit("Hierarchical ST combination variants are incomplete")
+          combo_counts = {item.get("races", 0) for item in combo_variants.values()}
+          if len(combo_counts) != 1 or not next(iter(combo_counts)):
+              raise SystemExit("Hierarchical ST variants are not paired on a common non-empty race set")
+          if hierarchical_combo.get("paired_races") != next(iter(combo_counts)):
+              raise SystemExit("Hierarchical ST paired race count does not reconcile")
+
+          longshot_json = Path("data/second_gen_longshot_profiles.json")
+          longshot_csv = Path("data/second_gen_longshot_profiles.csv")
+          if not longshot_json.exists() or not longshot_csv.exists():
+              raise SystemExit("Longshot finisher profile outputs are missing")
+          longshot = json.loads(longshot_json.read_text(encoding="utf-8"))
+          if longshot.get("research_only") is not True or longshot.get("does_not_change_live_predictions") is not True:
+              raise SystemExit("Longshot profile safety flags are missing")
+          if longshot.get("strictly_descriptive") is not True:
+              raise SystemExit("Longshot profile descriptive-only flag is missing")
+          if set(longshot.get("variants", {})) != {
+              "base_only",
+              "base_plus_hier_t1_mean", "base_plus_hier_t1_combined",
+              "base_plus_hier_t3_mean", "base_plus_hier_t3_combined",
+              "base_plus_hier_t5_mean", "base_plus_hier_t5_combined",
+          }:
+              raise SystemExit("Longshot profile variants are incomplete")
+          if not longshot_csv.read_text(encoding="utf-8-sig").strip():
+              raise SystemExit("Longshot profile CSV is empty")
+          ticket_split_path = Path("data/second_gen_ticket_split_analysis.json")
+          ticket_split_csv = Path("data/second_gen_ticket_split_analysis.csv")
+          if not ticket_split_path.exists() or not ticket_split_csv.exists():
+              raise SystemExit("Ticket split analysis outputs are missing")
+          ticket_split = json.loads(ticket_split_path.read_text(encoding="utf-8"))
+          if ticket_split.get("research_only") is not True or ticket_split.get("does_not_change_live_predictions") is not True:
+              raise SystemExit("Ticket split analysis safety flags are missing")
+          if ticket_split.get("paired_races", 0) <= 0:
+              raise SystemExit("Ticket split analysis has no paired races")
+          expected_ticket_variants = {
+              "base_only",
+              "base_plus_hier_t1_mean", "base_plus_hier_t1_combined",
+              "base_plus_hier_t3_mean", "base_plus_hier_t3_combined",
+              "base_plus_hier_t5_mean", "base_plus_hier_t5_combined",
+          }
+          if set(ticket_split.get("variants", {})) != expected_ticket_variants:
+              raise SystemExit("Ticket split analysis variants are incomplete")
+          for variant, item in ticket_split["variants"].items():
+              if item.get("overall", {}).get("races") != ticket_split["paired_races"]:
+                  raise SystemExit(f"Ticket split race count mismatch: {variant}")
+              if set(item.get("payout_bands", {})) != {"low_0_2999", "mid_3000_9999", "high_10000_plus"}:
+                  raise SystemExit(f"Ticket split payout bands are incomplete: {variant}")
+
+          stake_audit_path = Path("data/second_gen_stake_allocation_audit.json")
+          stake_audit_csv = Path("data/second_gen_stake_allocation_audit.csv")
+          if not stake_audit_path.exists() or not stake_audit_csv.exists():
+              raise SystemExit("Stake allocation audit outputs are missing")
+          stake_audit = json.loads(stake_audit_path.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions", "strictly_pre_race_ticket_sets", "same_race_set_per_policy"):
+              if stake_audit.get(flag) is not True:
+                  raise SystemExit(f"Stake allocation audit safeguard missing: {flag}")
+          if stake_audit.get("paired_races") != ticket_split.get("paired_races"):
+              raise SystemExit("Stake allocation audit race count mismatch")
+          if set(stake_audit.get("variants", {})) != expected_ticket_variants:
+              raise SystemExit("Stake allocation audit variants are incomplete")
+          with stake_audit_csv.open(newline="", encoding="utf-8-sig") as handle:
+              stake_rows = list(csv.DictReader(handle))
+          if len(stake_rows) != len(expected_ticket_variants) * len(stake_audit.get("main_stake_per_ticket_grid_yen", [])):
+              raise SystemExit("Stake allocation audit CSV row count mismatch")
+          for row in stake_rows:
+              main_unit = int(row["main_stake_per_ticket_yen"])
+              backup_unit = int(row["backup_stake_per_ticket_yen"])
+              if 3 * main_unit + 3 * backup_unit != 600:
+                  raise SystemExit("Stake allocation audit violates fixed 600-yen budget")
+              if row.get("ticket_level_return_counting_overlap_twice") != "True":
+                  raise SystemExit("Stake allocation audit does not count duplicate winning tickets independently")
+
+          diversification_json = Path("data/second_gen_ticket_diversification.json")
+          diversification_csv = Path("data/second_gen_ticket_diversification.csv")
+          if not diversification_json.exists() or not diversification_csv.exists():
+              raise SystemExit("Ticket diversification outputs are missing")
+          diversification = json.loads(diversification_json.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions", "strictly_pre_race_inputs", "same_race_set_per_pair"):
+              if diversification.get(flag) is not True:
+                  raise SystemExit(f"Ticket diversification safety flag is missing: {flag}")
+          if diversification.get("paired_races", 0) <= 0:
+              raise SystemExit("Ticket diversification has no paired races")
+          if set(diversification.get("variants", {})) != expected_ticket_variants:
+              raise SystemExit("Ticket diversification variants are incomplete")
+          with diversification_csv.open(newline="", encoding="utf-8-sig") as handle:
+              diversification_rows = list(csv.DictReader(handle))
+          if len(diversification_rows) != diversification["paired_races"] * len(expected_ticket_variants):
+              raise SystemExit("Ticket diversification CSV row count mismatch")
+          if any(row.get("all_six_unique") != "1" or row.get("diversified_backup_axes") != "3" for row in diversification_rows):
+              raise SystemExit("Diversified tickets are not six unique tickets with three distinct backup axes")
+
+          conditional_ticket_json = Path("data/second_gen_conditional_ticket_allocation.json")
+          conditional_ticket_csv = Path("data/second_gen_conditional_ticket_allocation.csv")
+          if not conditional_ticket_json.exists() or not conditional_ticket_csv.exists():
+              raise SystemExit("Conditional ticket allocation outputs are missing")
+          conditional_ticket = json.loads(conditional_ticket_json.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions", "strictly_pre_race_inputs", "same_race_set_per_policy"):
+              if conditional_ticket.get(flag) is not True:
+                  raise SystemExit(f"Conditional ticket allocation safety flag is missing: {flag}")
+          if conditional_ticket.get("paired_races", 0) <= 0:
+              raise SystemExit("Conditional ticket allocation has no paired races")
+          if set(conditional_ticket.get("variants", {})) != expected_ticket_variants:
+              raise SystemExit("Conditional ticket allocation variants are incomplete")
+          expected_policies = {"baseline", "fixed_2_axes", "fixed_3_axes", "adaptive_main_concentration"}
+          for variant, item in conditional_ticket["variants"].items():
+              if item.get("paired_races") != conditional_ticket["paired_races"]:
+                  raise SystemExit(f"Conditional ticket race count mismatch: {variant}")
+              if set(item.get("policies", {})) != expected_policies:
+                  raise SystemExit(f"Conditional ticket policies are incomplete: {variant}")
+          with conditional_ticket_csv.open(newline="", encoding="utf-8-sig") as handle:
+              conditional_rows = list(csv.DictReader(handle))
+          if len(conditional_rows) != conditional_ticket["paired_races"] * len(expected_ticket_variants):
+              raise SystemExit("Conditional ticket CSV row count mismatch")
+          if any(row.get("all_policies_six_unique") != "1" for row in conditional_rows):
+              raise SystemExit("Conditional ticket policy has duplicate tickets")
+
+          axis_grid_path = Path("data/second_gen_axis_condition_grid.json")
+          axis_grid_csv = Path("data/second_gen_axis_condition_grid.csv")
+          if not axis_grid_path.exists() or not axis_grid_csv.exists():
+              raise SystemExit("Axis-condition grid outputs are missing")
+          axis_grid = json.loads(axis_grid_path.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions", "strictly_pre_race_inputs", "same_race_set_per_policy"):
+              if axis_grid.get(flag) is not True:
+                  raise SystemExit(f"Axis-condition grid safety flag is missing: {flag}")
+          expected_axis_policies = {
+              "baseline", "fixed_2_axes", "fixed_3_axes",
+              "conc3_to2_else3", "conc3_to3_else2",
+              "conc2_to2_else3", "conc2_to3_else2",
+              "conc1_to2_else3", "conc1_to3_else2",
+          }
+          if set(axis_grid.get("variants", {})) != expected_ticket_variants:
+              raise SystemExit("Axis-condition grid variants are incomplete")
+          for variant, item in axis_grid["variants"].items():
+              if item.get("paired_races") != axis_grid.get("paired_races"):
+                  raise SystemExit(f"Axis-condition grid race count mismatch: {variant}")
+              if set(item.get("policies", {})) != expected_axis_policies:
+                  raise SystemExit(f"Axis-condition grid policies are incomplete: {variant}")
+              bucket_total = sum(group.get("races", 0) for group in item.get("by_main_axis_concentration", {}).values())
+              if bucket_total != item.get("paired_races"):
+                  raise SystemExit(f"Axis-condition concentration buckets do not reconcile: {variant}")
+          with axis_grid_csv.open(newline="", encoding="utf-8-sig") as handle:
+              axis_grid_rows = list(csv.DictReader(handle))
+          if len(axis_grid_rows) != axis_grid["paired_races"] * len(expected_ticket_variants):
+              raise SystemExit("Axis-condition grid CSV row count mismatch")
+          if any(row.get("all_policies_six_unique") != "1" for row in axis_grid_rows):
+              raise SystemExit("Axis-condition grid contains duplicate tickets")
+          if any(row.get("main_axis_concentration") not in {"1", "2", "3"} for row in axis_grid_rows):
+              raise SystemExit("Axis-condition grid contains invalid concentration values")
+
+          consensus_path = Path("data/second_gen_consensus_allocation.json")
+          consensus_csv = Path("data/second_gen_consensus_allocation.csv")
+          if not consensus_path.exists() or not consensus_csv.exists():
+              raise SystemExit("Consensus allocation outputs are missing")
+          consensus = json.loads(consensus_path.read_text(encoding="utf-8"))
+          for flag in (
+              "research_only", "does_not_change_live_predictions",
+              "strictly_pre_race_inputs", "same_race_set_per_policy",
+              "consensus_uses_pre_race_model_outputs_only",
+              "stability_uses_mean_vs_combined_pre_race_rankings_only",
+          ):
+              if consensus.get(flag) is not True:
+                  raise SystemExit(f"Consensus allocation safety flag is missing: {flag}")
+          if consensus.get("paired_races", 0) <= 0:
+              raise SystemExit("Consensus allocation has no paired races")
+          expected_consensus_policies = {
+              "baseline", "fixed_2_axes", "fixed_3_axes",
+              "consensus4_to2_else3", "consensus5_to2_else3",
+              "consensus6_to2_else3", "stable_consensus_to2_else3",
+              "large_rank_gap_to2_else3", "composite_to2_else3",
+          }
+          if set(consensus.get("variants", {})) != expected_ticket_variants:
+              raise SystemExit("Consensus allocation variants are incomplete")
+          for variant, item in consensus["variants"].items():
+              if item.get("paired_races") != consensus["paired_races"]:
+                  raise SystemExit(f"Consensus allocation race count mismatch: {variant}")
+              if set(item.get("policies", {})) != expected_consensus_policies:
+                  raise SystemExit(f"Consensus allocation policies are incomplete: {variant}")
+          with consensus_csv.open(newline="", encoding="utf-8-sig") as handle:
+              consensus_rows = list(csv.DictReader(handle))
+          if len(consensus_rows) != consensus["paired_races"] * len(expected_ticket_variants):
+              raise SystemExit("Consensus allocation CSV row count mismatch")
+          if any(row.get("all_policies_six_unique") != "1" for row in consensus_rows):
+              raise SystemExit("Consensus allocation contains duplicate tickets")
+          if any(not row.get("top1_consensus", "").isdigit() or int(row["top1_consensus"]) not in range(1, 8) for row in consensus_rows):
+              raise SystemExit("Consensus allocation has invalid top1 consensus")
+          if any(not row.get("st_axis_agreement", "").isdigit() or int(row["st_axis_agreement"]) not in range(0, 4) for row in consensus_rows):
+              raise SystemExit("Consensus allocation has invalid ST agreement")
+
+          selection_path = Path("data/second_gen_race_selection.json")
+          selection_csv = Path("data/second_gen_race_selection.csv")
+          if not selection_path.exists() or not selection_csv.exists():
+              raise SystemExit("Race-selection outputs are missing")
+          selection = json.loads(selection_path.read_text(encoding="utf-8"))
+          for flag in (
+              "research_only", "does_not_change_live_predictions",
+              "strictly_pre_race_selection_features", "outcomes_used_only_for_evaluation",
+              "same_race_set_per_variant",
+          ):
+              if selection.get(flag) is not True:
+                  raise SystemExit(f"Race-selection safety flag is missing: {flag}")
+          if selection.get("paired_races", 0) <= 0:
+              raise SystemExit("Race-selection experiment has no paired races")
+          expected_selection_filters = {
+              "all_races", "consensus_ge4", "consensus_ge5", "consensus_ge6",
+              "st_axis_agreement_ge2", "st_top4_stability_ge_half",
+              "consensus5_and_stable", "consensus5_and_rank_gap3",
+          }
+          if set(selection.get("variants", {})) != expected_ticket_variants:
+              raise SystemExit("Race-selection variants are incomplete")
+          for variant, item in selection["variants"].items():
+              if item.get("paired_races") != selection["paired_races"]:
+                  raise SystemExit(f"Race-selection race count mismatch: {variant}")
+              if set(item.get("filters", {})) != expected_selection_filters:
+                  raise SystemExit(f"Race-selection filters are incomplete: {variant}")
+              for filter_name, metrics in item["filters"].items():
+                  if metrics.get("selected_races", 0) < 0 or metrics.get("selected_races", 0) > selection["paired_races"]:
+                      raise SystemExit(f"Invalid selected-race count: {variant}/{filter_name}")
+          with selection_csv.open(newline="", encoding="utf-8-sig") as handle:
+              selection_rows = list(csv.DictReader(handle))
+          expected_selection_rows = selection["paired_races"] * len(expected_ticket_variants) * len(expected_selection_filters)
+          if len(selection_rows) != expected_selection_rows:
+              raise SystemExit("Race-selection CSV row count mismatch")
+          if any(row.get("all_six_tickets_unique") != "1" for row in selection_rows):
+              raise SystemExit("Race-selection contains duplicate tickets")
+          if any(row.get("selected_for_bet") not in {"0", "1"} for row in selection_rows):
+              raise SystemExit("Race-selection contains invalid bet/pass flags")
+          if any(row.get("filter") not in expected_selection_filters for row in selection_rows):
+              raise SystemExit("Race-selection contains unknown filters")
+
+          flow_summary_path = Path("data/second_gen_race_flow_summary.json")
+          flow_races_path = Path("data/second_gen_race_flow_tendencies.csv")
+          flow_profiles_path = Path("data/second_gen_racer_technique_profiles.csv")
+          if not flow_summary_path.exists() or not flow_races_path.exists() or not flow_profiles_path.exists():
+              raise SystemExit("Race-flow tendency outputs are missing")
+          flow_summary = json.loads(flow_summary_path.read_text(encoding="utf-8"))
+          if flow_summary.get("research_only") is not True or flow_summary.get("does_not_change_live_predictions") is not True:
+              raise SystemExit("Race-flow analysis safety flags are missing")
+          if not flow_summary.get("valid_races_with_top_three", 0):
+              raise SystemExit("Race-flow analysis contains no complete top-three races")
+
+          racer_style_json = Path("data/second_gen_prior_racer_style_validation.json")
+          racer_style_csv = Path("data/second_gen_prior_racer_style_validation.csv")
+          if not racer_style_json.exists() or not racer_style_csv.exists():
+              raise SystemExit("Prior-date racer style validation outputs are missing")
+          racer_style = json.loads(racer_style_json.read_text(encoding="utf-8"))
+          for flag in (
+              "research_only", "does_not_change_live_predictions",
+              "strictly_chronological_prior_date_features",
+              "current_race_results_used_only_for_evaluation",
+          ):
+              if racer_style.get(flag) is not True:
+                  raise SystemExit(f"Prior-date racer style safety flag is missing: {flag}")
+          expected_weights = {"0.0", "0.25", "0.5", "1.0", "2.0"}
+          if {str(x) for x in racer_style.get("weights", [])} != expected_weights:
+              raise SystemExit("Prior-date racer style weights are incomplete")
+          if racer_style.get("paired_races", 0) <= 0:
+              raise SystemExit("Prior-date racer style validation has no paired races")
+          with racer_style_csv.open(newline="", encoding="utf-8-sig") as handle:
+              racer_style_rows = list(csv.DictReader(handle))
+          if len(racer_style_rows) != racer_style["paired_races"] * len(expected_weights):
+              raise SystemExit("Prior-date racer style CSV row count mismatch")
+          if any(row.get("all_six_tickets_unique") != "1" for row in racer_style_rows):
+              raise SystemExit("Prior-date racer style contains duplicate tickets")
+          if any(row.get("weight") not in expected_weights for row in racer_style_rows):
+              raise SystemExit("Prior-date racer style contains an unknown profile weight")
+          if len({
+              (row.get("date"), row.get("stadium_number"), row.get("race_number"), row.get("weight"))
+              for row in racer_style_rows
+          }) != len(racer_style_rows):
+              raise SystemExit("Prior-date racer style contains duplicate race/weight rows")
+
+          adaptive_json = Path("data/second_gen_adaptive_racer_reliability.json")
+          adaptive_csv = Path("data/second_gen_adaptive_racer_reliability.csv")
+          if not adaptive_json.exists() or not adaptive_csv.exists():
+              raise SystemExit("Adaptive racer reliability outputs are missing")
+          adaptive = json.loads(adaptive_json.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions",
+                       "strictly_chronological_prior_date_features",
+                       "same_day_results_excluded", "current_race_results_used_only_for_evaluation"):
+              if adaptive.get(flag) is not True:
+                  raise SystemExit(f"Adaptive racer reliability safety flag is missing: {flag}")
+          expected_adaptive_weights = {"0.25", "0.5", "1.0"}
+          expected_shrink_k = {"2", "5", "10", "20"}
+          if {str(x) for x in adaptive.get("weights", [])} != expected_adaptive_weights:
+              raise SystemExit("Adaptive racer reliability weights are incomplete")
+          if {str(x) for x in adaptive.get("shrink_k", [])} != expected_shrink_k:
+              raise SystemExit("Adaptive racer reliability shrink values are incomplete")
+          if adaptive.get("paired_races", 0) <= 0:
+              raise SystemExit("Adaptive racer reliability has no paired races")
+          with adaptive_csv.open(newline="", encoding="utf-8-sig") as handle:
+              adaptive_rows = list(csv.DictReader(handle))
+          expected_adaptive_rows = adaptive["paired_races"] * len(expected_adaptive_weights) * len(expected_shrink_k)
+          if len(adaptive_rows) != expected_adaptive_rows:
+              raise SystemExit("Adaptive racer reliability CSV row count mismatch")
+          if any(row.get("six_unique") != "1" for row in adaptive_rows):
+              raise SystemExit("Adaptive racer reliability contains duplicate tickets")
+          if len({(row.get("date"), row.get("stadium_number"), row.get("race_number"),
+                   row.get("weight"), row.get("shrink_k")) for row in adaptive_rows}) != len(adaptive_rows):
+              raise SystemExit("Adaptive racer reliability contains duplicate race/policy rows")
+
+          summary_path = Path("data/second_gen_ablation_summary.json")
+          csv_path = Path("data/second_gen_ablation.csv")
+          segments_path = Path("data/second_gen_ablation_segments.json")
+          if not summary_path.exists() or not csv_path.exists() or not segments_path.exists():
+              raise SystemExit("Ablation or segmented analysis output files are missing")
+          segments = json.loads(segments_path.read_text(encoding="utf-8"))
+          if segments.get("research_only") is not True or segments.get("does_not_change_live_predictions") is not True:
+              raise SystemExit("Segment analysis safety flags are missing")
+
+          for group_name, group in segments.get("groups", {}).items():
+              analysis = group.get("st_consistency_fallback_activation_analysis")
+              if not isinstance(analysis, dict):
+                  raise SystemExit(f"Missing ST fallback activation analysis: {group_name}")
+              counts = analysis.get("counts", {})
+              if counts.get("active", 0) + counts.get("inactive", 0) != group.get("paired_races"):
+                  raise SystemExit(f"ST fallback active/inactive counts do not reconcile: {group_name}")
+              if counts.get("changed", 0) + counts.get("unchanged", 0) != group.get("paired_races"):
+                  raise SystemExit(f"ST fallback changed/unchanged counts do not reconcile: {group_name}")
+              paired = analysis.get("paired_comparison")
+              expected_subsets = {"feature_active", "feature_inactive", "ticket_set_changed", "ticket_set_unchanged"}
+              if not isinstance(paired, dict) or set(paired) != expected_subsets:
+                  raise SystemExit(f"Missing paired ST fallback comparisons: {group_name}")
+              for subset_name, comparison in paired.items():
+                  if comparison.get("paired_races") != counts.get({
+                      "feature_active": "active",
+                      "feature_inactive": "inactive",
+                      "ticket_set_changed": "changed",
+                      "ticket_set_unchanged": "unchanged",
+                  }[subset_name]):
+                      raise SystemExit(f"Paired comparison count mismatch: {group_name}:{subset_name}")
+                  if comparison.get("baseline", {}).get("races") != comparison.get("paired_races"):
+                      raise SystemExit(f"Baseline subset count mismatch: {group_name}:{subset_name}")
+                  if comparison.get("st_consistency_fallback_only", {}).get("races") != comparison.get("paired_races"):
+                      raise SystemExit(f"Fallback subset count mismatch: {group_name}:{subset_name}")
+
+              if group.get("group_type") == "venue":
+                  diagnostic = group.get("st_fallback_venue_diagnostic", {})
+                  changed = paired["ticket_set_changed"]
+                  delta = changed.get("delta_fallback_minus_baseline", {})
+                  if diagnostic.get("changed_ticket_races") != changed.get("paired_races"):
+                      raise SystemExit(f"Venue diagnostic changed-race count mismatch: {group_name}")
+                  if diagnostic.get("roi_delta_points") != delta.get("assumed_roi_percent"):
+                      raise SystemExit(f"Venue diagnostic ROI delta mismatch: {group_name}")
+          venue_summary = segments.get("st_fallback_venue_diagnostics", {})
+          venue_items = venue_summary.get("venues", [])
+          if len(venue_items) != sum(g.get("group_type") == "venue" for g in segments.get("groups", {}).values()):
+              raise SystemExit("Venue diagnostic summary does not cover every venue group")
+
+          summary = json.loads(summary_path.read_text(encoding="utf-8"))
+          variants = summary.get("variants", {})
+          expected = {
+              "baseline", "snapshot_start_only", "course_top2_only",
+              "recent_finish_only", "course_avg_st_only",
+              "course_st_consistency_only", "st_consistency_fallback_only",
+              "historical_features_only",
+              "course_avg_st_plus_course_top2", "course_avg_st_plus_recent_finish",
+              "course_avg_st_plus_course_top2_recent_finish",
+              "course_avg_st_plus_snapshot_start", "course_avg_st_plus_st_consistency",
+              "full_second_gen",
+          }
+          if set(variants) != expected:
+              raise SystemExit(f"Unexpected variants: {sorted(variants)}")
+
+          counts = {name: item.get("races", 0) for name, item in variants.items()}
+          if not counts or len(set(counts.values())) != 1 or next(iter(counts.values())) == 0:
+              raise SystemExit(f"Variants are not evaluated on the same non-empty race set: {counts}")
+
+          with csv_path.open(newline="", encoding="utf-8-sig") as handle:
+              rows = list(csv.DictReader(handle))
+          if len(rows) != next(iter(counts.values())) * len(expected):
+              raise SystemExit("Ablation CSV row count does not match the summary")
+
+          race_sets = {name: set() for name in expected}
+          seen = set()
+          for row in rows:
+              name = row.get("variant", "")
+              key = (row.get("date", ""), row.get("stadium_number", ""), row.get("race_number", ""))
+              if name not in expected or not all(key):
+                  raise SystemExit(f"Invalid ablation row: {row}")
+              unique_key = (name, *key)
+              if unique_key in seen:
+                  raise SystemExit(f"Duplicate ablation row: {unique_key}")
+              seen.add(unique_key)
+              race_sets[name].add(key)
+          reference_races = race_sets["baseline"]
+          if any(races != reference_races for races in race_sets.values()):
+              raise SystemExit("Variants do not contain exactly the same race identities")
+
+          if summary.get("research_only") is not True or summary.get("does_not_change_live_predictions") is not True:
+              raise SystemExit("Research-only safety flags are missing")
+
+          reliability_json = Path("data/second_gen_course_st_reliability.json")
+          reliability_csv = Path("data/second_gen_course_st_reliability.csv")
+          if not reliability_json.exists() or not reliability_csv.exists():
+              raise SystemExit("Course ST reliability outputs are missing")
+          reliability = json.loads(reliability_json.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions",
+                       "strictly_chronological_prior_date_features",
+                       "same_day_results_excluded", "current_race_results_used_only_for_evaluation"):
+              if reliability.get(flag) is not True:
+                  raise SystemExit(f"Course ST reliability safety flag is missing: {flag}")
+          expected_policies = {"baseline", "course_st_raw", "course_st_shrink_k2",
+                               "course_st_shrink_k5", "course_st_shrink_k10",
+                               "course_st_shrink_k20", "course_st_fallback_k5"}
+          if set(reliability.get("policies", [])) != expected_policies:
+              raise SystemExit("Course ST reliability policies are incomplete")
+          if reliability.get("paired_races", 0) <= 0:
+              raise SystemExit("Course ST reliability has no paired races")
+          if set(reliability.get("results", {})) != expected_policies:
+              raise SystemExit("Course ST reliability summary policies mismatch")
+          with reliability_csv.open(newline="", encoding="utf-8-sig") as handle:
+              reliability_rows = list(csv.DictReader(handle))
+          if len(reliability_rows) != reliability["paired_races"] * len(expected_policies):
+              raise SystemExit("Course ST reliability CSV row count mismatch")
+          reliability_seen = set()
+          for row in reliability_rows:
+              key = (row.get("date"), row.get("stadium_number"),
+                     row.get("race_number"), row.get("policy"))
+              if not all(key) or key[3] not in expected_policies or key in reliability_seen:
+                  raise SystemExit(f"Invalid or duplicate course ST reliability row: {key}")
+              reliability_seen.add(key)
+              if row.get("feature_active") not in {"0", "1"}:
+                  raise SystemExit("Invalid course ST feature-active flag")
+              if int(row.get("feature_available_boats", "-1")) not in range(7):
+                  raise SystemExit("Invalid course ST available-boat count")
+          if len({(r.get("date"), r.get("stadium_number"), r.get("race_number"))
+                  for r in reliability_rows}) != reliability["paired_races"]:
+              raise SystemExit("Course ST reliability race identities do not reconcile")
+
+
+          course_segment_json = Path("data/second_gen_course_st_segment_analysis.json")
+          course_segment_csv = Path("data/second_gen_course_st_segment_analysis.csv")
+          if not course_segment_json.exists() or not course_segment_csv.exists():
+              raise SystemExit("Course ST segment analysis outputs are missing")
+          course_segment = json.loads(course_segment_json.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions",
+                       "strictly_chronological_prior_date_features",
+                       "same_day_results_excluded", "current_race_results_used_only_for_evaluation",
+                       "paired_policy_comparison"):
+              if course_segment.get(flag) is not True:
+                  raise SystemExit(f"Course ST segment safety flag is missing: {flag}")
+          if course_segment.get("paired_races") != reliability.get("paired_races"):
+              raise SystemExit("Course ST segment paired race count mismatch")
+          if course_segment.get("feature_active_races", 0) <= 0:
+              raise SystemExit("Course ST segment analysis has no feature-active races")
+          impact = course_segment.get("prediction_impact", {})
+          required_impact = ("prediction_changed_races", "prediction_unchanged_races",
+                             "combo_hits_gained", "combo_hits_lost", "top1_candidate_changed")
+          if any(key not in impact or impact[key] < 0 for key in required_impact):
+              raise SystemExit("Course ST prediction-impact diagnostics are incomplete")
+          if impact["prediction_changed_races"] + impact["prediction_unchanged_races"] != course_segment["feature_active_races"]:
+              raise SystemExit("Course ST prediction-impact race counts do not reconcile")
+          cross_groups = course_segment.get("cross_groups_min_10_races", [])
+          if any(g.get("races", 0) < 10 or g.get("dimension") != "race_segment_x_available_boats"
+                 for g in cross_groups):
+              raise SystemExit("Course ST cross-segment groups failed minimum-size validation")
+          with course_segment_csv.open(newline="", encoding="utf-8-sig") as handle:
+              course_segment_rows = list(csv.DictReader(handle))
+          if len(course_segment_rows) != len(course_segment.get("groups", [])):
+              raise SystemExit("Course ST segment CSV/JSON group count mismatch")
+          if not {"feature_active", "feature_inactive"}.issubset(
+              {g.get("segment") for g in course_segment.get("groups", []) if g.get("dimension") == "availability"}
+          ):
+              raise SystemExit("Course ST active/inactive paired comparisons are incomplete")
+
+          print(f"Validated {len(expected)} variants on {next(iter(counts.values()))} paired races.")
+          PY
+
+      - name: Save data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "Update boat race data"
+            # Rebase generated data onto any commit that landed after checkout.
+            # This avoids losing a valid research/prediction run to a stale push.
+            git fetch origin main
+            git rebase origin/main
+            git push
+          fi
