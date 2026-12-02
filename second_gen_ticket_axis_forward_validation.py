@@ -50,7 +50,7 @@ def build_backup(main, top4, target_axes):
 
 def score(rows, policy):
     settled = [r for r in rows if r["payout_yen"] not in ("", None)]
-    hits = [r for r in rows if r["winning_combination"] in r[policy]]
+    hits = [r for r in settled if r["winning_combination"] in r[policy]]
     returned = sum(int(r["payout_yen"]) for r in hits if r["payout_yen"] not in ("", None))
     stake = len(settled) * 600
     return {
@@ -124,7 +124,7 @@ def main():
     }
     OUT_JSON.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     with OUT_CSV.open("w", newline="", encoding="utf-8-sig") as f:
-        w = csv.DictWriter(f, fieldnames=["split", "policy", "axis_count", "races", "hits", "hit_rate_percent", "stake_yen", "return_yen", "profit_yen", "roi_percent"])
+        w = csv.DictWriter(f, fieldnames=["split", "policy", "axis_count", "races", "settled_races", "hits", "hit_rate_percent", "stake_yen", "return_yen", "profit_yen", "roi_percent"])
         w.writeheader()
         for label, metrics in (("train", train_metrics), ("test", test_metrics)):
             for policy, m in metrics.items():
