@@ -29,9 +29,9 @@ HISTORY_FIELDS = [
     "average_start_timing", "result_start_timing", "place_number",
     "technique_number", "wind_speed", "wind_direction_number", "wave_height",
     "weather_number", "snapshot_captured_at", "snapshot_minutes_before_deadline", "snapshot_course_number",
-    "snapshot_start_timing", "snapshot_exhibition_time",
+    "snapshot_start_timing", "snapshot_start_timing_source", "snapshot_flying_flag", "snapshot_exhibition_time",
     "snapshot_weight", "snapshot_tilt_adjustment",
-    "race_preview_course_number", "race_preview_start_timing",
+    "race_preview_course_number", "race_preview_start_timing", "race_preview_start_timing_source", "race_preview_flying_flag",
     "race_preview_exhibition_time", "race_preview_weight",
     "race_preview_tilt_adjustment"
 ]
@@ -149,6 +149,16 @@ def build_history():
                         course = entry
 
                     key = (date, stadium_no, race_no, str(racer_number))
+                    snapshot_st_source = snap_racer.get("start_timing_source", "")
+                    snapshot_st_value = snap_racer.get("start_timing")
+                    snapshot_st_text = str(snapshot_st_source or "").strip().upper()
+                    snapshot_is_flying = snapshot_st_text.startswith("F")
+                    if not snapshot_is_flying:
+                        parsed_snapshot_st = as_number(snapshot_st_value)
+                        snapshot_is_flying = parsed_snapshot_st is not None and parsed_snapshot_st < 0
+                    # F.XX is a flying-start marker, not a negative numeric ST.
+                    # Preserve its raw source and a separate flag.
+                    clean_snapshot_st = "" if snapshot_is_flying else snapshot_st_value
                     row = {
                         "date": date,
                         "stadium_number": stadium_no,
@@ -183,7 +193,9 @@ def build_history():
                         "snapshot_captured_at": snap.get("captured_at", ""),
                         "snapshot_minutes_before_deadline": round((parse_datetime(snap.get("closed_at")) - parse_datetime(snap.get("captured_at"))).total_seconds() / 60, 2) if parse_datetime(snap.get("closed_at")) and parse_datetime(snap.get("captured_at")) else "",
                         "snapshot_course_number": snap_racer.get("course_number", ""),
-                        "snapshot_start_timing": snap_racer.get("start_timing", ""),
+                        "snapshot_start_timing": clean_snapshot_st,
+                        "snapshot_start_timing_source": snapshot_st_source,
+                        "snapshot_flying_flag": int(snapshot_is_flying) if snapshot_st_source not in (None, "") or snapshot_st_value not in (None, "") else "",
                         "snapshot_exhibition_time": snap_racer.get("exhibition_time", ""),
                         "snapshot_weight": snap_racer.get("weight", ""),
                         "snapshot_tilt_adjustment": snap_racer.get("tilt_adjustment", ""),
@@ -191,7 +203,9 @@ def build_history():
                         # captured strictly before the deadline. Never backfill
                         # them from the final daily JSON.
                         "race_preview_course_number": snap_racer.get("course_number", ""),
-                        "race_preview_start_timing": snap_racer.get("start_timing", ""),
+                        "race_preview_start_timing": clean_snapshot_st,
+                        "race_preview_start_timing_source": snapshot_st_source,
+                        "race_preview_flying_flag": int(snapshot_is_flying) if snapshot_st_source not in (None, "") or snapshot_st_value not in (None, "") else "",
                         "race_preview_exhibition_time": snap_racer.get("exhibition_time", ""),
                         "race_preview_weight": snap_racer.get("weight", ""),
                         "race_preview_tilt_adjustment": snap_racer.get("tilt_adjustment", "")
