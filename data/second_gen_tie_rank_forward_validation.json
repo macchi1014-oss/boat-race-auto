@@ -1,0 +1,90 @@
+{
+  "research_only": true,
+  "does_not_change_live_predictions": true,
+  "pre_race_evaluation_details_only_for_ticket_generation": true,
+  "outcomes_used_only_as_evaluation_labels": true,
+  "same_races_for_both_methods": true,
+  "method": "production ordinal points vs average points for exact metric ties",
+  "matched_races": 1261,
+  "date_range": [
+    "2026-11-24",
+    "2026-12-02"
+  ],
+  "train_date_range": [
+    "2026-11-24",
+    "2026-11-29"
+  ],
+  "test_date_range": [
+    "2026-11-30",
+    "2026-12-02"
+  ],
+  "train": {
+    "production_ordinal": {
+      "races": 842,
+      "hits": 162,
+      "hit_rate_percent": 19.24,
+      "stake_yen": 505200,
+      "return_yen": 503880,
+      "profit_yen": -1320,
+      "roi_percent": 99.74
+    },
+    "average_ties": {
+      "races": 842,
+      "hits": 154,
+      "hit_rate_percent": 18.29,
+      "stake_yen": 505200,
+      "return_yen": 506130,
+      "profit_yen": 930,
+      "roi_percent": 100.18
+    }
+  },
+  "test": {
+    "production_ordinal": {
+      "races": 419,
+      "hits": 79,
+      "hit_rate_percent": 18.85,
+      "stake_yen": 251400,
+      "return_yen": 156040,
+      "profit_yen": -95360,
+      "roi_percent": 62.07
+    },
+    "average_ties": {
+      "races": 419,
+      "hits": 73,
+      "hit_rate_percent": 17.42,
+      "stake_yen": 251400,
+      "return_yen": 162680,
+      "profit_yen": -88720,
+      "roi_percent": 64.71
+    }
+  },
+  "all_period": {
+    "production_ordinal": {
+      "races": 1261,
+      "hits": 241,
+      "hit_rate_percent": 19.11,
+      "stake_yen": 756600,
+      "return_yen": 659920,
+      "profit_yen": -96680,
+      "roi_percent": 87.22
+    },
+    "average_ties": {
+      "races": 1261,
+      "hits": 227,
+      "hit_rate_percent": 18.0,
+      "stake_yen": 756600,
+      "return_yen": 668810,
+      "profit_yen": -87790,
+      "roi_percent": 88.4
+    }
+  },
+  "ticket_sets_changed": 516,
+  "ticket_change_rate_percent": 40.92,
+  "races_with_metric_ties": 1167,
+  "caveats": [
+    "Historical evaluation_details are used as saved pre-race inputs; this is a paired retrospective reconstruction, not a fresh live feed replay.",
+    "Average-rank ties are a candidate policy, not automatically superior.",
+    "Short sample and high-payout concentration can dominate ROI; retain only if later forward validation confirms.",
+    "All returns are hypothetical at six tickets x 100 yen per race."
+  ]
+}
