@@ -10,14 +10,12 @@ on:
       - 'second_gen_*.py'
       - 'racer_history.py'
       - 'requirements.txt'
-  schedule:
-    - cron: '*/15 * * * *'
   workflow_dispatch:
 
 permissions:
   contents: write
 
-# Prevent scheduled and push-triggered runs from committing the same data concurrently.
+# Prevent externally dispatched and push-triggered runs from committing the same data concurrently.
 concurrency:
   group: boat-race-auto-${{ github.ref }}
   cancel-in-progress: false
