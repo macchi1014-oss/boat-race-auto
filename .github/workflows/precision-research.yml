@@ -52,6 +52,30 @@ jobs:
               py_compile.compile(path, doraise=True)
           print(f"Syntax-checked {len(scripts)} research scripts before running analysis.")
           PY
+      - name: Compare production ranking with average-rank tie handling
+        run: python second_gen_tie_rank_forward_validation.py
+
+      - name: Validate tie-rank comparison safeguards
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path("data/second_gen_tie_rank_forward_validation.json")
+          c = Path("data/second_gen_tie_rank_forward_validation.csv")
+          if not p.exists() or not c.exists() or c.stat().st_size == 0:
+              raise SystemExit("Tie-rank comparison outputs are missing")
+          d = json.loads(p.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions",
+                       "pre_race_evaluation_details_only_for_ticket_generation",
+                       "outcomes_used_only_as_evaluation_labels",
+                       "same_races_for_both_methods"):
+              if d.get(flag) is not True:
+                  raise SystemExit(f"Missing safeguard: {flag}")
+          if d.get("matched_races", 0) < 20:
+              raise SystemExit("Insufficient paired races for tie-rank comparison")
+          print(f"Validated tie-rank test on {d['matched_races']} paired races; production unchanged.")
+          PY
+
       - name: Build second-generation racer database
         run: python racer_history.py
       - name: Audit snapshot ST and separate flying-start markers
