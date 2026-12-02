@@ -1,0 +1,99 @@
+{
+  "research_only": true,
+  "generated_at": "2026-12-02",
+  "scope": "GitHub Actions schedule execution audit for macchi1014-oss/boat-race-auto",
+  "workflows": {
+    "Boat Race Auto": {
+      "cron": "*/15 * * * *",
+      "scheduled_runs_checked": 9,
+      "first_run_utc": "2026-12-01T19:02:30Z",
+      "latest_run_utc": "2026-12-02T12:32:21Z",
+      "observed_gaps_minutes": [
+        128.95,
+        105,
+        103.87,
+        144.6,
+        138.42,
+        140.78,
+        149.08,
+        139.15
+      ],
+      "max_observed_gap_minutes": 149.08,
+      "expected_interval_minutes": 15
+    },
+    "Near Deadline Snapshot Capture": {
+      "cron": "2-59/5 * * * *",
+      "scheduled_runs_checked": 9,
+      "first_run_utc": "2026-12-01T19:01:13Z",
+      "latest_run_utc": "2026-12-02T12:11:07Z",
+      "observed_gaps_minutes": [
+        124.1,
+        103.28,
+        96.6,
+        149.33,
+        124.88,
+        139,
+        158.57,
+        134.13
+      ],
+      "max_observed_gap_minutes": 158.57,
+      "expected_interval_minutes": 5
+    }
+  },
+  "latest_snapshot_data": {
+    "jsonl_records": 81,
+    "unique_races": 59,
+    "latest_per_race_course_coverage_by_minutes_to_deadline": [
+      {
+        "bucket": "0-5",
+        "races": 9,
+        "all_six_courses": 9,
+        "any_course": 9
+      },
+      {
+        "bucket": "5-10",
+        "races": 10,
+        "all_six_courses": 8,
+        "any_course": 8
+      },
+      {
+        "bucket": "10-15",
+        "races": 9,
+        "all_six_courses": 1,
+        "any_course": 1
+      },
+      {
+        "bucket": "15-20",
+        "races": 8,
+        "all_six_courses": 0,
+        "any_course": 0
+      },
+      {
+        "bucket": "20-30",
+        "races": 17,
+        "all_six_courses": 1,
+        "any_course": 1
+      },
+      {
+        "bucket": "30-35",
+        "races": 6,
+        "all_six_courses": 0,
+        "any_course": 0
+      }
+    ]
+  },
+  "conclusions": [
+    "Both scheduled workflows are materially less frequent than their configured cron intervals in the audited window.",
+    "The Boat Race Auto schedule itself is also sparse, so workflow_run chaining cannot guarantee five-minute near-deadline capture.",
+    "Latest-per-race snapshot coverage shows complete course data most consistently within ten minutes of deadline.",
+    "This audit does not establish why GitHub omitted or delayed scheduled starts; runner logs and workflow code do not prove a single root cause."
+  ],
+  "recommendations": [
+    "Keep live prediction logic unchanged.",
+    "Continue collecting near-deadline snapshots and measure actual capture intervals.",
+    "Avoid assuming cron cadence equals execution cadence.",
+    "If dependable five-minute polling becomes essential, evaluate an external scheduler or another independent trigger rather than merely tightening the same GitHub cron."
+  ],
+  "does_not_change_live_predictions": true,
+  "does_not_change_main_py": true
+}
