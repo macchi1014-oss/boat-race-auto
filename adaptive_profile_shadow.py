@@ -1,0 +1,316 @@
+#!/usr/bin/env python3
+"""Research-only adaptive racer-profile shadow model.
+
+Replays stored races using only racer-history rows from earlier calendar dates.
+It compares the production six tickets with a profile-adjusted six-ticket set.
+No production predictions, settlement records, or live logic are modified.
+"""
+import csv
+import json
+import statistics
+from collections import defaultdict
+from itertools import permutations
+from pathlib import Path
+
+DATA = Path("data")
+HISTORY = DATA / "racer_history.csv"
+PREDICTIONS = DATA / "predictions.csv"
+RESULTS = DATA / "race_results.csv"
+OUT_CSV = DATA / "adaptive_profile_shadow_backtest.csv"
+OUT_JSON = DATA / "adaptive_profile_shadow_backtest.json"
+PROFILE_WEIGHT = 0.5
+SHRINK_K = 2.0
+
+
+def read_csv(path):
+    if not path.exists():
+        return []
+    with path.open(newline="", encoding="utf-8-sig") as f:
+        return list(csv.DictReader(f))
+
+
+def num(value):
+    try:
+        if value is None or str(value).strip() == "":
+            return None
+        x = float(value)
+        return x if x == x and abs(x) != float("inf") else None
+    except (TypeError, ValueError):
+        return None
+
+
+def key(date, venue, race):
+    return (str(date), str(venue), str(race))
+
+
+def split(value):
+    return [x.strip() for x in (value or "").split(";") if x.strip()]
+
+
+def parse_races(path):
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return []
+    stadiums = data.get("programs", {}).get("stadiums", {}) or {}
+    out = []
+    for venue, stadium in stadiums.items():
+        for race_no, race in (stadium.get("races") or {}).items():
+            out.append((str(race.get("date", path.stem)), str(venue), str(race_no), race))
+    return out
+
+
+def average_rank_points(values, higher):
+    observed = [(lane, value) for lane, value in values.items() if value is not None]
+    if not observed:
+        return {}
+    ordered = sorted(observed, key=lambda x: x[1], reverse=higher)
+    points = {}
+    i = 0
+    while i < len(ordered):
+        j = i + 1
+        while j < len(ordered) and ordered[j][1] == ordered[i][1]:
+            j += 1
+        # Average of the occupied rank points, avoiding lane-number tie bias.
+        average = sum(len(ordered) - rank for rank in range(i, j)) / (j - i)
+        for lane, _ in ordered[i:j]:
+            points[lane] = average
+        i = j
+    return points
+
+
+def profile_for(prior_rows, racer, target_course):
+    own = [r for r in prior_rows if str(r.get("racer_number", "")).strip() == racer]
+    valid = []
+    for row in own:
+        place = num(row.get("place_number"))
+        if place is not None and 1 <= place <= 6:
+            valid.append((row, int(place)))
+    if not valid:
+        return None
+    starts = len(valid)
+    wins = sum(place == 1 for _, place in valid)
+    top2 = sum(place <= 2 for _, place in valid)
+    finish_sum = sum(place for _, place in valid)
+    sts = [num(row.get("result_start_timing")) for row, _ in valid]
+    sts = [x for x in sts if x is not None and 0 < x <= 1]
+    course_rows = []
+    for row, place in valid:
+        course = str(row.get("snapshot_course_number", "")).strip()
+        if course not in {"1", "2", "3", "4", "5", "6"}:
+            course = str(row.get("entry_number", "")).strip()
+        if course == target_course:
+            course_rows.append(place)
+    return {
+        "overall_win": (wins + 3.0) / (starts + 18.0),
+        "entry_win": (sum(x == 1 for x in course_rows) + 2.0) / (len(course_rows) + 12.0),
+        "top2": (top2 + 6.0) / (starts + 18.0),
+        "avg_finish": (finish_sum + 18.0 * 3.5) / (starts + 18.0),
+        "st_mean": (sum(sts) + 20.0 * 0.17) / (len(sts) + 20.0),
+        "starts": starts,
+        "course_starts": len(course_rows),
+    }
+
+
+def profile_points(records):
+    metric_config = {
+        "overall_win": (0.30, True),
+        "entry_win": (0.25, True),
+        "top2": (0.20, True),
+        "avg_finish": (0.15, False),
+        "st_mean": (0.10, False),
+    }
+    lanes = list(records)
+    neutral = (len(lanes) + 1) / 2
+    scores = {lane: 0.0 for lane in lanes}
+    for field, (weight, higher) in metric_config.items():
+        observed = {lane: (record.get(field) if record else None)
+                    for lane, record in records.items()}
+        points = average_rank_points(observed, higher)
+        for lane in lanes:
+            scores[lane] += weight * points.get(lane, neutral)
+    return scores
+
+
+def current_base_order(prediction):
+    try:
+        details = json.loads(prediction.get("evaluation_details") or "{}")
+    except json.JSONDecodeError:
+        details = {}
+    scores = {str(lane): 0.0 for lane in range(1, 7)}
+    for detail in details.values():
+        for lane, points in (detail.get("points") or {}).items():
+            if lane in scores:
+                scores[lane] += num(points) or 0.0
+    if not any(scores.values()):
+        return []
+    return sorted(scores, key=lambda lane: (-scores[lane], int(lane)))
+
+
+def make_six_tickets(order):
+    top4 = order[:4]
+    if len(top4) != 4:
+        return [], []
+    combos = []
+    for first, second, third in permutations(top4, 3):
+        score = order.index(first) * -3 + order.index(second) * -2 + order.index(third) * -1
+        combos.append((score, first, second, third))
+    combos.sort(key=lambda x: (x[0], int(x[1]), int(x[2]), int(x[3])))
+    main = combos[:3]
+    axis = main[0][1]
+    backup = [x for x in combos if x[1] != axis][:3]
+    return (["-".join(x[1:]) for x in main],
+            ["-".join(x[1:]) for x in backup])
+
+
+def summarize(rows, prefix):
+    n = len(rows)
+    if not n:
+        return {"races": 0}
+    hits = sum(int(r[prefix + "_hit"]) for r in rows)
+    returned = sum(int(r["payout_yen"]) for r in rows if int(r[prefix + "_hit"]))
+    stake = n * 600
+    return {
+        "races": n, "hits": hits, "hit_rate_percent": round(100 * hits / n, 2),
+        "stake_yen": stake, "return_yen": returned,
+        "profit_yen": returned - stake,
+        "roi_percent": round(100 * returned / stake, 2),
+    }
+
+
+def main():
+    history = read_csv(HISTORY)
+    predictions = read_csv(PREDICTIONS)
+    results = read_csv(RESULTS)
+    if not history or not predictions or not results:
+        raise SystemExit("Required history, prediction, or result CSV is missing/empty.")
+
+    history_by_date = defaultdict(list)
+    for row in history:
+        if row.get("date"):
+            history_by_date[row["date"]].append(row)
+    pred_map = {key(r.get("date"), r.get("stadium_number"), r.get("race_number")): r
+                for r in predictions}
+    result_map = {key(r.get("date"), r.get("stadium_number"), r.get("race_number")): r
+                  for r in results}
+
+    race_map = {}
+    for path in sorted(DATA.glob("20????????.json")):
+        for date, venue, race_no, race in parse_races(path):
+            race_map[key(date, venue, race_no)] = race
+
+    output = []
+    for race_key, prediction in sorted(pred_map.items()):
+        date, venue, race_no = race_key
+        actual_result = result_map.get(race_key)
+        race = race_map.get(race_key)
+        if not actual_result or not race:
+            continue
+        baseline_main = split(prediction.get("main_candidates"))
+        baseline_backup = split(prediction.get("backup_candidates"))
+        baseline_tickets = baseline_main + baseline_backup
+        if (len(baseline_main) != 3 or len(baseline_backup) != 3
+                or len(set(baseline_tickets)) != 6):
+            continue
+
+        base_order = current_base_order(prediction)
+        if len(base_order) != 6:
+            continue
+        racers = race.get("racers") or {}
+        preview_racers = (race.get("preview") or {}).get("racers") or {}
+        records = {}
+        racer_ids = set()
+        for lane in map(str, range(1, 7)):
+            boat = racers.get(lane) or {}
+            preview = preview_racers.get(lane) or {}
+            racer_id = str(boat.get("racer_number", "")).strip()
+            if not racer_id or racer_id in racer_ids:
+                records = {}
+                break
+            racer_ids.add(racer_id)
+            course = str(preview.get("course_number", "")).strip()
+            if course not in {"1", "2", "3", "4", "5", "6"}:
+                course = lane
+            prior_rows = [r for d, rows in history_by_date.items() if d < date for r in rows]
+            records[lane] = profile_for(prior_rows, racer_id, course)
+        if set(records) != set(map(str, range(1, 7))):
+            continue
+
+        ppoints = profile_points(records)
+        base_points = {lane: (4 - i if i < 4 else 0) for i, lane in enumerate(base_order)}
+        adjusted = {}
+        for lane, record in records.items():
+            reliability = record["starts"] / (record["starts"] + SHRINK_K) if record else 0.0
+            adjusted[lane] = base_points[lane] + PROFILE_WEIGHT * ppoints[lane] * reliability
+        adjusted_order = sorted(adjusted, key=lambda lane: (-adjusted[lane], int(lane)))
+        adaptive_main, adaptive_backup = make_six_tickets(adjusted_order)
+        adaptive_tickets = adaptive_main + adaptive_backup
+        if len(adaptive_tickets) != 6 or len(set(adaptive_tickets)) != 6:
+            raise SystemExit(f"Invalid adaptive ticket set: {race_key}")
+
+        winning = actual_result.get("winning_combination", "")
+        payout = num(actual_result.get("payout_yen"))
+        if not winning or payout is None:
+            continue
+        output.append({
+            "date": date, "stadium_number": venue, "race_number": race_no,
+            "winning_combination": winning, "payout_yen": int(payout),
+            "baseline_main": ";".join(baseline_main),
+            "baseline_backup": ";".join(baseline_backup),
+            "adaptive_main": ";".join(adaptive_main),
+            "adaptive_backup": ";".join(adaptive_backup),
+            "baseline_hit": int(winning in set(baseline_tickets)),
+            "adaptive_hit": int(winning in set(adaptive_tickets)),
+            "baseline_axis": baseline_main[0].split("-")[0],
+            "adaptive_axis": adaptive_main[0].split("-")[0],
+            "prior_history_boats": sum(record is not None for record in records.values()),
+            "average_prior_starts": round(statistics.mean(
+                [record["starts"] for record in records.values() if record]), 2)
+                if any(records.values()) else 0,
+            "six_unique": 1,
+        })
+
+    if not output:
+        raise SystemExit("No paired historical races were available for shadow evaluation.")
+    output.sort(key=lambda r: (r["date"], int(r["stadium_number"]), int(r["race_number"])))
+    dates = sorted({r["date"] for r in output})
+    baseline = summarize(output, "baseline")
+    adaptive = summarize(output, "adaptive")
+    by_date = {}
+    for date in dates:
+        subset = [r for r in output if r["date"] == date]
+        by_date[date] = {
+            "baseline": summarize(subset, "baseline"),
+            "adaptive": summarize(subset, "adaptive"),
+        }
+    result = {
+        "research_only": True,
+        "does_not_change_live_predictions": True,
+        "strict_prior_calendar_dates_only": True,
+        "same_race_sample": True,
+        "fixed_profile_weight": PROFILE_WEIGHT,
+        "fixed_shrink_k": SHRINK_K,
+        "profile_coverage_percent": round(100 * sum(r["prior_history_boats"] > 0 for r in output) / len(output), 2),
+        "races": len(output),
+        "date_range": [dates[0], dates[-1]],
+        "baseline": baseline,
+        "adaptive_shadow": adaptive,
+        "roi_delta_percentage_points": round(adaptive["roi_percent"] - baseline["roi_percent"], 2),
+        "by_date": by_date,
+        "caveats": [
+            "Historical replay is research-only and does not alter main.py or live picks.",
+            "Six tickets x 100 yen are assumed; no actual purchase records.",
+            "The fixed adaptive parameters were informed by prior exploratory tests; this replay is not an untouched holdout.",
+            "Both strategies can remain unprofitable even when the adaptive variant improves relative ROI.",
+        ],
+    }
+    with OUT_CSV.open("w", newline="", encoding="utf-8-sig") as f:
+        writer = csv.DictWriter(f, fieldnames=list(output[0]))
+        writer.writeheader()
+        writer.writerows(output)
+    OUT_JSON.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()
