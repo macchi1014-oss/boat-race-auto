@@ -43,17 +43,22 @@ def to_float(value):
 def get_text(session, url):
     response = session.get(url, timeout=8)
     if response.status_code in (403, 404):
-        return None
+        return None, None
     response.raise_for_status()
     body = response.text
     if body.lstrip().startswith("<"):
-        return None
-    return body
+        return None, None
+    metadata = {
+        "content_type": response.headers.get("Content-Type", ""),
+        "declared_encoding": response.encoding,
+        "apparent_encoding": response.apparent_encoding,
+    }
+    return body, metadata
 
 
 def scrape_tkz(session, date8, stadium, race_no):
     url = f"{BASE}/hp_txt/{stadium}/bc_j_tkz_{date8}_{stadium}_{race_no}.txt"
-    body = get_text(session, url)
+    body, source_metadata = get_text(session, url)
     if not body:
         return {"available": False, "status": None, "boats": {}}
     lines = body.splitlines()
@@ -89,12 +94,12 @@ def scrape_tkz(session, date8, stadium, race_no):
             "tilt_adjustment": tilt_value,
         }
     return {"available": status == "1", "status": status, "boats": boats,
-            "row_diagnostics": row_diagnostics}
+            "source_metadata": source_metadata, "row_diagnostics": row_diagnostics}
 
 
 def scrape_stt(session, date8, stadium, race_no):
     url = f"{BASE}/hp_txt/{stadium}/bc_j_stt_{date8}_{stadium}_{race_no}.txt"
-    body = get_text(session, url)
+    body, source_metadata = get_text(session, url)
     if not body:
         return {"available": False, "boats": {}}
     lines = body.splitlines()
@@ -135,7 +140,7 @@ def scrape_stt(session, date8, stadium, race_no):
             st = -st
         boats[str(number)] = {"course_number": course, "start_timing": st}
     return {"available": bool(boats), "boats": boats,
-            "row_diagnostics": row_diagnostics}
+            "source_metadata": source_metadata, "row_diagnostics": row_diagnostics}
 
 
 def main():
