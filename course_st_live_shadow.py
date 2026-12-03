@@ -1,0 +1,249 @@
+#!/usr/bin/env python3
+"""Append-only prospective shadow test for prior racer ST by venue/course."""
+import csv
+import json
+import statistics
+from collections import defaultdict
+from datetime import datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import adaptive_profile_shadow as model
+
+JST = ZoneInfo("Asia/Tokyo")
+DATA = Path("data")
+SHADOW = DATA / "course_st_live_shadow.csv"
+EVAL_CSV = DATA / "course_st_live_shadow_evaluation.csv"
+EVAL_JSON = DATA / "course_st_live_shadow_evaluation.json"
+PROFILE_WEIGHT = 0.25
+PROFILE_K = 5.0
+
+FIELDS = [
+    "date", "stadium_number", "race_number", "closed_at", "generated_at",
+    "baseline_main", "baseline_backup",
+    "course_st_main", "course_st_backup",
+    "profile_course_st_main", "profile_course_st_backup",
+    "course_st_active_boats", "prior_history_boats",
+]
+
+
+def read_rows(path):
+    if not path.exists():
+        return []
+    with path.open(newline="", encoding="utf-8-sig") as f:
+        return list(csv.DictReader(f))
+
+
+def write_rows(path, fields, rows):
+    with path.open("w", newline="", encoding="utf-8-sig") as f:
+        writer = csv.DictWriter(f, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def deadline(value):
+    if not value:
+        return None
+    try:
+        dt = datetime.fromisoformat(value)
+        return dt.replace(tzinfo=JST) if dt.tzinfo is None else dt.astimezone(JST)
+    except ValueError:
+        return None
+
+
+def rank_points(values):
+    observed = [(lane, value) for lane, value in values.items() if value is not None]
+    if len(observed) < 3:
+        return {}
+    observed.sort(key=lambda x: (x[1], int(x[0])))
+    return {lane: len(observed) - i for i, (lane, _) in enumerate(observed)}
+
+
+def score_metrics(rows, prefix):
+    n = len(rows)
+    hits = sum(int(r[prefix + "_hit"]) for r in rows)
+    returned = sum(int(r["payout_yen"]) for r in rows if int(r[prefix + "_hit"]))
+    stake = n * 600
+    return {
+        "races": n, "hits": hits,
+        "hit_rate_percent": round(100 * hits / n, 2) if n else 0,
+        "stake_yen": stake, "return_yen": returned,
+        "profit_yen": returned - stake,
+        "roi_percent": round(100 * returned / stake, 2) if n else 0,
+    }
+
+
+def main():
+    now = datetime.now(JST)
+    history = model.read_csv(model.HISTORY)
+    predictions = model.read_csv(model.PREDICTIONS)
+    results = model.read_csv(model.RESULTS)
+    if not predictions:
+        raise SystemExit("predictions.csv is missing or empty.")
+
+    history_by_racer = defaultdict(list)
+    for row in history:
+        racer = str(row.get("racer_number", "")).strip()
+        if racer and row.get("date"):
+            history_by_racer[racer].append(row)
+
+    race_map = {}
+    for path in sorted(DATA.glob("????????.json")):
+        for date, venue, race_no, race in model.parse_races(path):
+            race_map[model.key(date, venue, race_no)] = race
+
+    existing = read_rows(SHADOW)
+    existing_keys = {
+        model.key(r["date"], r["stadium_number"], r["race_number"]) for r in existing
+    }
+    if len(existing_keys) != len(existing):
+        raise SystemExit("Duplicate course-ST shadow race keys.")
+
+    new_rows = []
+    for prediction in predictions:
+        race_key = model.key(prediction.get("date"), prediction.get("stadium_number"),
+                             prediction.get("race_number"))
+        if race_key in existing_keys:
+            continue
+        date, venue, race_no = race_key
+        dt = deadline(prediction.get("closed_at"))
+        if dt is None or dt <= now:
+            continue
+        race = race_map.get(race_key)
+        if not race:
+            continue
+
+        baseline_main = model.split(prediction.get("main_candidates"))
+        baseline_backup = model.split(prediction.get("backup_candidates"))
+        baseline_tickets = baseline_main + baseline_backup
+        if len(baseline_main) != 3 or len(baseline_backup) != 3 or len(set(baseline_tickets)) != 6:
+            continue
+        base_scores = model.current_base_scores(prediction)
+        if not any(base_scores.values()):
+            continue
+        if model.make_six_tickets(base_scores) != (baseline_main, baseline_backup):
+            continue
+
+        racers = race.get("racers") or {}
+        preview_racers = (race.get("preview") or {}).get("racers") or {}
+        records, course_st = {}, {}
+        seen = set()
+        for lane in map(str, range(1, 7)):
+            boat = racers.get(lane) or {}
+            preview = preview_racers.get(lane) or {}
+            racer_id = str(boat.get("number", boat.get("racer_number", ""))).strip()
+            if not racer_id or racer_id in seen:
+                records = {}
+                break
+            seen.add(racer_id)
+            target_course = str(preview.get("course_number", "")).strip()
+            if target_course not in {"1", "2", "3", "4", "5", "6"}:
+                target_course = lane
+            prior = [r for r in history_by_racer.get(racer_id, []) if r.get("date", "") < date]
+            records[lane] = model.profile_for(prior, racer_id, target_course)
+
+            sts = []
+            for row in prior:
+                if str(row.get("course_number", "")).strip() != target_course:
+                    continue
+                st = model.num(row.get("result_start_timing"))
+                if st is not None and 0 < st <= 1:
+                    sts.append(st)
+            course_st[lane] = statistics.mean(sts) if sts else None
+        if set(records) != set(map(str, range(1, 7))):
+            continue
+
+        points = model.profile_points(records)
+        profile_scores = {}
+        for lane, record in records.items():
+            reliability = record["starts"] / (record["starts"] + PROFILE_K) if record else 0.0
+            profile_scores[lane] = base_scores[lane] + PROFILE_WEIGHT * points[lane] * reliability
+
+        st_points = rank_points(course_st)
+        course_scores = {lane: base_scores[lane] + st_points.get(lane, 0) for lane in base_scores}
+        combined_scores = {
+            lane: profile_scores[lane] + st_points.get(lane, 0) for lane in base_scores
+        }
+        st_main, st_backup = model.make_six_tickets(course_scores)
+        combo_main, combo_backup = model.make_six_tickets(combined_scores)
+        if any(len(x) != 3 for x in (st_main, st_backup, combo_main, combo_backup)):
+            raise SystemExit(f"Invalid course-ST candidate tickets: {race_key}")
+        if len(set(st_main + st_backup)) != 6 or len(set(combo_main + combo_backup)) != 6:
+            raise SystemExit(f"Duplicate course-ST candidate tickets: {race_key}")
+
+        new_rows.append({
+            "date": date, "stadium_number": venue, "race_number": race_no,
+            "closed_at": prediction.get("closed_at", ""),
+            "generated_at": now.strftime("%Y-%m-%d %H:%M:%S"),
+            "baseline_main": ";".join(baseline_main),
+            "baseline_backup": ";".join(baseline_backup),
+            "course_st_main": ";".join(st_main),
+            "course_st_backup": ";".join(st_backup),
+            "profile_course_st_main": ";".join(combo_main),
+            "profile_course_st_backup": ";".join(combo_backup),
+            "course_st_active_boats": sum(x is not None for x in course_st.values()),
+            "prior_history_boats": sum(x is not None for x in records.values()),
+        })
+
+    if new_rows:
+        existing.extend(new_rows)
+        existing.sort(key=lambda r: (r["date"], int(r["stadium_number"]), int(r["race_number"])))
+        write_rows(SHADOW, FIELDS, existing)
+
+    result_map = {
+        model.key(r.get("date"), r.get("stadium_number"), r.get("race_number")): r
+        for r in results
+    }
+    evaluated = []
+    for row in existing:
+        k = model.key(row["date"], row["stadium_number"], row["race_number"])
+        result = result_map.get(k)
+        if not result:
+            continue
+        winning = result.get("winning_combination", "")
+        payout = model.num(result.get("payout_yen"))
+        if not winning or payout is None:
+            continue
+        for prefix in ("baseline", "course_st", "profile_course_st"):
+            tickets = model.split(row[prefix + "_main"]) + model.split(row[prefix + "_backup"])
+            if len(tickets) != 6 or len(set(tickets)) != 6:
+                raise SystemExit(f"Invalid frozen {prefix} tickets: {k}")
+        evaluated.append({
+            **row, "winning_combination": winning, "payout_yen": int(payout),
+            "baseline_hit": int(winning in set(model.split(row["baseline_main"]) + model.split(row["baseline_backup"]))),
+            "course_st_hit": int(winning in set(model.split(row["course_st_main"]) + model.split(row["course_st_backup"]))),
+            "profile_course_st_hit": int(winning in set(model.split(row["profile_course_st_main"]) + model.split(row["profile_course_st_backup"]))),
+        })
+
+    evaluated.sort(key=lambda r: (r["date"], int(r["stadium_number"]), int(r["race_number"])))
+    eval_fields = [*FIELDS, "winning_combination", "payout_yen",
+                   "baseline_hit", "course_st_hit", "profile_course_st_hit"]
+    write_rows(EVAL_CSV, eval_fields, evaluated)
+    summary = {
+        "research_only": True,
+        "does_not_change_live_predictions": True,
+        "shadow_predictions_append_only": True,
+        "created_strictly_before_deadline": True,
+        "history_uses_prior_calendar_dates_only": True,
+        "same_settled_race_sample": True,
+        "new_shadow_predictions_this_run": len(new_rows),
+        "shadow_predictions_total": len(existing),
+        "settled_paired_races": len(evaluated),
+        "course_st_feature_active_races": sum(int(r["course_st_active_boats"]) >= 3 for r in existing),
+        "baseline": score_metrics(evaluated, "baseline"),
+        "course_st_raw": score_metrics(evaluated, "course_st"),
+        "profile_plus_course_st": score_metrics(evaluated, "profile_course_st"),
+        "last_run_at": now.strftime("%Y-%m-%d %H:%M:%S"),
+        "caveat": "Course-specific ST and profile candidates are research-only, six tickets x 100 yen simulated, and do not alter live picks.",
+    }
+    EVAL_JSON.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(json.dumps({
+        "new_shadow_predictions": len(new_rows),
+        "total_shadow_predictions": len(existing),
+        "settled_paired_races": len(evaluated),
+        "course_st_active_races": summary["course_st_feature_active_races"],
+    }, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()
