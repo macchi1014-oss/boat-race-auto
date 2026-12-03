@@ -13,7 +13,7 @@ JST = ZoneInfo("Asia/Tokyo")
 API_URL = "https://boatraceopenapi.github.io/api/v1/today.json"
 OUT = Path("data/race_snapshots_fast.jsonl")
 DIAGNOSTICS = Path("data/race_snapshot_capture_diagnostics.json")
-WINDOW_MINUTES = 35
+WINDOW_MINUTES = 60
 REPEAT_MINUTES = 4
 
 
@@ -156,6 +156,7 @@ def main():
     window_preview_racer_rows = 0
     minutes_left_values = []
     sample_window_races = []
+    preview_readiness_by_minutes_left = {}
 
     for stadium_no, stadium in stadiums.items():
         for race_no, race in (stadium.get("races") or {}).items():
@@ -180,6 +181,17 @@ def main():
                 continue
 
             in_window_count += 1
+            minute_band = f"{int(minutes_left // 10) * 10:02d}-{int(minutes_left // 10) * 10 + 9:02d}"
+            band = preview_readiness_by_minutes_left.setdefault(
+                minute_band,
+                {"races": 0, "racer_rows": 0, **{field: 0 for field in window_preview_non_null_counts}}
+            )
+            band["races"] += 1
+            band["racer_rows"] += len(preview_racers)
+            for preview_racer in preview_racers.values():
+                for field in window_preview_non_null_counts:
+                    if preview_racer.get(field) is not None:
+                        band[field] += 1
             for preview_racer in preview_racers.values():
                 window_preview_racer_rows += 1
                 for field in window_preview_non_null_counts:
@@ -261,6 +273,7 @@ def main():
         "minutes_left_min": min(minutes_left_values) if minutes_left_values else None,
         "minutes_left_max": max(minutes_left_values) if minutes_left_values else None,
         "sample_window_races": sample_window_races,
+        "preview_readiness_by_minutes_left": preview_readiness_by_minutes_left,
         "api_top_level_keys": sorted(data.keys()) if isinstance(data, dict) else [],
     }
     DIAGNOSTICS.write_text(
@@ -273,13 +286,13 @@ def main():
     print(f"API stadiums={len(stadiums)} races={race_count} valid_deadlines={valid_deadline_count}")
     print(f"preview_races={preview_race_count} preview_racers={preview_racer_count}")
     print("展示項目の非null件数(全レース)=" + json.dumps(preview_non_null_counts, ensure_ascii=False))
-    print("展示項目の非null件数(締切35分以内)=" + json.dumps(window_preview_non_null_counts, ensure_ascii=False))
-    print(f"締切35分以内={in_window_count}件 / 新規保存={len(records)}件")
+    print("展示項目の非null件数(締切60分以内)=" + json.dumps(window_preview_non_null_counts, ensure_ascii=False))
+    print(f"締切60分以内={in_window_count}件 / 新規保存={len(records)}件")
     if minutes_left_values:
         print(f"締切までの分数範囲={min(minutes_left_values)}〜{max(minutes_left_values)}分")
         print("対象レース例=" + json.dumps(sample_window_races, ensure_ascii=False))
     else:
-        print("締切35分以内の対象が0件。APIのレース日付・締切時刻・取得時刻を診断ファイルに保存。")
+        print("締切60分以内の対象が0件。APIのレース日付・締切時刻・取得時刻を診断ファイルに保存。")
     print(f"診断ファイル: {DIAGNOSTICS}")
     print("研究専用。本番予想ロジック・予想結果には変更なし。")
 
