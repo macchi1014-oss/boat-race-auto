@@ -66,6 +66,16 @@ jobs:
           for tag in ("w025", "w050", "w075", "w100"):
               if d.get("profile_weight_sweep", {}).get(tag, {}).get("races") != len(rows):
                   raise SystemExit(f"Profile weight summary mismatch: {tag}")
+          bands = d.get("history_volume_bands_by_minimum_boat_starts", {})
+          if set(bands) != {"0-4", "5-9", "10-19", "20+"}:
+              raise SystemExit("History-volume diagnostic bands are incomplete")
+          if sum(v.get("races", 0) for v in bands.values()) != len(rows):
+              raise SystemExit("History-volume diagnostic sample mismatch")
+          for row in rows:
+              for field in ("minimum_prior_starts", "average_prior_starts",
+                            "minimum_course_starts", "average_course_starts"):
+                  if field not in row:
+                      raise SystemExit(f"Missing history-volume field: {field}")
           wf = d.get("walk_forward_weight_selection", {})
           if wf.get("target_dates", 0) <= 0 or wf.get("selected_weight", {}).get("races", 0) <= 0:
               raise SystemExit("Walk-forward weight selection output is missing")
