@@ -1,0 +1,215 @@
+"""Research-only direct capture from race.boatcast.jp preview TSV endpoints.
+
+This collector is intentionally separate from the production predictor.
+It records timestamped raw-source observations for leakage-safe evaluation.
+"""
+import json
+import re
+import time
+from datetime import datetime, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import requests
+
+JST = ZoneInfo("Asia/Tokyo")
+BASE = "https://race.boatcast.jp"
+OUT = Path("data/boatcast_preview_snapshots.jsonl")
+DIAG = Path("data/boatcast_preview_capture_diagnostics.json")
+WINDOW_MINUTES = 60
+MIN_REQUEST_INTERVAL = 0.35
+
+
+def parse_deadline(date_str, value):
+    value = str(value or "").strip()
+    if not re.fullmatch(r"\d{1,2}:\d{2}", value):
+        return None
+    hour, minute = map(int, value.split(":"))
+    return datetime.strptime(date_str, "%Y-%m-%d").replace(
+        hour=hour, minute=minute, tzinfo=JST
+    )
+
+
+def to_float(value):
+    try:
+        cleaned = str(value or "").strip()
+        if cleaned.startswith("."):
+            cleaned = "0" + cleaned
+        return float(cleaned) if cleaned else None
+    except (TypeError, ValueError):
+        return None
+
+
+def get_text(session, url):
+    response = session.get(url, timeout=8)
+    if response.status_code in (403, 404):
+        return None
+    response.raise_for_status()
+    body = response.text
+    if body.lstrip().startswith("<"):
+        return None
+    return body
+
+
+def scrape_tkz(session, date8, stadium, race_no):
+    url = f"{BASE}/hp_txt/{stadium}/bc_j_tkz_{date8}_{stadium}_{race_no}.txt"
+    body = get_text(session, url)
+    if not body:
+        return {"available": False, "status": None, "boats": {}}
+    lines = body.splitlines()
+    if len(lines) < 2 or not lines[0].lstrip().startswith("data="):
+        return {"available": False, "status": None, "boats": {}}
+    status = lines[1].split("\t")[0].strip()
+    boats = {}
+    rows = [line for line in lines[2:] if line.strip()][:6]
+    for number, line in enumerate(rows, 1):
+        cols = line.split("\t")
+        if len(cols) < 5:
+            continue
+        tilt = re.sub(r"[\s　]+", "", cols[6]) if len(cols) > 6 else ""
+        try:
+            tilt_value = float(tilt) if tilt else None
+        except ValueError:
+            tilt_value = None
+        try:
+            adjustment = int(cols[3].strip()) / 10 if cols[3].strip() else None
+        except ValueError:
+            adjustment = None
+        boats[str(number)] = {
+            "exhibition_time": to_float(cols[1]),
+            "weight": to_float(cols[4]),
+            "weight_adjustment": adjustment,
+            "tilt_adjustment": tilt_value,
+        }
+    return {"available": status == "1", "status": status, "boats": boats}
+
+
+def scrape_stt(session, date8, stadium, race_no):
+    url = f"{BASE}/hp_txt/{stadium}/bc_j_stt_{date8}_{stadium}_{race_no}.txt"
+    body = get_text(session, url)
+    if not body:
+        return {"available": False, "boats": {}}
+    lines = body.splitlines()
+    if not lines or not lines[0].lstrip().startswith("data="):
+        return {"available": False, "boats": {}}
+    boats = {}
+    for line in lines[2:]:
+        if not line.strip():
+            continue
+        cols = line.split("\t")
+        if len(cols) < 5:
+            continue
+        try:
+            number = int(cols[1].strip())
+            course = int(cols[0].strip())
+            if not 1 <= number <= 6 or not 1 <= course <= 6:
+                continue
+        except ValueError:
+            continue
+        flag = cols[5].strip().upper() if len(cols) > 5 else ""
+        st = to_float(cols[4])
+        if flag == "L":
+            st = None
+        elif flag == "F" and st is not None:
+            st = -st
+        boats[str(number)] = {"course_number": course, "start_timing": st}
+    return {"available": bool(boats), "boats": boats}
+
+
+def main():
+    now = datetime.now(JST)
+    date_str = now.strftime("%Y-%m-%d")
+    date8 = now.strftime("%Y%m%d")
+    session = requests.Session()
+    session.headers.update({"User-Agent": "Mozilla/5.0 (compatible; BoatRaceResearch/1.0)"})
+    url = f"{BASE}/api_txt/getHoldingList2_{date8}.json"
+    response = session.get(url, timeout=15)
+    response.raise_for_status()
+    payload = response.json()
+    venues = payload.get("return_info") or []
+
+    attempts = 0
+    tkz_ready = 0
+    stt_ready = 0
+    complete = 0
+    records = []
+    errors = []
+    for venue in venues:
+        try:
+            stadium_no = int(venue.get("RaceStudiumNo", ""))
+        except (TypeError, ValueError):
+            continue
+        if not 1 <= stadium_no <= 24:
+            continue
+        stadium = f"{stadium_no:02d}"
+        deadlines = venue.get("DeadlineTimeAll") or []
+        cancels = venue.get("CancelStatusAll") or []
+        for index, deadline_text in enumerate(deadlines[:12]):
+            deadline = parse_deadline(date_str, deadline_text)
+            if deadline is None or (index < len(cancels) and cancels[index]):
+                continue
+            minutes_left = (deadline - now).total_seconds() / 60
+            if not 0 < minutes_left <= WINDOW_MINUTES:
+                continue
+            race_no = f"{index + 1:02d}"
+            attempts += 1
+            try:
+                tkz = scrape_tkz(session, date8, stadium, race_no)
+                time.sleep(MIN_REQUEST_INTERVAL)
+                stt = scrape_stt(session, date8, stadium, race_no)
+                if tkz["available"]:
+                    tkz_ready += 1
+                if stt["available"]:
+                    stt_ready += 1
+                tkz_count = sum(v.get("exhibition_time") is not None for v in tkz["boats"].values())
+                stt_course_count = sum(v.get("course_number") is not None for v in stt["boats"].values())
+                stt_count = sum(v.get("start_timing") is not None for v in stt["boats"].values())
+                if tkz_count == 6 and stt_course_count == 6 and stt_count == 6:
+                    complete += 1
+                records.append({
+                    "date": date_str,
+                    "stadium_number": stadium,
+                    "race_number": race_no,
+                    "closed_at": deadline.isoformat(),
+                    "minutes_left": round(minutes_left, 2),
+                    "captured_at": now.isoformat(timespec="seconds"),
+                    "source": "race.boatcast.jp_tsv",
+                    "tkz": tkz,
+                    "stt": stt,
+                    "field_counts": {
+                        "exhibition_time": tkz_count,
+                        "course_number": stt_course_count,
+                        "start_timing": stt_count,
+                    },
+                })
+            except Exception as exc:
+                errors.append({
+                    "stadium_number": stadium,
+                    "race_number": race_no,
+                    "error": f"{type(exc).__name__}: {exc}",
+                })
+
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    if records:
+        with OUT.open("a", encoding="utf-8") as handle:
+            for record in records:
+                handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+    diagnostics = {
+        "research_only": True,
+        "captured_at": now.isoformat(timespec="seconds"),
+        "source": "race.boatcast.jp",
+        "window_minutes": WINDOW_MINUTES,
+        "races_attempted": attempts,
+        "tkz_ready_races": tkz_ready,
+        "stt_ready_races": stt_ready,
+        "races_with_all_three_fields_for_all_six_boats": complete,
+        "new_records": len(records),
+        "errors": errors[:20],
+        "does_not_change_live_predictions": True,
+    }
+    DIAG.write_text(json.dumps(diagnostics, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(diagnostics, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()
