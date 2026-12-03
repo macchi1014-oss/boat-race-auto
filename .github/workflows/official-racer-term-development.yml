@@ -1,0 +1,65 @@
+name: Official Racer Term Development
+
+on:
+  schedule:
+    - cron: '25 18 * * 0'
+  push:
+    branches:
+      - main
+    paths:
+      - 'official_racer_term_development.py'
+      - '.github/workflows/official-racer-term-development.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  term-development:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install LZH extractor
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lhasa
+      - name: Run official term development analysis
+        run: |
+          python -m py_compile official_racer_term_development.py
+          python official_racer_term_development.py
+      - name: Validate term panel and change diagnostics
+        run: |
+          python - <<'PY'
+          import csv, json
+          from pathlib import Path
+          root = Path("data/racer_term_development")
+          report = json.loads((root / "official_racer_term_development.json").read_text(encoding="utf-8"))
+          expected = 6
+          if len(report.get("terms", [])) != expected:
+              raise SystemExit("Expected six official term archives")
+          if report.get("racer_count", 0) < 1000:
+              raise SystemExit("Racer count unexpectedly low")
+          if report.get("term_comparison_rows", 0) < 1000:
+              raise SystemExit("Term comparisons unexpectedly low")
+          panel = list(csv.DictReader((root / "official_racer_term_panel.csv").open(encoding="utf-8-sig")))
+          changes = list(csv.DictReader((root / "official_racer_term_changes.csv").open(encoding="utf-8-sig")))
+          if not panel or not changes:
+              raise SystemExit("Term panel or comparison CSV is empty")
+          if len(panel) != report["term_panel_rows"] or len(changes) != report["term_comparison_rows"]:
+              raise SystemExit("CSV row count does not match report")
+          if report.get("research_only") is not True or report.get("does_not_change_live_predictions") is not True:
+              raise SystemExit("Research-only safeguards missing")
+          print("Validated official racer terms:", len(panel), "rows;", len(changes), "comparisons")
+          print("Qualified comparisons:", report["comparisons_with_20_plus_starts_in_both_terms"])
+          PY
+      - name: Commit research data
+        run: |
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add data/racer_term_development/
+          if ! git diff --cached --quiet; then
+            git commit -m "Update official racer term development data"
+            git push
+          fi
