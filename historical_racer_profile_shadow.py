@@ -65,7 +65,7 @@ def fetch_day(day):
 
 
 def index(rows):
-    return {base.key(r.get("date"), r.get("stadium_number"), r.get("number")): r
+    return {(str(r.get("date", "")), str(r.get("stadium_number", "")), str(r.get("number", ""))): r
             for r in rows if isinstance(r, dict)}
 
 
