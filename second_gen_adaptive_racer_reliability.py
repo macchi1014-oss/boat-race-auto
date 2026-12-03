@@ -32,7 +32,10 @@ def tickets(order):
 def summarize(rows):
     n = len(rows)
     stake = n * 600
-    returned = sum(r["payout_yen"] for r in rows if r["hit"])
+    returned = sum(
+        r["payout_yen"] * r.get("winning_ticket_multiplicity", 1)
+        for r in rows if r["hit"]
+    )
     return {
         "races": n,
         "top1_percent": round(sum(r["top1"] for r in rows) / n * 100, 2) if n else 0,
@@ -156,10 +159,14 @@ def main():
         actual, payout = row.get("winning_combination", ""), base.num(row.get("payout_yen"))
         main, backup = base.split(row.get("main_candidates")), base.split(row.get("backup_candidates"))
         if actual and payout is not None and len(main) == 3 and len(backup) == 3:
-            baseline_rows.append({"hit": int(actual in set(main + backup)),
-                                  "top1": int(actual.split("-")[0] == str(row.get("top1_candidate", ""))),
-                                  "top4": int(actual.split("-")[0] in base.split(row.get("top4_candidates"))),
-                                  "payout_yen": int(payout), "history_boats": 0})
+            winning_ticket_multiplicity = (main + backup).count(actual)
+            baseline_rows.append({
+                "hit": int(winning_ticket_multiplicity > 0),
+                "winning_ticket_multiplicity": winning_ticket_multiplicity,
+                "top1": int(actual.split("-")[0] == str(row.get("top1_candidate", ""))),
+                "top4": int(actual.split("-")[0] in base.split(row.get("top4_candidates"))),
+                "payout_yen": int(payout), "history_boats": 0,
+            })
     result = {
         "research_only": True,
         "does_not_change_live_predictions": True,
@@ -172,6 +179,13 @@ def main():
         "paired_races": len(reference_keys),
         "weights": list(WEIGHTS), "shrink_k": list(SHRINK_K),
         "baseline_live_ticket_reference": summarize(baseline_rows),
+        "baseline_duplicate_winning_slot_races_counted": True,
+        "baseline_duplicate_winning_slot_races": sum(
+            r["winning_ticket_multiplicity"] > 1 for r in baseline_rows
+        ),
+        "baseline_winning_ticket_slots": sum(
+            r["winning_ticket_multiplicity"] for r in baseline_rows
+        ),
         "policies": by_policy,
         "method": "profile-rank contribution multiplied by starts/(starts+k), then added to fixed base ranking; no-history racers receive neutral contribution",
         "caveats": [
