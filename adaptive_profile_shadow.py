@@ -268,6 +268,8 @@ def main():
             continue
 
         ppoints = profile_points(records)
+        history_starts = [record["starts"] if record else 0 for record in records.values()]
+        course_starts = [record["course_starts"] if record else 0 for record in records.values()]
         winning = actual_result.get("winning_combination", "")
         payout = num(actual_result.get("payout_yen"))
         if not winning or payout is None:
@@ -311,9 +313,10 @@ def main():
             "adaptive_axis": adaptive_main[0].split("-")[0],
             **{f"{tag}_axis": v["axis"] for tag, v in variants.items()},
             "prior_history_boats": sum(record is not None for record in records.values()),
-            "average_prior_starts": round(statistics.mean(
-                [record["starts"] for record in records.values() if record]), 2)
-                if any(records.values()) else 0,
+            "average_prior_starts": round(statistics.mean(history_starts), 2),
+            "minimum_prior_starts": min(history_starts),
+            "average_course_starts": round(statistics.mean(course_starts), 2),
+            "minimum_course_starts": min(course_starts),
             "six_unique": 1,
         })
 
@@ -323,6 +326,23 @@ def main():
     dates = sorted({r["date"] for r in output})
     baseline = summarize(output, "baseline")
     adaptive = summarize(output, "adaptive")
+    history_volume_bands = {}
+    for label, predicate in (
+        ("0-4", lambda r: r["minimum_prior_starts"] <= 4),
+        ("5-9", lambda r: 5 <= r["minimum_prior_starts"] <= 9),
+        ("10-19", lambda r: 10 <= r["minimum_prior_starts"] <= 19),
+        ("20+", lambda r: r["minimum_prior_starts"] >= 20),
+    ):
+        subset = [r for r in output if predicate(r)]
+        history_volume_bands[label] = {
+            "races": len(subset),
+            "mean_minimum_prior_starts": round(statistics.mean(
+                [r["minimum_prior_starts"] for r in subset]), 2) if subset else None,
+            "mean_average_prior_starts": round(statistics.mean(
+                [r["average_prior_starts"] for r in subset]), 2) if subset else None,
+            "baseline": summarize(subset, "baseline"),
+            **{tag: summarize(subset, tag) for tag in PROFILE_WEIGHTS},
+        }
     weight_sweep = {
         tag: {"weight": weight, **summarize(output, tag)}
         for tag, weight in PROFILE_WEIGHTS.items()
@@ -386,7 +406,7 @@ def main():
         "does_not_change_live_predictions": True,
         "strict_prior_calendar_dates_only": True,
         "same_race_sample": True,
-        "profile_weight_sweep": weight_sweep,
+        "profile_weight_sweep": weight_sweep,\n        "history_volume_bands_by_minimum_boat_starts": history_volume_bands,
         "walk_forward_weight_selection": walk_forward,
         "fixed_shrink_k": SHRINK_K,
         "profile_coverage_percent": round(100 * sum(r["prior_history_boats"] > 0 for r in output) / len(output), 2),
