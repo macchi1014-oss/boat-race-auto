@@ -19,14 +19,18 @@ from pathlib import Path
 OUT = Path("data/racer_term_development")
 OUT.mkdir(parents=True, exist_ok=True)
 BASE = "https://www.boatrace.jp/static_extra/pc_static/download/data/kibetsu/"
-TERMS = [
-    ("2024", "前期", "fan2310.lzh", "2023-05-01", "2023-10-31"),
-    ("2024", "後期", "fan2404.lzh", "2023-11-01", "2024-04-30"),
-    ("2025", "前期", "fan2410.lzh", "2024-05-01", "2024-10-31"),
-    ("2025", "後期", "fan2504.lzh", "2024-11-01", "2025-04-30"),
-    ("2026", "前期", "fan2510.lzh", "2025-05-01", "2025-10-31"),
-    ("2026", "後期", "fan2604.lzh", "2025-11-01", "2026-04-30"),
-]
+TERMS = []
+# The official layout changed from 2014 second half. Start there to keep
+# a single, verified parser layout; include the newly published 2027 first half.
+for year in range(2014, 2028):
+    if year == 2014:
+        TERMS.append(("2014", "後期", "fan1404.lzh", "2013-11-01", "2014-04-30"))
+        continue
+    start_year = year - 1
+    TERMS.append((str(year), "前期", f"fan{start_year % 100:02d}10.lzh", f"{start_year}-05-01", f"{start_year}-10-31"))
+    if year <= 2026:
+        TERMS.append((str(year), "後期", f"fan{year % 100:02d}04.lzh", f"{start_year}-11-01", f"{year}-04-30"))
+
 FIRST_WIDTHS = [4,16,15,4,2,1,6,1,2,3,2,2,4,4,3,3,3,2,2,3]
 COURSE_FIELDS = ("starts", "top2_percent", "avg_st", "avg_st_rank")
 TERM_WIDTHS = [2,2,2,4,4,4,1,8,8,3]
