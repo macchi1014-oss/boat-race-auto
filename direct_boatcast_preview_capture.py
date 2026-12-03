@@ -52,6 +52,7 @@ def get_text(session, url):
         "content_type": response.headers.get("Content-Type", ""),
         "declared_encoding": response.encoding,
         "apparent_encoding": response.apparent_encoding,
+        "raw_lines_hex": [line.hex() for line in response.content.splitlines()],
     }
     return body, metadata
 
@@ -66,16 +67,21 @@ def scrape_tkz(session, date8, stadium, race_no):
         return {"available": False, "status": None, "boats": {}}
     status = lines[1].split("\t")[0].strip()
     boats = {}
-    rows = [line for line in lines[2:] if line.strip()][:6]
+    rows = [(index, line) for index, line in enumerate(lines[2:], 2) if line.strip()][:6]
     row_diagnostics = []
-    for number, line in enumerate(rows, 1):
+    for number, (source_line_index, line) in enumerate(rows, 1):
         cols = line.split("\t")
-        row_diagnostics.append({
+        diagnostic = {
             "row_number": number,
             "column_count": len(cols),
             "boat_number_inferred": number,
             "parseable": len(cols) >= 5,
-        })
+        }
+        if len(cols) < 5:
+            raw_lines = source_metadata.get("raw_lines_hex", [])
+            if source_line_index < len(raw_lines):
+                diagnostic["raw_line_hex"] = raw_lines[source_line_index]
+        row_diagnostics.append(diagnostic)
         if len(cols) < 5:
             continue
         tilt = re.sub(r"[\s　]+", "", cols[6]) if len(cols) > 6 else ""
@@ -121,7 +127,7 @@ def scrape_stt(session, date8, stadium, race_no):
             number = None
             course = None
             valid_numbers = False
-        row_diagnostics.append({
+        diagnostic = {
             "row_number": row_index,
             "column_count": len(cols),
             "raw_columns": [value[:80] for value in cols[:8]],
@@ -129,7 +135,13 @@ def scrape_stt(session, date8, stadium, race_no):
             "course_field": raw_course,
             "valid_numbers": valid_numbers,
             "parseable": len(cols) >= 5 and valid_numbers,
-        })
+        }
+        if len(cols) < 5 or not valid_numbers:
+            raw_lines = source_metadata.get("raw_lines_hex", [])
+            source_line_index = row_index + 1
+            if source_line_index < len(raw_lines):
+                diagnostic["raw_line_hex"] = raw_lines[source_line_index]
+        row_diagnostics.append(diagnostic)
         if len(cols) < 5 or not valid_numbers:
             continue
         flag = cols[5].strip().upper() if len(cols) > 5 else ""
