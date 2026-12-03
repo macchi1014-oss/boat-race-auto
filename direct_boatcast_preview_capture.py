@@ -188,7 +188,7 @@ def main():
                     "does_not_change_live_predictions": True,
                 }
                 DIAG.parent.mkdir(parents=True, exist_ok=True)
-                DIAG.write_text(json.dumps(diagnostics, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+                DIAG.write_text(json.dumps(diagnostics, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
                 print(json.dumps(diagnostics, ensure_ascii=False))
                 return
         except (OSError, ValueError, TypeError):
@@ -215,7 +215,7 @@ def main():
             "does_not_change_live_predictions": True,
         }
         DIAG.parent.mkdir(parents=True, exist_ok=True)
-        DIAG.write_text(json.dumps(diagnostics, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+        DIAG.write_text(json.dumps(diagnostics, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         print(json.dumps(diagnostics, ensure_ascii=False))
         return
     venues = payload.get("return_info") or []
