@@ -52,7 +52,7 @@ def get_text(session, url):
         "content_type": response.headers.get("Content-Type", ""),
         "declared_encoding": response.encoding,
         "apparent_encoding": response.apparent_encoding,
-        "raw_lines_hex": [line.hex() for line in response.content.splitlines()],
+        "_raw_lines": response.content.splitlines(),
     }
     return body, metadata
 
@@ -78,9 +78,9 @@ def scrape_tkz(session, date8, stadium, race_no):
             "parseable": len(cols) >= 5,
         }
         if len(cols) < 5:
-            raw_lines = source_metadata.get("raw_lines_hex", [])
+            raw_lines = source_metadata.get("_raw_lines", [])
             if source_line_index < len(raw_lines):
-                diagnostic["raw_line_hex"] = raw_lines[source_line_index]
+                diagnostic["raw_line_hex"] = raw_lines[source_line_index].hex()
         row_diagnostics.append(diagnostic)
         if len(cols) < 5:
             continue
@@ -99,7 +99,7 @@ def scrape_tkz(session, date8, stadium, race_no):
             "weight_adjustment": adjustment,
             "tilt_adjustment": tilt_value,
         }
-    source_metadata.pop("raw_lines_hex", None)
+    source_metadata.pop("_raw_lines", None)
     return {"available": status == "1", "status": status, "boats": boats,
             "source_metadata": source_metadata, "row_diagnostics": row_diagnostics}
 
