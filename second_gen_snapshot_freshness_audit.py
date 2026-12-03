@@ -41,7 +41,7 @@ def main():
         details.append({
             "date": key[0], "stadium_number": key[1], "race_number": key[2],
             "result_boats": len(boats), "snapshot_boats": len(ages),
-            "latest_snapshot_age_minutes": round(age, 2) if age is not None else "",
+            "stalest_boat_snapshot_age_minutes": round(age, 2) if age is not None else "",
             "has_six_snapshot_boats": int(six_entries and len(ages) == 6),
             "has_six_exhibition_times": int(six_entries and sum(bool(x.get("snapshot_exhibition_time")) for x in six_boats) == 6),
             "has_six_snapshot_courses": int(six_entries and sum(bool(x.get("snapshot_course_number")) for x in six_boats) == 6),
@@ -50,8 +50,8 @@ def main():
 
     summaries = []
     for limit in LIMITS:
-        eligible = [r for r in details if r["latest_snapshot_age_minutes"] != ""
-                    and float(r["latest_snapshot_age_minutes"]) <= limit
+        eligible = [r for r in details if r["stalest_boat_snapshot_age_minutes"] != ""
+                    and float(r["stalest_boat_snapshot_age_minutes"]) <= limit
                     and r["has_six_snapshot_boats"]]
         summaries.append({
             "max_age_minutes": limit,
