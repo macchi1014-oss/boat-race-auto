@@ -199,7 +199,7 @@ def main():
                   for r in results}
 
     race_map = {}
-    for path in sorted(DATA.glob("20????????.json")):
+    for path in sorted(DATA.glob("????????.json")):
         for date, venue, race_no, race in parse_races(path):
             race_map[key(date, venue, race_no)] = race
 
