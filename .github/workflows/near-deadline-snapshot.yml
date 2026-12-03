@@ -56,8 +56,30 @@ jobs:
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git commit -m "Capture near-deadline race snapshots and diagnostics"
             git fetch origin main
-            git rebase origin/main
-            git push
+            if ! git rebase origin/main; then
+              git rebase --abort || true
+              echo "Could not rebase generated data onto the latest main."
+              exit 1
+            fi
+            pushed=false
+            for attempt in 1 2 3 4 5; do
+              if git push; then
+                pushed=true
+                break
+              fi
+              echo "Push race detected (attempt $attempt); refreshing main and retrying."
+              git fetch origin main
+              if ! git rebase origin/main; then
+                git rebase --abort || true
+                echo "Rebase conflict while retrying push."
+                exit 1
+              fi
+              sleep 2
+            done
+            if [ "$pushed" != true ]; then
+              echo "Could not push generated data after 5 attempts."
+              exit 1
+            fi
           else
             echo "No new or changed near-deadline snapshot records or diagnostics."
           fi
