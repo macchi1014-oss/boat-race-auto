@@ -280,12 +280,17 @@ def main():
         backup = split(row.get("backup_candidates"))
         if (not actual or payout is None or len(main) != 3 or len(backup) != 3):
             raise SystemExit(f"Baseline comparison sample changed unexpectedly: {key}")
+        winning_ticket_multiplicity = (main + backup).count(actual)
         baseline_rows.append({
             "date": key[0], "stadium_number": key[1], "race_number": key[2],
-            "combo_hit": int(actual in set(main + backup)),
+            "combo_hit": int(winning_ticket_multiplicity > 0),
             "winner_top1": int(actual.split("-")[0] == str(row.get("top1_candidate", ""))),
             "winner_in_top4": int(actual.split("-")[0] in split(row.get("top4_candidates"))),
-            "payout_yen": int(payout), "prior_history_boats": 0,
+            # Repeated main/backup combinations represent repeated 100-yen tickets.
+            # Count every winning slot's payout, not just one occurrence.
+            "payout_yen": int(payout) * winning_ticket_multiplicity,
+            "winning_ticket_multiplicity": winning_ticket_multiplicity,
+            "prior_history_boats": 0,
         })
     if len(baseline_rows) != len(evaluated_keys):
         raise SystemExit("Baseline/profile comparison sample counts do not match")
@@ -316,6 +321,7 @@ def main():
             "Every racer feature uses records strictly earlier than the target race date; same-day history is excluded. Historical course matching uses the pre-deadline snapshot course, with entry number only as a fallback.",
             "Historical sample spans only the currently collected dates and may be sparse.",
             "The six-ticket profile model is a controlled research construction, not the production ticket generator.",
+            "Baseline repeated main/backup combinations are counted as repeated 100-yen tickets, including repeated payouts, while the six-slot stake remains 600 yen.",
             "ROI is hypothetical at six tickets x 100 yen per race; no actual betting records.",
             "No live prediction logic or main.py is modified.",
         ],
