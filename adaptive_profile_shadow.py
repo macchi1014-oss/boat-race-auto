@@ -158,7 +158,9 @@ def make_six_tickets(order):
     combos.sort(key=lambda x: (x[0], int(x[1]), int(x[2]), int(x[3])))
     main = combos[:3]
     axis = main[0][1]
-    backup = [x for x in combos if x[1] != axis][:3]
+    main_set = {"-".join(x[1:]) for x in main}
+    backup = [x for x in combos
+              if x[1] != axis and "-".join(x[1:]) not in main_set][:3]
     return (["-".join(x[1:]) for x in main],
             ["-".join(x[1:]) for x in backup])
 
