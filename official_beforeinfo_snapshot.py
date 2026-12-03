@@ -36,7 +36,7 @@ def parse_dt(value):
 
 
 def number(value):
-    match = re.search(r"-?\d+(?:\.\d+)?", str(value or "").replace(",", ""))
+    match = re.search(r"-?(?:\d+(?:\.\d*)?|\.\d+)", str(value or "").replace(",", ""))
     if not match:
         return None
     try:
