@@ -55,7 +55,7 @@ jobs:
           for row in rows:
               if row["six_unique"] != "1":
                   raise SystemExit("Adaptive six-ticket set is not unique")
-              for prefix in ("baseline", "adaptive", "tie"):
+              for prefix in ("baseline", "adaptive", "tie", "w025", "w050", "w075", "w100"):
                   tickets = (row[prefix + "_main"] + ";" + row[prefix + "_backup"]).split(";")
                   if len(tickets) != 6 or len(set(tickets)) != 6:
                       raise SystemExit(f"Invalid {prefix} six-ticket set")
@@ -63,10 +63,13 @@ jobs:
                       raise SystemExit(f"Missing {prefix} hit flag")
           if d.get("tie_aware_shadow", {}).get("races") != len(rows):
               raise SystemExit("Tie-aware summary race count mismatch")
+          for tag in ("w025", "w050", "w075", "w100"):
+              if d.get("profile_weight_sweep", {}).get(tag, {}).get("races") != len(rows):
+                  raise SystemExit(f"Profile weight summary mismatch: {tag}")
           print(f"Validated {len(rows)} paired races. "
                 f"Baseline ROI={d['baseline']['roi_percent']}%, "
-                f"adaptive ROI={d['adaptive_shadow']['roi_percent']}%, "
-                f"tie-aware ROI={d['tie_aware_shadow']['roi_percent']}%.")
+                f"weight sweep=" + str({k: v['roi_percent'] for k, v in d['profile_weight_sweep'].items()}) +
+                f", tie-aware ROI={d['tie_aware_shadow']['roi_percent']}%.")
           gp = Path("data/adaptive_profile_grid_walkforward.json")
           gc = Path("data/adaptive_profile_grid_walkforward.csv")
           if not gp.exists() or not gc.exists() or gc.stat().st_size == 0:
