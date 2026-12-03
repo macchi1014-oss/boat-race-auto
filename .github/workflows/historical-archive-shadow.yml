@@ -69,12 +69,12 @@ jobs:
               raise SystemExit("Paired variant sample sizes differ")
           if by_variant["baseline"] != report.get("paired_races"):
               raise SystemExit("CSV/JSON paired sample mismatch")
-          if report.get("sample_dates_requested") != 48:
-              raise SystemExit("Unexpected fixed sample-date count")
-          if report.get("sample_dates_with_complete_sources", 0) < 24:
-              raise SystemExit("Too few complete source dates to trust the archive test")
-          if report.get("paired_races", 0) < 1000:
-              raise SystemExit("Too few paired races")
+          if report.get("sample_dates_requested") != 365:
+              raise SystemExit("Expected every calendar date in 2025")
+          if report.get("sample_dates_with_complete_sources", 0) < 300:
+              raise SystemExit("Too few complete source dates for the full-year archive test")
+          if report.get("paired_races", 0) < 50000:
+              raise SystemExit("Too few paired races for the full-year archive test")
           print("Validated historical archive replay:", report["paired_races"], "paired races")
           print("Baseline ROI:", report["variants"]["baseline"]["roi_percent"])
           print("Motor+average-ST ROI:", report["variants"]["motor_st"]["roi_percent"])
