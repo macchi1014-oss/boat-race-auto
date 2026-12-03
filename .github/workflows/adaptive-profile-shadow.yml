@@ -71,6 +71,15 @@ jobs:
           for tag, summary in gates.items():
               if summary.get("races") != len(rows):
                   raise SystemExit(f"History-gate sample mismatch: {tag}")
+          holdout = d.get("chronological_history_gate_holdout", {})
+          if holdout.get("train_races", 0) <= 0 or holdout.get("test_races", 0) <= 0:
+              raise SystemExit("Chronological history-gate holdout is missing")
+          if holdout.get("train_races", 0) + holdout.get("test_races", 0) != len(rows):
+              raise SystemExit("Chronological history-gate holdout sample mismatch")
+          if holdout.get("selected_gate") not in {"gate3", "gate5", "gate7", "gate10"}:
+              raise SystemExit("Invalid selected history gate")
+          if holdout.get("test_selected", {}).get("races") != holdout.get("test_races"):
+              raise SystemExit("History-gate holdout test metrics mismatch")
           for tag in ("w025", "w050", "w075", "w100"):
               if d.get("profile_weight_sweep", {}).get(tag, {}).get("races") != len(rows):
                   raise SystemExit(f"Profile weight summary mismatch: {tag}")
