@@ -65,5 +65,6 @@ jobs:
           git add data/racer_term_development/
           if ! git diff --cached --quiet; then
             git commit -m "Update official racer term development data"
+            git pull --rebase -X theirs origin main
             git push
           fi
