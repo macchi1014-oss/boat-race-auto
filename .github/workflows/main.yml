@@ -13,6 +13,7 @@ on:
       - 'requirements.txt'
       - 'adaptive_profile_shadow.py'
       - 'adaptive_profile_live_shadow.py'
+      - 'course_st_live_shadow.py'
   workflow_dispatch:
 
 permissions:
@@ -50,8 +51,9 @@ jobs:
 
       - name: Generate and evaluate append-only adaptive shadow picks
         run: |
-          python -m py_compile adaptive_profile_shadow.py adaptive_profile_live_shadow.py
+          python -m py_compile adaptive_profile_shadow.py adaptive_profile_live_shadow.py course_st_live_shadow.py
           python adaptive_profile_live_shadow.py
+          python course_st_live_shadow.py
           python - <<'PY'
           import csv
           import json
@@ -79,6 +81,28 @@ jobs:
           if d.get('settled_paired_races', 0) != d.get('baseline', {}).get('races', 0):
               raise SystemExit('Live shadow evaluation count mismatch')
           print(f"Validated {len(rows)} frozen shadow predictions; {d['settled_paired_races']} settled paired races.")
+          cp = Path('data/course_st_live_shadow.csv')
+          ce = Path('data/course_st_live_shadow_evaluation.json')
+          if not cp.exists() or not ce.exists():
+              raise SystemExit('Course-ST shadow outputs are missing')
+          with cp.open(newline='', encoding='utf-8-sig') as f:
+              course_rows = list(csv.DictReader(f))
+          course_keys = [(r['date'], r['stadium_number'], r['race_number']) for r in course_rows]
+          if len(course_keys) != len(set(course_keys)):
+              raise SystemExit('Duplicate course-ST shadow race keys')
+          for r in course_rows:
+              for prefix in ('baseline', 'course_st', 'profile_course_st'):
+                  tickets = (r[prefix + '_main'] + ';' + r[prefix + '_backup']).split(';')
+                  if len(tickets) != 6 or len(set(tickets)) != 6:
+                      raise SystemExit('Invalid course-ST shadow ticket set')
+          cd = json.loads(ce.read_text(encoding='utf-8'))
+          for flag in ('research_only', 'does_not_change_live_predictions',
+                       'shadow_predictions_append_only', 'created_strictly_before_deadline',
+                       'history_uses_prior_calendar_dates_only', 'same_settled_race_sample'):
+              if cd.get(flag) is not True:
+                  raise SystemExit(f'Missing course-ST shadow safeguard: {flag}')
+          print(f"Validated {len(course_rows)} course-ST shadow predictions; "
+                f"{cd['settled_paired_races']} settled paired races.")
           PY
 
       - name: Save data
