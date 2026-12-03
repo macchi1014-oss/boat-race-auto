@@ -356,10 +356,10 @@ jobs:
           for label, metrics, hits, returned in (
               ("adaptive", d["test"], adaptive_hits, adaptive_return),
               ("baseline", d["baseline_test"], baseline_hits, baseline_return)):
-              if metrics["hits"] != hits or metrics["assumed_return_yen"] != returned:
+              if metrics["hits"] != hits or metrics["return_yen"] != returned:
                   raise SystemExit(f"{label} holdout metrics do not reconcile with CSV")
               expected_roi = round(returned / stake * 100, 2)
-              if metrics["assumed_roi_percent"] != expected_roi:
+              if metrics["roi_percent"] != expected_roi:
                   raise SystemExit(f"{label} holdout ROI does not reconcile with CSV")
           print(f"Validated {d['test_races']} matched holdout races and duplicate-slot payouts; live predictions unchanged.")
           PY
