@@ -24,25 +24,28 @@ def main():
 
     details = []
     for key, boats in sorted(races.items()):
+        by_entry = {str(boat.get("entry_number", "")).strip(): boat for boat in boats}
+        six_entries = all(str(n) in by_entry for n in range(1, 7))
+        six_boats = [by_entry[str(n)] for n in range(1, 7)] if six_entries else []
         ages = []
-        for boat in boats:
+        for boat in six_boats:
             try:
-                age = float(boat.get("snapshot_minutes_before_deadline", ""))
-                if age > 0:
-                    ages.append(age)
+                value = float(boat.get("snapshot_minutes_before_deadline", ""))
+                if value > 0:
+                    ages.append(value)
             except (TypeError, ValueError):
                 pass
-        # racer_history contains one row per result entrant; use the latest
-        # validated pre-deadline capture represented by those rows.
-        age = min(ages) if ages else None
+        # Use the OLDEST of the six entrant snapshots: every boat must meet
+        # the freshness cutoff for the race to qualify.
+        age = max(ages) if len(ages) == 6 else None
         details.append({
             "date": key[0], "stadium_number": key[1], "race_number": key[2],
             "result_boats": len(boats), "snapshot_boats": len(ages),
             "latest_snapshot_age_minutes": round(age, 2) if age is not None else "",
-            "has_six_snapshot_boats": int(len(ages) == 6),
-            "has_six_exhibition_times": int(sum(bool(x.get("snapshot_exhibition_time")) for x in boats) == 6),
-            "has_six_snapshot_courses": int(sum(bool(x.get("snapshot_course_number")) for x in boats) == 6),
-            "has_six_snapshot_start_timings": int(sum(bool(x.get("snapshot_start_timing")) for x in boats) == 6),
+            "has_six_snapshot_boats": int(six_entries and len(ages) == 6),
+            "has_six_exhibition_times": int(six_entries and sum(bool(x.get("snapshot_exhibition_time")) for x in six_boats) == 6),
+            "has_six_snapshot_courses": int(six_entries and sum(bool(x.get("snapshot_course_number")) for x in six_boats) == 6),
+            "has_six_snapshot_start_timings": int(six_entries and sum(bool(x.get("snapshot_start_timing")) for x in six_boats) == 6),
         })
 
     summaries = []
