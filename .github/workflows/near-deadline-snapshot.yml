@@ -49,6 +49,7 @@ jobs:
           GITHUB_RUN_ID: ${{ github.run_id }}
         run: python second_gen_near_deadline_snapshot.py
       - name: Capture direct Boatcast preview snapshots
+        continue-on-error: true # Boatcast 403 must not block official BOAT RACE capture.
         run: python direct_boatcast_preview_capture.py
       - name: Capture official BOAT RACE pre-race information
         run: python official_beforeinfo_snapshot.py
