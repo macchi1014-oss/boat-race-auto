@@ -8,20 +8,11 @@
         "workflow_file": "main.yml",
         "runs_checked": 100,
         "event_counts": {
-          "schedule": 20,
-          "push": 71,
+          "schedule": 21,
+          "push": 70,
           "workflow_run": 9
         },
         "latest_runs": [
-          {
-            "run_id": 46950808176,
-            "event": "schedule",
-            "created_at": "2026-12-02T19:21:08+00:00",
-            "run_started_at": "2026-12-02T19:21:08+00:00",
-            "queue_delay_seconds": 0.0,
-            "status": "completed",
-            "conclusion": "success"
-          },
           {
             "run_id": 46951076995,
             "event": "workflow_run",
@@ -192,10 +183,19 @@
             "queue_delay_seconds": 0.0,
             "status": "completed",
             "conclusion": "success"
+          },
+          {
+            "run_id": 47161542754,
+            "event": "schedule",
+            "created_at": "2026-12-03T17:22:01+00:00",
+            "run_started_at": "2026-12-03T17:22:01+00:00",
+            "queue_delay_seconds": 0.0,
+            "status": "completed",
+            "conclusion": "success"
           }
         ],
-        "schedule_run_count": 20,
-        "latest_schedule_run": "2026-12-03T15:08:51+00:00",
+        "schedule_run_count": 21,
+        "latest_schedule_run": "2026-12-03T17:22:01+00:00",
         "max_schedule_gap_minutes": 260.78,
         "schedule_gaps_over_7_minutes": [
           {
@@ -330,6 +330,13 @@
             "gap_minutes": 138.02,
             "previous_run_id": 47109636319,
             "current_run_id": 47135012203
+          },
+          {
+            "from": "2026-12-03T15:08:51+00:00",
+            "to": "2026-12-03T17:22:01+00:00",
+            "gap_minutes": 133.17,
+            "previous_run_id": 47135012203,
+            "current_run_id": 47161542754
           }
         ],
         "queue_delay_seconds": {
@@ -340,22 +347,13 @@
       },
       "near_deadline_snapshot": {
         "workflow_file": "near-deadline-snapshot.yml",
-        "runs_checked": 86,
+        "runs_checked": 87,
         "event_counts": {
+          "workflow_run": 25,
           "push": 43,
-          "schedule": 19,
-          "workflow_run": 24
+          "schedule": 19
         },
         "latest_runs": [
-          {
-            "run_id": 47117544363,
-            "event": "push",
-            "created_at": "2026-12-03T13:36:54+00:00",
-            "run_started_at": "2026-12-03T13:36:54+00:00",
-            "queue_delay_seconds": 0.0,
-            "status": "completed",
-            "conclusion": "success"
-          },
           {
             "run_id": 47118400273,
             "event": "push",
@@ -524,6 +522,15 @@
             "created_at": "2026-12-03T16:09:58+00:00",
             "run_started_at": "2026-12-03T16:09:58+00:00",
             "queue_delay_seconds": 0.0,
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "run_id": 47161618006,
+            "event": "workflow_run",
+            "created_at": "2026-12-03T17:22:25+00:00",
+            "run_started_at": "2026-12-03T17:22:25+00:00",
+            "queue_delay_seconds": 0.0,
             "status": "in_progress",
             "conclusion": null
           }
@@ -660,7 +667,7 @@
           }
         ],
         "queue_delay_seconds": {
-          "sample_count": 86,
+          "sample_count": 87,
           "median": 0.0,
           "max": 0.0
         }
