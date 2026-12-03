@@ -1,0 +1,429 @@
+#!/usr/bin/env python3
+"""Two-year strictly chronological racer-profile shadow evaluation.
+
+2024 result archives build prior racer histories. 2025 programs/previews form
+predictions; 2025 results are added to history only after that calendar date
+has been fully predicted and are used only as evaluation labels.
+"""
+import concurrent.futures
+import csv
+import json
+import time
+from collections import defaultdict
+from datetime import date, timedelta
+from pathlib import Path
+
+import requests
+import historical_archive_shadow as base
+
+OUT = Path("data/historical_racer_profile_shadow")
+OUT.mkdir(parents=True, exist_ok=True)
+API = "https://boatraceopenapi.github.io"
+HEADERS = {"User-Agent": "boat-race-auto-racer-profile-research/1.0"}
+WEIGHTS = (0.25, 0.50, 0.75, 1.00)
+STAKE = 600
+HISTORY_START = date(2024, 1, 1)
+TARGET_START = date(2025, 1, 1)
+TARGET_END = date(2025, 12, 31)
+ALL_DATES = [(HISTORY_START + timedelta(days=i)).isoformat()
+             for i in range((TARGET_END - HISTORY_START).days + 1)]
+TARGET_DATES = [d for d in ALL_DATES if d >= TARGET_START.isoformat()]
+
+
+def fetch_one(session, source, day):
+    compact = day.replace("-", "")
+    url = f"{API}/{source}/v3/{day[:4]}/{compact}.json"
+    for attempt in range(4):
+        try:
+            response = session.get(url, headers=HEADERS, timeout=35)
+            if response.status_code == 404:
+                return None, "not_found"
+            response.raise_for_status()
+            payload = response.json()
+            if not isinstance(payload, dict) or not isinstance(payload.get(source), list):
+                raise ValueError(f"Unexpected {source} payload")
+            return payload[source], None
+        except Exception as exc:
+            error = f"{type(exc).__name__}: {exc}"
+            if attempt == 3:
+                return None, error
+            time.sleep(1 + attempt * 1.5)
+
+
+def fetch_day(day):
+    sources = ("results",) if day < TARGET_START.isoformat() else ("programs", "previews", "results")
+    session = requests.Session()
+    payload, errors = {}, {}
+    for source in sources:
+        rows, error = fetch_one(session, source, day)
+        if error:
+            errors[source] = error
+        else:
+            payload[source] = rows
+    session.close()
+    return day, payload, errors
+
+
+def index(rows):
+    return {base.key(r.get("date"), r.get("stadium_number"), r.get("number")): r
+            for r in rows if isinstance(r, dict)}
+
+
+def update_history(result_rows, history):
+    for race in result_rows:
+        for boat in (race.get("boats") or []):
+            racer = str(boat.get("racer_number") or "").strip()
+            place = base.num(boat.get("racer_place_number"))
+            if not racer or place is None or not 1 <= place <= 6:
+                continue
+            course = str(boat.get("racer_course_number") or "").strip()
+            if course not in {"1", "2", "3", "4", "5", "6"}:
+                course = ""
+            st = base.num(boat.get("racer_start_timing"))
+            record = history[racer]
+            record["starts"] += 1
+            record["wins"] += int(place == 1)
+            record["top2"] += int(place <= 2)
+            record["finish_sum"] += int(place)
+            if course:
+                record["course_starts"][course] += 1
+                record["course_wins"][course] += int(place == 1)
+            if st is not None and 0 < st <= 1:
+                record["st_sum"] += st
+                record["st_count"] += 1
+
+
+def profile_for(history, racer, course):
+    record = history.get(racer)
+    if not record or record["starts"] <= 0:
+        return None
+    starts = record["starts"]
+    course_starts = record["course_starts"].get(course, 0)
+    course_wins = record["course_wins"].get(course, 0)
+    return {
+        "overall_win": (record["wins"] + 3.0) / (starts + 18.0),
+        "entry_win": (course_wins + 2.0) / (course_starts + 12.0),
+        "top2": (record["top2"] + 6.0) / (starts + 18.0),
+        "avg_finish": (record["finish_sum"] + 18.0 * 3.5) / (starts + 18.0),
+        "st_mean": (record["st_sum"] + 20.0 * 0.17) / (record["st_count"] + 20.0),
+        "starts": starts,
+        "course_starts": course_starts,
+    }
+
+
+def average_rank(values, higher):
+    observed = [(lane, value) for lane, value in values.items() if value is not None]
+    if not observed:
+        return {}
+    observed.sort(key=lambda x: x[1], reverse=higher)
+    points = {}
+    i = 0
+    while i < len(observed):
+        j = i + 1
+        while j < len(observed) and observed[j][1] == observed[i][1]:
+            j += 1
+        avg = sum(len(observed) - rank for rank in range(i, j)) / (j - i)
+        for lane, _ in observed[i:j]:
+            points[lane] = avg
+        i = j
+    return points
+
+
+def profile_scores(records):
+    config = {
+        "overall_win": (0.30, True),
+        "entry_win": (0.25, True),
+        "top2": (0.20, True),
+        "avg_finish": (0.15, False),
+        "st_mean": (0.10, False),
+    }
+    lanes = list(map(str, range(1, 7)))
+    neutral = (len(lanes) + 1) / 2
+    scores = {lane: 0.0 for lane in lanes}
+    for field, (weight, higher) in config.items():
+        points = average_rank(
+            {lane: (records[lane].get(field) if records[lane] else None)
+             for lane in lanes},
+            higher,
+        )
+        for lane in lanes:
+            scores[lane] += weight * points.get(lane, neutral)
+    return scores
+
+
+def build_race_boats(program, preview):
+    pboats = {str(b.get("racer_boat_number")): b for b in (program.get("boats") or [])
+              if b.get("racer_boat_number") is not None}
+    vboats = {str(b.get("racer_boat_number")): b for b in (preview.get("boats") or [])
+              if b.get("racer_boat_number") is not None}
+    if set(pboats) != set(map(str, range(1, 7))):
+        return None
+    boats, racer_ids, courses = {}, {}, {}
+    for lane in map(str, range(1, 7)):
+        p, v = pboats[lane], vboats.get(lane) or {}
+        racer = str(p.get("racer_number") or "").strip()
+        if not racer:
+            return None
+        course = str(v.get("racer_course_number") or "").strip()
+        if course not in {"1", "2", "3", "4", "5", "6"}:
+            course = lane
+        exhibition = base.num(v.get("racer_exhibition_time"))
+        if exhibition == 0:
+            exhibition = None
+        boats[lane] = {
+            "national_win_rate": p.get("racer_national_top_1_percent"),
+            "local_win_rate": p.get("racer_local_top_1_percent"),
+            "motor_top_2_percent": p.get("racer_assigned_motor_top_2_percent"),
+            "average_start_timing": p.get("racer_average_start_timing"),
+            "exhibition_time": exhibition,
+        }
+        racer_ids[lane] = racer
+        courses[lane] = course
+    if len(set(racer_ids.values())) != 6:
+        return None
+    return boats, racer_ids, courses
+
+
+def base_scores(boats):
+    metrics = [
+        ("national_win_rate", True, 2),
+        ("local_win_rate", True, 1),
+        ("motor_top_2_percent", True, 2),
+        ("average_start_timing", False, 1),
+        ("exhibition_time", False, 2),
+    ]
+    scores = {str(i): 0.0 for i in range(1, 7)}
+    used = 0
+    for field, higher, weight in metrics:
+        points = base.rank_points(boats, field, higher, weight)
+        if points:
+            used += 1
+            for lane, value in points.items():
+                scores[lane] += value
+    return scores if used >= 3 else None
+
+
+def summarize(rows, hit_field="hit", return_field="return_yen"):
+    n = len(rows)
+    if not n:
+        return {"races": 0, "hits": 0, "hit_rate_percent": None,
+                "stake_yen": 0, "return_yen": 0, "profit_yen": 0, "roi_percent": None}
+    hits = sum(int(r[hit_field]) for r in rows)
+    returned = sum(int(r[return_field]) for r in rows)
+    stake = n * STAKE
+    return {"races": n, "hits": hits, "hit_rate_percent": round(100 * hits / n, 2),
+            "stake_yen": stake, "return_yen": returned, "profit_yen": returned - stake,
+            "roi_percent": round(100 * returned / stake, 2)}
+
+
+def main():
+    downloaded, errors = {}, {}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+        futures = [pool.submit(fetch_day, day) for day in ALL_DATES]
+        for future in concurrent.futures.as_completed(futures):
+            day, payload, day_errors = future.result()
+            downloaded[day] = payload
+            if day_errors:
+                errors[day] = day_errors
+
+    history = defaultdict(lambda: {
+        "starts": 0, "wins": 0, "top2": 0, "finish_sum": 0,
+        "st_sum": 0.0, "st_count": 0,
+        "course_starts": defaultdict(int), "course_wins": defaultdict(int),
+    })
+    diagnostics = {"history_dates_ok": 0, "target_dates_ok": 0,
+                   "history_result_races": 0, "target_paired_races": 0}
+    # Seed racer tendencies from all 2024 results.
+    for day in ALL_DATES:
+        if day >= TARGET_START.isoformat():
+            break
+        payload = downloaded.get(day) or {}
+        if "results" not in payload:
+            continue
+        diagnostics["history_dates_ok"] += 1
+        diagnostics["history_result_races"] += len(payload["results"])
+        update_history(payload["results"], history)
+
+    output = []
+    daily = {}
+    for day in TARGET_DATES:
+        payload = downloaded.get(day) or {}
+        if not all(s in payload for s in ("programs", "previews", "results")):
+            daily[day] = {"status": "incomplete_source", "errors": errors.get(day, {})}
+            continue
+        programs, previews, results = (index(payload[s]) for s in ("programs", "previews", "results"))
+        date_rows = []
+        skipped = defaultdict(int)
+        for race_key in sorted(set(programs) & set(previews) & set(results)):
+            built = build_race_boats(programs[race_key], previews[race_key])
+            if built is None:
+                skipped["invalid_boat_or_racer_ids"] += 1
+                continue
+            boats, racer_ids, courses = built
+            scores = base_scores(boats)
+            if scores is None:
+                skipped["baseline_insufficient_metrics"] += 1
+                continue
+
+            # Strictly prior-date history only: history is not updated until all
+            # predictions for this calendar date have been created.
+            profiles = {
+                lane: profile_for(history, racer_ids[lane], courses[lane])
+                for lane in map(str, range(1, 7))
+            }
+            p_scores = profile_scores(profiles)
+            variants = {"baseline": base.make_tickets(scores)}
+            for weight in WEIGHTS:
+                adjusted = {}
+                for lane in map(str, range(1, 7)):
+                    profile = profiles[lane]
+                    reliability = profile["starts"] / (profile["starts"] + 2.0) if profile else 0.0
+                    adjusted[lane] = scores[lane] + weight * p_scores[lane] * reliability
+                variants[f"w{int(weight * 100):03d}"] = base.make_tickets(adjusted)
+
+            payouts = base.get_payouts(results[race_key])
+            if not payouts:
+                skipped["missing_or_void_trifecta_payout"] += 1
+                continue
+            diagnostics["target_paired_races"] += 1
+            for variant, tickets in variants.items():
+                if tickets is None:
+                    skipped[f"{variant}_invalid_tickets"] += 1
+                    continue
+                row = {
+                    "date": race_key[0], "stadium_number": race_key[1],
+                    "race_number": race_key[2], "variant": variant,
+                    "main_candidates": ";".join(tickets["main"]),
+                    "backup_candidates": ";".join(tickets["backup"]),
+                    **base.evaluate(tickets, payouts),
+                    "profile_coverage_boats": sum(p is not None for p in profiles.values()),
+                    "minimum_prior_starts": min(p["starts"] if p else 0 for p in profiles.values()),
+                    "six_unique": 1,
+                }
+                output.append(row)
+                date_rows.append(row)
+
+        # Update racer history only after every race on this date has been predicted.
+        update_history(payload["results"], history)
+        diagnostics["target_dates_ok"] += 1
+        daily[day] = {
+            "status": "ok",
+            "program_races": len(programs),
+            "preview_races": len(previews),
+            "result_races": len(results),
+            "paired_races": len({(r["stadium_number"], r["race_number"]) for r in date_rows
+                                 if r["variant"] == "baseline"}),
+            "skipped": dict(skipped),
+        }
+
+    if not output:
+        raise SystemExit("No two-year racer-profile shadow races were evaluated.")
+    variants = ["baseline"] + [f"w{int(w * 100):03d}" for w in WEIGHTS]
+    by_variant = {}
+    for variant in variants:
+        subset = [r for r in output if r["variant"] == variant]
+        by_variant[variant] = summarize(subset)
+        if len(subset) != diagnostics["target_paired_races"]:
+            raise SystemExit(f"Unequal sample for {variant}: {len(subset)}")
+
+    dates = sorted({r["date"] for r in output if r["variant"] == "baseline"})
+    split = max(1, min(len(dates) - 1, int(len(dates) * 0.70)))
+    train_dates, test_dates = set(dates[:split]), set(dates[split:])
+    train = [r for r in output if r["date"] in train_dates]
+    test = [r for r in output if r["date"] in test_dates]
+    train_scores = {
+        variant: summarize([r for r in train if r["variant"] == variant])
+        for variant in variants[1:]
+    }
+    selected = max(
+        variants[1:],
+        key=lambda v: (train_scores[v]["roi_percent"], -int(v[1:]))
+    )
+    test_summary = {
+        variant: summarize([r for r in test if r["variant"] == variant])
+        for variant in variants
+    }
+    baseline_test = [r for r in test if r["variant"] == "baseline"]
+    selected_test = [r for r in test if r["variant"] == selected]
+    paired = {
+        "both_hit": sum(a["hit"] == 1 and b["hit"] == 1
+                        for a, b in zip(baseline_test, selected_test)),
+        "baseline_only_hit": sum(a["hit"] == 1 and b["hit"] == 0
+                                 for a, b in zip(baseline_test, selected_test)),
+        "selected_only_hit": sum(a["hit"] == 0 and b["hit"] == 1
+                                 for a, b in zip(baseline_test, selected_test)),
+        "both_miss": sum(a["hit"] == 0 and b["hit"] == 0
+                         for a, b in zip(baseline_test, selected_test)),
+        "incremental_return_yen": sum(
+            int(b["return_yen"]) - int(a["return_yen"])
+            for a, b in zip(baseline_test, selected_test)
+        ),
+    }
+    by_quarter = {}
+    for quarter in range(1, 5):
+        months = range((quarter - 1) * 3 + 1, quarter * 3 + 1)
+        subset = [r for r in output if int(r["date"][5:7]) in months]
+        by_quarter[f"2025-Q{quarter}"] = {
+            variant: summarize([r for r in subset if r["variant"] == variant])
+            for variant in variants
+        }
+
+    output.sort(key=lambda r: (r["date"], int(r["stadium_number"]),
+                               int(r["race_number"]), r["variant"]))
+    csv_path = OUT / "historical_racer_profile_shadow.csv"
+    with csv_path.open("w", newline="", encoding="utf-8-sig") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(output[0]))
+        writer.writeheader()
+        writer.writerows(output)
+
+    report = {
+        "research_only": True,
+        "does_not_change_live_predictions": True,
+        "strict_prior_calendar_dates_only": True,
+        "same_race_sample_for_all_variants": True,
+        "history_source": "2024 daily results archives; target-day results are added only after that date's predictions",
+        "target_period": ["2025-01-01", "2025-12-31"],
+        "history_period": ["2024-01-01", "2024-12-31"],
+        "stake_assumption": "600 yen per race (six tickets x 100 yen); hypothetical only",
+        "history_diagnostics": diagnostics,
+        "history_dates_with_results": diagnostics["history_dates_ok"],
+        "target_dates_with_complete_sources": diagnostics["target_dates_ok"],
+        "paired_races": diagnostics["target_paired_races"],
+        "date_range": [dates[0], dates[-1]],
+        "variants_full_year": by_variant,
+        "chronological_holdout": {
+            "selection_rule": "Select the highest ROI profile weight using the first 70% of target dates only; lower weight wins ties.",
+            "train_date_range": [dates[0], dates[split - 1]],
+            "test_date_range": [dates[split], dates[-1]],
+            "train_races": len([r for r in train if r["variant"] == "baseline"]),
+            "test_races": len(baseline_test),
+            "train_baseline": summarize([r for r in train if r["variant"] == "baseline"]),
+            "train_weight_results": train_scores,
+            "selected_weight": selected,
+            "test_results": test_summary,
+            "paired_outcomes": paired,
+        },
+        "by_quarter": by_quarter,
+        "daily_diagnostics": daily,
+        "source_errors": errors,
+        "caveats": [
+            "Only official-style pre-race program fields and archived preview fields form predictions; result feeds are used only after prediction for labels and subsequent-date racer history.",
+            "Archived preview values are final snapshots and may differ from the exact values visible at the deadline.",
+            "Racer history is limited to the 2024 result archive plus earlier calendar dates in 2025; it is not a complete career-history database.",
+            "Six tickets x 100 yen is a hypothetical accounting assumption, not a purchase record.",
+            "Training-selected profile weight is tested on later dates only; it is still one historical year and requires another unseen period before production use.",
+        ],
+    }
+    (OUT / "historical_racer_profile_shadow.json").write_text(
+        json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(json.dumps({
+        "history_diagnostics": diagnostics,
+        "paired_races": diagnostics["target_paired_races"],
+        "variants_full_year": by_variant,
+        "chronological_holdout": report["chronological_holdout"],
+        "by_quarter": by_quarter,
+    }, ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()
