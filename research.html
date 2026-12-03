@@ -71,12 +71,13 @@ async function load(path){const r=await fetch('./data/'+path+'?t='+Date.now());i
  }
  const rr=data[names[3]];
  if(rr){
-  const x=rr.high_coverage_fallback?.selected_test_metrics||{};
-  const cur=rr.high_coverage_fallback?.current_model_test_reference_same_eligible_subset||{};
-  el('rerank').innerHTML=table(['テスト対象','カバー率','1着Top1','1着Top4','現行との差'],[
-   ['学習期間だけで選んだ高カバー方式',pct(x.coverage_percent),pct(x.winner_top1_percent),pct(x.winner_top4_percent),'Top1 '+(rr.high_coverage_fallback.test_top1_gain_percentage_points_same_eligible_subset||0)+'pt / Top4 '+(rr.high_coverage_fallback.test_top4_gain_percentage_points_same_eligible_subset||0)+'pt'],
-   ['現行方式（同一対象）',pct(100),pct(cur.current_axis_top1_percent),pct(cur.current_top4_hit_percent),'比較基準']
-  ])+'<p class="muted">選ばれた特徴量：'+(rr.high_coverage_fallback.selected_features||[]).join(' ＋ ')+'</p>';
+  const h=rr.high_coverage_fallback||{};
+  const x=h.selected_test_metrics||{};
+  const cur=h.current_model_test_reference_same_eligible_subset||{};
+  el('rerank').innerHTML=table(['テスト対象','対象レース','カバー率','1着Top1','1着Top4','現行との差'],[
+   ['学習期間だけで選んだ高カバー方式',x.eligible_races||0,pct(x.coverage_percent),pct(x.winner_top1_percent),pct(x.winner_top4_percent),'Top1 '+(h.test_top1_gain_percentage_points_same_eligible_subset||0)+'pt / Top4 '+(h.test_top4_gain_percentage_points_same_eligible_subset||0)+'pt'],
+   ['現行方式（同一対象）',cur.eligible_races||0,pct(100),pct(cur.current_axis_top1_percent),pct(cur.current_top4_hit_percent),'比較基準']
+  ])+'<p class="muted">選ばれた特徴量：'+(h.selected_features||[]).join(' ＋ ')+'。テスト期間：'+(rr.test_dates||[]).join(' ～ ')+'</p>';
  }
 })().catch(e=>{el('status').textContent='読み込みエラー：'+e.message});
 </script>
