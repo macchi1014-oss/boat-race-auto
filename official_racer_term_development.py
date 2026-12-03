@@ -141,7 +141,7 @@ def fetch_archive(term):
         archive.write_bytes(payload)
         dest = Path(td) / "extract"
         dest.mkdir()
-        proc = subprocess.run(["lha", "x", "-q", str(archive)], cwd=dest,
+        proc = subprocess.run(["lha", "x", str(archive)], cwd=dest,
                               capture_output=True, text=True, timeout=90)
         if proc.returncode != 0:
             raise RuntimeError(f"lha failed for {filename}: {proc.stderr[-500:]}")
