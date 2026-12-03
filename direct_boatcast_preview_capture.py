@@ -99,6 +99,7 @@ def scrape_tkz(session, date8, stadium, race_no):
             "weight_adjustment": adjustment,
             "tilt_adjustment": tilt_value,
         }
+    source_metadata.pop("raw_lines_hex", None)
     return {"available": status == "1", "status": status, "boats": boats,
             "source_metadata": source_metadata, "row_diagnostics": row_diagnostics}
 
@@ -151,6 +152,7 @@ def scrape_stt(session, date8, stadium, race_no):
         elif flag == "F" and st is not None:
             st = -st
         boats[str(number)] = {"course_number": course, "start_timing": st}
+    source_metadata.pop("raw_lines_hex", None)
     return {"available": bool(boats), "boats": boats,
             "source_metadata": source_metadata, "row_diagnostics": row_diagnostics}
 
