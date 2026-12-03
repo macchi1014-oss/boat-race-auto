@@ -207,6 +207,25 @@ def base_scores(boats):
     return scores if used >= 3 else None
 
 
+def partial_preview_st_points(boats, weight, minimum_coverage=4):
+    """Rank available exhibition ST values; missing lanes receive neutral points."""
+    observed = []
+    for lane in map(str, range(1, 7)):
+        value = base.number(boats[lane].get("preview_start_timing"))
+        if value is not None and 0 < value <= 1:
+            observed.append((lane, value))
+    n = len(observed)
+    if n < minimum_coverage:
+        return {}
+    observed.sort(key=lambda item: item[1])
+    scale = 6.0 / n
+    neutral = ((n + 1.0) / 2.0) * scale * weight
+    points = {lane: neutral for lane in map(str, range(1, 7))}
+    for rank, (lane, _) in enumerate(observed):
+        points[lane] = (n - rank) * scale * weight
+    return points
+
+
 def make_secondary_tickets(scores, profile_scores, profiles, weight):
     """Keep the baseline first-place axis; adjust only 2nd/3rd ordering."""
     top4 = sorted(scores, key=lambda lane: (-scores[lane], int(lane)))[:4]
@@ -324,6 +343,12 @@ def main():
                     for lane in map(str, range(1, 7))
                 }
                 variants[f"st{st_weight}"] = base.make_tickets(adjusted_st)
+                partial_points = partial_preview_st_points(boats, st_weight, minimum_coverage=4)
+                adjusted_partial = {
+                    lane: scores[lane] + partial_points.get(lane, 0.0)
+                    for lane in map(str, range(1, 7))
+                }
+                variants[f"stp{st_weight}"] = base.make_tickets(adjusted_partial)
 
             payouts = base.get_payouts(results[race_key])
             if not payouts:
@@ -365,7 +390,7 @@ def main():
         raise SystemExit("No two-year racer-profile shadow races were evaluated.")
     variants = (["baseline"] +
                 [name for w in WEIGHTS for name in (f"w{int(w * 100):03d}", f"sec{int(w * 100):03d}")] +
-                ["st1", "st2"])
+                ["st1", "st2", "stp1", "stp2"])
     by_variant = {}
     for variant in variants:
         subset = [r for r in output if r["variant"] == variant]
@@ -383,6 +408,8 @@ def main():
         for variant in variants[1:]
     }
     def variant_strength(name):
+        if name.startswith("stp"):
+            return int(name[3:])
         if name.startswith("st"):
             return int(name[2:])
         return int(name[-3:])
@@ -435,6 +462,7 @@ def main():
         "same_race_sample_for_all_variants": True,
         "secondary_only_variants_keep_baseline_first_place_axis": True,
         "preview_start_timing_used_as_pre_race_feature": True,
+        "partial_preview_st_ranking_minimum_four_boats": True,
         "history_source": "2024 daily results archives; target-day results are added only after that date's predictions",
         "target_period": ["2025-01-01", "2025-12-31"],
         "history_period": ["2024-01-01", "2024-12-31"],
