@@ -132,6 +132,26 @@ def profile_points(records):
     return scores
 
 
+def tie_aware_base_scores(prediction):
+    """Rebuild production metrics with average ranks for exact ties."""
+    try:
+        details = json.loads(prediction.get("evaluation_details") or "{}")
+    except json.JSONDecodeError:
+        details = {}
+    scores = {str(lane): 0.0 for lane in range(1, 7)}
+    for detail in details.values():
+        values = detail.get("values") or {}
+        weight = num(detail.get("weight")) or 0.0
+        higher = bool(detail.get("higher_is_better", True))
+        points = average_rank_points(
+            {str(lane): num(value) for lane, value in values.items()},
+            higher
+        )
+        for lane, value in points.items():
+            scores[lane] += value * weight
+    return scores
+
+
 def current_base_scores(prediction):
     try:
         details = json.loads(prediction.get("evaluation_details") or "{}")
@@ -221,6 +241,8 @@ def main():
         if not any(base_scores.values()):
             continue
         reconstructed_main, reconstructed_backup = make_six_tickets(base_scores)
+        tie_scores = tie_aware_base_scores(prediction)
+        tie_main, tie_backup = make_six_tickets(tie_scores)
         # Skip legacy or incomplete rows where stored scoring details cannot
         # exactly reproduce the production six-ticket baseline.
         if reconstructed_main != baseline_main or reconstructed_backup != baseline_backup:
@@ -266,8 +288,11 @@ def main():
             "baseline_backup": ";".join(baseline_backup),
             "adaptive_main": ";".join(adaptive_main),
             "adaptive_backup": ";".join(adaptive_backup),
+            "tie_main": ";".join(tie_main),
+            "tie_backup": ";".join(tie_backup),
             "baseline_hit": int(winning in set(baseline_tickets)),
             "adaptive_hit": int(winning in set(adaptive_tickets)),
+            "tie_hit": int(winning in set(tie_main + tie_backup)),
             "baseline_axis": baseline_main[0].split("-")[0],
             "adaptive_axis": adaptive_main[0].split("-")[0],
             "prior_history_boats": sum(record is not None for record in records.values()),
@@ -289,6 +314,7 @@ def main():
         by_date[date] = {
             "baseline": summarize(subset, "baseline"),
             "adaptive": summarize(subset, "adaptive"),
+            "tie_aware": summarize(subset, "tie"),
         }
     result = {
         "research_only": True,
@@ -302,6 +328,10 @@ def main():
         "date_range": [dates[0], dates[-1]],
         "baseline": baseline,
         "adaptive_shadow": adaptive,
+        "tie_aware_shadow": summarize(output, "tie"),
+        "tie_aware_roi_delta_percentage_points": round(
+            summarize(output, "tie")["roi_percent"] - baseline["roi_percent"], 2
+        ),
         "roi_delta_percentage_points": round(adaptive["roi_percent"] - baseline["roi_percent"], 2),
         "by_date": by_date,
         "caveats": [
