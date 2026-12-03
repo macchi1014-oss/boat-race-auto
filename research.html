@@ -28,6 +28,7 @@ table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;p
 <section><h2>1着候補の再順位付け</h2><div id="rerank" class="wrap"></div></section>
 <section><h2>会場別パフォーマンス比較</h2><div id="venuePerf" class="wrap"></div><p class="muted">同一レースを従来方式・第2世代方式で比較。各レース600円（6点×100円）の仮想購入。対象期間にペアデータがある会場のみ表示。</p></section>
 <section><h2>高配当・穴パターンの取りこぼし分析</h2><div id="longshot" class="grid"></div><div id="longshotDetails" class="wrap"></div><p class="muted">1万円以上の払戻レースを結果ラベルとして分類した事後分析。実際の進入・着順を予想時に知っていたものとして扱わず、本番ロジックには未反映。</p></section>
+<section><h2>2025年・公開アーカイブ全日検証</h2><div id="archive" class="grid"></div><div id="archiveDetails" class="wrap"></div><p class="muted">2025年の全365日を対象にした仮想検証。出走表・直前情報で予測を作り、結果は予測確定後の採点だけに使用。公開APIは非公式・非推奨の旧版で、直前情報は保存後の最終値のため締切直前の実値と異なる可能性があります。</p></section>
 <p class="muted">更新：GitHub Actionsの精度研究が完了すると、このページの数値も自動更新されます。欠損データがある場合は「未取得」と表示します。</p>
 </main>
 <script>
@@ -38,11 +39,11 @@ const card=(label,value,sub="")=>'<div class="card"><small>'+label+'</small><div
 const table=(heads,rows)=>'<table><thead><tr>'+heads.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
 async function load(path){const r=await fetch('./data/'+path+'?t='+Date.now());if(!r.ok)throw Error(path+' not found');return r.json()}
 (async()=>{
- const names=['second_gen_risk_audit.json','second_gen_tie_rank_forward_validation.json','second_gen_hierarchical_st_combo.json','second_gen_winner_rerank_forward_validation.json','second_gen_venue_performance.json','second_gen_miss_cause_analysis.json','second_gen_longshot_profiles.json'];
+ const names=['second_gen_risk_audit.json','second_gen_tie_rank_forward_validation.json','second_gen_hierarchical_st_combo.json','second_gen_winner_rerank_forward_validation.json','second_gen_venue_performance.json','second_gen_miss_cause_analysis.json','second_gen_longshot_profiles.json','historical_archive_shadow_summary.json'];
  const results=await Promise.allSettled(names.map(load));
  const data={};names.forEach((n,i)=>{if(results[i].status==='fulfilled')data[n]=results[i].value});
  const missing=names.filter(n=>!data[n]);
- el('status').textContent=missing.length?'一部データ未取得：'+missing.join(' / '):'全4種類の研究データを読み込みました。表示値はすべて仮想検証です。';
+ el('status').textContent=missing.length?'一部データ未取得：'+missing.join(' / '):'全研究データを読み込みました。表示値はすべて仮想検証です。';
  const risk=data[names[0]];
  if(risk){
   const b=risk.models.baseline,s=risk.models.second_gen;
@@ -109,6 +110,19 @@ async function load(path){const r=await fetch('./data/'+path+'?t='+Date.now());i
    ['1着選手の平均モーター2連率',hm.motor_top_2_percent_mean.toFixed(2),lm.motor_top_2_percent_mean.toFixed(2)]
   ])+'<p class="muted">高配当側は1着の外枠進入率が高い一方、これは結果後の集計。予想時に使える「枠なり想定・進入変化の事前情報」と照合する追加検証が必要。</p>';
  }
+
+ const ar=data[names[7]];
+ if(ar){
+  const b=ar.baseline,m=ar.motor_st,p=ar.profile_holdout||{};
+  el('archive').innerHTML=card('現行ロジック ROI',pct(b.roi_percent),yen(b.profit_yen)+' / '+b.races.toLocaleString('ja-JP')+'レース')+
+   card('モーター＋平均STのみ',pct(m.roi_percent),yen(m.profit_yen)+' / 同一レース')+
+   card('選手プロフィール補正・後半テスト',pct(p.selected_roi_percent),p.selected_variant+' / 現行 '+pct(p.baseline_roi_percent))+
+   card('全24場の最高ROI',pct(ar.best_venue.roi_percent),'場番号 '+ar.best_venue.venue+' / 全場とも100%未満');
+  el('archiveDetails').innerHTML='<h3>四半期別 ROI（現行 / モーター＋平均ST）</h3>'+table(['期間','現行','モーター＋平均ST'],ar.quarters.map(q=>[q.period,pct(q.baseline_roi),pct(q.motor_st_roi)]))+
+   '<h3>場別 ROI（現行ロジック）</h3>'+table(['場番号','レース数','ROI','仮想収支'],ar.venues.map(v=>[v.venue,v.races.toLocaleString('ja-JP'),pct(v.roi_percent),yen(v.profit_yen)]))+
+   '<p class="muted">プロフィール補正は学習期間だけで重みを選び、後半を未見テスト。現行ロジックより良い結果が安定して確認できなかったため、本番ロジックには未反映。</p>';
+ }
+
 })().catch(e=>{el('status').textContent='読み込みエラー：'+e.message});
 </script>
 </body></html>
