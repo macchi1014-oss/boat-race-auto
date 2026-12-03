@@ -186,9 +186,13 @@ def main():
         raise SystemExit("Required history, prediction, or result CSV is missing/empty.")
 
     history_by_date = defaultdict(list)
+    history_by_racer = defaultdict(list)
     for row in history:
         if row.get("date"):
             history_by_date[row["date"]].append(row)
+            racer_id = str(row.get("racer_number", "")).strip()
+            if racer_id:
+                history_by_racer[racer_id].append(row)
     pred_map = {key(r.get("date"), r.get("stadium_number"), r.get("race_number")): r
                 for r in predictions}
     result_map = {key(r.get("date"), r.get("stadium_number"), r.get("race_number")): r
@@ -231,7 +235,7 @@ def main():
             course = str(preview.get("course_number", "")).strip()
             if course not in {"1", "2", "3", "4", "5", "6"}:
                 course = lane
-            prior_rows = [r for d, rows in history_by_date.items() if d < date for r in rows]
+            prior_rows = [r for r in history_by_racer.get(racer_id, []) if r.get("date", "") < date]
             records[lane] = profile_for(prior_rows, racer_id, course)
         if set(records) != set(map(str, range(1, 7))):
             continue
