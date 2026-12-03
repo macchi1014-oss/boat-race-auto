@@ -80,6 +80,14 @@ jobs:
               raise SystemExit("Invalid selected history gate")
           if holdout.get("test_selected", {}).get("races") != holdout.get("test_races"):
               raise SystemExit("History-gate holdout test metrics mismatch")
+          daily = holdout.get("test_daily", {})
+          if sum(v.get("baseline", {}).get("races", 0) for v in daily.values()) != holdout.get("test_races"):
+              raise SystemExit("History-gate daily test breakdown mismatch")
+          paired = holdout.get("paired_outcomes", {})
+          paired_total = sum(paired.get(k, 0) for k in
+                             ("both_hit", "baseline_only_hit", "selected_only_hit", "both_miss"))
+          if paired_total != holdout.get("test_races"):
+              raise SystemExit("History-gate paired outcomes mismatch")
           for tag in ("w025", "w050", "w075", "w100"):
               if d.get("profile_weight_sweep", {}).get(tag, {}).get("races") != len(rows):
                   raise SystemExit(f"Profile weight summary mismatch: {tag}")
