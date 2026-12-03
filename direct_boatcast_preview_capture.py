@@ -181,6 +181,14 @@ def main():
                         "course_number": stt_course_count,
                         "start_timing": stt_count,
                     },
+                    "missing_boat_numbers": {
+                        "exhibition_time": [str(n) for n in range(1, 7)
+                                            if tkz["boats"].get(str(n), {}).get("exhibition_time") is None],
+                        "course_number": [str(n) for n in range(1, 7)
+                                          if stt["boats"].get(str(n), {}).get("course_number") is None],
+                        "start_timing": [str(n) for n in range(1, 7)
+                                         if stt["boats"].get(str(n), {}).get("start_timing") is None],
+                    },
                 })
             except Exception as exc:
                 errors.append({
