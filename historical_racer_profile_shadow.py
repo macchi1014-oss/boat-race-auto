@@ -203,6 +203,34 @@ def base_scores(boats):
     return scores if used >= 3 else None
 
 
+def make_secondary_tickets(scores, profile_scores, profiles, weight):
+    """Keep the baseline first-place axis; adjust only 2nd/3rd ordering."""
+    top4 = sorted(scores, key=lambda lane: (-scores[lane], int(lane)))[:4]
+    if len(top4) != 4:
+        return None
+    combos = []
+    for first, second, third in __import__("itertools").permutations(top4, 3):
+        second_profile = profiles[second]
+        third_profile = profiles[third]
+        second_reliability = (second_profile["starts"] / (second_profile["starts"] + 2.0)
+                              if second_profile else 0.0)
+        third_reliability = (third_profile["starts"] / (third_profile["starts"] + 2.0)
+                             if third_profile else 0.0)
+        total = (
+            scores[first] * 3
+            + (scores[second] + weight * profile_scores[second] * second_reliability) * 2
+            + scores[third] + weight * profile_scores[third] * third_reliability
+        )
+        combos.append((total, first, second, third))
+    combos.sort(key=lambda x: (-x[0], int(x[1]), int(x[2]), int(x[3])))
+    baseline_axis = top4[0]
+    main = ["-".join(x[1:]) for x in combos if x[1] == baseline_axis][:3]
+    backup = ["-".join(x[1:]) for x in combos if x[1] != baseline_axis][:3]
+    if len(main) != 3 or len(backup) != 3 or len(set(main + backup)) != 6:
+        return None
+    return {"main": main, "backup": backup}
+
+
 def summarize(rows, hit_field="hit", return_field="return_yen"):
     n = len(rows)
     if not n:
@@ -279,7 +307,9 @@ def main():
                     profile = profiles[lane]
                     reliability = profile["starts"] / (profile["starts"] + 2.0) if profile else 0.0
                     adjusted[lane] = scores[lane] + weight * p_scores[lane] * reliability
-                variants[f"w{int(weight * 100):03d}"] = base.make_tickets(adjusted)
+                suffix = f"{int(weight * 100):03d}"
+                variants[f"w{suffix}"] = base.make_tickets(adjusted)
+                variants[f"sec{suffix}"] = make_secondary_tickets(scores, p_scores, profiles, weight)
 
             payouts = base.get_payouts(results[race_key])
             if not payouts:
@@ -318,7 +348,7 @@ def main():
 
     if not output:
         raise SystemExit("No two-year racer-profile shadow races were evaluated.")
-    variants = ["baseline"] + [f"w{int(w * 100):03d}" for w in WEIGHTS]
+    variants = ["baseline"] + [name for w in WEIGHTS for name in (f"w{int(w * 100):03d}", f"sec{int(w * 100):03d}")]
     by_variant = {}
     for variant in variants:
         subset = [r for r in output if r["variant"] == variant]
@@ -337,7 +367,7 @@ def main():
     }
     selected = max(
         variants[1:],
-        key=lambda v: (train_scores[v]["roi_percent"], -int(v[1:]))
+        key=lambda v: (train_scores[v]["roi_percent"], -int(v[-3:]), v.startswith("w"))
     )
     test_summary = {
         variant: summarize([r for r in test if r["variant"] == variant])
@@ -381,6 +411,7 @@ def main():
         "does_not_change_live_predictions": True,
         "strict_prior_calendar_dates_only": True,
         "same_race_sample_for_all_variants": True,
+        "secondary_only_variants_keep_baseline_first_place_axis": True,
         "history_source": "2024 daily results archives; target-day results are added only after that date's predictions",
         "target_period": ["2025-01-01", "2025-12-31"],
         "history_period": ["2024-01-01", "2024-12-31"],
