@@ -16,9 +16,10 @@ JST = ZoneInfo("Asia/Tokyo")
 DATA_DIR = "data"
 SNAPSHOT_FILES = [
     os.path.join(DATA_DIR, "race_snapshots.jsonl"),
-    # High-frequency near-deadline research captures; merge by race key and
-    # retain the latest timestamp-valid capture across both sources.
+    # High-frequency Open API and official BOAT RACE pre-race captures;
+    # merge by race key and retain the latest timestamp-valid observation.
     os.path.join(DATA_DIR, "race_snapshots_fast.jsonl"),
+    os.path.join(DATA_DIR, "official_beforeinfo_snapshots.jsonl"),
 ]
 HISTORY_FILE = os.path.join(DATA_DIR, "racer_history.csv")
 PROFILE_FILE = os.path.join(DATA_DIR, "racer_profiles.csv")
@@ -81,6 +82,20 @@ def load_snapshots():
             for line in handle:
                 try:
                     item = json.loads(line)
+                    if item.get("source") == "boatrace.jp/owpc/pc/race/beforeinfo":
+                        official_boats = item.get("boats") or {}
+                        preview_racers = {}
+                        for entry, boat in official_boats.items():
+                            preview_racers[str(entry)] = {
+                                "course_number": boat.get("course_number"),
+                                "start_timing": boat.get("start_timing"),
+                                "start_timing_source": boat.get("start_timing_source"),
+                                "exhibition_time": boat.get("exhibition_time"),
+                                "weight": boat.get("weight"),
+                                "tilt_adjustment": boat.get("tilt_adjustment"),
+                            }
+                        item = dict(item)
+                        item["preview"] = {"racers": preview_racers}
                     key = (
                         str(item.get("date", "")),
                         str(item.get("stadium_number", "")),
