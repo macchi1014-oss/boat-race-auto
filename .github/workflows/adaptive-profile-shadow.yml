@@ -1,0 +1,70 @@
+name: Adaptive Profile Shadow Backtest
+
+on:
+  push:
+    branches:
+      - adaptive-profile-shadow
+    paths:
+      - 'adaptive_profile_shadow.py'
+      - '.github/workflows/adaptive-profile-shadow.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  shadow-backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Run syntax check and historical shadow backtest
+        run: |
+          python -m py_compile adaptive_profile_shadow.py
+          python adaptive_profile_shadow.py
+      - name: Validate output safeguards and accounting
+        run: |
+          python - <<'PY'
+          import csv
+          import json
+          from pathlib import Path
+
+          jp = Path("data/adaptive_profile_shadow_backtest.json")
+          cp = Path("data/adaptive_profile_shadow_backtest.csv")
+          if not jp.exists() or not cp.exists() or cp.stat().st_size == 0:
+              raise SystemExit("Shadow backtest outputs are missing")
+          d = json.loads(jp.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions",
+                       "strict_prior_calendar_dates_only", "same_race_sample"):
+              if d.get(flag) is not True:
+                  raise SystemExit(f"Missing safeguard: {flag}")
+          with cp.open(newline="", encoding="utf-8-sig") as f:
+              rows = list(csv.DictReader(f))
+          if len(rows) != d.get("races"):
+              raise SystemExit("CSV/JSON race count mismatch")
+          keys = [(r["date"], r["stadium_number"], r["race_number"]) for r in rows]
+          if len(keys) != len(set(keys)):
+              raise SystemExit("Duplicate race keys in shadow output")
+          for row in rows:
+              if row["six_unique"] != "1":
+                  raise SystemExit("Adaptive six-ticket set is not unique")
+              for prefix in ("baseline", "adaptive"):
+                  tickets = (row[prefix + "_main"] + ";" + row[prefix + "_backup"]).split(";")
+                  if len(tickets) != 6 or len(set(tickets)) != 6:
+                      raise SystemExit(f"Invalid {prefix} six-ticket set")
+          print(f"Validated {len(rows)} paired races. "
+                f"Baseline ROI={d['baseline']['roi_percent']}%, "
+                f"adaptive shadow ROI={d['adaptive_shadow']['roi_percent']}%.")
+          PY
+      - name: Upload shadow report
+        uses: actions/upload-artifact@v4
+        with:
+          name: adaptive-profile-shadow-report
+          path: |
+            data/adaptive_profile_shadow_backtest.csv
+            data/adaptive_profile_shadow_backtest.json
