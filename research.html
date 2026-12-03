@@ -120,7 +120,15 @@ async function load(path){const r=await fetch('./data/'+path+'?t='+Date.now());i
    card('全24場の最高ROI',pct(ar.best_venue.roi_percent),'場番号 '+ar.best_venue.venue+' / 全場とも100%未満');
   el('archiveDetails').innerHTML='<h3>四半期別 ROI（現行 / モーター＋平均ST）</h3>'+table(['期間','現行','モーター＋平均ST'],ar.quarters.map(q=>[q.period,pct(q.baseline_roi),pct(q.motor_st_roi)]))+
    '<h3>場別 ROI（現行ロジック）</h3>'+table(['場番号','レース数','ROI','仮想収支'],ar.venues.map(v=>[v.venue,v.races.toLocaleString('ja-JP'),pct(v.roi_percent),yen(v.profit_yen)]))+
-   '<p class="muted">プロフィール補正は学習期間だけで重みを選び、後半を未見テスト。現行ロジックより良い結果が安定して確認できなかったため、本番ロジックには未反映。</p>';
+   '<h3>選手傾向・スタート展示ST（後半未見テスト）</h3>'+table(['方式','ROI'],[
+    ['現行ロジック',pct(p.baseline_roi_percent)],
+    ['学習期間で選択 '+p.selected_variant,pct(p.selected_roi_percent)],
+    ['展示ST・全6艇 Weight 1',pct(ar.preview_st.holdout_roi.st1)],
+    ['展示ST・全6艇 Weight 2',pct(ar.preview_st.holdout_roi.st2)],
+    ['展示ST・4艇以上 Weight 1',pct(ar.preview_st.holdout_roi.stp1)],
+    ['展示ST・4艇以上 Weight 2',pct(ar.preview_st.holdout_roi.stp2)]
+   ])+
+   '<p class="muted">展示STが6艇そろうレースは '+pct(ar.preview_st.coverage_all_six_percent)+'。選手プロフィール補正・展示ST追加とも、現行方式を安定して上回らず本番未反映。</p>';
  }
 
 })().catch(e=>{el('status').textContent='読み込みエラー：'+e.message});
