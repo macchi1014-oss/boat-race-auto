@@ -369,6 +369,36 @@ def main():
         tag: {"weight": weight, **summarize(output, tag)}
         for tag, weight in PROFILE_WEIGHTS.items()
     }
+    # Chronological threshold selection: choose a gate on the first 70% of
+    # dates, then evaluate that fixed choice on the final 30%.
+    split_index = max(1, min(len(dates) - 1, int(len(dates) * 0.70)))
+    train_dates, test_dates = set(dates[:split_index]), set(dates[split_index:])
+    train_rows = [r for r in output if r["date"] in train_dates]
+    test_rows = [r for r in output if r["date"] in test_dates]
+    threshold_candidates = ("gate3", "gate5", "gate7", "gate10")
+    train_gate_scores = {
+        tag: summarize(train_rows, tag) for tag in threshold_candidates
+    }
+    selected_gate = max(
+        threshold_candidates,
+        key=lambda tag: (train_gate_scores[tag]["roi_percent"],
+                         -int(tag.removeprefix("gate")))
+    )
+    chronological_gate_holdout = {
+        "selection_rule": "Highest ROI among history gates on earliest 70% of dates; lower threshold wins ties.",
+        "train_date_range": [dates[0], dates[split_index - 1]],
+        "test_date_range": [dates[split_index], dates[-1]],
+        "train_races": len(train_rows),
+        "test_races": len(test_rows),
+        "selected_gate": selected_gate,
+        "train_baseline": summarize(train_rows, "baseline"),
+        "train_selected": train_gate_scores[selected_gate],
+        "test_baseline": summarize(test_rows, "baseline"),
+        "test_selected": summarize(test_rows, selected_gate),
+        "test_all_gates": {
+            tag: summarize(test_rows, tag) for tag in threshold_candidates
+        },
+    }
     by_date = {}
     for date in dates:
         subset = [r for r in output if r["date"] == date]
@@ -430,6 +460,7 @@ def main():
         "same_race_sample": True,
         "profile_weight_sweep": weight_sweep,
         "history_gate_comparisons_weight_075": gate_summaries,
+        "chronological_history_gate_holdout": chronological_gate_holdout,
         "history_volume_bands_by_minimum_boat_starts": history_volume_bands,
         "walk_forward_weight_selection": walk_forward,
         "fixed_shrink_k": SHRINK_K,
