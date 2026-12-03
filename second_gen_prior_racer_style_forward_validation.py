@@ -74,6 +74,8 @@ def main():
     test_keys = sorted(k for k in reference if k[0] in set(test_dates))
     adaptive_test = []
     baseline_test = []
+    baseline_duplicate_winning_slot_races = 0
+    baseline_winning_ticket_slots = 0
     for k in test_keys:
         r = by_weight[selected][k]
         b = base.get(k)
@@ -88,7 +90,14 @@ def main():
         if actual != r["winning_combination"] or payout != int(float(r["payout_yen"])):
             raise SystemExit(f"Outcome labels differ: {k}")
         adaptive_test.append({"hit": int(r["combo_hit"]), "payout_yen": payout})
-        baseline_test.append({"hit": int(actual in set(main+backup)), "payout_yen": payout})
+        winning_ticket_multiplicity = (main + backup).count(actual)
+        baseline_duplicate_winning_slot_races += int(winning_ticket_multiplicity > 1)
+        baseline_winning_ticket_slots += winning_ticket_multiplicity
+        baseline_test.append({
+            "hit": int(winning_ticket_multiplicity > 0),
+            # Each matching 100-yen ticket receives the full per-ticket payout.
+            "payout_yen": payout * winning_ticket_multiplicity,
+        })
 
     result = {
         "research_only": True,
@@ -100,6 +109,9 @@ def main():
         "matched_baseline_same_race_keys": True,
         "outcome_labels_match": True,
         "baseline_has_six_ticket_slots": True,
+        "baseline_duplicate_winning_slot_races_counted": True,
+        "baseline_duplicate_winning_slot_races": baseline_duplicate_winning_slot_races,
+        "baseline_winning_ticket_slots": baseline_winning_ticket_slots,
         "train_dates": train_dates, "test_dates": test_dates,
         "selected_weight": selected,
         "train_metrics_by_weight": train_metrics,
@@ -112,7 +124,7 @@ def main():
         "test_races": len(test_keys),
         "caveat": "Short historical window; hypothetical six tickets x 100 yen; no production changes."
     }
-    fields = ["date","stadium_number","race_number","selected_weight","adaptive_hit","baseline_hit","payout_yen"]
+    fields = ["date","stadium_number","race_number","selected_weight","adaptive_hit","baseline_hit","baseline_winning_ticket_multiplicity","payout_yen"]
     with OUT_CSV.open("w", newline="", encoding="utf-8-sig") as f:
         w = csv.DictWriter(f, fieldnames=fields); w.writeheader()
         for k in test_keys:
@@ -123,6 +135,10 @@ def main():
                         "baseline_hit":int(actual in set(
                             [x for x in b["main_candidates"].split(";") if x] +
                             [x for x in b["backup_candidates"].split(";") if x])),
+                        "baseline_winning_ticket_multiplicity":(
+                            [x for x in b["main_candidates"].split(";") if x] +
+                            [x for x in b["backup_candidates"].split(";") if x]
+                        ).count(actual),
                         "payout_yen":int(float(b["payout_yen"]))})
     OUT_JSON.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(result, ensure_ascii=False, indent=2))
