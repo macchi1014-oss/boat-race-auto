@@ -21,7 +21,7 @@ OUT.mkdir(parents=True, exist_ok=True)
 API = "https://boatraceopenapi.github.io"
 HEADERS = {"User-Agent": "boat-race-auto-racer-profile-research/1.0"}
 WEIGHTS = (0.25, 0.50, 0.75, 1.00)
-STAKE = 600
+STAKE = 600  # hypothetical six-ticket stake; no live purchases
 HISTORY_START = date(2024, 1, 1)
 TARGET_START = date(2025, 1, 1)
 TARGET_END = date(2025, 12, 31)
