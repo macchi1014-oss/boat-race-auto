@@ -292,12 +292,22 @@ def main():
                 "axis": variant_main[0].split("-")[0],
             }
 
-        # Experimental gate: apply the 0.75 profile only when every boat
-        # has at least five prior valid starts; otherwise retain baseline.
-        gated_source = variants["w075"] if min(history_starts) >= 5 else {
+        # Compare minimum-history gates using prior starts and course-specific starts.
+        baseline_variant = {
             "main": baseline_main, "backup": baseline_backup,
             "hit": int(winning in set(baseline_tickets)),
         }
+        gates = {}
+        for threshold in (3, 5, 7, 10):
+            gates[f"gate{threshold}"] = (
+                variants["w075"] if min(history_starts) >= threshold
+                else baseline_variant
+            )
+        for threshold in (1, 2, 3, 5):
+            gates[f"course{threshold}"] = (
+                variants["w075"] if min(course_starts) >= threshold
+                else baseline_variant
+            )
         output.append({
             "date": date, "stadium_number": venue, "race_number": race_no,
             "winning_combination": winning, "payout_yen": int(payout),
@@ -305,20 +315,20 @@ def main():
             "baseline_backup": ";".join(baseline_backup),
             "adaptive_main": ";".join(variants["w050"]["main"]),
             "adaptive_backup": ";".join(variants["w050"]["backup"]),
-            "gated075_main": ";".join(gated_source["main"]),
-            "gated075_backup": ";".join(gated_source["backup"]),
+            **{f"{tag}_main": ";".join(v["main"]) for tag, v in gates.items()},
+            **{f"{tag}_backup": ";".join(v["backup"]) for tag, v in gates.items()},
             **{f"{tag}_main": ";".join(v["main"]) for tag, v in variants.items()},
             **{f"{tag}_backup": ";".join(v["backup"]) for tag, v in variants.items()},
             "tie_main": ";".join(tie_main),
             "tie_backup": ";".join(tie_backup),
             "baseline_hit": int(winning in set(baseline_tickets)),
             "adaptive_hit": variants["w050"]["hit"],
-            "gated075_hit": gated_source["hit"],
+            **{f"{tag}_hit": v["hit"] for tag, v in gates.items()},
             **{f"{tag}_hit": v["hit"] for tag, v in variants.items()},
             "tie_hit": int(winning in set(tie_main + tie_backup)),
             "baseline_axis": baseline_main[0].split("-")[0],
             "adaptive_axis": variants["w050"]["axis"],
-            "gated075_axis": gated_source["main"][0].split("-")[0],
+            **{f"{tag}_axis": v["main"][0].split("-")[0] for tag, v in gates.items()},
             **{f"{tag}_axis": v["axis"] for tag, v in variants.items()},
             "prior_history_boats": sum(record is not None for record in records.values()),
             "average_prior_starts": round(statistics.mean(history_starts), 2),
@@ -334,7 +344,10 @@ def main():
     dates = sorted({r["date"] for r in output})
     baseline = summarize(output, "baseline")
     adaptive = summarize(output, "adaptive")
-    gated075 = summarize(output, "gated075")
+    gate_summaries = {tag: summarize(output, tag) for tag in (
+        "gate3", "gate5", "gate7", "gate10",
+        "course1", "course2", "course3", "course5",
+    )}
     history_volume_bands = {}
     for label, predicate in (
         ("0-4", lambda r: r["minimum_prior_starts"] <= 4),
@@ -416,7 +429,7 @@ def main():
         "strict_prior_calendar_dates_only": True,
         "same_race_sample": True,
         "profile_weight_sweep": weight_sweep,
-        "gated_profile_weight_075_minimum_5_starts": gated075,
+        "history_gate_comparisons_weight_075": gate_summaries,
         "history_volume_bands_by_minimum_boat_starts": history_volume_bands,
         "walk_forward_weight_selection": walk_forward,
         "fixed_shrink_k": SHRINK_K,
