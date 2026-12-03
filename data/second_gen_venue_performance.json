@@ -1,9 +1,11 @@
 {
   "research_only": true,
   "does_not_change_live_predictions": true,
-  "method": "paired chronological backtest, six tickets x 100 yen, payout credited only when exact combo is among six tickets",
+  "hypothetical_only_not_actual_bets": true,
+  "method": "Chronological paired backtest; 3 main + 3 backup tickets at 100 yen each; payout credited only when exact combination is among the six tickets.",
   "source": "data/second_gen_backtest.csv",
-  "paired_races": 1204,
+  "stake_yen_per_race": 600,
+  "venues_present": 20,
   "venues": [
     {
       "venue": "1",
@@ -60,7 +62,7 @@
       },
       "second_gen": {
         "races": 72,
-        "winner_top1_percent": 25,
+        "winner_top1_percent": 25.0,
         "winner_top4_percent": 93.06,
         "six_ticket_hit_percent": 22.22,
         "roi_percent": 104.75,
@@ -74,7 +76,7 @@
         "races": 72,
         "winner_top1_percent": 36.11,
         "winner_top4_percent": 86.11,
-        "six_ticket_hit_percent": 25,
+        "six_ticket_hit_percent": 25.0,
         "roi_percent": 108.52,
         "profit_yen": 3680,
         "high_payout_races": 8
@@ -95,7 +97,7 @@
         "races": 60,
         "winner_top1_percent": 33.33,
         "winner_top4_percent": 88.33,
-        "six_ticket_hit_percent": 20,
+        "six_ticket_hit_percent": 20.0,
         "roi_percent": 53.72,
         "profit_yen": -16660,
         "high_payout_races": 5
@@ -103,7 +105,7 @@
       "second_gen": {
         "races": 60,
         "winner_top1_percent": 33.33,
-        "winner_top4_percent": 90,
+        "winner_top4_percent": 90.0,
         "six_ticket_hit_percent": 23.33,
         "roi_percent": 55.06,
         "profit_yen": -16180,
@@ -136,7 +138,7 @@
       "baseline": {
         "races": 60,
         "winner_top1_percent": 16.67,
-        "winner_top4_percent": 80,
+        "winner_top4_percent": 80.0,
         "six_ticket_hit_percent": 6.67,
         "roi_percent": 262.39,
         "profit_yen": 58460,
@@ -144,8 +146,8 @@
       },
       "second_gen": {
         "races": 60,
-        "winner_top1_percent": 20,
-        "winner_top4_percent": 80,
+        "winner_top1_percent": 20.0,
+        "winner_top4_percent": 80.0,
         "six_ticket_hit_percent": 11.67,
         "roi_percent": 89.39,
         "profit_yen": -3820,
@@ -168,7 +170,7 @@
         "winner_top1_percent": 29.17,
         "winner_top4_percent": 87.5,
         "six_ticket_hit_percent": 4.17,
-        "roi_percent": 20.63,
+        "roi_percent": 20.62,
         "profit_yen": -11430,
         "high_payout_races": 6
       }
@@ -347,8 +349,8 @@
         "races": 72,
         "winner_top1_percent": 40.28,
         "winner_top4_percent": 88.89,
-        "six_ticket_hit_percent": 25,
-        "roi_percent": 70.63,
+        "six_ticket_hit_percent": 25.0,
+        "roi_percent": 70.62,
         "profit_yen": -12690,
         "high_payout_races": 10
       },
@@ -425,5 +427,6 @@
         "high_payout_races": 7
       }
     }
-  ]
+  ],
+  "caveat": "Venue sample sizes vary and the evaluated window is short. Missing venues are not zero-performance venues; they had no paired races in this source window. No production rule is changed."
 }
