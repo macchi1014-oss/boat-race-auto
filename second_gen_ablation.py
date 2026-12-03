@@ -96,8 +96,16 @@ def summarize(rows):
     hits = sum(row["combo_hit"] == "1" for row in rows)
     settled = [row for row in rows if row["payout_yen"] != ""]
     stake = len(settled) * STAKE_PER_RACE
-    returned = sum(int(row["payout_yen"]) for row in settled
-                   if row["combo_hit"] == "1")
+    returned = sum(
+        int(row["payout_yen"]) * int(row["winning_ticket_multiplicity"])
+        for row in settled if row["combo_hit"] == "1"
+    )
+    duplicate_win_races = sum(
+        int(row["winning_ticket_multiplicity"]) > 1 for row in settled
+    )
+    winning_ticket_slots = sum(
+        int(row["winning_ticket_multiplicity"]) for row in settled
+    )
     return {
         "races": total,
         "winner_top1": top1,
@@ -109,6 +117,9 @@ def summarize(rows):
         "payout_matched_races": len(settled),
         "assumed_stake_yen": stake,
         "assumed_return_yen": returned,
+        "duplicate_winning_slot_races": duplicate_win_races,
+        "winning_ticket_slots": winning_ticket_slots,
+        "duplicate_winning_slot_payouts_counted": True,
         "assumed_profit_yen": returned - stake,
         "assumed_roi_percent": round(returned / stake * 100, 2) if stake else 0,
     }
@@ -180,6 +191,7 @@ def main():
             payout = payout_map.get(key)
             for name, picks in picks_by_variant.items():
                 combinations = (picks["main"] + ";" + picks["backup"]).split(";")
+                winning_ticket_multiplicity = combinations.count(actual)
                 winner_lane = actual.split("-")[0]
                 todays.append({
                     "date": date, "stadium_number": key[1], "race_number": key[2],
@@ -190,7 +202,8 @@ def main():
                     "winning_combination": actual,
                     "winner_top1": "1" if picks["top1"] == winner_lane else "0",
                     "winner_in_top4": "1" if winner_lane in picks["top4"].split(";") else "0",
-                    "combo_hit": "1" if actual in combinations else "0",
+                    "combo_hit": "1" if winning_ticket_multiplicity > 0 else "0",
+                    "winning_ticket_multiplicity": winning_ticket_multiplicity,
                     "payout_yen": int(payout) if payout is not None else "",
                 })
         output.extend(todays)
@@ -209,7 +222,7 @@ def main():
         "date", "stadium_number", "race_number", "variant",
         "main_candidates", "backup_candidates", "top1_candidate", "top4_candidates",
         "metrics_used", "winning_combination", "winner_top1", "winner_in_top4",
-        "combo_hit", "payout_yen",
+        "combo_hit", "winning_ticket_multiplicity", "payout_yen",
     ]
     engine.write_csv(OUTPUT_FILE, fields, output)
     summary = {
