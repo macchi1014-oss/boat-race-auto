@@ -347,22 +347,13 @@
       },
       "near_deadline_snapshot": {
         "workflow_file": "near-deadline-snapshot.yml",
-        "runs_checked": 87,
+        "runs_checked": 88,
         "event_counts": {
+          "schedule": 20,
           "workflow_run": 25,
-          "push": 43,
-          "schedule": 19
+          "push": 43
         },
         "latest_runs": [
-          {
-            "run_id": 47118400273,
-            "event": "push",
-            "created_at": "2026-12-03T13:41:46+00:00",
-            "run_started_at": "2026-12-03T13:41:46+00:00",
-            "queue_delay_seconds": 0.0,
-            "status": "completed",
-            "conclusion": "success"
-          },
           {
             "run_id": 47118621813,
             "event": "push",
@@ -531,12 +522,21 @@
             "created_at": "2026-12-03T17:22:25+00:00",
             "run_started_at": "2026-12-03T17:22:25+00:00",
             "queue_delay_seconds": 0.0,
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "run_id": 47163953712,
+            "event": "schedule",
+            "created_at": "2026-12-03T17:34:33+00:00",
+            "run_started_at": "2026-12-03T17:34:33+00:00",
+            "queue_delay_seconds": 0.0,
             "status": "in_progress",
             "conclusion": null
           }
         ],
-        "schedule_run_count": 19,
-        "latest_schedule_run": "2026-12-03T15:27:28+00:00",
+        "schedule_run_count": 20,
+        "latest_schedule_run": "2026-12-03T17:34:33+00:00",
         "max_schedule_gap_minutes": 288.45,
         "schedule_gaps_over_7_minutes": [
           {
@@ -664,10 +664,17 @@
             "gap_minutes": 149.68,
             "previous_run_id": 47110788627,
             "current_run_id": 47138766909
+          },
+          {
+            "from": "2026-12-03T15:27:28+00:00",
+            "to": "2026-12-03T17:34:33+00:00",
+            "gap_minutes": 127.08,
+            "previous_run_id": 47138766909,
+            "current_run_id": 47163953712
           }
         ],
         "queue_delay_seconds": {
-          "sample_count": 87,
+          "sample_count": 88,
           "median": 0.0,
           "max": 0.0
         }
