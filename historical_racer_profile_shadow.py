@@ -170,12 +170,16 @@ def build_race_boats(program, preview):
         exhibition = base.number(v.get("racer_exhibition_time"))
         if exhibition == 0:
             exhibition = None
+        preview_st = base.number(v.get("racer_start_timing"))
+        if preview_st is not None and not (0 < preview_st <= 1):
+            preview_st = None
         boats[lane] = {
             "national_win_rate": p.get("racer_national_top_1_percent"),
             "local_win_rate": p.get("racer_local_top_1_percent"),
             "motor_top_2_percent": p.get("racer_assigned_motor_top_2_percent"),
             "average_start_timing": p.get("racer_average_start_timing"),
             "exhibition_time": exhibition,
+            "preview_start_timing": preview_st,
         }
         racer_ids[lane] = racer
         courses[lane] = course
@@ -311,6 +315,16 @@ def main():
                 variants[f"w{suffix}"] = base.make_tickets(adjusted)
                 variants[f"sec{suffix}"] = make_secondary_tickets(scores, p_scores, profiles, weight)
 
+            # Start-exhibition ST is a pre-race signal. Test it as an added
+            # rank feature, with no outcome fields involved in ticket creation.
+            for st_weight in (1, 2):
+                st_points = base.rank_points(boats, "preview_start_timing", False, st_weight)
+                adjusted_st = {
+                    lane: scores[lane] + st_points.get(lane, 0.0)
+                    for lane in map(str, range(1, 7))
+                }
+                variants[f"st{st_weight}"] = base.make_tickets(adjusted_st)
+
             payouts = base.get_payouts(results[race_key])
             if not payouts:
                 skipped["missing_or_void_trifecta_payout"] += 1
@@ -328,6 +342,7 @@ def main():
                     **base.evaluate(tickets, payouts),
                     "profile_coverage_boats": sum(p is not None for p in profiles.values()),
                     "minimum_prior_starts": min(p["starts"] if p else 0 for p in profiles.values()),
+                    "preview_st_coverage": sum(boats[lane]["preview_start_timing"] is not None for lane in boats),
                     "six_unique": 1,
                 }
                 output.append(row)
@@ -348,7 +363,9 @@ def main():
 
     if not output:
         raise SystemExit("No two-year racer-profile shadow races were evaluated.")
-    variants = ["baseline"] + [name for w in WEIGHTS for name in (f"w{int(w * 100):03d}", f"sec{int(w * 100):03d}")]
+    variants = (["baseline"] +
+                [name for w in WEIGHTS for name in (f"w{int(w * 100):03d}", f"sec{int(w * 100):03d}")] +
+                ["st1", "st2"])
     by_variant = {}
     for variant in variants:
         subset = [r for r in output if r["variant"] == variant]
@@ -365,9 +382,14 @@ def main():
         variant: summarize([r for r in train if r["variant"] == variant])
         for variant in variants[1:]
     }
+    def variant_strength(name):
+        if name.startswith("st"):
+            return int(name[2:])
+        return int(name[-3:])
+
     selected = max(
         variants[1:],
-        key=lambda v: (train_scores[v]["roi_percent"], -int(v[-3:]), v.startswith("w"))
+        key=lambda v: (train_scores[v]["roi_percent"], -variant_strength(v), v.startswith("w"))
     )
     test_summary = {
         variant: summarize([r for r in test if r["variant"] == variant])
@@ -412,6 +434,7 @@ def main():
         "strict_prior_calendar_dates_only": True,
         "same_race_sample_for_all_variants": True,
         "secondary_only_variants_keep_baseline_first_place_axis": True,
+        "preview_start_timing_used_as_pre_race_feature": True,
         "history_source": "2024 daily results archives; target-day results are added only after that date's predictions",
         "target_period": ["2025-01-01", "2025-12-31"],
         "history_period": ["2024-01-01", "2024-12-31"],
