@@ -11,6 +11,10 @@ on:
       - '.github/workflows/official-racer-term-development.yml'
   workflow_dispatch:
 
+concurrency:
+  group: official-racer-term-development
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
