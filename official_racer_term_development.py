@@ -28,7 +28,7 @@ TERMS = [
     ("2026", "後期", "fan2604.lzh", "2025-11-01", "2026-04-30"),
 ]
 FIRST_WIDTHS = [4,16,15,4,2,1,6,1,2,3,2,2,4,4,3,3,3,2,2,3]
-COURSE_FIELDS = ("starts", "top3_percent", "avg_st", "avg_st_rank")
+COURSE_FIELDS = ("starts", "top2_percent", "avg_st", "avg_st_rank")
 TERM_WIDTHS = [2,2,2,4,4,4,1,8,8,3]
 FINISH_WIDTHS = [3,3,3,3,3,3,2,2,2,2,2,2,2,2]
 METRICS = [
@@ -75,17 +75,27 @@ def parse_record(raw, term):
                 pos += used
                 course_stats.append({
                     "starts": int(vals[0] or 0),
-                    "top3_percent": num(vals[1], 10),
+                    "top2_percent": num(vals[1], 10),
                     "avg_st": num(vals[2], 100),
                     "avg_st_rank": num(vals[3], 100),
                 })
             term_values, used = fields(raw[pos:], TERM_WIDTHS, encoding)
             pos += used
-            # Skip per-course finish/accident counters after validating width.
-            if len(raw) < pos + 6 * sum(FINISH_WIDTHS) + 14:
+            # Read six course-specific finish counts; derive top-2/top-3
+            # from the actual count columns rather than ambiguous "複勝率".
+            finish_stats = []
+            for _ in range(6):
+                vals, used = fields(raw[pos:], FINISH_WIDTHS, encoding)
+                pos += used
+                finish_counts = [int(x or 0) for x in vals[:6]]
+                finish_stats.append(finish_counts)
+            if len(raw) < pos + 14:
                 continue
             grade = head[4]
             ability = num(term_values[4], 100)
+            total_starts = sum(sum(x) for x in finish_stats)
+            total_top2 = sum(x[0] + x[1] for x in finish_stats)
+            total_top3 = sum(x[0] + x[1] + x[2] for x in finish_stats)
             return {
                 "racer_number": racer,
                 "name": head[1],
@@ -93,7 +103,8 @@ def parse_record(raw, term):
                 "grade": grade,
                 "grade_score": GRADE.get(grade),
                 "national_win_rate": num(head[12], 100),
-                "top3_rate": num(head[13], 10),
+                "top2_rate": num(head[13], 10),
+                "top3_rate": round(total_top3 / total_starts * 100, 2) if total_starts else None,
                 "first_count": int(head[14] or 0),
                 "second_count": int(head[15] or 0),
                 "starts": int(head[16] or 0),
@@ -176,7 +187,7 @@ def main():
         )}
         for i, c in enumerate(row["courses"], 1):
             item[f"course{i}_starts"] = c["starts"]
-            item[f"course{i}_top3"] = c["top3_percent"]
+            item[f"course{i}_top2"] = c["top2_percent"]
             item[f"course{i}_avg_st"] = c["avg_st"]
             item[f"course{i}_avg_st_rank"] = c["avg_st_rank"]
         panel.append(item)
@@ -199,13 +210,13 @@ def main():
             prev_starts = prev["starts"] or 0
             enough = starts >= 20 and prev_starts >= 20
             deltas = {m: safe_delta(cur, prev, m) for m in (
-                "national_win_rate", "top3_rate", "average_st", "ability_index", "grade_score"
+                "national_win_rate", "top2_rate", "top3_rate", "average_st", "ability_index", "grade_score"
             )}
             course_deltas = {}
             for c in range(1, 7):
                 n = cur.get(f"course{c}_starts") or 0
                 pn = prev.get(f"course{c}_starts") or 0
-                course_deltas[f"course{c}_top3_delta"] = safe_delta(cur, prev, f"course{c}_top3") if n >= 8 and pn >= 8 else None
+                course_deltas[f"course{c}_top2_delta"] = safe_delta(cur, prev, f"course{c}_top2") if n >= 8 and pn >= 8 else None
                 course_deltas[f"course{c}_avg_st_delta"] = safe_delta(cur, prev, f"course{c}_avg_st") if n >= 8 and pn >= 8 else None
             changes.append({
                 "racer_number": racer, "name": cur["name"], "branch": cur["branch"],
@@ -245,7 +256,7 @@ def main():
         "comparisons_with_20_plus_starts_in_both_terms": len(qualified),
         "metrics": [
             "national win rate", "top-three rate", "average ST",
-            "ability index", "grade change", "course-specific starts/top-three rate/average ST/ST rank"
+            "ability index", "grade change", "course-specific starts/top-two rate/average ST/ST rank; course top-three rates derived from finish counts"
         ],
         "growth_definition": "期別間の差分。前後期それぞれ20走以上を主分析対象とし、コース別比較は各期そのコース8走以上の場合のみ。能力指数・級別は別軸で保持。",
         "limitations": [
