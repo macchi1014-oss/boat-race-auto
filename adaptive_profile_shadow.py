@@ -336,12 +336,58 @@ def main():
             "tie_aware": summarize(subset, "tie"),
             **{tag: summarize(subset, tag) for tag in PROFILE_WEIGHTS},
         }
+    # Strict day-by-day walk-forward: choose a weight only from earlier dates.
+    wf_rows = []
+    wf_by_date = {}
+    min_prior_races = 100
+    for date in dates:
+        prior = [r for r in output if r["date"] < date]
+        target = [r for r in output if r["date"] == date]
+        if len(prior) < min_prior_races:
+            continue
+        scored = [
+            (summarize(prior, tag)["roi_percent"], tag, weight)
+            for tag, weight in PROFILE_WEIGHTS.items()
+        ]
+        # Deterministic tie-break: lower profile weight wins.
+        _, chosen_tag, chosen_weight = max(scored, key=lambda x: (x[0], -x[2]))
+        for row in target:
+            wf_rows.append({
+                **row,
+                "wf_hit": row[f"{chosen_tag}_hit"],
+            })
+        wf_by_date[date] = {
+            "selected_tag": chosen_tag,
+            "selected_weight": chosen_weight,
+            "prior_races": len(prior),
+            "prior_selected_roi_percent": round(
+                summarize(prior, chosen_tag)["roi_percent"], 2
+            ),
+            "baseline": summarize(target, "baseline"),
+            "selected": summarize(
+                [{**r, "wf_hit": r[f"{chosen_tag}_hit"]} for r in target], "wf"
+            ),
+        }
+    walk_forward = {
+        "selection_rule": "Highest cumulative prior-date ROI among weights; lower weight wins ties.",
+        "minimum_prior_races": min_prior_races,
+        "target_dates": len(wf_rows) and len(wf_by_date) or 0,
+        "selected_weight_counts": {
+            tag: sum(1 for v in wf_by_date.values() if v["selected_tag"] == tag)
+            for tag in PROFILE_WEIGHTS
+        },
+        "baseline": summarize(wf_rows, "baseline") if wf_rows else {"races": 0},
+        "selected_weight": summarize(wf_rows, "wf") if wf_rows else {"races": 0},
+        "by_date": wf_by_date,
+    }
+
     result = {
         "research_only": True,
         "does_not_change_live_predictions": True,
         "strict_prior_calendar_dates_only": True,
         "same_race_sample": True,
         "profile_weight_sweep": weight_sweep,
+        "walk_forward_weight_selection": walk_forward,
         "fixed_shrink_k": SHRINK_K,
         "profile_coverage_percent": round(100 * sum(r["prior_history_boats"] > 0 for r in output) / len(output), 2),
         "races": len(output),
