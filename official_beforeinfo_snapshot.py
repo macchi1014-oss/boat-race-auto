@@ -234,15 +234,30 @@ def main():
     errors, counts_total = [], {"exhibition_time": 0, "course_number": 0, "start_timing": 0}
     records = []
     date_today = now.strftime("%Y-%m-%d")
+    stadiums = (payload.get("programs") or {}).get("stadiums") or {}
+    race_count = valid_deadline_count = in_window_count = 0
+    minutes_left_values = []
+    sample_window_races = []
 
-    for stadium_key, stadium_data in ((payload.get("programs") or {}).get("stadiums") or {}).items():
+    for stadium_key, stadium_data in stadiums.items():
         for race_key, race in ((stadium_data or {}).get("races") or {}).items():
+            race_count += 1
             deadline = parse_dt(race.get("closed_at"))
             if deadline is None:
                 continue
+            valid_deadline_count += 1
             minutes_left = (deadline - now).total_seconds() / 60
             if not 0 < minutes_left <= WINDOW_MINUTES:
                 continue
+            in_window_count += 1
+            minutes_left_values.append(round(minutes_left, 2))
+            if len(sample_window_races) < 10:
+                sample_window_races.append({
+                    "date": race.get("date", ""),
+                    "stadium_number": str(race.get("stadium_number") or stadium_key),
+                    "race_number": str(race.get("race_number") or race_key),
+                    "minutes_left": round(minutes_left, 2),
+                })
             date_str = str(race.get("date") or date_today)
             date8 = date_str.replace("-", "")
             stadium = int(race.get("stadium_number") or stadium_key)
