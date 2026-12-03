@@ -66,6 +66,11 @@ jobs:
           for tag in ("w025", "w050", "w075", "w100"):
               if d.get("profile_weight_sweep", {}).get(tag, {}).get("races") != len(rows):
                   raise SystemExit(f"Profile weight summary mismatch: {tag}")
+          wf = d.get("walk_forward_weight_selection", {})
+          if wf.get("target_dates", 0) <= 0 or wf.get("selected_weight", {}).get("races", 0) <= 0:
+              raise SystemExit("Walk-forward weight selection output is missing")
+          if wf.get("selected_weight", {}).get("races") != wf.get("baseline", {}).get("races"):
+              raise SystemExit("Walk-forward baseline/selected sample mismatch")
           print(f"Validated {len(rows)} paired races. "
                 f"Baseline ROI={d['baseline']['roi_percent']}%, "
                 f"weight sweep=" + str({k: v['roi_percent'] for k, v in d['profile_weight_sweep'].items()}) +
