@@ -93,9 +93,11 @@ def parse_record(raw, term):
                 continue
             grade = head[4]
             ability = num(term_values[4], 100)
-            total_starts = sum(sum(x) for x in finish_stats)
-            total_top2 = sum(x[0] + x[1] for x in finish_stats)
+            total_starts = int(head[16] or 0)
             total_top3 = sum(x[0] + x[1] + x[2] for x in finish_stats)
+            for idx, counts in enumerate(finish_stats):
+                course_starts = course_stats[idx]["starts"]
+                course_stats[idx]["top3_percent"] = round(sum(counts[:3]) / course_starts * 100, 2) if course_starts else None
             return {
                 "racer_number": racer,
                 "name": head[1],
@@ -188,6 +190,7 @@ def main():
         for i, c in enumerate(row["courses"], 1):
             item[f"course{i}_starts"] = c["starts"]
             item[f"course{i}_top2"] = c["top2_percent"]
+            item[f"course{i}_top3"] = c["top3_percent"]
             item[f"course{i}_avg_st"] = c["avg_st"]
             item[f"course{i}_avg_st_rank"] = c["avg_st_rank"]
         panel.append(item)
@@ -217,6 +220,7 @@ def main():
                 n = cur.get(f"course{c}_starts") or 0
                 pn = prev.get(f"course{c}_starts") or 0
                 course_deltas[f"course{c}_top2_delta"] = safe_delta(cur, prev, f"course{c}_top2") if n >= 8 and pn >= 8 else None
+                course_deltas[f"course{c}_top3_delta"] = safe_delta(cur, prev, f"course{c}_top3") if n >= 8 and pn >= 8 else None
                 course_deltas[f"course{c}_avg_st_delta"] = safe_delta(cur, prev, f"course{c}_avg_st") if n >= 8 and pn >= 8 else None
             changes.append({
                 "racer_number": racer, "name": cur["name"], "branch": cur["branch"],
