@@ -78,6 +78,37 @@ jobs:
 
       - name: Build second-generation racer database
         run: python racer_history.py
+
+      - name: Audit pre-deadline snapshot freshness and field coverage
+        run: python second_gen_snapshot_freshness_audit.py
+
+      - name: Validate snapshot freshness audit safeguards
+        run: |
+          python - <<'PY'
+          import csv
+          import json
+          from pathlib import Path
+          jp = Path("data/second_gen_snapshot_freshness_audit.json")
+          cp = Path("data/second_gen_snapshot_freshness_audit.csv")
+          if not jp.exists() or not cp.exists() or cp.stat().st_size == 0:
+              raise SystemExit("Snapshot freshness audit outputs are missing")
+          d = json.loads(jp.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions",
+                       "strictly_pre_deadline_snapshots_only", "age_is_minutes_before_deadline"):
+              if d.get(flag) is not True:
+                  raise SystemExit(f"Snapshot freshness safeguard missing: {flag}")
+          if d.get("race_count", 0) <= 0:
+              raise SystemExit("Snapshot freshness audit contains no races")
+          expected = [5, 10, 20, 30, 60]
+          observed = [x.get("max_age_minutes") for x in d.get("freshness_thresholds", [])]
+          if observed != expected:
+              raise SystemExit("Snapshot freshness thresholds are missing or out of order")
+          with cp.open(newline="", encoding="utf-8-sig") as f:
+              rows = list(csv.DictReader(f))
+          if len(rows) != d["race_count"]:
+              raise SystemExit("Snapshot freshness CSV row count mismatch")
+          print(f"Validated snapshot freshness across {d['race_count']} races; production unchanged.")
+          PY
       - name: Audit snapshot ST and separate flying-start markers
         run: python second_gen_snapshot_st_quality.py
 
