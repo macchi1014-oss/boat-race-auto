@@ -55,7 +55,7 @@ jobs:
           for row in rows:
               if row["six_unique"] != "1":
                   raise SystemExit("Adaptive six-ticket set is not unique")
-              for prefix in ("baseline", "adaptive", "tie", "w025", "w050", "w075", "w100", "gated075"):
+              for prefix in ("baseline", "adaptive", "tie", "w025", "w050", "w075", "w100", "gate3", "gate5", "gate7", "gate10", "course1", "course2", "course3", "course5"):
                   tickets = (row[prefix + "_main"] + ";" + row[prefix + "_backup"]).split(";")
                   if len(tickets) != 6 or len(set(tickets)) != 6:
                       raise SystemExit(f"Invalid {prefix} six-ticket set")
@@ -63,8 +63,14 @@ jobs:
                       raise SystemExit(f"Missing {prefix} hit flag")
           if d.get("tie_aware_shadow", {}).get("races") != len(rows):
               raise SystemExit("Tie-aware summary race count mismatch")
-          if d.get("gated_profile_weight_075_minimum_5_starts", {}).get("races") != len(rows):
-              raise SystemExit("Gated profile summary race count mismatch")
+          gates = d.get("history_gate_comparisons_weight_075", {})
+          expected_gates = {"gate3", "gate5", "gate7", "gate10",
+                            "course1", "course2", "course3", "course5"}
+          if set(gates) != expected_gates:
+              raise SystemExit("History-gate comparison outputs are incomplete")
+          for tag, summary in gates.items():
+              if summary.get("races") != len(rows):
+                  raise SystemExit(f"History-gate sample mismatch: {tag}")
           for tag in ("w025", "w050", "w075", "w100"):
               if d.get("profile_weight_sweep", {}).get(tag, {}).get("races") != len(rows):
                   raise SystemExit(f"Profile weight summary mismatch: {tag}")
