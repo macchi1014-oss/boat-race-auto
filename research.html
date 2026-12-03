@@ -29,6 +29,27 @@ table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;p
 <section><h2>会場別パフォーマンス比較</h2><div id="venuePerf" class="wrap"></div><p class="muted">同一レースを従来方式・第2世代方式で比較。各レース600円（6点×100円）の仮想購入。対象期間にペアデータがある会場のみ表示。</p></section>
 <section><h2>高配当・穴パターンの取りこぼし分析</h2><div id="longshot" class="grid"></div><div id="longshotDetails" class="wrap"></div><p class="muted">1万円以上の払戻レースを結果ラベルとして分類した事後分析。実際の進入・着順を予想時に知っていたものとして扱わず、本番ロジックには未反映。</p></section>
 <section><h2>2025年・公開アーカイブ全日検証</h2><div id="archive" class="grid"></div><div id="archiveDetails" class="wrap"></div><p class="muted">2025年の全365日を対象にした仮想検証。出走表・直前情報で予測を作り、結果は予測確定後の採点だけに使用。公開APIは非公式・非推奨の旧版で、直前情報は保存後の最終値のため締切直前の実値と異なる可能性があります。</p></section>
+<section id="tenkai-learning"><h2>展開・映像学習の研究方針</h2>
+<p>数値成績だけでなく、スリットから1マークまでの動き、攻め手と受け手、ターン後の位置関係を学習対象にする。映像は公開ページ上で視聴・参照し、権利者の許可なく動画ファイルを大量取得・再配布しない。</p>
+<h3>参考にする映像・解説</h3><ul>
+<li><a href="https://www.kyoteibiyori.com/vup/" target="_blank" rel="noopener">ボートレース日和：1マーク展開動画・枠別直近10走</a> — スリット、展示状況、1マークの動きを結果データと照合する。</li>
+<li><a href="https://www.youtube.com/watch?v=P1USDLCfvwI" target="_blank" rel="noopener">JLC公式映像：1歩深掘り展開セオリー・3コース編</a> — 3コースの攻め、まくり不発時の連動を学ぶ。</li>
+<li><a href="https://www.youtube.com/watch?v=a1pwwo43Ed0" target="_blank" rel="noopener">1マーク展開パターン解説</a> — 逃げ、差し、まくり差し、ターン流れ、攻め艇不発のパターンを整理する。</li>
+<li><a href="https://race.boatcast.jp/replay?jo=03&amp;md=T" target="_blank" rel="noopener">BOATCAST：過去レース・展示リプレイ</a> — 公式映像の公開範囲で実際のレースと展示を確認する。</li>
+<li><a href="https://www.marugameboat.jp/asp/marugame/replay/replay.php" target="_blank" rel="noopener">丸亀公式：レース＆展示リプレイ</a> — 公式場サイトの映像公開例。</li></ul>
+<h3>参考にする過去データ</h3><ul>
+<li><a href="https://kyoteidb.com/data" target="_blank" rel="noopener">競艇DB：1997年以降の公式競走成績・選手・コース別データ</a> — 進入、決まり手、ST、着順を照合。</li>
+<li><a href="https://boatrace-search.com/data/" target="_blank" rel="noopener">ボートレースサーチ：競走成績データの出典と定義</a> — 枠番と実進入コースを区別し、決まり手・負け方を集計。</li>
+<li><a href="https://teilog.com/database/" target="_blank" rel="noopener">艇ろぐ：選手データバンク</a> — 選手別の得意コース・場別傾向をサンプル数とともに確認。</li>
+<li><a href="https://1markboat.jp/guide/tenkai/" target="_blank" rel="noopener">1MARK：展開予想の考え方</a> — 展開シナリオと着順予測を分けて比較。</li></ul>
+<h3>映像から記録する特徴量（研究案）</h3><ul>
+<li>スタート：スリット時の相対位置、各艇の踏み込み順、スタート後の伸び。</li>
+<li>1マーク進入：握り／差し／まくり／まくり差し、攻めた艇、受けた艇、内外の艇間隔。</li>
+<li>旋回：ターン開始位置、旋回半径、流れ・もたつき、出口の向きと加速。</li>
+<li>連動：攻め艇の後ろにできた差し場、展開を拾った艇、外艇の浮上・不利。</li>
+<li>選手傾向：コース別の攻め選択、スタートのばらつき、握る頻度、差し選択、ターン流れの頻度。ただし艇番・モーター・会場・風波の影響を分離する。</li></ul>
+<p><b>検証ルール：</b>動画・結果を見て付けたラベルは予測時点で利用可能だった情報と混ぜない。選手ごとの傾向は過去レースだけで算出し、日付順の未使用期間で比較する。動画特徴を加えたことで同一レースの6点買いROI・的中率・高配当捕捉率が改善し、複数期間で再現するまで本番予想には反映しない。</p>
+<p class="muted">映像リンクは学習・分析の参照先。自動で全動画を取得・学習したという意味ではありません。サイト規約・著作権・アクセス制限を守り、利用可能なデータと許諾された映像処理から段階的に進めます。</p></section>
 <p class="muted">更新：GitHub Actionsの精度研究が完了すると、このページの数値も自動更新されます。欠損データがある場合は「未取得」と表示します。</p>
 </main>
 <script>
