@@ -4,6 +4,7 @@ import concurrent.futures
 import csv
 import json
 import time
+from datetime import date, timedelta
 from collections import defaultdict
 from itertools import permutations
 from pathlib import Path
@@ -17,7 +18,10 @@ BASE = "https://boatraceopenapi.github.io"
 HEADERS = {"User-Agent": "boat-race-auto-research/1.0"}
 # Source snapshots are final historical files; do not treat them as live-time captures.
 STAKE = 600
-DATES = [f"2025-{m:02d}-{d:02d}" for m in range(1, 13) for d in (3, 10, 17, 24)]
+START_DATE = date(2025, 1, 1)
+END_DATE = date(2025, 12, 31)
+DATES = [(START_DATE + timedelta(days=i)).isoformat()
+         for i in range((END_DATE - START_DATE).days + 1)]
 
 
 def fetch(session, source, date):
@@ -267,7 +271,7 @@ def main():
         "does_not_change_live_predictions": True,
         "strict_pre_result_prediction": True,
         "same_race_paired_comparison": True,
-        "sample_rule": "2025-01 through 2025-12; fixed dates 3, 10, 17, 24 each month",
+        "sample_rule": "Every calendar day from 2025-01-01 through 2025-12-31",
         "source_endpoints": {
             s: f"https://boatraceopenapi.github.io/{s}/v3/YYYY/YYYYMMDD.json"
             for s in SOURCES
@@ -288,7 +292,7 @@ def main():
         "caveats": [
             "Historical preview values are final archived snapshots, not proof of the exact value visible before the deadline.",
             "Only program and preview fields are used to form tickets; results and payouts are joined afterward as labels.",
-            "This first pass samples four fixed dates per month rather than every calendar day.",
+            "All 365 calendar dates in 2025 are requested; dates without races or missing source files are recorded separately.",
             "Public API data may contain omissions or errors; verify important findings against official records.",
             "Six tickets x 100 yen is a hypothetical accounting assumption, not a purchase record.",
             "Relative improvement does not establish positive expected value or future profitability.",
