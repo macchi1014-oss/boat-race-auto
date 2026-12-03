@@ -73,13 +73,13 @@ def update_history(result_rows, history):
     for race in result_rows:
         for boat in (race.get("boats") or []):
             racer = str(boat.get("racer_number") or "").strip()
-            place = base.num(boat.get("racer_place_number"))
+            place = base.number(boat.get("racer_place_number"))
             if not racer or place is None or not 1 <= place <= 6:
                 continue
             course = str(boat.get("racer_course_number") or "").strip()
             if course not in {"1", "2", "3", "4", "5", "6"}:
                 course = ""
-            st = base.num(boat.get("racer_start_timing"))
+            st = base.number(boat.get("racer_start_timing"))
             record = history[racer]
             record["starts"] += 1
             record["wins"] += int(place == 1)
@@ -167,7 +167,7 @@ def build_race_boats(program, preview):
         course = str(v.get("racer_course_number") or "").strip()
         if course not in {"1", "2", "3", "4", "5", "6"}:
             course = lane
-        exhibition = base.num(v.get("racer_exhibition_time"))
+        exhibition = base.number(v.get("racer_exhibition_time"))
         if exhibition == 0:
             exhibition = None
         boats[lane] = {
