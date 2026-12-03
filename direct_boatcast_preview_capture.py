@@ -62,8 +62,15 @@ def scrape_tkz(session, date8, stadium, race_no):
     status = lines[1].split("\t")[0].strip()
     boats = {}
     rows = [line for line in lines[2:] if line.strip()][:6]
+    row_diagnostics = []
     for number, line in enumerate(rows, 1):
         cols = line.split("\t")
+        row_diagnostics.append({
+            "row_number": number,
+            "column_count": len(cols),
+            "boat_number_inferred": number,
+            "parseable": len(cols) >= 5,
+        })
         if len(cols) < 5:
             continue
         tilt = re.sub(r"[\s　]+", "", cols[6]) if len(cols) > 6 else ""
@@ -81,7 +88,8 @@ def scrape_tkz(session, date8, stadium, race_no):
             "weight_adjustment": adjustment,
             "tilt_adjustment": tilt_value,
         }
-    return {"available": status == "1", "status": status, "boats": boats}
+    return {"available": status == "1", "status": status, "boats": boats,
+            "row_diagnostics": row_diagnostics}
 
 
 def scrape_stt(session, date8, stadium, race_no):
@@ -93,18 +101,30 @@ def scrape_stt(session, date8, stadium, race_no):
     if not lines or not lines[0].lstrip().startswith("data="):
         return {"available": False, "boats": {}}
     boats = {}
-    for line in lines[2:]:
+    row_diagnostics = []
+    for row_index, line in enumerate(lines[2:], 1):
         if not line.strip():
             continue
         cols = line.split("\t")
-        if len(cols) < 5:
-            continue
+        raw_number = cols[1].strip() if len(cols) > 1 else ""
+        raw_course = cols[0].strip() if cols else ""
         try:
-            number = int(cols[1].strip())
-            course = int(cols[0].strip())
-            if not 1 <= number <= 6 or not 1 <= course <= 6:
-                continue
+            number = int(raw_number)
+            course = int(raw_course)
+            valid_numbers = 1 <= number <= 6 and 1 <= course <= 6
         except ValueError:
+            number = None
+            course = None
+            valid_numbers = False
+        row_diagnostics.append({
+            "row_number": row_index,
+            "column_count": len(cols),
+            "boat_number_field": raw_number,
+            "course_field": raw_course,
+            "valid_numbers": valid_numbers,
+            "parseable": len(cols) >= 5 and valid_numbers,
+        })
+        if len(cols) < 5 or not valid_numbers:
             continue
         flag = cols[5].strip().upper() if len(cols) > 5 else ""
         st = to_float(cols[4])
@@ -113,7 +133,8 @@ def scrape_stt(session, date8, stadium, race_no):
         elif flag == "F" and st is not None:
             st = -st
         boats[str(number)] = {"course_number": course, "start_timing": st}
-    return {"available": bool(boats), "boats": boats}
+    return {"available": bool(boats), "boats": boats,
+            "row_diagnostics": row_diagnostics}
 
 
 def main():
