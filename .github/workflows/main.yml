@@ -4,11 +4,6 @@ name: Boat Race Auto
 on:
   schedule:
     - cron: '*/15 * * * *'
-  workflow_run:
-    workflows:
-      - Near Deadline Snapshot Capture
-    types:
-      - completed
   push:
     branches:
       - main
