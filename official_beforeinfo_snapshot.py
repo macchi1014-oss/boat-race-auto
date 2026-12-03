@@ -1,0 +1,306 @@
+#!/usr/bin/env python3
+"""Research-only capture of official BOAT RACE pre-race exhibition information."""
+import json
+import re
+import time
+from datetime import datetime, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import requests
+from bs4 import BeautifulSoup
+
+JST = ZoneInfo("Asia/Tokyo")
+API_URL = "https://boatraceopenapi.github.io/api/v1/today.json"
+BASE_URL = "https://www.boatrace.jp/owpc/pc/race/beforeinfo"
+OUT = Path("data/official_beforeinfo_snapshots.jsonl")
+DIAG = Path("data/official_beforeinfo_capture_diagnostics.json")
+WINDOW_MINUTES = 60
+REPEAT_MINUTES = 4
+REQUEST_INTERVAL = 1.0
+PROBE_DATE = "20261203"
+PROBE_STADIUM = 19
+PROBE_RACE = 12
+
+
+def parse_dt(value):
+    if not value:
+        return None
+    try:
+        dt = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=JST)
+        return dt.astimezone(JST)
+    except (TypeError, ValueError):
+        return None
+
+
+def number(value):
+    match = re.search(r"-?\d+(?:\.\d+)?", str(value or "").replace(",", ""))
+    if not match:
+        return None
+    try:
+        return float(match.group(0))
+    except ValueError:
+        return None
+
+
+def parse_st(value):
+    raw = " ".join(str(value or "").split()).upper()
+    if not raw:
+        return None, raw
+    if raw.startswith("L"):
+        return None, raw
+    if raw.startswith("F"):
+        parsed = number(raw[1:])
+        return (-parsed if parsed is not None else None), raw
+    parsed = number(raw)
+    return parsed, raw
+
+
+def browser_headers(now):
+    anchor = datetime(2026, 8, 7, tzinfo=JST)
+    major = 149 + max(0, (now.date() - anchor.date()).days // 28) + 2
+    return {
+        "User-Agent": (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+            f"(KHTML, like Gecko) Chrome/{major}.0.0.0 Safari/537.36"
+        ),
+        "Accept": (
+            "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,"
+            "image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7"
+        ),
+        "Accept-Language": "ja,en-US;q=0.9,en;q=0.8",
+        "Cache-Control": "max-age=0",
+        "Upgrade-Insecure-Requests": "1",
+        "Sec-CH-UA": (
+            f'"Google Chrome";v="{major}", "Chromium";v="{major}", "Not)A;Brand";v="24"'
+        ),
+        "Sec-CH-UA-Platform": '"Windows"',
+        "Sec-CH-UA-Mobile": "?0",
+        "Sec-Fetch-Site": "none",
+        "Sec-Fetch-Mode": "navigate",
+        "Sec-Fetch-User": "?1",
+        "Sec-Fetch-Dest": "document",
+        "Priority": "u=0, i",
+    }
+
+
+def fetch_preview(session, date8, stadium, race_no, now):
+    url = BASE_URL
+    params = {"hd": date8, "jcd": f"{int(stadium):02d}", "rno": str(int(race_no))}
+    session.cookies.clear()
+    response = session.get(url, params=params, timeout=22)
+    response.raise_for_status()
+    response.encoding = response.apparent_encoding or response.encoding or "utf-8"
+    soup = BeautifulSoup(response.text, "html.parser")
+    exhibition_table = soup.select_one("table.is-w748")
+    start_table = soup.select_one("table.is-w238")
+    if exhibition_table is None or start_table is None:
+        raise ValueError(
+            f"official page structure missing: is-w748={exhibition_table is not None}, "
+            f"is-w238={start_table is not None}, html_chars={len(response.text)}"
+        )
+
+    boats = {str(n): {
+        "entry_number": n, "course_number": None, "start_timing": None,
+        "start_timing_source": None, "weight": None, "exhibition_time": None,
+        "tilt_adjustment": None, "propeller": None,
+    } for n in range(1, 7)}
+
+    for tbody in exhibition_table.find_all("tbody", recursive=False):
+        tr = tbody.find("tr", recursive=False)
+        if tr is None:
+            continue
+        cells = tr.find_all("td", recursive=False)
+        if len(cells) < 6:
+            continue
+        entry = number(cells[0].get_text(" ", strip=True))
+        if entry is None or int(entry) not in range(1, 7):
+            continue
+        boat = boats[str(int(entry))]
+        boat["weight"] = number(cells[3].get_text(" ", strip=True)) if len(cells) > 3 else None
+        boat["exhibition_time"] = number(cells[4].get_text(" ", strip=True)) if len(cells) > 4 else None
+        boat["tilt_adjustment"] = number(cells[5].get_text(" ", strip=True)) if len(cells) > 5 else None
+        boat["propeller"] = cells[6].get_text(" ", strip=True) if len(cells) > 6 else None
+
+    start_body = start_table.find("tbody")
+    start_rows = start_body.find_all("tr", recursive=False) if start_body else []
+    for course, tr in enumerate(start_rows, 1):
+        number_node = tr.select_one(".table1_boatImage1Number")
+        time_node = tr.select_one(".table1_boatImage1Time")
+        entry = number(number_node.get_text(" ", strip=True)) if number_node else None
+        if entry is None or int(entry) not in range(1, 7):
+            continue
+        boat = boats[str(int(entry))]
+        boat["course_number"] = course
+        st, raw_st = parse_st(time_node.get_text(" ", strip=True) if time_node else "")
+        boat["start_timing"] = st
+        boat["start_timing_source"] = raw_st or None
+
+    edge = response.headers.get("server-timing", "")
+    return {
+        "boats": boats,
+        "http_status": response.status_code,
+        "response_seconds": round(response.elapsed.total_seconds(), 3),
+        "server_timing": edge,
+        "html_chars": len(response.text),
+    }
+
+
+def field_counts(boats):
+    return {
+        "exhibition_time": sum(boats[str(n)]["exhibition_time"] is not None for n in range(1, 7)),
+        "course_number": sum(boats[str(n)]["course_number"] is not None for n in range(1, 7)),
+        "start_timing": sum(boats[str(n)]["start_timing"] is not None for n in range(1, 7)),
+    }
+
+
+def load_latest():
+    latest = {}
+    if not OUT.exists():
+        return latest
+    with OUT.open(encoding="utf-8") as handle:
+        for line in handle:
+            try:
+                item = json.loads(line)
+                key = (item["date"], str(item["stadium_number"]), str(item["race_number"]))
+                captured = parse_dt(item.get("captured_at"))
+                if captured and (key not in latest or captured > latest[key]):
+                    latest[key] = captured
+            except (ValueError, KeyError, TypeError):
+                continue
+    return latest
+
+
+def run_probe(session, now):
+    probe = {
+        "date": "2026-12-03", "stadium_number": PROBE_STADIUM,
+        "race_number": PROBE_RACE, "probe_only": True,
+    }
+    try:
+        result = fetch_preview(session, PROBE_DATE, PROBE_STADIUM, PROBE_RACE, now)
+        counts = field_counts(result["boats"])
+        probe.update({
+            "success": counts["exhibition_time"] == 6 and counts["start_timing"] == 6
+                       and counts["course_number"] == 6,
+            "field_counts": counts,
+            "boat5_exhibition_time": result["boats"]["5"]["exhibition_time"],
+            "boat5_start_timing": result["boats"]["5"]["start_timing"],
+            "http_status": result["http_status"],
+            "response_seconds": result["response_seconds"],
+            "server_timing": result["server_timing"],
+            "html_chars": result["html_chars"],
+        })
+    except Exception as exc:
+        probe.update({"success": False, "error": f"{type(exc).__name__}: {exc}"})
+    return probe
+
+
+def main():
+    now = datetime.now(JST)
+    session = requests.Session()
+    session.headers.update(browser_headers(now))
+    previous = {}
+    if DIAG.exists():
+        try:
+            previous = json.loads(DIAG.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            previous = {}
+
+    probe = previous.get("historical_probe")
+    if not isinstance(probe, dict) or not probe.get("success"):
+        probe = run_probe(session, now)
+        time.sleep(REQUEST_INTERVAL)
+
+    try:
+        response = requests.get(API_URL, timeout=20)
+        response.raise_for_status()
+        payload = response.json()
+    except Exception as exc:
+        diagnostics = {
+            "research_only": True, "does_not_change_live_predictions": True,
+            "captured_at": now.isoformat(timespec="seconds"),
+            "historical_probe": probe, "api_error": f"{type(exc).__name__}: {exc}",
+            "races_attempted": 0, "new_records": 0,
+        }
+        DIAG.parent.mkdir(parents=True, exist_ok=True)
+        DIAG.write_text(json.dumps(diagnostics, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(json.dumps(diagnostics, ensure_ascii=False))
+        return
+
+    latest = load_latest()
+    attempts, saved, complete = 0, 0, 0
+    errors, counts_total = [], {"exhibition_time": 0, "course_number": 0, "start_timing": 0}
+    records = []
+    date_today = now.strftime("%Y-%m-%d")
+
+    for stadium_key, stadium_data in ((payload.get("programs") or {}).get("stadiums") or {}).items():
+        for race_key, race in ((stadium_data or {}).get("races") or {}).items():
+            deadline = parse_dt(race.get("closed_at"))
+            if deadline is None:
+                continue
+            minutes_left = (deadline - now).total_seconds() / 60
+            if not 0 < minutes_left <= WINDOW_MINUTES:
+                continue
+            date_str = str(race.get("date") or date_today)
+            date8 = date_str.replace("-", "")
+            stadium = int(race.get("stadium_number") or stadium_key)
+            race_no = int(race.get("race_number") or race_key)
+            key = (date_str, str(stadium), str(race_no))
+            if key in latest and now - latest[key] < timedelta(minutes=REPEAT_MINUTES):
+                continue
+            attempts += 1
+            try:
+                result = fetch_preview(session, date8, stadium, race_no, now)
+                boats = result["boats"]
+                counts = field_counts(boats)
+                if not any(counts.values()):
+                    raise ValueError("official page loaded but no preview values were parsed")
+                record = {
+                    "date": date_str, "stadium_number": stadium, "race_number": race_no,
+                    "closed_at": deadline.isoformat(), "captured_at": now.isoformat(timespec="seconds"),
+                    "minutes_left": round(minutes_left, 2), "source": "boatrace.jp/owpc/pc/race/beforeinfo",
+                    "boats": boats, "field_counts": counts,
+                    "all_six_exhibition_times": counts["exhibition_time"] == 6,
+                    "all_six_courses": counts["course_number"] == 6,
+                    "all_six_start_timings": counts["start_timing"] == 6,
+                    "response_seconds": result["response_seconds"],
+                    "server_timing": result["server_timing"],
+                }
+                records.append(record)
+                saved += 1
+                complete += int(counts["exhibition_time"] == 6 and counts["course_number"] == 6
+                                 and counts["start_timing"] == 6)
+                for field, value in counts.items():
+                    counts_total[field] += value
+                latest[key] = now
+            except Exception as exc:
+                errors.append({
+                    "date": date_str, "stadium_number": stadium, "race_number": race_no,
+                    "error": f"{type(exc).__name__}: {exc}",
+                })
+            time.sleep(REQUEST_INTERVAL)
+
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    if records:
+        with OUT.open("a", encoding="utf-8") as handle:
+            for record in records:
+                handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+
+    diagnostics = {
+        "research_only": True, "does_not_change_live_predictions": True,
+        "strictly_pre_deadline_snapshots_only": True,
+        "captured_at": now.isoformat(timespec="seconds"),
+        "source": "boatrace.jp/owpc/pc/race/beforeinfo",
+        "window_minutes": WINDOW_MINUTES, "historical_probe": probe,
+        "races_attempted": attempts, "new_records": saved,
+        "races_with_all_three_fields_for_all_six_boats": complete,
+        "field_value_counts": counts_total, "errors": errors[:20],
+    }
+    DIAG.write_text(json.dumps(diagnostics, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(diagnostics, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()
