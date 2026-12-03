@@ -28,6 +28,7 @@ jobs:
         run: |
           python -m py_compile adaptive_profile_shadow.py
           python adaptive_profile_shadow.py
+          python adaptive_profile_grid_walkforward.py
       - name: Validate output safeguards and accounting
         run: |
           python - <<'PY'
@@ -61,6 +62,26 @@ jobs:
           print(f"Validated {len(rows)} paired races. "
                 f"Baseline ROI={d['baseline']['roi_percent']}%, "
                 f"adaptive shadow ROI={d['adaptive_shadow']['roi_percent']}%.")
+          gp = Path("data/adaptive_profile_grid_walkforward.json")
+          gc = Path("data/adaptive_profile_grid_walkforward.csv")
+          if not gp.exists() or not gc.exists() or gc.stat().st_size == 0:
+              raise SystemExit("Grid walk-forward outputs are missing")
+          g = json.loads(gp.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions",
+                       "strict_prior_calendar_dates_only",
+                       "parameters_selected_from_prior_dates_only",
+                       "same_race_sample_for_all_policies"):
+              if g.get(flag) is not True:
+                  raise SystemExit(f"Grid walk-forward safeguard missing: {flag}")
+          if len(g.get("fixed_policy_results", [])) != 12:
+              raise SystemExit("Expected all 12 fixed parameter combinations")
+          wf = g.get("walk_forward", {})
+          if wf.get("evaluated_dates", 0) < 1:
+              raise SystemExit("No prior-date-only walk-forward decisions")
+          if wf.get("adaptive", {}).get("races") != wf.get("baseline", {}).get("races"):
+              raise SystemExit("Walk-forward baseline/adaptive samples differ")
+          print(f"Validated grid walk-forward: {wf['adaptive']['races']} target races; "
+                f"ROI delta={wf['roi_delta_percentage_points']} points.")
           PY
       - name: Upload shadow report
         uses: actions/upload-artifact@v4
@@ -69,3 +90,5 @@ jobs:
           path: |
             data/adaptive_profile_shadow_backtest.csv
             data/adaptive_profile_shadow_backtest.json
+            data/adaptive_profile_grid_walkforward.csv
+            data/adaptive_profile_grid_walkforward.json
