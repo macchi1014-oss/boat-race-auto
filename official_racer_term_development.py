@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import tempfile
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 OUT = Path("data/racer_term_development")
@@ -172,15 +173,21 @@ def safe_delta(current, previous, key):
 
 def main():
     all_rows, archive_meta = [], []
-    for term in TERMS:
-        rows, size = fetch_archive(term)
-        all_rows.extend(rows)
-        archive_meta.append({
-            "term": term[0] + term[1], "file": term[2],
-            "records": len(rows), "download_bytes": size,
-            "period_start": term[3], "period_end": term[4],
-        })
-        print(f"Parsed {term[0]} {term[1]}: {len(rows)} racers")
+    # Download/extract a small bounded batch concurrently; avoid a long
+    # serial wait across 26 archives while keeping load on the official host low.
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        futures = {pool.submit(fetch_archive, term): term for term in TERMS}
+        for future in as_completed(futures):
+            term = futures[future]
+            rows, size = future.result()
+            all_rows.extend(rows)
+            archive_meta.append({
+                "term": term[0] + term[1], "file": term[2],
+                "records": len(rows), "download_bytes": size,
+                "period_start": term[3], "period_end": term[4],
+            })
+            print(f"Parsed {term[0]} {term[1]}: {len(rows)} racers", flush=True)
+    archive_meta.sort(key=lambda x: x["term"])
 
     # Preserve a compact period panel with only numeric fields needed for trend.
     panel = []
