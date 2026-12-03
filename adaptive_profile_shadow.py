@@ -132,7 +132,7 @@ def profile_points(records):
     return scores
 
 
-def current_base_order(prediction):
+def current_base_scores(prediction):
     try:
         details = json.loads(prediction.get("evaluation_details") or "{}")
     except json.JSONDecodeError:
@@ -142,20 +142,19 @@ def current_base_order(prediction):
         for lane, points in (detail.get("points") or {}).items():
             if lane in scores:
                 scores[lane] += num(points) or 0.0
-    if not any(scores.values()):
-        return []
-    return sorted(scores, key=lambda lane: (-scores[lane], int(lane)))
+    return scores
 
 
-def make_six_tickets(order):
-    top4 = order[:4]
+def make_six_tickets(scores):
+    # Reproduce main.py's exact top-four, weighted permutation, and backup rules.
+    top4 = sorted(scores, key=lambda lane: (-scores[lane], int(lane)))[:4]
     if len(top4) != 4:
         return [], []
     combos = []
     for first, second, third in permutations(top4, 3):
-        score = order.index(first) * -3 + order.index(second) * -2 + order.index(third) * -1
-        combos.append((score, first, second, third))
-    combos.sort(key=lambda x: (x[0], int(x[1]), int(x[2]), int(x[3])))
+        total = scores[first] * 3 + scores[second] * 2 + scores[third]
+        combos.append((total, first, second, third))
+    combos.sort(key=lambda x: (-x[0], int(x[1]), int(x[2]), int(x[3])))
     main = combos[:3]
     axis = main[0][1]
     main_set = {"-".join(x[1:]) for x in main}
@@ -163,7 +162,6 @@ def make_six_tickets(order):
               if x[1] != axis and "-".join(x[1:]) not in main_set][:3]
     return (["-".join(x[1:]) for x in main],
             ["-".join(x[1:]) for x in backup])
-
 
 def summarize(rows, prefix):
     n = len(rows)
@@ -219,8 +217,13 @@ def main():
                 or len(set(baseline_tickets)) != 6):
             continue
 
-        base_order = current_base_order(prediction)
-        if len(base_order) != 6:
+        base_scores = current_base_scores(prediction)
+        if not any(base_scores.values()):
+            continue
+        reconstructed_main, reconstructed_backup = make_six_tickets(base_scores)
+        # Skip legacy or incomplete rows where stored scoring details cannot
+        # exactly reproduce the production six-ticket baseline.
+        if reconstructed_main != baseline_main or reconstructed_backup != baseline_backup:
             continue
         racers = race.get("racers") or {}
         preview_racers = (race.get("preview") or {}).get("racers") or {}
@@ -243,13 +246,11 @@ def main():
             continue
 
         ppoints = profile_points(records)
-        base_points = {lane: (4 - i if i < 4 else 0) for i, lane in enumerate(base_order)}
         adjusted = {}
         for lane, record in records.items():
             reliability = record["starts"] / (record["starts"] + SHRINK_K) if record else 0.0
-            adjusted[lane] = base_points[lane] + PROFILE_WEIGHT * ppoints[lane] * reliability
-        adjusted_order = sorted(adjusted, key=lambda lane: (-adjusted[lane], int(lane)))
-        adaptive_main, adaptive_backup = make_six_tickets(adjusted_order)
+            adjusted[lane] = base_scores[lane] + PROFILE_WEIGHT * ppoints[lane] * reliability
+        adaptive_main, adaptive_backup = make_six_tickets(adjusted)
         adaptive_tickets = adaptive_main + adaptive_backup
         if len(adaptive_tickets) != 6 or len(set(adaptive_tickets)) != 6:
             raise SystemExit(f"Invalid adaptive ticket set: {race_key}")
