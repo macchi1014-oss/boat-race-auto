@@ -15,6 +15,7 @@ OUT.mkdir(parents=True, exist_ok=True)
 SOURCES = ("programs", "previews", "results")
 BASE = "https://boatraceopenapi.github.io"
 HEADERS = {"User-Agent": "boat-race-auto-research/1.0"}
+# Source snapshots are final historical files; do not treat them as live-time captures.
 STAKE = 600
 DATES = [f"2025-{m:02d}-{d:02d}" for m in range(1, 13) for d in (3, 10, 17, 24)]
 
