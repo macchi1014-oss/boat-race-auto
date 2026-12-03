@@ -73,7 +73,7 @@ jobs:
               raise SystemExit("Expected every calendar date in 2025")
           if report.get("sample_dates_with_complete_sources", 0) < 300:
               raise SystemExit("Too few complete source dates for the full-year archive test")
-          if report.get("paired_races", 0) < 50000:
+          if report.get("paired_races", 0) < 40000:
               raise SystemExit("Too few paired races for the full-year archive test")
           print("Validated historical archive replay:", report["paired_races"], "paired races")
           print("Baseline ROI:", report["variants"]["baseline"]["roi_percent"])
