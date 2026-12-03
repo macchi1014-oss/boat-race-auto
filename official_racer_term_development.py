@@ -194,7 +194,7 @@ def main():
     for row in all_rows:
         item = {k: row.get(k) for k in (
             "racer_number", "name", "branch", "grade", "term_year", "term_half",
-            "term_key", "period_start", "period_end", "starts", "national_win_rate",
+            "term_key", "period_start", "period_end", "starts", "national_win_rate", "top2_rate",
             "top3_rate", "average_st", "ability_index", "grade_score",
             "previous_grade", "training_class", "source_file"
         )}
@@ -214,12 +214,11 @@ def main():
     for racer, rows in by_racer.items():
         rows.sort(key=lambda r: r["term_key"])
         for prev, cur in zip(rows, rows[1:]):
-            if int(cur["term_key"]) != int(prev["term_key"]) + (1 if int(prev["term_key"]) % 2 else 1):
-                # The encoded year/half is monotonic; require consecutive half-years.
-                py, ph = int(prev["term_year"]), 1 if prev["term_half"] == "前期" else 2
-                cy, ch = int(cur["term_year"]), 1 if cur["term_half"] == "前期" else 2
-                if not (cy == py and ch == ph + 1 or cy == py + 1 and ph == 2 and ch == 1):
-                    continue
+            # Require exactly adjacent half-year terms; never bridge missing periods.
+            py, ph = int(prev["term_year"]), 1 if prev["term_half"] == "前期" else 2
+            cy, ch = int(cur["term_year"]), 1 if cur["term_half"] == "前期" else 2
+            if not (cy == py and ch == ph + 1 or cy == py + 1 and ph == 2 and ch == 1):
+                continue
             starts = cur["starts"] or 0
             prev_starts = prev["starts"] or 0
             enough = starts >= 20 and prev_starts >= 20
@@ -270,7 +269,7 @@ def main():
         "term_comparison_rows": len(changes),
         "comparisons_with_20_plus_starts_in_both_terms": len(qualified),
         "metrics": [
-            "national win rate", "top-three rate", "average ST",
+            "national win rate", "official top-two (複勝) rate", "derived top-three rate", "average ST",
             "ability index", "grade change", "course-specific starts/top-two rate/average ST/ST rank; course top-three rates derived from finish counts"
         ],
         "growth_definition": "期別間の差分。前後期それぞれ20走以上を主分析対象とし、コース別比較は各期そのコース8走以上の場合のみ。能力指数・級別は別軸で保持。",
