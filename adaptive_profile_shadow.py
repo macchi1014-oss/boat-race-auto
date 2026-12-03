@@ -227,7 +227,7 @@ def main():
         for lane in map(str, range(1, 7)):
             boat = racers.get(lane) or {}
             preview = preview_racers.get(lane) or {}
-            racer_id = str(boat.get("racer_number", "")).strip()
+            racer_id = str(boat.get("number", boat.get("racer_number", ""))).strip()
             if not racer_id or racer_id in racer_ids:
                 records = {}
                 break
