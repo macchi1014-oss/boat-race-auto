@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'second_gen_race_flow_cross_analysis.py'
+      - 'second_gen_race_flow_cross_analysis.py'\n      - 'second_gen_racer_attack_defense_profiles.py'
       - '.github/workflows/race-flow-research.yml'
   workflow_dispatch:
 
@@ -30,7 +30,7 @@ jobs:
           python-version: '3.11'
       - name: Build race-flow cross analysis
         run: python second_gen_race_flow_cross_analysis.py
-      - name: Validate research-only outputs
+      - name: Build racer attack and defence outcome profiles\n        run: python second_gen_racer_attack_defense_profiles.py\n      - name: Validate research-only outputs
         run: |
           python - <<'PY'
           import csv
@@ -69,10 +69,10 @@ jobs:
           PY
       - name: Commit research outputs
         run: |
-          if [[ -n "$(git status --porcelain data/second_gen_race_flow_cross_analysis.*)" ]]; then
+          if [[ -n "$(git status --porcelain data/second_gen_race_flow_cross_analysis.* data/second_gen_racer_attack_defense_profiles.*)" ]]; then
             git config user.name github-actions[bot]
             git config user.email 41898282+github-actions[bot]@users.noreply.github.com
-            git add data/second_gen_race_flow_cross_analysis.json data/second_gen_race_flow_cross_analysis.csv
+            git add data/second_gen_race_flow_cross_analysis.json data/second_gen_race_flow_cross_analysis.csv data/second_gen_racer_attack_defense_profiles.json data/second_gen_racer_attack_defense_profiles.csv
             git commit -m "Update race flow cross analysis"
             git push
           fi
