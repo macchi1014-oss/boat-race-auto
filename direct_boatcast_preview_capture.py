@@ -119,6 +119,7 @@ def scrape_stt(session, date8, stadium, race_no):
         row_diagnostics.append({
             "row_number": row_index,
             "column_count": len(cols),
+            "raw_columns": [value[:80] for value in cols[:8]],
             "boat_number_field": raw_number,
             "course_field": raw_course,
             "valid_numbers": valid_numbers,
