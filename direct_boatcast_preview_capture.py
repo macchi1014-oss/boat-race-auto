@@ -80,7 +80,7 @@ def scrape_tkz(session, date8, stadium, race_no):
         if len(cols) < 5:
             raw_lines = source_metadata.get("_raw_lines", [])
             if source_line_index < len(raw_lines):
-                diagnostic["raw_line_hex"] = raw_lines[source_line_index].hex()
+                diagnostic["raw_line_hex"] = raw_lines[source_line_index].hex().hex()
         row_diagnostics.append(diagnostic)
         if len(cols) < 5:
             continue
@@ -138,7 +138,7 @@ def scrape_stt(session, date8, stadium, race_no):
             "parseable": len(cols) >= 5 and valid_numbers,
         }
         if len(cols) < 5 or not valid_numbers:
-            raw_lines = source_metadata.get("raw_lines_hex", [])
+            raw_lines = source_metadata.get("_raw_lines", [])
             source_line_index = row_index + 1
             if source_line_index < len(raw_lines):
                 diagnostic["raw_line_hex"] = raw_lines[source_line_index]
@@ -152,7 +152,7 @@ def scrape_stt(session, date8, stadium, race_no):
         elif flag == "F" and st is not None:
             st = -st
         boats[str(number)] = {"course_number": course, "start_timing": st}
-    source_metadata.pop("raw_lines_hex", None)
+    source_metadata.pop("_raw_lines", None)
     return {"available": bool(boats), "boats": boats,
             "source_metadata": source_metadata, "row_diagnostics": row_diagnostics}
 
