@@ -18,7 +18,7 @@ PREDICTIONS = DATA / "predictions.csv"
 RESULTS = DATA / "race_results.csv"
 OUT_CSV = DATA / "adaptive_profile_shadow_backtest.csv"
 OUT_JSON = DATA / "adaptive_profile_shadow_backtest.json"
-PROFILE_WEIGHT = 0.5
+PROFILE_WEIGHTS = {"w025": 0.25, "w050": 0.5, "w075": 0.75, "w100": 1.0}
 SHRINK_K = 2.0
 
 
@@ -268,19 +268,30 @@ def main():
             continue
 
         ppoints = profile_points(records)
-        adjusted = {}
-        for lane, record in records.items():
-            reliability = record["starts"] / (record["starts"] + SHRINK_K) if record else 0.0
-            adjusted[lane] = base_scores[lane] + PROFILE_WEIGHT * ppoints[lane] * reliability
-        adaptive_main, adaptive_backup = make_six_tickets(adjusted)
-        adaptive_tickets = adaptive_main + adaptive_backup
-        if len(adaptive_tickets) != 6 or len(set(adaptive_tickets)) != 6:
-            raise SystemExit(f"Invalid adaptive ticket set: {race_key}")
-
         winning = actual_result.get("winning_combination", "")
         payout = num(actual_result.get("payout_yen"))
         if not winning or payout is None:
             continue
+
+        variants = {}
+        for tag, weight in PROFILE_WEIGHTS.items():
+            adjusted = {}
+            for lane, record in records.items():
+                reliability = record["starts"] / (record["starts"] + SHRINK_K) if record else 0.0
+                adjusted[lane] = base_scores[lane] + weight * ppoints[lane] * reliability
+            variant_main, variant_backup = make_six_tickets(adjusted)
+            variant_tickets = variant_main + variant_backup
+            if len(variant_tickets) != 6 or len(set(variant_tickets)) != 6:
+                raise SystemExit(f"Invalid {tag} ticket set: {race_key}")
+            variants[tag] = {
+                "main": variant_main,
+                "backup": variant_backup,
+                "hit": int(winning in set(variant_tickets)),
+                "axis": variant_main[0].split("-")[0],
+            }
+
+        adaptive_main = variants["w050"]["main"]
+        adaptive_backup = variants["w050"]["backup"]
         output.append({
             "date": date, "stadium_number": venue, "race_number": race_no,
             "winning_combination": winning, "payout_yen": int(payout),
@@ -288,13 +299,17 @@ def main():
             "baseline_backup": ";".join(baseline_backup),
             "adaptive_main": ";".join(adaptive_main),
             "adaptive_backup": ";".join(adaptive_backup),
+            **{f"{tag}_main": ";".join(v["main"]) for tag, v in variants.items()},
+            **{f"{tag}_backup": ";".join(v["backup"]) for tag, v in variants.items()},
             "tie_main": ";".join(tie_main),
             "tie_backup": ";".join(tie_backup),
             "baseline_hit": int(winning in set(baseline_tickets)),
-            "adaptive_hit": int(winning in set(adaptive_tickets)),
+            "adaptive_hit": variants["w050"]["hit"],
+            **{f"{tag}_hit": v["hit"] for tag, v in variants.items()},
             "tie_hit": int(winning in set(tie_main + tie_backup)),
             "baseline_axis": baseline_main[0].split("-")[0],
             "adaptive_axis": adaptive_main[0].split("-")[0],
+            **{f"{tag}_axis": v["axis"] for tag, v in variants.items()},
             "prior_history_boats": sum(record is not None for record in records.values()),
             "average_prior_starts": round(statistics.mean(
                 [record["starts"] for record in records.values() if record]), 2)
@@ -308,6 +323,10 @@ def main():
     dates = sorted({r["date"] for r in output})
     baseline = summarize(output, "baseline")
     adaptive = summarize(output, "adaptive")
+    weight_sweep = {
+        tag: {"weight": weight, **summarize(output, tag)}
+        for tag, weight in PROFILE_WEIGHTS.items()
+    }
     by_date = {}
     for date in dates:
         subset = [r for r in output if r["date"] == date]
@@ -315,13 +334,14 @@ def main():
             "baseline": summarize(subset, "baseline"),
             "adaptive": summarize(subset, "adaptive"),
             "tie_aware": summarize(subset, "tie"),
+            **{tag: summarize(subset, tag) for tag in PROFILE_WEIGHTS},
         }
     result = {
         "research_only": True,
         "does_not_change_live_predictions": True,
         "strict_prior_calendar_dates_only": True,
         "same_race_sample": True,
-        "fixed_profile_weight": PROFILE_WEIGHT,
+        "profile_weight_sweep": weight_sweep,
         "fixed_shrink_k": SHRINK_K,
         "profile_coverage_percent": round(100 * sum(r["prior_history_boats"] > 0 for r in output) / len(output), 2),
         "races": len(output),
