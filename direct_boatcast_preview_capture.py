@@ -163,10 +163,61 @@ def main():
     date8 = now.strftime("%Y%m%d")
     session = requests.Session()
     session.headers.update({"User-Agent": "Mozilla/5.0 (compatible; BoatRaceResearch/1.0)"})
+
+    # GitHub-hosted runners can be blocked by the source. Record that state
+    # and back off instead of failing the entire workflow or hammering 403s.
+    if DIAG.exists():
+        try:
+            previous = json.loads(DIAG.read_text(encoding="utf-8"))
+            previous_status = previous.get("holding_list_http_status")
+            previous_time = datetime.fromisoformat(previous.get("captured_at", ""))
+            cooldown = timedelta(minutes=60 if previous_status == 403 else 15)
+            if previous_status and now - previous_time < cooldown:
+                diagnostics = {
+                    "research_only": True,
+                    "captured_at": now.isoformat(timespec="seconds"),
+                    "source": "race.boatcast.jp",
+                    "window_minutes": WINDOW_MINUTES,
+                    "races_attempted": 0,
+                    "tkz_ready_races": 0,
+                    "stt_ready_races": 0,
+                    "races_with_all_three_fields_for_all_six_boats": 0,
+                    "new_records": 0,
+                    "holding_list_http_status": previous_status,
+                    "skipped_due_to_recent_source_error": True,
+                    "does_not_change_live_predictions": True,
+                }
+                DIAG.parent.mkdir(parents=True, exist_ok=True)
+                DIAG.write_text(json.dumps(diagnostics, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+                print(json.dumps(diagnostics, ensure_ascii=False))
+                return
+        except (OSError, ValueError, TypeError):
+            pass
+
     url = f"{BASE}/api_txt/getHoldingList2_{date8}.json"
-    response = session.get(url, timeout=15)
-    response.raise_for_status()
-    payload = response.json()
+    try:
+        response = session.get(url, timeout=15)
+        response.raise_for_status()
+        payload = response.json()
+    except (requests.RequestException, ValueError) as exc:
+        diagnostics = {
+            "research_only": True,
+            "captured_at": now.isoformat(timespec="seconds"),
+            "source": "race.boatcast.jp",
+            "window_minutes": WINDOW_MINUTES,
+            "races_attempted": 0,
+            "tkz_ready_races": 0,
+            "stt_ready_races": 0,
+            "races_with_all_three_fields_for_all_six_boats": 0,
+            "new_records": 0,
+            "holding_list_http_status": getattr(getattr(exc, "response", None), "status_code", None),
+            "holding_list_error": f"{type(exc).__name__}: {exc}",
+            "does_not_change_live_predictions": True,
+        }
+        DIAG.parent.mkdir(parents=True, exist_ok=True)
+        DIAG.write_text(json.dumps(diagnostics, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+        print(json.dumps(diagnostics, ensure_ascii=False))
+        return
     venues = payload.get("return_info") or []
 
     attempts = 0
