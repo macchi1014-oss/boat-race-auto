@@ -384,6 +384,27 @@ def main():
         key=lambda tag: (train_gate_scores[tag]["roi_percent"],
                          -int(tag.removeprefix("gate")))
     )
+    paired = {
+        "both_hit": sum(r["baseline_hit"] == 1 and r[f"{selected_gate}_hit"] == 1 for r in test_rows),
+        "baseline_only_hit": sum(r["baseline_hit"] == 1 and r[f"{selected_gate}_hit"] == 0 for r in test_rows),
+        "selected_only_hit": sum(r["baseline_hit"] == 0 and r[f"{selected_gate}_hit"] == 1 for r in test_rows),
+        "both_miss": sum(r["baseline_hit"] == 0 and r[f"{selected_gate}_hit"] == 0 for r in test_rows),
+        "incremental_return_yen": sum(
+            r["payout_yen"] * (r[f"{selected_gate}_hit"] - r["baseline_hit"])
+            for r in test_rows
+        ),
+    }
+    test_daily = {}
+    for date in sorted(test_dates):
+        day_rows = [r for r in test_rows if r["date"] == date]
+        test_daily[date] = {
+            "baseline": summarize(day_rows, "baseline"),
+            "selected": summarize(day_rows, selected_gate),
+            "selected_roi_delta_percentage_points": round(
+                summarize(day_rows, selected_gate)["roi_percent"]
+                - summarize(day_rows, "baseline")["roi_percent"], 2
+            ),
+        }
     chronological_gate_holdout = {
         "selection_rule": "Highest ROI among history gates on earliest 70% of dates; lower threshold wins ties.",
         "train_date_range": [dates[0], dates[split_index - 1]],
@@ -398,6 +419,8 @@ def main():
         "test_all_gates": {
             tag: summarize(test_rows, tag) for tag in threshold_candidates
         },
+        "test_daily": test_daily,
+        "paired_outcomes": paired,
     }
     by_date = {}
     for date in dates:
