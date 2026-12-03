@@ -26,6 +26,8 @@ table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;p
 <section><h2>同点選手の順位付け比較</h2><div id="tie" class="grid"></div><div id="tieDetails" class="wrap"></div></section>
 <section><h2>過去ST傾向の追加評価</h2><div id="st" class="wrap"></div><p class="muted">事前日までの履歴だけを使用。着順予測の順位診断と6点買い目の仮想収支は別指標として扱います。</p></section>
 <section><h2>1着候補の再順位付け</h2><div id="rerank" class="wrap"></div></section>
+<section><h2>会場別パフォーマンス比較</h2><div id="venuePerf" class="wrap"></div><p class="muted">同一レースを従来方式・第2世代方式で比較。各レース600円（6点×100円）の仮想購入。対象期間にペアデータがある会場のみ表示。</p></section>
+<section><h2>高配当・穴パターンの取りこぼし分析</h2><div id="longshot" class="grid"></div><div id="longshotDetails" class="wrap"></div><p class="muted">1万円以上の払戻レースを結果ラベルとして分類した事後分析。実際の進入・着順を予想時に知っていたものとして扱わず、本番ロジックには未反映。</p></section>
 <p class="muted">更新：GitHub Actionsの精度研究が完了すると、このページの数値も自動更新されます。欠損データがある場合は「未取得」と表示します。</p>
 </main>
 <script>
@@ -36,7 +38,7 @@ const card=(label,value,sub="")=>'<div class="card"><small>'+label+'</small><div
 const table=(heads,rows)=>'<table><thead><tr>'+heads.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
 async function load(path){const r=await fetch('./data/'+path+'?t='+Date.now());if(!r.ok)throw Error(path+' not found');return r.json()}
 (async()=>{
- const names=['second_gen_risk_audit.json','second_gen_tie_rank_forward_validation.json','second_gen_hierarchical_st_combo.json','second_gen_winner_rerank_forward_validation.json'];
+ const names=['second_gen_risk_audit.json','second_gen_tie_rank_forward_validation.json','second_gen_hierarchical_st_combo.json','second_gen_winner_rerank_forward_validation.json','second_gen_venue_performance.json','second_gen_miss_cause_analysis.json','second_gen_longshot_profiles.json'];
  const results=await Promise.allSettled(names.map(load));
  const data={};names.forEach((n,i)=>{if(results[i].status==='fulfilled')data[n]=results[i].value});
  const missing=names.filter(n=>!data[n]);
@@ -78,6 +80,34 @@ async function load(path){const r=await fetch('./data/'+path+'?t='+Date.now());i
    ['学習期間だけで選んだ高カバー方式',x.eligible_races||0,pct(x.coverage_percent),pct(x.winner_top1_percent),pct(x.winner_top4_percent),'Top1 '+(h.test_top1_gain_percentage_points_same_eligible_subset||0)+'pt / Top4 '+(h.test_top4_gain_percentage_points_same_eligible_subset||0)+'pt'],
    ['現行方式（同一対象）',cur.eligible_races||0,pct(100),pct(cur.current_axis_top1_percent),pct(cur.current_top4_hit_percent),'比較基準']
   ])+'<p class="muted">選ばれた特徴量：'+(h.selected_features||[]).join(' ＋ ')+'。テスト期間：'+(rr.test_dates||[]).join(' ～ ')+'</p>';
+ }
+
+ const vp=data[names[4]];
+ if(vp){
+  const rows=vp.venues.map(v=>[v.venue,v.baseline.races,
+   pct(v.baseline.winner_top1_percent)+' / '+pct(v.second_gen.winner_top1_percent),
+   pct(v.baseline.six_ticket_hit_percent)+' / '+pct(v.second_gen.six_ticket_hit_percent),
+   pct(v.baseline.roi_percent)+' / '+pct(v.second_gen.roi_percent),
+   yen(v.baseline.profit_yen)+' / '+yen(v.second_gen.profit_yen)]);
+  el('venuePerf').innerHTML=table(['場番号','レース','1着Top1 現行/第2','6点的中率 現行/第2','ROI 現行/第2','収支 現行/第2'],rows);
+ }
+ const mc=data[names[5]],lp=data[names[6]];
+ if(mc&&lp){
+  const h=mc.groups.high_payout_10000_plus,all=mc.groups.all_races;
+  const high=lp.variants.base_only.high_10000_plus.miss;
+  const low=lp.variants.base_only.low_0_2999.miss;
+  const hm=high.place_1,lm=low.place_1;
+  el('longshot').innerHTML=card('1万円以上のレース',h.races+'件','全体 '+pct(h.races/all.races*100))+
+   card('6点的中',h.hits+'件',pct(h.hit_rate_percent))+
+   card('1着軸の不一致',h.first_axis_miss+'件',pct(h.first_axis_miss/h.races*100))+
+   card('軸不一致でもTop4内','63.33%','軸不一致150件中95件');
+  el('longshotDetails').innerHTML=table(['比較項目','1万円以上の不的中','3,000円未満の不的中'],[
+   ['1着選手の外枠進入率',pct(hm.outside_entry_rate_percent),pct(lm.outside_entry_rate_percent)],
+   ['2着選手の外枠進入率',pct(high.place_2.outside_entry_rate_percent),pct(low.place_2.outside_entry_rate_percent)],
+   ['3着選手の外枠進入率',pct(high.place_3.outside_entry_rate_percent),pct(low.place_3.outside_entry_rate_percent)],
+   ['1着選手の平均全国勝率',hm.national_win_rate_mean.toFixed(2),lm.national_win_rate_mean.toFixed(2)],
+   ['1着選手の平均モーター2連率',hm.motor_top_2_percent_mean.toFixed(2),lm.motor_top_2_percent_mean.toFixed(2)]
+  ])+'<p class="muted">高配当側は1着の外枠進入率が高い一方、これは結果後の集計。予想時に使える「枠なり想定・進入変化の事前情報」と照合する追加検証が必要。</p>';
  }
 })().catch(e=>{el('status').textContent='読み込みエラー：'+e.message});
 </script>

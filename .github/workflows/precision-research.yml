@@ -1106,6 +1106,30 @@ jobs:
           PY
 
 
+      - name: Build paired venue performance breakdown
+        run: python second_gen_venue_performance.py
+
+      - name: Validate venue performance breakdown safeguards
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path("data/second_gen_venue_performance.json")
+          if not p.exists():
+              raise SystemExit("Venue performance output is missing")
+          d = json.loads(p.read_text(encoding="utf-8"))
+          if d.get("research_only") is not True or d.get("does_not_change_live_predictions") is not True:
+              raise SystemExit("Venue performance research safeguards are missing")
+          venues = d.get("venues", [])
+          if len(venues) < 15:
+              raise SystemExit("Venue performance coverage is unexpectedly small")
+          for venue in venues:
+              for model in ("baseline", "second_gen"):
+                  if model not in venue or venue[model].get("races", 0) < 1:
+                      raise SystemExit("Venue/model paired results are incomplete")
+          print(f"Validated venue breakdown across {len(venues)} venues.")
+          PY
+
       - name: Audit backtest drawdown, losing streaks, and ROI uncertainty
         run: python second_gen_risk_audit.py
 
