@@ -36,9 +36,9 @@ jobs:
           from pathlib import Path
           root = Path("data/racer_term_development")
           report = json.loads((root / "official_racer_term_development.json").read_text(encoding="utf-8"))
-          expected = 6
+          expected = 26
           if len(report.get("terms", [])) != expected:
-              raise SystemExit("Expected six official term archives")
+              raise SystemExit("Expected 26 official term archives")
           if report.get("racer_count", 0) < 1000:
               raise SystemExit("Racer count unexpectedly low")
           if report.get("term_comparison_rows", 0) < 1000:
