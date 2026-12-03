@@ -315,7 +315,8 @@ jobs:
                        "strict_chronological_split", "whole_calendar_dates_only",
                        "weight_selected_on_train_only", "selected_weight_frozen_before_test",
                        "matched_baseline_same_race_keys", "outcome_labels_match",
-                       "baseline_has_six_ticket_slots"):
+                       "baseline_has_six_ticket_slots",
+                       "baseline_duplicate_winning_slot_races_counted"):
               if d.get(flag) is not True:
                   raise SystemExit(f"Prior racer-style holdout safeguard missing: {flag}")
           if max(d["train_dates"]) >= min(d["test_dates"]):
@@ -326,10 +327,41 @@ jobs:
               rows = list(csv.DictReader(f))
           if len(rows) != d["test_races"]:
               raise SystemExit("Prior racer-style holdout CSV row count mismatch")
-          if any(r["adaptive_hit"] != r["baseline_hit"] and
-                 r["payout_yen"] == "" for r in rows):
-              raise SystemExit("Invalid prior racer-style holdout outcome row")
-          print(f"Validated {d['test_races']} matched holdout races; live predictions unchanged.")
+          if not rows:
+              raise SystemExit("Prior racer-style holdout CSV is empty")
+          for r in rows:
+              multiplicity = int(r["baseline_winning_ticket_multiplicity"])
+              if multiplicity < 0 or multiplicity > 6:
+                  raise SystemExit("Invalid baseline winning-ticket multiplicity")
+              if int(r["baseline_hit"]) != int(multiplicity > 0):
+                  raise SystemExit("Baseline hit flag does not match winning-ticket multiplicity")
+              if int(r["adaptive_hit"]) not in (0, 1):
+                  raise SystemExit("Invalid adaptive hit flag")
+          baseline_duplicates = sum(
+              int(r["baseline_winning_ticket_multiplicity"]) > 1 for r in rows)
+          baseline_slots = sum(
+              int(r["baseline_winning_ticket_multiplicity"]) for r in rows)
+          if baseline_duplicates != d["baseline_duplicate_winning_slot_races"]:
+              raise SystemExit("Baseline duplicate winning-slot race count mismatch")
+          if baseline_slots != d["baseline_winning_ticket_slots"]:
+              raise SystemExit("Baseline winning-ticket slot count mismatch")
+          stake = d["test_races"] * 600
+          adaptive_return = sum(
+              int(r["adaptive_hit"]) * int(r["payout_yen"]) for r in rows)
+          baseline_return = sum(
+              int(r["baseline_winning_ticket_multiplicity"]) * int(r["payout_yen"])
+              for r in rows)
+          adaptive_hits = sum(int(r["adaptive_hit"]) for r in rows)
+          baseline_hits = sum(int(r["baseline_hit"]) for r in rows)
+          for label, metrics, hits, returned in (
+              ("adaptive", d["test"], adaptive_hits, adaptive_return),
+              ("baseline", d["baseline_test"], baseline_hits, baseline_return)):
+              if metrics["hits"] != hits or metrics["assumed_return_yen"] != returned:
+                  raise SystemExit(f"{label} holdout metrics do not reconcile with CSV")
+              expected_roi = round(returned / stake * 100, 2)
+              if metrics["assumed_roi_percent"] != expected_roi:
+                  raise SystemExit(f"{label} holdout ROI does not reconcile with CSV")
+          print(f"Validated {d['test_races']} matched holdout races and duplicate-slot payouts; live predictions unchanged.")
           PY
 
       - name: Test adaptive racer-history reliability weighting
