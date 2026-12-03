@@ -8,30 +8,12 @@
         "workflow_file": "main.yml",
         "runs_checked": 100,
         "event_counts": {
-          "workflow_dispatch": 4,
           "push": 66,
+          "workflow_dispatch": 4,
           "schedule": 21,
           "workflow_run": 9
         },
         "latest_runs": [
-          {
-            "run_id": 46994301891,
-            "event": "workflow_run",
-            "created_at": "2026-12-02T23:24:20+00:00",
-            "run_started_at": "2026-12-02T23:24:20+00:00",
-            "queue_delay_seconds": 0.0,
-            "status": "completed",
-            "conclusion": "success"
-          },
-          {
-            "run_id": 47010944589,
-            "event": "schedule",
-            "created_at": "2026-12-03T01:21:58+00:00",
-            "run_started_at": "2026-12-03T01:21:58+00:00",
-            "queue_delay_seconds": 0.0,
-            "status": "completed",
-            "conclusion": "success"
-          },
           {
             "run_id": 47011126516,
             "event": "workflow_run",
@@ -193,6 +175,24 @@
             "queue_delay_seconds": 0.0,
             "status": "completed",
             "conclusion": "success"
+          },
+          {
+            "run_id": 47175234458,
+            "event": "push",
+            "created_at": "2026-12-03T18:33:59+00:00",
+            "run_started_at": "2026-12-03T18:33:59+00:00",
+            "queue_delay_seconds": 0.0,
+            "status": "completed",
+            "conclusion": "failure"
+          },
+          {
+            "run_id": 47175288592,
+            "event": "push",
+            "created_at": "2026-12-03T18:34:16+00:00",
+            "run_started_at": "2026-12-03T18:34:16+00:00",
+            "queue_delay_seconds": 0.0,
+            "status": "completed",
+            "conclusion": "success"
           }
         ],
         "schedule_run_count": 21,
@@ -343,36 +343,18 @@
         "queue_delay_seconds": {
           "sample_count": 100,
           "median": 0.0,
-          "max": 637.0
+          "max": 0.0
         }
       },
       "near_deadline_snapshot": {
         "workflow_file": "near-deadline-snapshot.yml",
-        "runs_checked": 95,
+        "runs_checked": 97,
         "event_counts": {
-          "workflow_run": 32,
+          "workflow_run": 34,
           "schedule": 20,
           "push": 43
         },
         "latest_runs": [
-          {
-            "run_id": 47122534999,
-            "event": "push",
-            "created_at": "2026-12-03T14:04:26+00:00",
-            "run_started_at": "2026-12-03T14:04:26+00:00",
-            "queue_delay_seconds": 0.0,
-            "status": "completed",
-            "conclusion": "success"
-          },
-          {
-            "run_id": 47135098040,
-            "event": "workflow_run",
-            "created_at": "2026-12-03T15:09:17+00:00",
-            "run_started_at": "2026-12-03T15:09:17+00:00",
-            "queue_delay_seconds": 0.0,
-            "status": "completed",
-            "conclusion": "failure"
-          },
           {
             "run_id": 47138766909,
             "event": "schedule",
@@ -532,6 +514,24 @@
             "created_at": "2026-12-03T18:30:57+00:00",
             "run_started_at": "2026-12-03T18:30:57+00:00",
             "queue_delay_seconds": 0.0,
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "run_id": 47175310528,
+            "event": "workflow_run",
+            "created_at": "2026-12-03T18:34:23+00:00",
+            "run_started_at": "2026-12-03T18:34:23+00:00",
+            "queue_delay_seconds": 0.0,
+            "status": "completed",
+            "conclusion": "skipped"
+          },
+          {
+            "run_id": 47175392613,
+            "event": "workflow_run",
+            "created_at": "2026-12-03T18:34:49+00:00",
+            "run_started_at": "2026-12-03T18:34:49+00:00",
+            "queue_delay_seconds": 0.0,
             "status": "in_progress",
             "conclusion": null
           }
@@ -675,7 +675,7 @@
           }
         ],
         "queue_delay_seconds": {
-          "sample_count": 95,
+          "sample_count": 97,
           "median": 0.0,
           "max": 0.0
         }
