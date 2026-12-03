@@ -13,7 +13,7 @@ JST = ZoneInfo("Asia/Tokyo")
 API_URL = "https://boatraceopenapi.github.io/api/v1/today.json"
 OUT = Path("data/race_snapshots_fast.jsonl")
 DIAGNOSTICS = Path("data/race_snapshot_capture_diagnostics.json")
-WINDOW_MINUTES = 60
+WINDOW_MINUTES = 120
 REPEAT_MINUTES = 4
 
 
