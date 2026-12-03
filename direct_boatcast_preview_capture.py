@@ -80,7 +80,7 @@ def scrape_tkz(session, date8, stadium, race_no):
         if len(cols) < 5:
             raw_lines = source_metadata.get("_raw_lines", [])
             if source_line_index < len(raw_lines):
-                diagnostic["raw_line_hex"] = raw_lines[source_line_index].hex().hex()
+                diagnostic["raw_line_hex"] = raw_lines[source_line_index].hex()
         row_diagnostics.append(diagnostic)
         if len(cols) < 5:
             continue
@@ -141,7 +141,7 @@ def scrape_stt(session, date8, stadium, race_no):
             raw_lines = source_metadata.get("_raw_lines", [])
             source_line_index = row_index + 1
             if source_line_index < len(raw_lines):
-                diagnostic["raw_line_hex"] = raw_lines[source_line_index]
+                diagnostic["raw_line_hex"] = raw_lines[source_line_index].hex()
         row_diagnostics.append(diagnostic)
         if len(cols) < 5 or not valid_numbers:
             continue
