@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Audit term-growth signals by pre-race course provenance; research only."""
-import csv, json, math
+import csv, json, math, random
 from collections import defaultdict
 from pathlib import Path
 from racer_term_features import latest_available_development, development_features
@@ -34,6 +34,33 @@ def metrics(records):
       "winner_top2_pct":round(100*sum(x["top2"] for x in records)/n,2),
       "winner_top3_pct":round(100*sum(x["top3"] for x in records)/n,2),
       "top_ranked_mean_finish":round(sum(x["top_finish"] for x in records)/n,3)}
+def paired_comparison(details, metric, reps=10000):
+    by_race=defaultdict(dict)
+    for x in details:
+        if x["group"]=="snapshot_verified" and x["feature"] in {
+            "ability_only_paired_cohort","ability_plus_course_top2_snapshot"}:
+            key=(x["date"],x["stadium"],x["race"])
+            by_race[key][x["feature"]]=x
+    pairs=[]
+    for v in by_race.values():
+        a=v.get("ability_only_paired_cohort"); c=v.get("ability_plus_course_top2_snapshot")
+        if a and c: pairs.append((c[metric]-a[metric], c["top_finish"]-a["top_finish"]))
+    if not pairs: return {"paired_races":0}
+    rng=random.Random(20261204)
+    vals=[p[0] for p in pairs]
+    boots=[]
+    for _ in range(reps):
+        sample=[vals[rng.randrange(len(vals))] for _ in vals]
+        boots.append(sum(sample)/len(sample))
+    boots.sort()
+    lo=boots[int(0.025*reps)]
+    hi=boots[min(reps-1,int(0.975*reps))]
+    return {"paired_races":len(pairs),"metric":metric,
+      "mean_delta_percentage_points":round(100*sum(vals)/len(vals),2),
+      "bootstrap_95pct_ci_percentage_points":[round(100*lo,2),round(100*hi,2)],
+      "mean_top_ranked_finish_delta_composite_minus_ability":round(sum(p[1] for p in pairs)/len(pairs),3),
+      "bootstrap_replicates":reps,
+      "interpretation":"Positive hit-rate delta favors composite; negative finish delta favors composite. Descriptive bootstrap only."}
 def main():
     terms=defaultdict(list)
     for x in read(TERM): terms[str(x.get("racer_number","")).strip()].append(x)
@@ -110,7 +137,7 @@ def main():
                          "top1":int(winner in order[:1]),"top2":int(winner in order[:2]),
                          "top3":int(winner in order[:3]),"top_finish":subset[order[0]]["finish"]}
                     results[group].append(rec); details.append(rec)
-    summary={"research_only":True,"live_predictions_changed":False,
+    paired={m:paired_comparison(details,m) for m in ("top1","top2","top3")}\n    summary={"paired_comparison":paired,"research_only":True,"live_predictions_changed":False,
       "source_counts":dict(sorted(source_counts.items())),
       "groups":{g:{feature:metrics([x for x in rows if x["feature"]==feature])
                    for feature in names} for g,rows in results.items()},
