@@ -175,7 +175,6 @@ def profile_scores(records):
 
 def feature_rank_points(profiles, fields, minimum_starts=3):
     lanes = list(map(str, range(1, 7)))
-    neutral = 3.5
     scores = {lane: 0.0 for lane in lanes}
     used = 0
     for field, higher in fields:
@@ -188,13 +187,15 @@ def feature_rank_points(profiles, fields, minimum_starts=3):
             key = "recent90_starts" if field.startswith("recent90") else (
                 "recent180_starts" if field.startswith("recent180") else "course_starts")
             values[lane] = p.get(field) if p.get(key, 0) >= minimum_starts else None
+        observed = sum(value is not None for value in values.values())
         points = average_rank(values, higher)
-        if points:
+        if points and observed:
+            neutral = (observed + 1.0) / 2.0
             used += 1
             for lane in lanes:
-                scores[lane] += points.get(lane, neutral)
+                scores[lane] += points.get(lane, neutral) - neutral
     if used:
-        return {lane: scores[lane] / used - neutral for lane in lanes}
+        return {lane: scores[lane] / used for lane in lanes}
     return {lane: 0.0 for lane in lanes}
 
 
