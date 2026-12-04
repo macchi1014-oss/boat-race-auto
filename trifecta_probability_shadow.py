@@ -136,6 +136,8 @@ def payout_map(result):
 
 
 def baseline_tickets(boats):
+    # Exact shadow reproduction of production main.py: rank ties receive
+    # average occupied-place points; backup excludes the main axis AND main picks.
     metrics = [("national_win", True, 2), ("local_win", True, 1),
                ("motor_top2", True, 2), ("avg_st", False, 1), ("exhibition", False, 2)]
     scores = {lane: 0.0 for lane in LANES}
@@ -145,8 +147,15 @@ def baseline_tickets(boats):
         if any(v is None for _, v in vals):
             continue
         vals.sort(key=lambda x: x[1], reverse=higher)
-        for rank, (lane, _) in enumerate(vals):
-            scores[lane] += (6 - rank) * weight
+        index = 0
+        while index < len(vals):
+            end = index + 1
+            while end < len(vals) and vals[end][1] == vals[index][1]:
+                end += 1
+            tied_points = ((6 - index) + (6 - end + 1)) / 2 * weight
+            for lane, _ in vals[index:end]:
+                scores[lane] += tied_points
+            index = end
         used += 1
     if used < 3:
         return None
@@ -154,9 +163,18 @@ def baseline_tickets(boats):
     combos = [(scores[a] * 3 + scores[b] * 2 + scores[c], a, b, c)
               for a, b, c in itertools.permutations(top4, 3)]
     combos.sort(key=lambda x: (-x[0], int(x[1]), int(x[2]), int(x[3])))
-    main = ["-".join(x[1:]) for x in combos[:3]]
-    axis = combos[0][1]
-    backup = ["-".join(x[1:]) for x in combos if x[1] != axis][:3]
+    main_items = combos[:3]
+    main = ["-".join(x[1:]) for x in main_items]
+    axis = main_items[0][1]
+    main_set = set(main)
+    backup = []
+    for item in combos:
+        combo = "-".join(item[1:])
+        if item[1] == axis or combo in main_set:
+            continue
+        backup.append(combo)
+        if len(backup) == 3:
+            break
     return main + backup if len(main) == 3 and len(backup) == 3 else None
 
 
@@ -326,6 +344,7 @@ def main():
         "feature_source": "programs and previews only; outcome/payout fields are read only after pre-race feature construction",
         "features": list(CONTINUOUS) + ["missingness indicators", "actual course one-hot", "entry lane one-hot", "course-entry difference"],
         "model": "StandardScaler + LogisticRegression(C=0.25); one sample per unordered boat pair",
+        "baseline_reproduction": "Exact main.py rank_scores tie handling and main/backup duplicate exclusion; six distinct tickets per race.",
         "stake_assumption": "600 yen per race; six tickets x 100 yen; hypothetical only",
         "diagnostics": {**dict(diagnostics), "skipped": dict(diagnostics["skipped"]),
                        "pairwise_training_rows": len(train_y), "paired_test_rows": len(output),
