@@ -84,9 +84,12 @@ def main():
         ap=model.average_rank_points(ability,higher=True)
         cp=model.average_rank_points(course,higher=True)
         both={lane for lane in ability if ability[lane] is not None and course[lane] is not None}
-        # Composite is the mean of within-race ranks, not raw metrics on different scales.
-        combined={lane:(ap.get(lane,0)+cp.get(lane,0))/2 if lane in both else None for lane in ability}
-        xp=model.average_rank_points(combined,higher=True)
+        # Re-rank both signals on the identical eligible cohort before combining;
+        # raw values and rank-point scales from different cohorts are never mixed.
+        paired_ability=model.average_rank_points({lane:ability[lane] for lane in both},higher=True)
+        paired_course=model.average_rank_points({lane:course[lane] for lane in both},higher=True)
+        rank_sums={lane:paired_ability[lane]+paired_course[lane] for lane in both}
+        xp=model.average_rank_points(rank_sums,higher=False)
         am,ab=tickets({k:base[k]+WEIGHT*ap.get(k,0) for k in base})
         cm,cb=tickets({k:base[k]+WEIGHT*cp.get(k,0) for k in base})
         xm,xb=tickets({k:base[k]+WEIGHT*xp.get(k,0) for k in base})
