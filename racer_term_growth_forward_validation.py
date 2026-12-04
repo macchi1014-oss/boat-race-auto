@@ -154,7 +154,7 @@ def main():
             r: ability_rank[r] + course_rank[r] for r in feature_values
         }
         ability_scores = {r: feature_values[r][0] for r in feature_values}
-        composite_scores = composite_rank
+        composite_scores = {r: -rank for r, rank in composite_rank.items()}
         winners = [r for r, place in finishes.items() if place == 1]
         if len(winners) != 1:
             continue
