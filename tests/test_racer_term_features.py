@@ -1,0 +1,59 @@
+import unittest
+
+from racer_term_features import (
+    development_features,
+    latest_available_development,
+    term_effective_date,
+)
+
+
+class RacerTermFeatureTests(unittest.TestCase):
+    def setUp(self):
+        self.old = {
+            "racer_number": "1234",
+            "to_term": "2026後期",
+            "enough_samples": "True",
+            "from_starts": "50",
+            "to_starts": "60",
+            "national_win_rate": "0.4",
+            "top2_rate": "2.0",
+            "top3_rate": "3.0",
+            "average_st": "-0.01",
+            "ability_index": "2.0",
+            "grade_change": "1",
+        }
+        self.new = dict(self.old, to_term="2027前期", national_win_rate="1.2")
+
+    def test_term_effective_dates(self):
+        self.assertEqual(str(term_effective_date(self.old)), "2026-07-01")
+        self.assertEqual(str(term_effective_date(self.new)), "2027-01-01")
+
+    def test_future_term_is_not_used_before_effective_date(self):
+        selected = latest_available_development(
+            [self.old, self.new], "1234", "2026-12-31"
+        )
+        self.assertIs(selected, self.old)
+
+    def test_new_term_becomes_available_on_effective_date(self):
+        selected = latest_available_development(
+            [self.old, self.new], "1234", "2027-01-01"
+        )
+        self.assertIs(selected, self.new)
+
+    def test_insufficient_sample_is_excluded(self):
+        row = dict(self.old, enough_samples="False")
+        self.assertIsNone(latest_available_development([row], "1234", "2026-12-04"))
+
+    def test_features_shrink_small_samples_and_invert_st_delta(self):
+        row = dict(self.old, from_starts="20", to_starts="30")
+        features = development_features(row)
+        self.assertAlmostEqual(features["term_win_rate_change"], 0.2)
+        self.assertAlmostEqual(features["term_st_improvement"], 0.005)
+        self.assertAlmostEqual(features["term_grade_change"], 0.5)
+
+    def test_missing_row_produces_no_features(self):
+        self.assertEqual(development_features(None), {})
+
+
+if __name__ == "__main__":
+    unittest.main()
