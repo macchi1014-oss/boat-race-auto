@@ -1,5 +1,5 @@
 import unittest
-from official_beforeinfo_st_audit import (clustered_rank_bootstrap, paired_rank_comparison, exhibition_st_gap_outcomes, exhibition_st_gap_paired_bootstrap, exhibition_st_gap_stratified_outcomes)
+from official_beforeinfo_st_audit import (clustered_rank_bootstrap, paired_rank_comparison, exhibition_st_gap_outcomes, exhibition_st_gap_paired_bootstrap, exhibition_st_gap_stratified_outcomes, exhibition_st_gap_stadium_outcomes)
 
 from official_beforeinfo_snapshot import parse_st_fields
 from official_beforeinfo_st_audit import (
@@ -251,6 +251,22 @@ class StartTimingParsingTests(unittest.TestCase):
         self.assertEqual(by_course["moderate_course_2"]["boats"], 1)
         self.assertEqual(by_stadium["close_stadium_1"]["boats"], 6)
         self.assertEqual(by_stadium["moderate_stadium_2"]["races"], 1)
+
+
+    def test_stadium_gap_summary_compares_fastest_groups_not_all_boats(self):
+        rows = []
+        for lane, st in enumerate([0.10, 0.11, 0.20, 0.22, 0.24, 0.26], 1):
+            rows.append({
+                "date": "2026-12-05", "stadium": 1, "race": 1,
+                "lane": lane, "flag": "NORMAL", "exhibition_st": st,
+                "finish": 1 if lane == 2 else lane,
+            })
+        result = exhibition_st_gap_stadium_outcomes(rows)
+        group = result["stadium_1_close"]
+        self.assertEqual(group["races"], 1)
+        self.assertEqual(group["fastest_time_group"]["boats"], 1)
+        self.assertEqual(group["second_time_group"]["win_rate"], 1.0)
+        self.assertEqual(group["fastest_two_time_groups"]["boats"], 2)
 
 
 if __name__ == "__main__":
