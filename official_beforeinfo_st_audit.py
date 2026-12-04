@@ -134,6 +134,44 @@ def clustered_rank_bootstrap(rows, repetitions=1000, seed=20261205):
     }
 
 
+def paired_rank_comparison(rows, rank_a=1, rank_b=2, repetitions=1000, seed=20261206):
+    """Paired race-level outcome differences (rank_b minus rank_a), with race bootstrap CIs."""
+    races = defaultdict(lambda: defaultdict(list))
+    for item in rows:
+        races[(item["date"], item["stadium"], item["race"])][int(item["exhibition_st_rank"])].append(item)
+    pairs = []
+    for key, ranks in races.items():
+        if rank_a not in ranks or rank_b not in ranks:
+            continue
+        def rates(items):
+            n = len(items)
+            return {
+                "win": sum(x["finish"] == 1 for x in items) / n,
+                "top2": sum(x["finish"] <= 2 for x in items) / n,
+                "top3": sum(x["finish"] <= 3 for x in items) / n,
+            }
+        a, b = rates(ranks[rank_a]), rates(ranks[rank_b])
+        pairs.append({metric: b[metric] - a[metric] for metric in ("win", "top2", "top3")})
+    if not pairs:
+        return {"rank_a": rank_a, "rank_b": rank_b, "paired_races": 0, "differences": {}}
+    rng = random.Random(seed)
+    output = {}
+    for metric in ("win", "top2", "top3"):
+        values = [p[metric] for p in pairs]
+        boot = []
+        for _ in range(repetitions):
+            boot.append(sum(values[rng.randrange(len(values))] for _ in values) / len(values))
+        boot.sort()
+        output[metric] = {
+            "mean_difference": round(sum(values) / len(values), 5),
+            "ci95": [round(boot[int(0.025 * (len(boot)-1))], 5),
+                     round(boot[int(0.975 * (len(boot)-1))], 5)],
+            "positive_race_fraction": round(sum(x > 0 for x in values) / len(values), 5),
+        }
+    return {"rank_a": rank_a, "rank_b": rank_b, "paired_races": len(pairs),
+            "bootstrap_repetitions": repetitions, "differences_rank_b_minus_rank_a": output}
+
+
 def main():
     if not os.path.exists(SNAPSHOT_FILE):
         print("No official snapshots; skipping audit.")
@@ -244,6 +282,7 @@ def main():
         },
         "exhibition_st_rank_outcomes": exhibition_rank_outcomes,
         "exhibition_st_rank_cluster_bootstrap": clustered_rank_bootstrap(rank_rows),
+        "exhibition_st_rank_1_vs_2_paired": paired_rank_comparison(rank_rows),
         "exhibition_st_course_outcomes": exhibition_st_course_outcomes,
         "racer_samples_min_3": {
             key: summarize(value) for key, value in sorted(racer_groups.items()) if len(value) >= 3
