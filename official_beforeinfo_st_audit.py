@@ -29,7 +29,8 @@ def parse_st(raw, fallback=None):
     """Return absolute ST magnitude and independent NORMAL/F/L/UNKNOWN flag."""
     source = str(raw or "").strip().upper()
     if source.startswith("F"):
-        return num(fallback), "F"
+        value = num(fallback)
+        return (abs(value) if value is not None else None), "F"
     if source.startswith("L"):
         return None, "L"
     value = num(fallback)
