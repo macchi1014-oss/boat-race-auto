@@ -503,7 +503,7 @@ def main():
         ),
     }
     # Paired bootstrap uncertainty for the training-selected variant.
-    # Each resampled unit is a race, preserving baseline/selected pairing.
+    # Keep baseline/selected races paired, then aggregate by calendar day.
     rng = random.Random(20261205)
     if [
         (r["date"], r["stadium_number"], r["race_number"]) for r in baseline_test
@@ -516,24 +516,31 @@ def main():
          int(b["hit"]) - int(a["hit"]))
         for a, b in zip(baseline_test, selected_test)
     ]
-    # Resample whole calendar days, not individual races, to preserve
-    # within-day dependence from weather, water and venue conditions.
-    date_clusters = defaultdict(list)
+    # Resample whole calendar days, preserving within-day dependence.
+    # Pre-aggregate each day so 2,000 replicates avoid repeatedly flattening
+    # every race list; this is mathematically equivalent to summing its races.
+    date_clusters = defaultdict(lambda: [0, 0, 0])
     for day, return_delta, hit_delta in paired_deltas:
-        date_clusters[day].append((return_delta, hit_delta))
+        date_clusters[day][0] += return_delta
+        date_clusters[day][1] += hit_delta
+        date_clusters[day][2] += 1
     cluster_days = sorted(date_clusters)
+    cluster_totals = [date_clusters[day] for day in cluster_days]
     bootstrap_roi_deltas = []
     bootstrap_hit_deltas = []
-    if cluster_days:
-        n_days = len(cluster_days)
+    if cluster_totals:
+        n_days = len(cluster_totals)
         for _ in range(2000):
-            sampled_days = [cluster_days[rng.randrange(n_days)] for _ in range(n_days)]
-            sample = [item for day in sampled_days for item in date_clusters[day]]
-            sample_races = len(sample)
+            total_return_delta = 0
+            total_hit_delta = 0
+            sample_races = 0
+            for _ in range(n_days):
+                day_total = cluster_totals[rng.randrange(n_days)]
+                total_return_delta += day_total[0]
+                total_hit_delta += day_total[1]
+                sample_races += day_total[2]
             if not sample_races:
                 continue
-            total_return_delta = sum(x[0] for x in sample)
-            total_hit_delta = sum(x[1] for x in sample)
             bootstrap_roi_deltas.append(total_return_delta / (sample_races * STAKE) * 100)
             bootstrap_hit_deltas.append(total_hit_delta / sample_races * 100)
     def percentile(values, p):
