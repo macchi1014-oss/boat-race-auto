@@ -104,7 +104,8 @@ def fetch_preview(session, date8, stadium, race_no, now):
 
     boats = {str(n): {
         "entry_number": n, "course_number": None, "start_timing": None,
-        "start_timing_source": None, "weight": None, "exhibition_time": None,
+        "start_timing_source": None, "start_timing_value": None,
+        "start_timing_flag": "UNKNOWN", "weight": None, "exhibition_time": None,
         "tilt_adjustment": None, "propeller": None,
     } for n in range(1, 7)}
 
@@ -135,8 +136,14 @@ def fetch_preview(session, date8, stadium, race_no, now):
         boat = boats[str(int(entry))]
         boat["course_number"] = course
         st, raw_st = parse_st(time_node.get_text(" ", strip=True) if time_node else "")
-        boat["start_timing"] = st
+        boat["start_timing"] = st  # Legacy signed value retained for backward compatibility.
         boat["start_timing_source"] = raw_st or None
+        boat["start_timing_value"] = abs(st) if st is not None and raw_st.startswith("F") else st
+        boat["start_timing_flag"] = (
+            "F" if raw_st.startswith("F") else
+            "L" if raw_st.startswith("L") else
+            "NORMAL" if st is not None else "UNKNOWN"
+        )
 
     edge = response.headers.get("server-timing", "")
     return {
@@ -153,6 +160,9 @@ def field_counts(boats):
         "exhibition_time": sum(boats[str(n)]["exhibition_time"] is not None for n in range(1, 7)),
         "course_number": sum(boats[str(n)]["course_number"] is not None for n in range(1, 7)),
         "start_timing": sum(boats[str(n)]["start_timing"] is not None for n in range(1, 7)),
+        "start_timing_value": sum(boats[str(n)]["start_timing_value"] is not None for n in range(1, 7)),
+        "start_timing_f_flag": sum(boats[str(n)]["start_timing_flag"] == "F" for n in range(1, 7)),
+        "start_timing_l_flag": sum(boats[str(n)]["start_timing_flag"] == "L" for n in range(1, 7)),
     }
 
 
@@ -231,7 +241,10 @@ def main():
 
     latest = load_latest()
     attempts, saved, complete = 0, 0, 0
-    errors, counts_total = [], {"exhibition_time": 0, "course_number": 0, "start_timing": 0}
+    errors, counts_total = [], {
+        "exhibition_time": 0, "course_number": 0, "start_timing": 0,
+        "start_timing_value": 0, "start_timing_f_flag": 0, "start_timing_l_flag": 0,
+    }
     records = []
     date_today = now.strftime("%Y-%m-%d")
     stadiums = (payload.get("programs") or {}).get("stadiums") or {}
