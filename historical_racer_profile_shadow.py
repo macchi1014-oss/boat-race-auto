@@ -512,20 +512,30 @@ def main():
     ]:
         raise SystemExit("Paired bootstrap requires identical race ordering")
     paired_deltas = [
-        (int(b["return_yen"]) - int(a["return_yen"]),
+        (a["date"], int(b["return_yen"]) - int(a["return_yen"]),
          int(b["hit"]) - int(a["hit"]))
         for a, b in zip(baseline_test, selected_test)
     ]
+    # Resample whole calendar days, not individual races, to preserve
+    # within-day dependence from weather, water and venue conditions.
+    date_clusters = defaultdict(list)
+    for day, return_delta, hit_delta in paired_deltas:
+        date_clusters[day].append((return_delta, hit_delta))
+    cluster_days = sorted(date_clusters)
     bootstrap_roi_deltas = []
     bootstrap_hit_deltas = []
-    if paired_deltas:
-        n = len(paired_deltas)
+    if cluster_days:
+        n_days = len(cluster_days)
         for _ in range(2000):
-            sample = [paired_deltas[rng.randrange(n)] for _ in range(n)]
-            mean_return_delta = sum(x[0] for x in sample) / n
-            mean_hit_delta = sum(x[1] for x in sample) / n
-            bootstrap_roi_deltas.append(mean_return_delta / STAKE * 100)
-            bootstrap_hit_deltas.append(mean_hit_delta * 100)
+            sampled_days = [cluster_days[rng.randrange(n_days)] for _ in range(n_days)]
+            sample = [item for day in sampled_days for item in date_clusters[day]]
+            sample_races = len(sample)
+            if not sample_races:
+                continue
+            total_return_delta = sum(x[0] for x in sample)
+            total_hit_delta = sum(x[1] for x in sample)
+            bootstrap_roi_deltas.append(total_return_delta / (sample_races * STAKE) * 100)
+            bootstrap_hit_deltas.append(total_hit_delta / sample_races * 100)
     def percentile(values, p):
         if not values:
             return None
@@ -551,6 +561,8 @@ def main():
     ]
     paired["bootstrap_replicates"] = 2000
     paired["bootstrap_seed"] = 20261205
+    paired["bootstrap_unit"] = "calendar_date_cluster"
+    paired["bootstrap_cluster_count"] = len(cluster_days)
 
     by_quarter = {}
     for quarter in range(1, 5):
@@ -601,7 +613,7 @@ def main():
             "selected_weight": selected,
             "test_results": test_summary,
             "paired_outcomes": paired,
-            "paired_bootstrap_unit": "race; baseline and selected variant resampled together",
+            "paired_bootstrap_unit": "calendar date cluster; baseline and selected variant resampled together",
         },
         "by_quarter": by_quarter,
         "daily_diagnostics": daily,
