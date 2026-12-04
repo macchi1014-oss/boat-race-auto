@@ -1,0 +1,61 @@
+name: Course Experience Six-Ticket Research
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'course_experience_six_ticket_validation.py'
+      - 'data/racer_history.csv'
+      - 'data/second_gen_hierarchical_st_combo.csv'
+      - '.github/workflows/course-experience-six-ticket.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: course-experience-six-ticket
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Run leakage-safe course experience experiment
+        run: |
+          python -m py_compile course_experience_six_ticket_validation.py
+          python course_experience_six_ticket_validation.py
+          python - <<'PY'
+          import csv, json
+          from pathlib import Path
+          p=Path('data/course_experience_six_ticket_validation.csv')
+          e=Path('data/course_experience_six_ticket_validation.json')
+          if not p.exists() or not e.exists(): raise SystemExit('Research outputs missing')
+          with p.open(newline='',encoding='utf-8-sig') as f: rows=list(csv.DictReader(f))
+          d=json.loads(e.read_text(encoding='utf-8'))
+          for flag in ('research_only','does_not_change_live_predictions',
+                       'strictly_prior_calendar_dates_only','same_day_results_excluded_from_features',
+                       'same_race_set_and_six_ticket_method','baseline_top4_order_frozen',
+                       'course_experience_is_snapshot_course_matched_with_entry_fallback'):
+              if d.get(flag) is not True: raise SystemExit('Missing safeguard: '+flag)
+          keys={(r['date'],r['stadium_number'],r['race_number'],r['mode'],r['weight']) for r in rows}
+          if len(keys)!=len(rows): raise SystemExit('Duplicate race/policy rows')
+          for r in rows:
+              ts=r['tickets'].split(';')
+              if len(ts)!=6 or len(set(ts))!=6: raise SystemExit('Invalid six-ticket set')
+          expected=d['paired_races']*len(d['weights'])*2
+          if len(rows)!=expected: raise SystemExit(f'Row count mismatch: {len(rows)} != {expected}')
+          if d['paired_races']<100: raise SystemExit('Insufficient paired race sample')
+          print(f"Validated {d['paired_races']} paired races across {len(d['target_dates'])} dates; "
+                f"train={len(d['train_dates'])} dates, holdout={len(d['holdout_dates'])} dates.")
+          PY
+      - name: Commit research outputs
+        run: |
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add data/course_experience_six_ticket_validation.csv data/course_experience_six_ticket_validation.json
+          git diff --cached --quiet || git commit -m "Update course experience six-ticket research"
+          git push
