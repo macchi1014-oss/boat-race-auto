@@ -17,6 +17,8 @@ on:
       - 'racer_trend_live_shadow.py'
       - 'motor_rising_live_shadow.py'
       - 'motor_replacement_shadow.py'
+      - 'decision_method_live_shadow.py'
+      - 'decision_method_validation.py'
   workflow_dispatch:
 
 permissions:
@@ -56,6 +58,51 @@ jobs:
         run: |
           python -m py_compile racer_history_collector.py
           python racer_history_collector.py
+
+      - name: Generate and validate racer-course decision-method shadow forecasts
+        run: |
+          python -m py_compile decision_method_live_shadow.py decision_method_validation.py
+          python decision_method_validation.py
+          python decision_method_live_shadow.py
+          python - <<'PY'
+          import csv, json, math
+          from pathlib import Path
+          p = Path('data/decision_method_live_shadow.csv')
+          e = Path('data/decision_method_live_shadow_evaluation.json')
+          if not p.exists() or not e.exists():
+              raise SystemExit('Decision-method shadow outputs are missing')
+          with p.open(newline='', encoding='utf-8-sig') as f:
+              rows = list(csv.DictReader(f))
+          keys = [(r['date'], r['stadium_number'], r['race_number']) for r in rows]
+          if len(keys) != len(set(keys)):
+              raise SystemExit('Duplicate decision-method shadow race keys')
+          methods = {'1', '2', '3', '4', '5', '6'}
+          for row in rows:
+              profiles = json.loads(row['boat_method_profiles_json'])
+              if set(profiles) != methods:
+                  raise SystemExit('Decision-method forecast must include all six boats')
+              for lane, profile in profiles.items():
+                  probs = profile['probabilities']
+                  if set(probs) != methods or not math.isclose(sum(probs.values()), 1.0, abs_tol=1e-5):
+                      raise SystemExit('Invalid decision-method probability distribution')
+                  if int(profile['course_win_samples']) < 0:
+                      raise SystemExit('Invalid decision-method sample count')
+              tickets = (row['baseline_main'] + ';' + row['baseline_backup']).split(';')
+              if len(tickets) != 6 or len(set(tickets)) != 6:
+                  raise SystemExit('Invalid frozen baseline six-ticket set')
+          d = json.loads(e.read_text(encoding='utf-8'))
+          for flag in ('research_only', 'does_not_change_live_predictions',
+                       'shadow_predictions_append_only', 'created_strictly_before_deadline',
+                       'history_uses_prior_calendar_dates_only',
+                       'uses_only_winning_boat_rows_for_method_counts',
+                       'uses_actual_historical_course_number',
+                       'method_frequency_is_not_treated_as_win_probability',
+                       'same_frozen_prediction_rows_for_evaluation'):
+              if d.get(flag) is not True:
+                  raise SystemExit(f'Missing decision-method safeguard: {flag}')
+          print(f"Validated {len(rows)} frozen decision-method forecasts; "
+                f"{d['evaluated_winner_method_samples']} winner-method evaluations.")
+          PY
 
       - name: Generate recent-form and improvement shadow predictions
         run: |

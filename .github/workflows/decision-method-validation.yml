@@ -1,0 +1,33 @@
+name: Decision Method Shadow Validation
+
+on:
+  pull_request:
+    paths:
+      - 'decision_method_live_shadow.py'
+      - 'decision_method_validation.py'
+      - '.github/workflows/decision-method-validation.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'decision_method_live_shadow.py'
+      - 'decision_method_validation.py'
+      - '.github/workflows/decision-method-validation.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: Compile and test estimator
+        run: |
+          python -m py_compile adaptive_profile_shadow.py decision_method_live_shadow.py decision_method_validation.py
+          python decision_method_validation.py
