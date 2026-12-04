@@ -66,9 +66,21 @@ def rank_scores(boats, field, higher, weight):
 
     values.sort(key=lambda item: item[1], reverse=higher)
 
+    # 同値の選手に艇番順で差がつかないよう、同順位グループには
+    # 占有順位の平均点を付与する（例：1位タイ2艇なら両方5.5点×weight）。
     scores = {}
-    for index, (lane, value) in enumerate(values):
-        scores[lane] = (len(values) - index) * weight
+    index = 0
+    total = len(values)
+    while index < total:
+        end = index + 1
+        while end < total and values[end][1] == values[index][1]:
+            end += 1
+
+        tied_points = ((total - index) + (total - end + 1)) / 2 * weight
+        for lane, value in values[index:end]:
+            scores[lane] = tied_points
+        index = end
+
     return scores
 
 
