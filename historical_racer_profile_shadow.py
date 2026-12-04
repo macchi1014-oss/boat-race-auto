@@ -8,6 +8,7 @@ has been fully predicted and are used only as evaluation labels.
 import concurrent.futures
 import csv
 import json
+import random
 import time
 from collections import defaultdict
 from datetime import date, timedelta
@@ -495,6 +496,50 @@ def main():
             for a, b in zip(baseline_test, selected_test)
         ),
     }
+    # Paired bootstrap uncertainty for the training-selected variant.
+    # Each resampled unit is a race, preserving baseline/selected pairing.
+    rng = random.Random(20261205)
+    paired_deltas = [
+        (int(b["return_yen"]) - int(a["return_yen"]),
+         int(b["hit"]) - int(a["hit"]))
+        for a, b in zip(baseline_test, selected_test)
+    ]
+    bootstrap_roi_deltas = []
+    bootstrap_hit_deltas = []
+    if paired_deltas:
+        n = len(paired_deltas)
+        for _ in range(2000):
+            sample = [paired_deltas[rng.randrange(n)] for _ in range(n)]
+            mean_return_delta = sum(x[0] for x in sample) / n
+            mean_hit_delta = sum(x[1] for x in sample) / n
+            bootstrap_roi_deltas.append(mean_return_delta / STAKE * 100)
+            bootstrap_hit_deltas.append(mean_hit_delta * 100)
+    def percentile(values, p):
+        if not values:
+            return None
+        ordered = sorted(values)
+        pos = (len(ordered) - 1) * p
+        lo = int(pos)
+        hi = min(lo + 1, len(ordered) - 1)
+        frac = pos - lo
+        return round(ordered[lo] * (1 - frac) + ordered[hi] * frac, 2)
+    paired["roi_delta_percentage_points"] = round(
+        sum(x[0] for x in paired_deltas) / len(paired_deltas) / STAKE * 100, 2
+    ) if paired_deltas else None
+    paired["hit_rate_delta_percentage_points"] = round(
+        sum(x[1] for x in paired_deltas) / len(paired_deltas) * 100, 2
+    ) if paired_deltas else None
+    paired["bootstrap_95pct_ci_roi_delta_percentage_points"] = [
+        percentile(bootstrap_roi_deltas, 0.025),
+        percentile(bootstrap_roi_deltas, 0.975),
+    ]
+    paired["bootstrap_95pct_ci_hit_rate_delta_percentage_points"] = [
+        percentile(bootstrap_hit_deltas, 0.025),
+        percentile(bootstrap_hit_deltas, 0.975),
+    ]
+    paired["bootstrap_replicates"] = 2000
+    paired["bootstrap_seed"] = 20261205
+
     by_quarter = {}
     for quarter in range(1, 5):
         months = range((quarter - 1) * 3 + 1, quarter * 3 + 1)
@@ -544,6 +589,7 @@ def main():
             "selected_weight": selected,
             "test_results": test_summary,
             "paired_outcomes": paired,
+            "paired_bootstrap_unit": "race; baseline and selected variant resampled together",
         },
         "by_quarter": by_quarter,
         "daily_diagnostics": daily,
