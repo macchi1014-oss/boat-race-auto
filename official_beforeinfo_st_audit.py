@@ -79,6 +79,22 @@ def assign_exhibition_st_ranks(race_rows):
     return valid
 
 
+def exhibition_flag_stratified_summaries(rows, field):
+    """Summarize exhibition NORMAL/F/L outcomes by actual course or entry lane."""
+    grouped = defaultdict(list)
+    for item in rows:
+        value = item.get(field)
+        if value is None:
+            continue
+        if field == "course" and not 1 <= int(value) <= 6:
+            continue
+        grouped[(item["flag"], str(int(value)))].append(item)
+    return {
+        f"{flag}_{field}_{value}": {"flag": flag, field: int(value), **summarize(items)}
+        for (flag, value), items in sorted(grouped.items())
+    }
+
+
 def rank_outcomes(rows):
     outcomes = {}
     ranks = sorted({int(x["exhibition_st_rank"]) for x in rows if x.get("exhibition_st_rank") is not None})
@@ -232,15 +248,10 @@ def main():
     lane_groups = defaultdict(list)
     racer_groups = defaultdict(list)
     racer_course_groups = defaultdict(list)
-    exhibition_flag_course_groups = defaultdict(list)
-    exhibition_flag_lane_groups = defaultdict(list)
     for item in rows:
         groups[item["flag"]].append(item)
         actual_groups[item["actual_flag"]].append(item)
         lane_groups[str(item["lane"])].append(item)
-        if item["course"] is not None and 1 <= int(item["course"]) <= 6:
-            exhibition_flag_course_groups[(item["flag"], str(int(item["course"])))].append(item)
-        exhibition_flag_lane_groups[(item["flag"], str(item["lane"]))].append(item)
         if item["racer_number"] is not None:
             racer_key = str(item["racer_number"])
             racer_groups[racer_key].append(item)
@@ -304,14 +315,8 @@ def main():
         "matched_races": race_count,
         "matched_boats": len(rows),
         "exhibition_flag_groups": {key: summarize(value) for key, value in sorted(groups.items())},
-        "exhibition_flag_by_course": {
-            f"{flag}_course_{course}": {"flag": flag, "course": int(course), **summarize(value)}
-            for (flag, course), value in sorted(exhibition_flag_course_groups.items())
-        },
-        "exhibition_flag_by_entry_lane": {
-            f"{flag}_lane_{lane}": {"flag": flag, "lane": int(lane), **summarize(value)}
-            for (flag, lane), value in sorted(exhibition_flag_lane_groups.items())
-        },
+        "exhibition_flag_by_course": exhibition_flag_stratified_summaries(rows, "course"),
+        "exhibition_flag_by_entry_lane": exhibition_flag_stratified_summaries(rows, "lane"),
         "actual_start_flag_groups": {key: summarize(value) for key, value in sorted(actual_groups.items())},
         "lane_groups": {key: summarize(value) for key, value in sorted(lane_groups.items())},
         "valid_normal_exhibition_and_actual_st_rank_samples": len(rank_rows),
