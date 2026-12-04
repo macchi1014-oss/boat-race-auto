@@ -1,0 +1,66 @@
+name: Trifecta Probability Model Shadow
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'trifecta_probability_shadow.py'
+      - '.github/workflows/trifecta-probability-shadow.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trifecta-probability-shadow-main
+  cancel-in-progress: true
+
+jobs:
+  probability-shadow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install requests scikit-learn==1.6.1
+      - name: Compile model
+        run: python -m py_compile trifecta_probability_shadow.py
+      - name: Run independent 2026 holdout
+        run: python trifecta_probability_shadow.py
+      - name: Validate probability and paired evaluation
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path("data/trifecta_probability_shadow/trifecta_probability_shadow.json")
+          if not p.exists():
+              raise SystemExit("Probability report missing")
+          r = json.loads(p.read_text(encoding="utf-8"))
+          if r.get("research_only") is not True or r.get("does_not_change_live_predictions") is not True:
+              raise SystemExit("Research-only safeguards missing")
+          d = r["diagnostics"]
+          if d["train_races"] < 5000 or d["paired_test_rows"] < 1000:
+              raise SystemExit("Insufficient train/test sample")
+          if r["paired_delta_ml_minus_baseline"]["bootstrap_replicates"] != 2000:
+              raise SystemExit("Unexpected bootstrap count")
+          if len(r["actual_trifecta_probability"]) == 0:
+              raise SystemExit("Missing probability quality metrics")
+          print("Validated", d["train_races"], "train races and", d["paired_test_rows"], "paired 2026 test races")
+          print("ML ROI:", r["ml_six_ticket_results"]["roi_percent"])
+          print("Baseline ROI:", r["baseline_six_ticket_results"]["roi_percent"])
+          print("ROI delta CI:", r["paired_delta_ml_minus_baseline"]["date_cluster_bootstrap_95pct_ci_roi"])
+          PY
+      - name: Upload probability model report
+        uses: actions/upload-artifact@v4
+        with:
+          name: trifecta-probability-shadow-report
+          path: |
+            data/trifecta_probability_shadow/trifecta_probability_shadow.csv
+            data/trifecta_probability_shadow/trifecta_probability_shadow.json
