@@ -1,0 +1,54 @@
+{
+  "research_only": true,
+  "does_not_change_live_predictions": true,
+  "pre_race_boat_top2_only_for_rescue_selection": true,
+  "payout_and_finish_used_only_as_evaluation_labels": true,
+  "strict_chronological_whole_date_split": true,
+  "exploratory_rule_selected_after_initial_holdout_inspection": true,
+  "rescue_rule": "Highest boat_top_2_percent among lanes outside current top four; ties break by lower lane.",
+  "variant": "base_only",
+  "high_payout_threshold_yen": 10000,
+  "paired_races": 1375,
+  "train_dates": [
+    "2026-11-25",
+    "2026-11-26",
+    "2026-11-27",
+    "2026-11-28",
+    "2026-11-29",
+    "2026-11-30",
+    "2026-12-01"
+  ],
+  "test_dates": [
+    "2026-12-02",
+    "2026-12-03",
+    "2026-12-04"
+  ],
+  "train": {
+    "races": 1073,
+    "base_top4_hits": 913,
+    "base_top4_hit_rate_percent": 85.09,
+    "base_top4_misses": 160,
+    "rescue_hits_among_misses": 82,
+    "expanded_top5_hits": 995,
+    "expanded_top5_hit_rate_percent": 92.73,
+    "high_payout_misses_10000_plus": 52,
+    "high_payout_misses_rescued": 32
+  },
+  "test": {
+    "races": 302,
+    "base_top4_hits": 264,
+    "base_top4_hit_rate_percent": 87.42,
+    "base_top4_misses": 38,
+    "rescue_hits_among_misses": 19,
+    "expanded_top5_hits": 283,
+    "expanded_top5_hit_rate_percent": 93.71,
+    "high_payout_misses_10000_plus": 14,
+    "high_payout_misses_rescued": 5
+  },
+  "caveats": [
+    "Candidate coverage is not six-ticket trifecta hit rate or profitability.",
+    "This hypothesis was prompted by inspection of an earlier holdout; results are exploratory, not confirmatory.",
+    "A later untouched forward date block is required before adoption.",
+    "Production predictions, ticket construction and main.py remain unchanged."
+  ]
+}
