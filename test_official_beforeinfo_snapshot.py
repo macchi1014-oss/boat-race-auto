@@ -1,4 +1,5 @@
 import unittest
+from official_beforeinfo_st_audit import clustered_rank_bootstrap
 
 from official_beforeinfo_snapshot import parse_st_fields
 from official_beforeinfo_st_audit import assign_exhibition_st_ranks, parse_st, rank_outcomes, summarize
@@ -77,6 +78,20 @@ class StartTimingParsingTests(unittest.TestCase):
             }
         self.assertEqual(outcome["1"]["top3_rate"], 0.5)
         self.assertEqual(outcome["2"]["win_rate"], 0)
+
+    def test_cluster_bootstrap_is_reproducible_and_race_grouped(self):
+        rows = [
+            {"date": "2026-12-01", "stadium": 1, "race": 1, "exhibition_st_rank": 1, "finish": 1},
+            {"date": "2026-12-01", "stadium": 1, "race": 1, "exhibition_st_rank": 2, "finish": 4},
+            {"date": "2026-12-01", "stadium": 1, "race": 2, "exhibition_st_rank": 1, "finish": 2},
+            {"date": "2026-12-01", "stadium": 1, "race": 2, "exhibition_st_rank": 2, "finish": 1},
+        ]
+        first = clustered_rank_bootstrap(rows, repetitions=50, seed=7)
+        second = clustered_rank_bootstrap(rows, repetitions=50, seed=7)
+        self.assertEqual(first, second)
+        self.assertEqual(first["cluster_count"], 2)
+        self.assertEqual(first["repetitions"], 50)
+        self.assertIn("win_rate_95ci", first["by_rank"]["1"])
 
     def test_summary_reports_variability_when_multiple_pairs_exist(self):
         rows = [
