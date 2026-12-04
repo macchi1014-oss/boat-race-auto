@@ -84,8 +84,10 @@ def main():
     for key, boats in sorted(by_race.items()):
         if key not in outcomes:
             continue
-        boats = [b for b in boats if b["finish_position"] is not None]
-        if len(boats) != 6:
+        # Keep all six starters. The result feed contains only the
+        # trifecta podium, so lanes finishing 4th-6th have unknown rank,
+        # not missing starters; excluding them would corrupt six-boat ranks.
+        if len(boats) != 6 or len({b["entry_number"] for b in boats}) != 6:
             continue
         lanes = [b["entry_number"] for b in boats]
         available_exh = [b["latest_exhibition_time"] for b in boats
@@ -113,9 +115,10 @@ def main():
         }
         tr_rank, co_rank = ranks(trend_score), ranks(combined_score)
         actual = {b["entry_number"]: b["finish_position"] for b in boats}
-        def mae(pred):
-            return mean(abs(pred[lane] - actual[lane]) for lane in actual)
         actual_podium = {lane: pos for lane, pos in actual.items() if pos in (1, 2, 3)}
+        def mae(pred):
+            return mean(abs(pred[lane] - actual_podium[lane])
+                        for lane in actual_podium)
         def podium_top3_recall(pred):
             return sum(pred[lane] <= 3 for lane in actual_podium) / 3
         def podium_mean_rank(pred):
