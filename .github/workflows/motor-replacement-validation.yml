@@ -1,0 +1,47 @@
+name: Motor Replacement Shadow Validation
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'motor_replacement_shadow.py'
+      - '.github/workflows/motor-replacement-validation.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout pull request
+        uses: actions/checkout@v7
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: Compile and test motor metric replacement
+        run: |
+          python -m py_compile motor_replacement_shadow.py
+          python - <<'PY'
+          import json
+          import motor_replacement_shadow as model
+
+          original = model.base.current_base_scores
+          model.base.current_base_scores = lambda prediction: {
+              "1": 10.0, "2": 8.0, "3": 6.0, "4": 4.0, "5": 2.0, "6": 0.0
+          }
+          prediction = {
+              "evaluation_details": json.dumps({
+                  "motor_top_2_percent": {
+                      "points": {"1": 4.0, "2": 3.0, "3": 2.0, "4": 1.0}
+                  }
+              })
+          }
+          got = model.base_scores_without_static_motor(prediction)
+          expected = {"1": 6.0, "2": 5.0, "3": 4.0, "4": 3.0, "5": 2.0, "6": 0.0}
+          assert got == expected, (got, expected)
+          model.base.current_base_scores = original
+          print("Static motor contribution is removed exactly once.")
+          PY
