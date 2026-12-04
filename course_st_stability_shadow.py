@@ -20,7 +20,7 @@ FIELDS = [
     "baseline_main", "baseline_backup",
     "course_speed_main", "course_speed_backup",
     "course_speed_stability_main", "course_speed_stability_backup",
-    "course_st_counts", "course_st_active_boats",
+    "course_st_counts", "course_st_active_boats", "stability_variance_prior_df",
 ]
 
 
@@ -53,6 +53,22 @@ def rank_points(values):
     if observed < 3:
         return {}
     return model.average_rank_points(values, higher=False)
+
+
+def shrunk_standard_deviation(values, prior_values, prior_df=5):
+    """Empirical-Bayes variance shrinkage toward the prior same-course pool."""
+    if len(values) < 3:
+        return None
+    sample_mean = sum(values) / len(values)
+    sample_variance = sum((x - sample_mean) ** 2 for x in values) / (len(values) - 1)
+    if len(prior_values) < 2:
+        return math.sqrt(sample_variance)
+    prior_mean = sum(prior_values) / len(prior_values)
+    prior_variance = sum((x - prior_mean) ** 2 for x in prior_values) / (len(prior_values) - 1)
+    posterior_variance = (
+        prior_df * prior_variance + (len(values) - 1) * sample_variance
+    ) / (prior_df + len(values) - 1)
+    return math.sqrt(max(0.0, posterior_variance))
 
 
 def valid_st(row):
@@ -146,12 +162,14 @@ def main():
             sts = [valid_st(r) for r in prior
                    if str(r.get("course_number", "")).strip() == course]
             sts = [x for x in sts if x is not None]
+            pooled = [valid_st(r) for r in history
+                      if str(r.get("date", "")) < date
+                      and str(r.get("course_number", "")).strip() == course]
+            pooled = [x for x in pooled if x is not None]
             counts[lane] = len(sts)
             if len(sts) >= 3:
-                mean = sum(sts) / len(sts)
-                variance = sum((x - mean) ** 2 for x in sts) / len(sts)
-                course_means[lane] = mean
-                course_sds[lane] = math.sqrt(variance)
+                course_means[lane] = sum(sts) / len(sts)
+                course_sds[lane] = shrunk_standard_deviation(sts, pooled, prior_df=5)
             else:
                 course_means[lane] = None
                 course_sds[lane] = None
@@ -194,6 +212,7 @@ def main():
             "course_speed_stability_backup": ";".join(blend_backup),
             "course_st_counts": ";".join(f"{lane}:{counts[lane]}" for lane in map(str, range(1, 7))),
             "course_st_active_boats": sum(v is not None for v in course_means.values()),
+            "stability_variance_prior_df": 5,
         })
 
     if new_rows:
@@ -237,6 +256,7 @@ def main():
         "speed_weight": 0.70,
         "stability_weight": 0.30,
         "minimum_course_starts": 3,
+        "variance_shrinkage_prior_degrees_of_freedom": 5,
         "new_shadow_predictions_this_run": len(new_rows),
         "shadow_predictions_total": len(existing),
         "settled_paired_races": len(evaluated),
