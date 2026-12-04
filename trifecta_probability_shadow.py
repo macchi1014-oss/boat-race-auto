@@ -274,6 +274,28 @@ def main():
     model = make_pipeline(StandardScaler(), LogisticRegression(C=0.25, max_iter=1000, solver="lbfgs"))
     model.fit(train_x, train_y)
 
+    # Export the frozen 2025-trained inference parameters for a separately
+    # validated live integration. No outcome data is required at inference.
+    scaler = model.named_steps["standardscaler"]
+    classifier = model.named_steps["logisticregression"]
+    model_payload = {
+        "model_version": "pairwise_plackett_luce_2025_v1",
+        "train_period": [TRAIN_START.isoformat(), TRAIN_END.isoformat()],
+        "feature_fields": list(CONTINUOUS),
+        "defaults": DEFAULTS,
+        "lanes": list(LANES),
+        "scaler_mean": [float(x) for x in scaler.mean_],
+        "scaler_scale": [float(x) for x in scaler.scale_],
+        "coefficient": [float(x) for x in classifier.coef_[0]],
+        "intercept": float(classifier.intercept_[0]),
+        "feature_count": len(scaler.mean_),
+        "training_races": int(diagnostics["train_races"]),
+        "training_pair_rows": int(len(train_y)),
+        "note": "Research-derived frozen parameters; promote to live only after inference parity and live-input validation."
+    }
+    model_path = OUT / "trifecta_probability_model.json"
+    model_path.write_text(json.dumps(model_payload, ensure_ascii=False, indent=2), encoding="utf-8")
+
     output = []
     daily_deltas = defaultdict(list)
     actual_logloss, actual_top1, probability_mass_errors = [], [], []
