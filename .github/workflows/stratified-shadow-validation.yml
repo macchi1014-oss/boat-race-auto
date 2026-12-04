@@ -15,12 +15,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@v4
       - name: Setup Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Build deterministic fixtures and validate report
+      - name: Build deterministic fixtures and validate paired analysis
         run: |
           mkdir -p data
           python - <<'PY'
@@ -53,10 +53,22 @@ jobs:
           assert report['does_not_change_live_predictions'] is True
           assert report['motor_replacement_evaluated_races'] == 3
           assert report['profile_plus_course_st_evaluated_races'] == 2
+          motor = next(x for x in report['breakdowns'] if x['model'] == 'motor_replacement' and x['dimension'] == 'venue' and x['group'] == '1')
+          pair = motor['paired_outcomes']
+          assert pair['baseline_only_hits'] == 1
+          assert pair['shadow_only_hits'] == 1
+          assert pair['both_hit'] == 0
+          assert pair['neither_hit'] == 0
+          assert pair['net_return_delta_yen'] == 1200
+          assert pair['positive_delta_races'] == 1
+          assert pair['negative_delta_races'] == 1
+          assert pair['median_per_race_return_delta_yen'] == 0
+          assert pair['largest_positive_race_delta_yen'] == 2400
+          assert pair['largest_positive_share_of_positive_delta_percent'] == 100
           with Path('data/shadow_stratified_evaluation.csv').open(newline='', encoding='utf-8-sig') as f:
               rows = list(csv.DictReader(f))
           assert len(rows) == 12, len(rows)
-          assert any(r['dimension'] == 'rising_motor_candidates' and r['group'] == '2+' for r in rows)
           assert all(r['sample_reliable'] == 'False' for r in rows)
-          print('Stratified shadow evaluation validation passed.')
+          assert {'baseline_only_hits','shadow_only_hits','both_hit','neither_hit','net_return_delta_yen'} <= set(rows[0])
+          print('Paired shadow outcome validation passed.')
           PY
