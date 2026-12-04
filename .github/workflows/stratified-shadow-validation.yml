@@ -62,7 +62,7 @@ jobs:
           assert pair['net_return_delta_yen'] == 1200
           assert pair['positive_delta_races'] == 1
           assert pair['negative_delta_races'] == 1
-          assert pair['median_per_race_return_delta_yen'] == 0
+          assert pair['median_per_race_return_delta_yen'] == 600
           assert pair['largest_positive_race_delta_yen'] == 2400
           assert pair['largest_positive_share_of_positive_delta_percent'] == 100
           with Path('data/shadow_stratified_evaluation.csv').open(newline='', encoding='utf-8-sig') as f:
