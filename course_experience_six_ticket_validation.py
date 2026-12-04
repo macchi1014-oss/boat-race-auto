@@ -105,9 +105,12 @@ def main():
         base_points={lane:4-i for i,lane in enumerate(top4)}
         winner=actual.split("-")[0]
         for mode in ("overall","course"):
+            # Relative six-boat ranks keep the feature scale comparable to baseline points.
+            ranked = sorted(records, key=lambda lane: (-records[lane][mode], int(lane)))
+            signal_points = {lane: 6-i for i, lane in enumerate(ranked)}
             for w in WEIGHTS:
                 order=sorted(records,key=lambda lane:(
-                    -(base_points.get(lane,0)+w*records[lane][mode]),int(lane)))
+                    -(base_points.get(lane,0)+w*signal_points[lane]),int(lane)))
                 ts=tickets(order)
                 race_rows.append({"date":k[0],"stadium_number":k[1],"race_number":k[2],
                     "mode":mode,"weight":w,"actual":actual,"payout":int(payout),
