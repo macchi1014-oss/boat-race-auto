@@ -68,6 +68,14 @@ jobs:
                   writer.writerows(rows)
           PY
           python -m py_compile shadow_stratified_evaluation.py term_growth_live_shadow.py racer_term_features.py
+          python - <<'PY'
+          from term_growth_live_shadow import course_coverage_ready
+          assert not course_coverage_ready({})
+          assert not course_coverage_ready({'1': 0.1, '2': 0.2, '3': None})
+          assert course_coverage_ready({'1': 0.1, '2': 0.2, '3': 0.3, '4': 0.4})
+          assert course_coverage_ready({'1': 0.1, '2': 0.2, '3': 0.3, '4': 0.4, '5': None})
+          print('Term-growth course snapshot gate validation passed.')
+          PY
           python shadow_stratified_evaluation.py
           python - <<'PY'
           import csv, json
