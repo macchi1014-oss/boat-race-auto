@@ -239,38 +239,51 @@ def main():
 
     # Baseline tickets are scored on the exact paired race set, with repeated slots retained.
     paired_keys = sorted({(r["date"], r["stadium_number"], r["race_number"]) for r in out})
-    baseline_rows = []
+    baseline_by_key = {}
     for k in paired_keys:
         pred = predictions[k]
         actual = str(pred["winning_combination"]).strip()
         a = actual.split("-")
         tickets = split(pred["main_candidates"]) + split(pred["backup_candidates"])
-        baseline_rows.append({
+        baseline_by_key[k] = {
+            "date": k[0],
             "hit": int(actual in tickets),
             "payout_yen": int(number(pred["payout_yen"]) or 0) * tickets.count(actual),
             "first_covered": int(any(t.split("-")[0] == a[0] for t in tickets)),
             "second_covered": int(any(t.split("-")[1] == a[1] for t in tickets)),
             "third_covered": int(any(t.split("-")[2] == a[2] for t in tickets)),
-        })
+        }
 
-    dates = sorted({r["date"] for r in baseline_rows for r in []})
     date_keys = sorted({(r["date"], r["stadium_number"], r["race_number"]) for r in out})
     split_dates = sorted({k[0] for k in date_keys})
+    if len(split_dates) < 2:
+        raise SystemExit("At least two distinct dates are required for chronological holdout.")
     split_at = max(1, min(len(split_dates) - 1, int(len(split_dates) * 0.70)))
     train_dates, test_dates = set(split_dates[:split_at]), set(split_dates[split_at:])
-    holdout = {}
+    train_grid, holdout_grid = {}, {}
     for combo in combos:
-        subset = [r for r in out if (r["w1"], r["w2"], r["w3"]) == combo
-                  and r["date"] in test_dates]
-        holdout[f"{combo[0]}|{combo[1]}|{combo[2]}"] = evaluate(subset)
+        label = f"{combo[0]}|{combo[1]}|{combo[2]}"
+        train_grid[label] = evaluate([
+            r for r in out if (r["w1"], r["w2"], r["w3"]) == combo
+            and r["date"] in train_dates])
+        holdout_grid[label] = evaluate([
+            r for r in out if (r["w1"], r["w2"], r["w3"]) == combo
+            and r["date"] in test_dates])
 
-    baseline = evaluate(baseline_rows)
+    # Select weights on earlier dates only; evaluate that frozen choice on later dates.
+    selected = max(train_grid, key=lambda label: (
+        train_grid[label]["hit_percent"],
+        train_grid[label]["assumed_roi_percent"],
+        train_grid[label]["second_position_coverage_percent"],
+        train_grid[label]["third_position_coverage_percent"]))
+    selected_holdout = holdout_grid[selected]
+    baseline = evaluate(list(baseline_by_key.values()))
+    baseline_holdout = evaluate([v for v in baseline_by_key.values()
+                                 if v["date"] in test_dates])
     best = max(by_combo, key=lambda k: (
         by_combo[k]["hit_percent"], by_combo[k]["assumed_roi_percent"],
         by_combo[k]["second_position_coverage_percent"],
         by_combo[k]["third_position_coverage_percent"]))
-    test_best = max(holdout, key=lambda k: (
-        holdout[k]["hit_percent"], holdout[k]["assumed_roi_percent"]))
     fields = list(out[0])
     with OUT_CSV.open("w", newline="", encoding="utf-8-sig") as f:
         writer = csv.DictWriter(f, fieldnames=fields)
@@ -293,17 +306,13 @@ def main():
         "holdout_dates": sorted(test_dates),
         "baseline_live_ticket_reference": baseline,
         "all_date_grid": by_combo,
-        "chronological_holdout_grid": holdout,
-        "best_all_date_configuration": best,
-        "best_holdout_configuration": test_best,
-        "holdout_selection_note": "Grid is reported for exploration; the holdout is not a final unbiased estimate if its best row is selected after inspection.",
-        "caveats": [
-            "Historical features use only races on calendar dates strictly before each target race.",
-            "Same-day results are used only as evaluation labels and never as model features.",
-            "The baseline top-four pool is fixed; only ticket position ordering changes.",
-            "Hypothetical staking assumes six unique 100-yen tickets per race; actual purchase records are not represented.",
-            "This shadow model does not change main.py or live predictions.",
-        ],
+        "training_grid": train_grid,
+        "holdout_grid_for_diagnostics": holdout_grid,
+        "selected_on_training_only": selected,
+        "selected_configuration_holdout": selected_holdout,
+        "baseline_holdout_reference": baseline_holdout,
+        "best_all_date_configuration_descriptive_only": best,
+        "selection_rule": "Training hit percent, then hypothetical ROI, then second/third position coverage; frozen weights evaluated on later whole dates.",
     }
     OUT_JSON.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(result, ensure_ascii=False, indent=2))
