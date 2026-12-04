@@ -63,6 +63,50 @@ def number(value):
         return None
 
 
+def load_official_beforeinfo_map():
+    path = os.path.join(DATA_DIR, "official_beforeinfo_snapshots.jsonl")
+    snapshots = {}
+    if not os.path.exists(path):
+        return snapshots
+    with open(path, encoding="utf-8") as stream:
+        for line in stream:
+            try:
+                item = json.loads(line)
+                key = (
+                    str(item.get("date", "")),
+                    str(item.get("stadium_number", "")),
+                    str(item.get("race_number", ""))
+                )
+                captured = str(item.get("captured_at", ""))
+                if key[0] and key[1] and key[2] and captured:
+                    previous = snapshots.get(key)
+                    if previous is None or captured > str(previous.get("captured_at", "")):
+                        snapshots[key] = item
+            except (json.JSONDecodeError, TypeError):
+                continue
+    return snapshots
+
+
+def race_with_official_beforeinfo(race, snapshot):
+    if not snapshot:
+        return race
+    model_race = dict(race)
+    preview = dict(race.get("preview") or {})
+    preview_racers = {
+        str(lane): dict(boat or {})
+        for lane, boat in (preview.get("racers") or {}).items()
+    }
+    for lane, official_boat in (snapshot.get("boats") or {}).items():
+        target = preview_racers.setdefault(str(lane), {})
+        for field in ("course_number", "exhibition_time"):
+            official_value = (official_boat or {}).get(field)
+            if official_value is not None:
+                target[field] = official_value
+    preview["racers"] = preview_racers
+    model_race["preview"] = preview
+    return model_race
+
+
 def parse_deadline(value):
     if not value:
         return None
@@ -807,6 +851,7 @@ def main():
         (row["date"], row["stadium_number"], row["race_number"]): row
         for row in probability_predictions
     }
+    official_beforeinfo_map = load_official_beforeinfo_map()
     probability_model = None
     probability_model_error = ""
     if load_model is not None:
@@ -831,7 +876,11 @@ def main():
 
             if probability_model is not None and predict_probability_race is not None:
                 try:
-                    shadow = predict_probability_race(race, model=probability_model)
+                    official_key = (str(date), str(stadium_no), str(race_no))
+                    model_race = race_with_official_beforeinfo(
+                        race, official_beforeinfo_map.get(official_key)
+                    )
+                    shadow = predict_probability_race(model_race, model=probability_model)
                 except Exception as exc:
                     shadow = None
                     print(f"確率モデル影予想エラー {stadium_no}R{race_no}: {type(exc).__name__}: {exc}")
@@ -889,6 +938,7 @@ def main():
     write_csv(PROBABILITY_SHADOW_FILE, PROBABILITY_SHADOW_FIELDS, probability_predictions)
     if probability_model_error:
         print(f"確率モデル影予想は未実行: {probability_model_error}")
+    print(f"公式直前情報スナップショット読込数: {len(official_beforeinfo_map)}")
     print(f"確率モデル影予想の保存件数: {len(probability_predictions)}")
     record_prediction_snapshots(stadiums, prediction_map, now)
     write_csv(PREDICTION_FILE, PREDICTION_FIELDS, predictions)
