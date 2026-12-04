@@ -25,7 +25,7 @@ WEIGHTS = (0.25, 0.50, 0.75, 1.00)
 STAKE = 600  # hypothetical six-ticket stake; no live purchases
 HISTORY_START = date(2024, 1, 1)
 TARGET_START = date(2025, 1, 1)
-TARGET_END = date(2025, 12, 31)
+TARGET_END = date(2026, 12, 4)
 ALL_DATES = [(HISTORY_START + timedelta(days=i)).isoformat()
              for i in range((TARGET_END - HISTORY_START).days + 1)]
 TARGET_DATES = [d for d in ALL_DATES if d >= TARGET_START.isoformat()]
@@ -457,7 +457,10 @@ def main():
             raise SystemExit(f"Unequal sample for {variant}: {len(subset)}")
 
     dates = sorted({r["date"] for r in output if r["variant"] == "baseline"})
-    split = max(1, min(len(dates) - 1, int(len(dates) * 0.70)))
+    # Freeze all model/weight selection on 2025; 2026 is a fully later holdout.
+    split = next((i for i, day in enumerate(dates) if day >= "2026-01-01"), len(dates))
+    if split == 0 or split == len(dates):
+        raise SystemExit("Need complete 2025 training and 2026 holdout date ranges")
     train_dates, test_dates = set(dates[:split]), set(dates[split:])
     train = [r for r in output if r["date"] in train_dates]
     test = [r for r in output if r["date"] in test_dates]
@@ -600,7 +603,7 @@ def main():
         "course_aptitude_feature": True,
         "strict_prior_date_recent_form": True,
         "history_source": "2024 daily results archives; target-day results are added only after that date's predictions",
-        "target_period": ["2025-01-01", "2025-12-31"],
+        "target_period": ["2025-01-01", "2026-12-04"],
         "history_period": ["2024-01-01", "2024-12-31"],
         "stake_assumption": "600 yen per race (six tickets x 100 yen); hypothetical only",
         "history_diagnostics": diagnostics,
@@ -610,7 +613,7 @@ def main():
         "date_range": [dates[0], dates[-1]],
         "variants_full_year": by_variant,
         "chronological_holdout": {
-            "selection_rule": "Select only among four predeclared profile-strength weights (0.25, 0.50, 0.75, 1.00) using first 70% of target dates only; lower weight wins ties. Other exploratory variants cannot enter this selection.",
+            "selection_rule": "Select only among four predeclared profile-strength weights (0.25, 0.50, 0.75, 1.00) using 2025 calendar dates only; lower weight wins ties. Other exploratory variants cannot enter this selection.",
             "train_date_range": [dates[0], dates[split - 1]],
             "test_date_range": [dates[split], dates[-1]],
             "train_races": len([r for r in train if r["variant"] == "baseline"]),
@@ -630,7 +633,7 @@ def main():
             "Archived preview values are final snapshots and may differ from the exact values visible at the deadline.",
             "Racer history is limited to the 2024 result archive plus earlier calendar dates in 2025; it is not a complete career-history database.",
             "Six tickets x 100 yen is a hypothetical accounting assumption, not a purchase record.",
-            "Training-selected profile weight is tested on later dates only; it is still one historical year and requires another unseen period before production use.",
+            "Profile weight is selected using 2025 only and evaluated on later 2026 dates; 2026 source coverage and archive preview snapshot limitations still apply.",
         ],
     }
     (OUT / "historical_racer_profile_shadow.json").write_text(
