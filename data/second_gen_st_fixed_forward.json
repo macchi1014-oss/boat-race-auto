@@ -1,0 +1,131 @@
+{
+  "research_only": true,
+  "does_not_change_live_predictions": true,
+  "strict_prior_date_only": true,
+  "same_day_results_excluded": true,
+  "pre_race_course_only": true,
+  "history_rows": 9012,
+  "target_dates": 10,
+  "fixed_forward_start_date": "2026-12-05",
+  "forward_dates_with_paired_races": [],
+  "status": "awaiting_forward_results",
+  "paired_races": 0,
+  "variants": {
+    "base_only": {
+      "races": 0,
+      "winner_top1_percent": null,
+      "winner_in_top4_percent": null,
+      "six_ticket_hit_percent": null,
+      "payout_matched_races": 0,
+      "assumed_stake_yen": 0,
+      "assumed_return_yen": 0,
+      "assumed_profit_yen": 0,
+      "assumed_roi_percent": null
+    },
+    "base_plus_hier_t5_mean": {
+      "races": 0,
+      "winner_top1_percent": null,
+      "winner_in_top4_percent": null,
+      "six_ticket_hit_percent": null,
+      "payout_matched_races": 0,
+      "assumed_stake_yen": 0,
+      "assumed_return_yen": 0,
+      "assumed_profit_yen": 0,
+      "assumed_roi_percent": null
+    },
+    "base_plus_hier_t5_std": {
+      "races": 0,
+      "winner_top1_percent": null,
+      "winner_in_top4_percent": null,
+      "six_ticket_hit_percent": null,
+      "payout_matched_races": 0,
+      "assumed_stake_yen": 0,
+      "assumed_return_yen": 0,
+      "assumed_profit_yen": 0,
+      "assumed_roi_percent": null
+    },
+    "base_plus_hier_t5_combined": {
+      "races": 0,
+      "winner_top1_percent": null,
+      "winner_in_top4_percent": null,
+      "six_ticket_hit_percent": null,
+      "payout_matched_races": 0,
+      "assumed_stake_yen": 0,
+      "assumed_return_yen": 0,
+      "assumed_profit_yen": 0,
+      "assumed_roi_percent": null
+    }
+  },
+  "fixed_forward_validation": {
+    "cutoff_fixed_before_forward_outcomes": true,
+    "cutoff_date": "2026-12-05",
+    "prior_dates_used_only_for_history": true,
+    "forward_results_used_for_weight_tuning": false,
+    "variants": {
+      "base_only": {
+        "races": 0,
+        "winner_top1_percent": null,
+        "winner_in_top4_percent": null,
+        "six_ticket_hit_percent": null,
+        "payout_matched_races": 0,
+        "assumed_stake_yen": 0,
+        "assumed_return_yen": 0,
+        "assumed_profit_yen": 0,
+        "assumed_roi_percent": null
+      },
+      "base_plus_hier_t5_mean": {
+        "races": 0,
+        "winner_top1_percent": null,
+        "winner_in_top4_percent": null,
+        "six_ticket_hit_percent": null,
+        "payout_matched_races": 0,
+        "assumed_stake_yen": 0,
+        "assumed_return_yen": 0,
+        "assumed_profit_yen": 0,
+        "assumed_roi_percent": null
+      },
+      "base_plus_hier_t5_std": {
+        "races": 0,
+        "winner_top1_percent": null,
+        "winner_in_top4_percent": null,
+        "six_ticket_hit_percent": null,
+        "payout_matched_races": 0,
+        "assumed_stake_yen": 0,
+        "assumed_return_yen": 0,
+        "assumed_profit_yen": 0,
+        "assumed_roi_percent": null
+      },
+      "base_plus_hier_t5_combined": {
+        "races": 0,
+        "winner_top1_percent": null,
+        "winner_in_top4_percent": null,
+        "six_ticket_hit_percent": null,
+        "payout_matched_races": 0,
+        "assumed_stake_yen": 0,
+        "assumed_return_yen": 0,
+        "assumed_profit_yen": 0,
+        "assumed_roi_percent": null
+      }
+    }
+  },
+  "definitions": {
+    "base_only": "national/local win rate + motor top-2 + pre-race average ST + timestamped exhibition time",
+    "hierarchical": "base metrics plus shrunk prior ST mean, shrunk prior ST standard deviation, or both; std-only excludes mean",
+    "std_only": "isolates whether prior ST dispersion adds value without the prior ST mean",
+    "thresholds": [
+      5
+    ],
+    "prior_strength": 5.0,
+    "tickets": "3 main + 3 backup, 100 yen each; hypothetical only"
+  },
+  "caveats": [
+    "Fixed forward window begins 2026-12-05; weights and feature definitions are frozen before these dates.",
+    "Forward results are not used to tune weights or change live predictions.",
+    "Short-window exploratory comparison; ranking and six-ticket payout results are not proof of future ROI.",
+    "All variants are paired on the same complete race set.",
+    "The hierarchy uses only earlier dates; pre-race course snapshot is preferred and entry lane is fallback.",
+    "ST mean and standard deviation are exploratory fixed-weight ranking features, not optimized on a holdout set.",
+    "The standard-deviation-only variant is research-only and is not used in live predictions.",
+    "The later chronological date block is evaluated once and must not be used to tune weights."
+  ]
+}
