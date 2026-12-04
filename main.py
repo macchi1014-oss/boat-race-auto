@@ -27,6 +27,12 @@ PROBABILITY_SHADOW_FIELDS = [
     "main_candidates", "backup_candidates", "top1_lane", "top1_probability",
     "six_ticket_probability", "probability_mass", "course_known_count", "generated_at"
 ]
+PROBABILITY_SHADOW_RESULT_FILE = os.path.join(DATA_DIR, "results_probability_shadow.csv")
+PROBABILITY_SHADOW_RESULT_FIELDS = [
+    "date", "stadium_number", "race_number", "model_version", "winning_combination",
+    "payout_yen", "main_hit", "backup_hit", "total_stake_yen",
+    "total_return_yen", "profit_yen", "top1_lane", "top1_won", "settled_at"
+]
 API_URL = "https://boatraceopenapi.github.io/api/v1/today.json"
 
 PREDICTION_FIELDS = [
@@ -495,6 +501,55 @@ def settle_results(stadiums, predictions, results):
     return settled_count
 
 
+def settle_probability_shadow_results(stadiums, predictions, results):
+    result_map = {
+        (row["date"], row["stadium_number"], row["race_number"]): row
+        for row in results
+    }
+    prediction_map = {
+        (row["date"], row["stadium_number"], row["race_number"]): row
+        for row in predictions
+    }
+    settled_count = 0
+    now_text = datetime.now(JST).strftime("%Y-%m-%d %H:%M:%S")
+    for stadium_no, stadium in stadiums.items():
+        for race_no, race in (stadium.get("races") or {}).items():
+            date = race.get("date", datetime.now(JST).strftime("%Y-%m-%d"))
+            key = (str(date), str(stadium_no), str(race_no))
+            prediction = prediction_map.get(key)
+            if not prediction or key in result_map:
+                continue
+            actual = get_winning_result(race)
+            if actual is None:
+                continue
+            winning, payout = actual
+            main = (prediction.get("main_candidates") or "").split(";")
+            backup = (prediction.get("backup_candidates") or "").split(";")
+            main_hit = winning in main
+            backup_hit = winning in backup
+            total_return = (payout if main_hit else 0) + (payout if backup_hit else 0)
+            row = {
+                "date": date,
+                "stadium_number": stadium_no,
+                "race_number": race_no,
+                "model_version": prediction.get("model_version", ""),
+                "winning_combination": winning,
+                "payout_yen": payout,
+                "main_hit": int(main_hit),
+                "backup_hit": int(backup_hit),
+                "total_stake_yen": 600,
+                "total_return_yen": total_return,
+                "profit_yen": total_return - 600,
+                "top1_lane": prediction.get("top1_lane", ""),
+                "top1_won": int(str(prediction.get("top1_lane", "")) == winning.split("-")[0]),
+                "settled_at": now_text
+            }
+            results.append(row)
+            result_map[key] = row
+            settled_count += 1
+    return settled_count
+
+
 def record_race_analysis(stadiums, predictions, results):
     path = os.path.join(DATA_DIR, "race_analysis.csv")
 
@@ -843,6 +898,17 @@ def main():
     record_race_analysis(stadiums, predictions, results)
 
     write_csv(RESULT_FILE, RESULT_FIELDS, results)
+    probability_results = read_csv(PROBABILITY_SHADOW_RESULT_FILE)
+    probability_settled_count = settle_probability_shadow_results(
+        stadiums, probability_predictions, probability_results
+    )
+    write_csv(
+        PROBABILITY_SHADOW_RESULT_FILE,
+        PROBABILITY_SHADOW_RESULT_FIELDS,
+        probability_results
+    )
+    print(f"確率モデル影予想の今回の結果確定: {probability_settled_count}件")
+    print(f"確率モデル影予想の結果記録数: {len(probability_results)}件")
     create_statistics(results)
 
     print("===== 自動処理完了 =====")
