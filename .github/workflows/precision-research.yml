@@ -1201,6 +1201,8 @@ jobs:
 
       - name: Calibrate score-gap confidence by chronological holdout
         run: python second_gen_score_gap_calibration.py
+      - name: Evaluate full trifecta probability calibration on chronological holdout
+        run: python trifecta_probability_shadow.py
 
       - name: Validate score-gap calibration safeguards
         run: |
