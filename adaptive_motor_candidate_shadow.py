@@ -27,7 +27,7 @@ SHRINK_K = 5.0
 FIELDS = [
     "date", "stadium_number", "race_number", "closed_at", "generated_at",
     "racer_weight", "motor_weight", "shrink_k",
-    "baseline_main", "baseline_backup", "combined_main", "combined_backup",
+    "baseline_main", "baseline_backup", "racer_only_main", "racer_only_backup", "combined_main", "combined_backup",
     "eligible_racers", "eligible_motors", "rising_motors",
     "rising_candidates", "rising_motor_candidate_count", "average_motor_starts", "average_motor_recent5_finish",
     "average_motor_recent10_finish", "average_motor_recent5_top2",
@@ -232,6 +232,7 @@ def main():
         # Replace static motor 2nd-place rate rather than double-counting it.
         replacement_base_scores = base_scores_without_static_motor(prediction)
         adjusted = {}
+        racer_only_scores = {}
         rising_lanes = [lane for lane, mm in motor_by_lane.items()
                         if mm and mm["recent5_n"] >= 3 and (mm["finish_improvement"] or 0) >= 0.4]
         rising_count = len(rising_lanes)
@@ -245,14 +246,21 @@ def main():
             motor_recent_n = mm["recent20_n"] if mm else 0
             racer_rel = racer_recent_n / (racer_recent_n + SHRINK_K) if racer_recent_n else 0
             motor_rel = motor_recent_n / (motor_recent_n + SHRINK_K) if motor_recent_n else 0
-            adjusted[lane] = (
+            racer_only_scores[lane] = (
                 replacement_base_scores[lane]
                 + RACER_WEIGHT * racer_points[lane] * racer_rel
+            )
+            adjusted[lane] = (
+                racer_only_scores[lane]
                 + adaptive_motor_weight_value * motor_points[lane] * motor_rel
             )
 
+        racer_only_main, racer_only_backup = base.make_six_tickets(racer_only_scores)
+        racer_only = racer_only_main + racer_only_backup
         combined_main, combined_backup = base.make_six_tickets(adjusted)
         combined = combined_main + combined_backup
+        if len(racer_only) != 6 or len(set(racer_only)) != 6:
+            raise SystemExit(f"Invalid racer-only control ticket set: {k}")
         if len(combined) != 6 or len(set(combined)) != 6:
             raise SystemExit(f"Invalid motor-rising ticket set: {k}")
 
@@ -269,6 +277,8 @@ def main():
             "racer_weight": RACER_WEIGHT, "motor_weight": adaptive_motor_weight_value,
             "shrink_k": int(SHRINK_K),
             "baseline_main": ";".join(main), "baseline_backup": ";".join(backup),
+            "racer_only_main": ";".join(racer_only_main),
+            "racer_only_backup": ";".join(racer_only_backup),
             "combined_main": ";".join(combined_main),
             "combined_backup": ";".join(combined_backup),
             "eligible_racers": len(eligible_racers),
@@ -300,19 +310,25 @@ def main():
             continue
         baseline = base.split(row["baseline_main"]) + base.split(row["baseline_backup"])
         combined = base.split(row["combined_main"]) + base.split(row["combined_backup"])
+        racer_only = base.split(row.get("racer_only_main")) + base.split(row.get("racer_only_backup"))
         if len(baseline) != 6 or len(set(baseline)) != 6 or len(combined) != 6 or len(set(combined)) != 6:
             raise SystemExit("Invalid frozen six-ticket set in evaluation.")
         evaluated.append({
             **row, "winning_combination": winning, "payout_yen": int(payout),
             "baseline_hit": int(winning in set(baseline)),
             "combined_hit": int(winning in set(combined)),
+            "racer_only_hit": (int(winning in set(racer_only))
+                               if len(racer_only) == 6 and len(set(racer_only)) == 6 else ""),
         })
 
     evaluated.sort(key=lambda r: (r["date"], int(r["stadium_number"]), int(r["race_number"])))
-    eval_fields = [*FIELDS, "winning_combination", "payout_yen", "baseline_hit", "combined_hit"]
+    eval_fields = [*FIELDS, "winning_combination", "payout_yen", "baseline_hit", "combined_hit", "racer_only_hit"]
     write_rows(EVAL_CSV, eval_fields, evaluated)
     baseline_summary = summarize(evaluated, "baseline_hit")
     combined_summary = summarize(evaluated, "combined_hit")
+    control_rows = [r for r in evaluated if r.get("racer_only_hit") in (0, 1, "0", "1")]
+    racer_only_control_summary = summarize(control_rows, "racer_only_hit")
+    combined_control_summary = summarize(control_rows, "combined_hit")
     summary = {
         "research_only": True,
         "does_not_change_live_predictions": True,
@@ -331,6 +347,13 @@ def main():
         "settled_paired_races": len(evaluated),
         "baseline": baseline_summary,
         "racer_plus_motor_shadow": combined_summary,
+        "racer_only_control": racer_only_control_summary,
+        "racer_plus_motor_on_control_sample": combined_control_summary,
+        "motor_increment_control_races": len(control_rows),
+        "motor_increment_roi_delta_percentage_points": (
+            round(combined_control_summary["roi_percent"] - racer_only_control_summary["roi_percent"], 2)
+            if control_rows else None
+        ),
         "roi_delta_percentage_points": round(combined_summary["roi_percent"] - baseline_summary["roi_percent"], 2) if evaluated else None,
         "last_run_at": now.strftime("%Y-%m-%d %H:%M:%S"),
         "caveat": "Adaptive motor weight is zero with no rising candidates, half with one, and full with two or more. Six tickets x 100 yen simulated. Static motor_top_2_percent is removed before adding rolling motor trend; all motor history is prior-date only and venue-scoped. Minimum three prior starts are required."
