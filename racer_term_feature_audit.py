@@ -85,6 +85,9 @@ def summarize(rows):
 
 def main():
     term_rows = read_csv(TERM_FILE)
+    term_rows_by_racer = defaultdict(list)
+    for term_row in term_rows:
+        term_rows_by_racer[str(term_row.get("racer_number", "")).strip()].append(term_row)
     race_rows = read_csv(RACE_FILE)
     by_race = defaultdict(list)
     for row in race_rows:
@@ -111,13 +114,10 @@ def main():
         finishes = {}
         for row in field:
             racer = str(row.get("racer_number", "")).strip()
-            lane = str(row.get("entry_number", "")).strip()
-            if lane not in {"1", "2", "3", "4", "5", "6"}:
-                lane = str(row.get("feature_course", "")).strip()
             finish = number(row.get("actual_finish"))
-            if not racer or lane not in {"1", "2", "3", "4", "5", "6"} or finish is None:
+            if not racer or finish is None:
                 continue
-            selected = latest_available_development(term_rows, racer, date)
+            selected = latest_available_development(term_rows_by_racer.get(racer, []), racer, date)
             features = development_features(selected)
             if selected:
                 term_coverage[str(selected.get("to_term", ""))] += 1
@@ -127,8 +127,8 @@ def main():
             features["course_top2_change"] = features.get(f"course{course}_top2_change")
             features["course_top3_change"] = features.get(f"course{course}_top3_change")
             features["course_st_improvement"] = features.get(f"course{course}_st_improvement")
-            values[lane] = features
-            finishes[lane] = finish
+            values[racer] = features
+            finishes[racer] = finish
         if len(values) != 6 or len(finishes) != 6:
             continue
 
@@ -142,18 +142,18 @@ def main():
             common = sorted(observed)
             rho = correlation([ranks[x] for x in common],
                               [finish_ranks[x] for x in common])
-            ordered = sorted(observed, key=lambda lane: (-observed[lane], int(lane)))
-            winner_rank = ranks.get(next((lane for lane in finishes if finishes[lane] == 1), ""))
-            winner_lane = next((lane for lane in finishes if finishes[lane] == 1), "")
+            ordered = sorted(observed, key=lambda racer: (-observed[racer], int(racer)))
+            winner_racer = next((racer for racer in finishes if finishes[racer] == 1), "")
+            winner_rank = ranks.get(winner_racer)
             record = {
                 "feature": feature,
                 "date": date,
                 "stadium_number": key[1],
                 "race_number": key[2],
                 "valid_boats": len(observed),
-                "winner_top1": int(winner_lane in ordered[:1]),
-                "winner_top2": int(winner_lane in ordered[:2]),
-                "winner_top3": int(winner_lane in ordered[:3]),
+                "winner_top1": int(winner_racer in ordered[:1]),
+                "winner_top2": int(winner_racer in ordered[:2]),
+                "winner_top3": int(winner_racer in ordered[:3]),
                 "top_ranked_finish": finishes[ordered[0]],
                 "spearman": rho,
                 "winner_feature_rank": winner_rank,
