@@ -1,5 +1,5 @@
 import unittest
-from official_beforeinfo_st_audit import clustered_rank_bootstrap
+from official_beforeinfo_st_audit import clustered_rank_bootstrap, paired_rank_comparison
 
 from official_beforeinfo_snapshot import parse_st_fields
 from official_beforeinfo_st_audit import assign_exhibition_st_ranks, parse_st, rank_outcomes, summarize
@@ -78,6 +78,18 @@ class StartTimingParsingTests(unittest.TestCase):
             }
         self.assertEqual(outcome["1"]["top3_rate"], 0.5)
         self.assertEqual(outcome["2"]["win_rate"], 0)
+
+    def test_paired_rank_comparison_uses_only_races_with_both_ranks(self):
+        rows = [
+            {"date": "2026-12-01", "stadium": 1, "race": 1, "exhibition_st_rank": 1, "finish": 2},
+            {"date": "2026-12-01", "stadium": 1, "race": 1, "exhibition_st_rank": 2, "finish": 1},
+            {"date": "2026-12-01", "stadium": 1, "race": 2, "exhibition_st_rank": 1, "finish": 1},
+            {"date": "2026-12-01", "stadium": 1, "race": 2, "exhibition_st_rank": 3, "finish": 2},
+        ]
+        result = paired_rank_comparison(rows, repetitions=50, seed=3)
+        self.assertEqual(result["paired_races"], 1)
+        self.assertEqual(result["differences_rank_b_minus_rank_a"]["win"]["mean_difference"], 1.0)
+        self.assertEqual(result["differences_rank_b_minus_rank_a"]["top3"]["mean_difference"], 0.0)
 
     def test_cluster_bootstrap_is_reproducible_and_race_grouped(self):
         rows = [
