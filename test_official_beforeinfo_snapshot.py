@@ -1,5 +1,5 @@
 import unittest
-from official_beforeinfo_st_audit import clustered_rank_bootstrap, paired_rank_comparison
+from official_beforeinfo_st_audit import (clustered_rank_bootstrap, paired_rank_comparison, exhibition_st_gap_outcomes)
 
 from official_beforeinfo_snapshot import parse_st_fields
 from official_beforeinfo_st_audit import (
@@ -177,6 +177,39 @@ class StartTimingParsingTests(unittest.TestCase):
         ]
         result = summarize(rows)
         self.assertIsNotNone(result["paired_normal_st_delta_stddev"])
+
+
+    def test_exhibition_st_gap_buckets_preserve_ties_and_outcomes(self):
+        rows = []
+        for race_no, gap in enumerate([0.01, 0.02, 0.04], 1):
+            times = [0.10, round(0.10 + gap, 2), 0.20, 0.22, 0.24, 0.26]
+            for lane, st in enumerate(times, 1):
+                rows.append({
+                    "date": "2026-12-05", "stadium": 1, "race": race_no,
+                    "lane": lane, "flag": "NORMAL", "exhibition_st": st,
+                    "finish": 1 if lane == 2 else lane,
+                })
+        result = exhibition_st_gap_outcomes(rows)
+        self.assertEqual(result["by_gap"]["close"]["races"], 1)
+        self.assertEqual(result["by_gap"]["moderate"]["races"], 1)
+        self.assertEqual(result["by_gap"]["wide"]["races"], 1)
+        self.assertEqual(result["by_gap"]["close"]["fastest_two_time_groups"]["boats"], 2)
+        self.assertEqual(result["by_gap"]["close"]["winner_in_fastest_two_rate"], 1.0)
+
+    def test_exhibition_st_gap_excludes_incomplete_and_flagged_races(self):
+        rows = [
+            {"date": "2026-12-05", "stadium": 1, "race": 1, "lane": lane,
+             "flag": "NORMAL", "exhibition_st": lane / 100, "finish": lane}
+            for lane in range(1, 6)
+        ]
+        rows += [
+            {"date": "2026-12-05", "stadium": 1, "race": 2, "lane": lane,
+             "flag": "F" if lane == 6 else "NORMAL",
+             "exhibition_st": None if lane == 6 else lane / 100, "finish": lane}
+            for lane in range(1, 7)
+        ]
+        result = exhibition_st_gap_outcomes(rows)
+        self.assertEqual(result["by_gap"], {})
 
 
 if __name__ == "__main__":
