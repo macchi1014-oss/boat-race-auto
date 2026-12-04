@@ -14,6 +14,7 @@ on:
       - 'adaptive_profile_shadow.py'
       - 'adaptive_profile_live_shadow.py'
       - 'course_st_live_shadow.py'
+      - 'course_st_stability_shadow.py'
       - 'racer_trend_live_shadow.py'
       - 'term_growth_live_shadow.py'
       - 'racer_term_features.py'
@@ -334,6 +335,39 @@ jobs:
                   raise SystemExit(f'Missing course-ST shadow safeguard: {flag}')
           print(f"Validated {len(course_rows)} course-ST shadow predictions; "
                 f"{cd['settled_paired_races']} settled paired races.")
+          PY
+
+      - name: Generate and validate course ST speed plus consistency shadow
+        run: |
+          python -m py_compile course_st_stability_shadow.py
+          python course_st_stability_shadow.py
+          python - <<'PY'
+          import csv, json
+          from pathlib import Path
+          p = Path('data/course_st_stability_live_shadow.csv')
+          e = Path('data/course_st_stability_live_shadow_evaluation.json')
+          if not p.exists() or not e.exists():
+              raise SystemExit('Course ST stability shadow outputs are missing')
+          with p.open(newline='', encoding='utf-8-sig') as f:
+              rows = list(csv.DictReader(f))
+          keys = [(r['date'], r['stadium_number'], r['race_number']) for r in rows]
+          if len(keys) != len(set(keys)):
+              raise SystemExit('Duplicate course ST stability shadow race keys')
+          for row in rows:
+              for prefix in ('baseline', 'course_speed', 'course_speed_stability'):
+                  tickets = (row[prefix + '_main'] + ';' + row[prefix + '_backup']).split(';')
+                  if len(tickets) != 6 or len(set(tickets)) != 6:
+                      raise SystemExit('Invalid frozen course ST stability ticket set')
+          d = json.loads(e.read_text(encoding='utf-8'))
+          for flag in ('research_only', 'does_not_change_live_predictions',
+                       'shadow_predictions_append_only', 'created_strictly_before_deadline',
+                       'history_uses_prior_calendar_dates_only', 'same_settled_race_sample'):
+              if d.get(flag) is not True:
+                  raise SystemExit(f'Missing course ST stability safeguard: {flag}')
+          if d.get('settled_paired_races', 0) != d.get('baseline', {}).get('races', 0):
+              raise SystemExit('Course ST stability paired sample mismatch')
+          print(f"Validated {len(rows)} course ST stability forecasts; "
+                f"{d['settled_paired_races']} settled paired races.")
           PY
 
       - name: Generate stratified shadow evaluation reports
