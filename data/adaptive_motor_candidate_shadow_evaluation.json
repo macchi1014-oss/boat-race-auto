@@ -1,0 +1,43 @@
+{
+  "research_only": true,
+  "does_not_change_live_predictions": true,
+  "shadow_predictions_append_only": true,
+  "created_strictly_before_deadline": true,
+  "history_uses_prior_calendar_dates_only": true,
+  "motor_identity_scoped_by_venue": true,
+  "static_motor_metric_replaced_not_double_counted": true,
+  "motor_weight_is_gated_by_rising_candidate_count": true,
+  "adaptive_motor_weight_rule": {
+    "zero_candidates": 0.0,
+    "one_candidate": 0.15,
+    "two_or_more_candidates": 0.3
+  },
+  "same_settled_race_sample": true,
+  "racer_weight": 0.2,
+  "motor_weight": 0.3,
+  "shrink_k": 5,
+  "shadow_predictions_total": 32,
+  "new_shadow_predictions_this_run": 32,
+  "settled_paired_races": 0,
+  "baseline": {
+    "races": 0,
+    "hits": 0,
+    "hit_rate_percent": 0,
+    "stake_yen": 0,
+    "return_yen": 0,
+    "profit_yen": 0,
+    "roi_percent": 0
+  },
+  "racer_plus_motor_shadow": {
+    "races": 0,
+    "hits": 0,
+    "hit_rate_percent": 0,
+    "stake_yen": 0,
+    "return_yen": 0,
+    "profit_yen": 0,
+    "roi_percent": 0
+  },
+  "roi_delta_percentage_points": null,
+  "last_run_at": "2026-12-04 17:27:26",
+  "caveat": "Adaptive motor weight is zero with no rising candidates, half with one, and full with two or more. Six tickets x 100 yen simulated. Static motor_top_2_percent is removed before adding rolling motor trend; all motor history is prior-date only and venue-scoped. Minimum three prior starts are required."
+}
