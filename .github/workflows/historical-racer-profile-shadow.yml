@@ -48,7 +48,9 @@ jobs:
                        "strict_prior_calendar_dates_only", "same_race_sample_for_all_variants",
                        "secondary_only_variants_keep_baseline_first_place_axis",
                        "preview_start_timing_used_as_pre_race_feature",
-                       "partial_preview_st_ranking_minimum_four_boats"):
+                       "partial_preview_st_ranking_minimum_four_boats",
+                       "recent_form_90_and_180_day_features", "course_aptitude_feature",
+                       "strict_prior_date_recent_form"):
               if report.get(flag) is not True:
                   raise SystemExit(f"Missing safeguard: {flag}")
           if report.get("history_dates_with_results", 0) < 300:
@@ -59,7 +61,8 @@ jobs:
               raise SystemExit("Insufficient paired target races")
           with cp.open(newline="", encoding="utf-8-sig") as f:
               rows = list(csv.DictReader(f))
-          expected = {"baseline", "w025", "w050", "w075", "w100",
+          expected = {"baseline", "recent90", "recent180", "course", "recent90_course",
+                      "w025", "w050", "w075", "w100",
                       "sec025", "sec050", "sec075", "sec100", "st1", "st2", "stp1", "stp2"}
           if {r["variant"] for r in rows} != expected:
               raise SystemExit("Missing profile-weight variants")
