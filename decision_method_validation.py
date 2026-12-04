@@ -16,18 +16,18 @@ def main():
     assert all(one[m] < prior[m] for m in shadow.METHODS if m != "3")
 
     history = [
-        {"date": "2026-12-01", "rank_number": "1", "technique_number": "3",
+        {"date": "2026-12-01", "place_number": "1", "technique_number": "3",
          "course_number": "4", "racer_number": "1000"},
         # Non-winners must not be counted, even though the race method is repeated.
-        {"date": "2026-12-01", "rank_number": "2", "technique_number": "3",
+        {"date": "2026-12-01", "place_number": "2", "technique_number": "3",
          "course_number": "2", "racer_number": "1001"},
         # Same-day and future results must not leak into a target-date forecast.
-        {"date": "2026-12-04", "rank_number": "1", "technique_number": "2",
+        {"date": "2026-12-04", "place_number": "1", "technique_number": "2",
          "course_number": "1", "racer_number": "1002"},
-        {"date": "2026-12-05", "rank_number": "1", "technique_number": "1",
+        {"date": "2026-12-05", "place_number": "1", "technique_number": "1",
          "course_number": "1", "racer_number": "1003"},
         # Invalid method and course codes are ignored.
-        {"date": "2026-12-02", "rank_number": "1", "technique_number": "9",
+        {"date": "2026-12-02", "place_number": "1", "technique_number": "9",
          "course_number": "1", "racer_number": "1004"},
     ]
     by_course, overall = shadow.prior_method_counts(history, "2026-12-04")
