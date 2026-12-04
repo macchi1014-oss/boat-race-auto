@@ -15,6 +15,7 @@ on:
       - 'adaptive_profile_live_shadow.py'
       - 'course_st_live_shadow.py'
       - 'course_st_stability_shadow.py'
+      - 'race_snapshot_history_collector.py'
       - 'racer_trend_live_shadow.py'
       - 'term_growth_live_shadow.py'
       - 'racer_term_features.py'
@@ -63,6 +64,27 @@ jobs:
         run: |
           python -m py_compile racer_history_collector.py
           python racer_history_collector.py
+
+      - name: Append pre-deadline racer snapshot time series
+        run: |
+          python -m py_compile race_snapshot_history_collector.py
+          python race_snapshot_history_collector.py
+          python - <<'PY'
+          import csv
+          from pathlib import Path
+          p = Path('data/racer_snapshot_history.csv')
+          if not p.exists():
+              raise SystemExit('Racer snapshot history output is missing')
+          with p.open(newline='', encoding='utf-8-sig') as f:
+              rows = list(csv.DictReader(f))
+          keys = [(r['date'], r['stadium_number'], r['race_number'],
+                   r['captured_at'], r['racer_number']) for r in rows]
+          if len(keys) != len(set(keys)):
+              raise SystemExit('Duplicate racer snapshot observation keys')
+          if any(float(r['minutes_before_deadline']) <= 0 for r in rows):
+              raise SystemExit('Post-deadline observation found in racer snapshot history')
+          print(f'Validated {len(rows)} append-only pre-deadline racer observations.')
+          PY
 
       - name: Generate and validate racer-course decision-method shadow forecasts
         run: |
