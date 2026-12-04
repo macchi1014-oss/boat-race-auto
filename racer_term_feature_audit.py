@@ -122,11 +122,17 @@ def main():
             if selected:
                 term_coverage[str(selected.get("to_term", ""))] += 1
             course = str(row.get("feature_course", "")).strip()
-            if course not in {"1", "2", "3", "4", "5", "6"}:
-                course = lane
-            features["course_top2_change"] = features.get(f"course{course}_top2_change")
-            features["course_top3_change"] = features.get(f"course{course}_top3_change")
-            features["course_st_improvement"] = features.get(f"course{course}_st_improvement")
+            # If the pre-race course estimate is unavailable, leave lane-specific
+            # features missing rather than guessing from a post-race value or
+            # accidentally using an unrelated variable.
+            if course in {"1", "2", "3", "4", "5", "6"}:
+                features["course_top2_change"] = features.get(f"course{course}_top2_change")
+                features["course_top3_change"] = features.get(f"course{course}_top3_change")
+                features["course_st_improvement"] = features.get(f"course{course}_st_improvement")
+            else:
+                features["course_top2_change"] = None
+                features["course_top3_change"] = None
+                features["course_st_improvement"] = None
             values[racer] = features
             finishes[racer] = finish
         if len(values) != 6 or len(finishes) != 6:
