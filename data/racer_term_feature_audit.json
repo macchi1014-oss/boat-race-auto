@@ -1,0 +1,110 @@
+{
+  "research_only": true,
+  "does_not_change_live_predictions": true,
+  "race_source": "data/second_gen_prior_racer_features.csv",
+  "term_source": "data/racer_term_development/official_racer_term_changes.csv",
+  "strict_effective_date_cutoff": true,
+  "minimum_valid_boats_per_feature": 4,
+  "term_rows": 39572,
+  "race_feature_rows": 8076,
+  "complete_six_boat_races": 1346,
+  "term_selection_counts_by_to_term": {
+    "2019前期": 2,
+    "2023前期": 3,
+    "2024前期": 6,
+    "2024後期": 2,
+    "2025前期": 26,
+    "2025後期": 20,
+    "2026前期": 32,
+    "2026後期": 7718
+  },
+  "features": {
+    "term_win_rate_change": {
+      "races": 1346,
+      "boats": 7809,
+      "winner_in_predicted_top1_percent": 16.86,
+      "winner_in_predicted_top2_percent": 32.69,
+      "winner_in_predicted_top3_percent": 49.55,
+      "mean_finish_of_top_ranked_boat": 3.585,
+      "mean_spearman_feature_vs_finish_rank": -0.0286
+    },
+    "term_top2_rate_change": {
+      "races": 1346,
+      "boats": 7809,
+      "winner_in_predicted_top1_percent": 17.46,
+      "winner_in_predicted_top2_percent": 32.69,
+      "winner_in_predicted_top3_percent": 48.51,
+      "mean_finish_of_top_ranked_boat": 3.467,
+      "mean_spearman_feature_vs_finish_rank": -0.031
+    },
+    "term_top3_rate_change": {
+      "races": 1346,
+      "boats": 7809,
+      "winner_in_predicted_top1_percent": 16.72,
+      "winner_in_predicted_top2_percent": 32.1,
+      "winner_in_predicted_top3_percent": 49.55,
+      "mean_finish_of_top_ranked_boat": 3.592,
+      "mean_spearman_feature_vs_finish_rank": -0.0438
+    },
+    "term_st_improvement": {
+      "races": 1346,
+      "boats": 7809,
+      "winner_in_predicted_top1_percent": 17.16,
+      "winner_in_predicted_top2_percent": 34.62,
+      "winner_in_predicted_top3_percent": 51.71,
+      "mean_finish_of_top_ranked_boat": 3.568,
+      "mean_spearman_feature_vs_finish_rank": 0.0042
+    },
+    "term_ability_change": {
+      "races": 1346,
+      "boats": 7809,
+      "winner_in_predicted_top1_percent": 21.99,
+      "winner_in_predicted_top2_percent": 41.08,
+      "winner_in_predicted_top3_percent": 58.1,
+      "mean_finish_of_top_ranked_boat": 3.295,
+      "mean_spearman_feature_vs_finish_rank": 0.0856
+    },
+    "term_grade_change": {
+      "races": 1346,
+      "boats": 7809,
+      "winner_in_predicted_top1_percent": 18.05,
+      "winner_in_predicted_top2_percent": 35.22,
+      "winner_in_predicted_top3_percent": 52.08,
+      "mean_finish_of_top_ranked_boat": 3.455,
+      "mean_spearman_feature_vs_finish_rank": 0.0199
+    },
+    "course_top2_change": {
+      "races": 1325,
+      "boats": 7272,
+      "winner_in_predicted_top1_percent": 19.4,
+      "winner_in_predicted_top2_percent": 39.02,
+      "winner_in_predicted_top3_percent": 55.7,
+      "mean_finish_of_top_ranked_boat": 3.38,
+      "mean_spearman_feature_vs_finish_rank": 0.033
+    },
+    "course_top3_change": {
+      "races": 1325,
+      "boats": 7272,
+      "winner_in_predicted_top1_percent": 17.43,
+      "winner_in_predicted_top2_percent": 37.36,
+      "winner_in_predicted_top3_percent": 56.98,
+      "mean_finish_of_top_ranked_boat": 3.52,
+      "mean_spearman_feature_vs_finish_rank": 0.0133
+    },
+    "course_st_improvement": {
+      "races": 1325,
+      "boats": 7272,
+      "winner_in_predicted_top1_percent": 18.64,
+      "winner_in_predicted_top2_percent": 37.66,
+      "winner_in_predicted_top3_percent": 56.15,
+      "mean_finish_of_top_ranked_boat": 3.531,
+      "mean_spearman_feature_vs_finish_rank": 0.0316
+    }
+  },
+  "limitations": [
+    "This is a retrospective association audit, not proof of causal improvement.",
+    "The race sample covers only races represented in the current prior-racer feature dataset.",
+    "Course-specific signals are evaluated only when that racer has sufficient course samples in both terms.",
+    "No production prediction or ticket logic is modified."
+  ]
+}
