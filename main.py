@@ -9,12 +9,24 @@ from itertools import permutations
 
 import requests
 
+try:
+    from trifecta_live_model import load_model, predict_probability_race
+except Exception:
+    load_model = None
+    predict_probability_race = None
+
 JST = ZoneInfo("Asia/Tokyo")
 DATA_DIR = "data"
 PREDICTION_FILE = os.path.join(DATA_DIR, "predictions.csv")
 RESULT_FILE = os.path.join(DATA_DIR, "race_results.csv")
 SNAPSHOT_FILE = os.path.join(DATA_DIR, "race_snapshots.jsonl")
 STATS_FILE = os.path.join(DATA_DIR, "statistics.csv")
+PROBABILITY_SHADOW_FILE = os.path.join(DATA_DIR, "predictions_probability_shadow.csv")
+PROBABILITY_SHADOW_FIELDS = [
+    "date", "stadium_number", "race_number", "closed_at", "model_version",
+    "main_candidates", "backup_candidates", "top1_lane", "top1_probability",
+    "six_ticket_probability", "probability_mass", "course_known_count", "generated_at"
+]
 API_URL = "https://boatraceopenapi.github.io/api/v1/today.json"
 
 PREDICTION_FIELDS = [
@@ -735,6 +747,21 @@ def main():
         for row in predictions
     }
 
+    probability_predictions = read_csv(PROBABILITY_SHADOW_FILE)
+    probability_map = {
+        (row["date"], row["stadium_number"], row["race_number"]): row
+        for row in probability_predictions
+    }
+    probability_model = None
+    probability_model_error = ""
+    if load_model is not None:
+        try:
+            probability_model = load_model()
+        except Exception as exc:
+            probability_model_error = f"{type(exc).__name__}: {exc}"
+    else:
+        probability_model_error = "shadow inference module unavailable"
+
     new_count = 0
     update_count = 0
 
@@ -746,6 +773,23 @@ def main():
             deadline = parse_deadline(race.get("closed_at"))
             if deadline is None or deadline <= now:
                 continue
+
+            if probability_model is not None and predict_probability_race is not None:
+                try:
+                    shadow = predict_probability_race(race, model=probability_model)
+                except Exception as exc:
+                    shadow = None
+                    print(f"確率モデル影予想エラー {stadium_no}R{race_no}: {type(exc).__name__}: {exc}")
+                if shadow is not None:
+                    probability_row = {
+                        "date": date,
+                        "stadium_number": stadium_no,
+                        "race_number": race_no,
+                        "closed_at": race.get("closed_at", ""),
+                        **shadow,
+                        "generated_at": now.strftime("%Y-%m-%d %H:%M:%S")
+                    }
+                    probability_map[key] = probability_row
 
             prediction = predict_race(race)
             if prediction is None:
@@ -786,6 +830,11 @@ def main():
             prediction_map[key] = row
 
     predictions = list(prediction_map.values())
+    probability_predictions = list(probability_map.values())
+    write_csv(PROBABILITY_SHADOW_FILE, PROBABILITY_SHADOW_FIELDS, probability_predictions)
+    if probability_model_error:
+        print(f"確率モデル影予想は未実行: {probability_model_error}")
+    print(f"確率モデル影予想の保存件数: {len(probability_predictions)}")
     record_prediction_snapshots(stadiums, prediction_map, now)
     write_csv(PREDICTION_FILE, PREDICTION_FIELDS, predictions)
 
