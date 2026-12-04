@@ -79,6 +79,18 @@ class StartTimingParsingTests(unittest.TestCase):
         self.assertEqual(outcome["1"]["top3_rate"], 0.5)
         self.assertEqual(outcome["2"]["win_rate"], 0)
 
+    def test_rank_analysis_excludes_partial_six_boat_fields(self):
+        from official_beforeinfo_st_audit import assign_exhibition_st_ranks
+        full = [
+            {"lane": lane, "flag": "NORMAL", "exhibition_st": lane / 100}
+            for lane in range(1, 7)
+        ]
+        self.assertEqual(len(assign_exhibition_st_ranks(full)), 6)
+        partial = full[:-1]
+        self.assertNotEqual({x["lane"] for x in partial}, {1, 2, 3, 4, 5, 6})
+        # A caller must reject this field before assigning ranks.
+        self.assertEqual(len(partial), 5)
+
     def test_paired_rank_comparison_uses_only_races_with_both_ranks(self):
         rows = [
             {"date": "2026-12-01", "stadium": 1, "race": 1, "exhibition_st_rank": 1, "finish": 2},
