@@ -1,7 +1,9 @@
 import unittest
 from official_beforeinfo_st_audit import (clustered_rank_bootstrap, paired_rank_comparison, exhibition_st_gap_outcomes, exhibition_st_gap_paired_bootstrap, exhibition_st_gap_stratified_outcomes, exhibition_st_gap_stadium_outcomes)
 
-from official_beforeinfo_snapshot import parse_st_fields
+from types import SimpleNamespace
+
+from official_beforeinfo_snapshot import fetch_preview, parse_st_fields
 from official_beforeinfo_st_audit import (
     actual_flag_stratified_summaries, assign_exhibition_st_ranks,
     flag_observation_counts,
@@ -10,6 +12,48 @@ from official_beforeinfo_st_audit import (
 
 
 class StartTimingParsingTests(unittest.TestCase):
+    def test_preview_fields_are_mapped_by_entry_and_actual_course(self):
+        exhibition_rows = []
+        for lane in range(1, 7):
+            exhibition_rows.append(
+                "<tbody><tr>"
+                f"<td>{lane}</td><td>racer</td><td>name</td>"
+                f"<td>50.{lane}</td><td>6.{lane}0</td><td>0.0</td><td></td>"
+                "</tr></tbody>"
+            )
+        course_entries = [3, 1, 6, 2, 5, 4]
+        start_rows = []
+        for course, entry in enumerate(course_entries, 1):
+            st = ".10" if course == 1 else f".1{course}"
+            start_rows.append(
+                "<tr><td><span class='table1_boatImage1Number'>"
+                f"{entry}</span></td><td><span class='table1_boatImage1Time'>"
+                f"{st}</span></td></tr>"
+            )
+        html = (
+            "<table class='is-w748'>" + "".join(exhibition_rows) + "</table>"
+            "<table class='is-w238'><tbody>" + "".join(start_rows) + "</tbody></table>"
+        )
+        response = SimpleNamespace(
+            text=html, apparent_encoding="utf-8", encoding="utf-8",
+            status_code=200, headers={}, elapsed=SimpleNamespace(total_seconds=lambda: 0.1),
+            raise_for_status=lambda: None,
+        )
+        session = SimpleNamespace(
+            cookies=SimpleNamespace(clear=lambda: None),
+            get=lambda *args, **kwargs: response,
+        )
+        result = fetch_preview(session, "20261205", 23, 1, None)
+        boats = result["boats"]
+        self.assertEqual(boats["1"]["exhibition_time"], 6.1)
+        self.assertEqual(boats["3"]["exhibition_time"], 6.3)
+        self.assertEqual(boats["3"]["course_number"], 1)
+        self.assertEqual(boats["1"]["course_number"], 2)
+        self.assertEqual(boats["6"]["course_number"], 3)
+        self.assertEqual(boats["3"]["start_timing_value"], 0.1)
+        self.assertEqual(boats["1"]["start_timing_value"], 0.12)
+        self.assertEqual(result["http_status"], 200)
+
     def test_normal_st(self):
         self.assertEqual(parse_st_fields(".12"), (0.12, 0.12, "NORMAL", ".12"))
 
