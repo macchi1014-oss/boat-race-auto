@@ -428,7 +428,7 @@ def main():
                 date_rows.append(row)
 
         # Update racer history only after every race on this date has been predicted.
-        update_history(payload["results"], history)
+        update_history(payload["results"], history, day)
         diagnostics["target_dates_ok"] += 1
         daily[day] = {
             "status": "ok",
@@ -462,6 +462,8 @@ def main():
         for variant in variants[1:]
     }
     def variant_strength(name):
+        if name in {"recent90", "recent180", "course", "recent90_course"}:
+            return 1
         if name.startswith("stp"):
             return int(name[3:])
         if name.startswith("st"):
