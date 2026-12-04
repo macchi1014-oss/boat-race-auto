@@ -15,6 +15,7 @@ SHADOW=DATA/"term_growth_live_shadow.csv"
 EVAL=DATA/"term_growth_live_shadow_evaluation.csv"
 REPORT=DATA/"term_growth_live_shadow_evaluation.json"
 WEIGHT=0.25
+MIN_COURSE_COVERAGE=4
 FIELDS=["date","stadium_number","race_number","closed_at","generated_at","weight",
 "baseline_main","baseline_backup","ability_main","ability_backup","course_main","course_backup",
 "combined_main","combined_backup","eligible_ability_boats","eligible_course_boats",
@@ -35,6 +36,10 @@ def tickets(scores):
     a,b=model.make_six_tickets(scores); all_t=a+b
     if len(all_t)!=6 or len(set(all_t))!=6: raise ValueError("Invalid six-ticket set")
     return a,b
+def course_coverage_ready(course_features, minimum=MIN_COURSE_COVERAGE):
+    """Do not freeze a race until enough pre-deadline course snapshots exist."""
+    return sum(value is not None for value in course_features.values()) >= minimum
+
 def metrics(rows,field):
     n=len(rows); hits=sum(int(r[field]) for r in rows)
     returned=sum(int(r["payout_yen"]) for r in rows if int(r[field])); stake=n*600
@@ -83,6 +88,11 @@ def main():
         if set(ability)!=set(map(str,range(1,7))): continue
         eligible_ability={lane:value for lane,value in ability.items() if value is not None}
         eligible_course={lane:value for lane,value in course.items() if value is not None}
+        # The schedule can run before exhibition/entry data is published. If we
+        # freeze the race now, append-only storage would permanently lose its
+        # course-growth signal. Wait for >=4 verified pre-race course numbers;
+        # a later scheduled run will capture the same race before its deadline.
+        if not course_coverage_ready(eligible_course): continue
         ap=model.average_rank_points(eligible_ability,higher=True) if len(eligible_ability)>=4 else {}
         cp=model.average_rank_points(eligible_course,higher=True) if len(eligible_course)>=4 else {}
         both={lane for lane in ability if ability[lane] is not None and course[lane] is not None}
@@ -125,7 +135,7 @@ def main():
     summary={"research_only":True,"does_not_change_live_predictions":True,
     "shadow_predictions_append_only":True,"created_strictly_before_deadline":True,
     "term_rows_selected_only_after_effective_date":True,
-    "course_signal_requires_pre_race_preview_course":True,"same_settled_race_sample":True,
+    "course_signal_requires_pre_race_preview_course":True,"minimum_course_coverage_boats":MIN_COURSE_COVERAGE,\n    "waits_for_course_snapshot_before_freezing":True,"same_settled_race_sample":True,
     "weight":WEIGHT,"shadow_predictions_total":len(existing),"new_shadow_predictions_this_run":len(added),
     "settled_paired_races":len(evaluated),"baseline":metrics(evaluated,"baseline_hit"),
     "ability_growth":metrics(evaluated,"ability_hit"),"course_growth":metrics(evaluated,"course_hit"),
