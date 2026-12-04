@@ -12,6 +12,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: historical-racer-profile-shadow-main
+  cancel-in-progress: true
+
 jobs:
   racer-profile-shadow:
     runs-on: ubuntu-latest
