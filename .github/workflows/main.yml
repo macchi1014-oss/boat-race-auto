@@ -16,6 +16,7 @@ on:
       - 'course_st_live_shadow.py'
       - 'course_st_stability_shadow.py'
       - 'race_snapshot_history_collector.py'
+      - 'snapshot_quality_report.py'
       - 'racer_trend_live_shadow.py'
       - 'term_growth_live_shadow.py'
       - 'racer_term_features.py'
@@ -84,6 +85,29 @@ jobs:
           if any(float(r['minutes_before_deadline']) <= 0 for r in rows):
               raise SystemExit('Post-deadline observation found in racer snapshot history')
           print(f'Validated {len(rows)} append-only pre-deadline racer observations.')
+          PY
+
+      - name: Generate and validate snapshot field coverage report
+        run: |
+          python -m py_compile snapshot_quality_report.py
+          python snapshot_quality_report.py
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path('data/snapshot_quality_report.json')
+          if not p.exists():
+              raise SystemExit('Snapshot quality report is missing')
+          d = json.loads(p.read_text(encoding='utf-8'))
+          if d.get('research_only') is not True or d.get('does_not_change_live_predictions') is not True:
+              raise SystemExit('Snapshot quality report must remain research-only')
+          if d.get('observation_rows', 0) != d.get('unique_observations', -1):
+              raise SystemExit('Snapshot observations are not unique')
+          if d.get('invalid_deadline_rows', 0):
+              raise SystemExit('Invalid snapshot deadline rows found')
+          if d.get('six_boat_capture_groups', 0) > d.get('race_capture_groups', 0):
+              raise SystemExit('Invalid six-boat capture group count')
+          print(f"Validated snapshot quality report: {d['observation_rows']} rows, "
+                f"{d['six_boat_capture_groups']}/{d['race_capture_groups']} six-boat captures.")
           PY
 
       - name: Generate and validate racer-course decision-method shadow forecasts
