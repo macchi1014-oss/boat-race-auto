@@ -18,7 +18,7 @@ WEIGHT=0.25
 FIELDS=["date","stadium_number","race_number","closed_at","generated_at","weight",
 "baseline_main","baseline_backup","ability_main","ability_backup","course_main","course_backup",
 "combined_main","combined_backup","eligible_ability_boats","eligible_course_boats",
-"eligible_combined_boats","term_labels"]
+"eligible_combined_boats","preview_course_boats","entry_fallback_course_boats","term_labels"]
 
 def read(path):
     if not path.exists(): return []
@@ -69,7 +69,7 @@ def main():
         base=model.current_base_scores(pred)
         if not any(base.values()) or model.make_six_tickets(base)!=(bm,bb): continue
         racers=race.get("racers") or {}; previews=(race.get("preview") or {}).get("racers") or {}
-        ability={}; course={}; terms=set()
+        ability={}; course={}; terms=set(); preview_course_count=0; entry_fallback_count=0
         for lane in map(str,range(1,7)):
             boat=racers.get(lane) or {}; preview=previews.get(lane) or {}
             rid=str(boat.get("number",boat.get("racer_number",""))).strip()
@@ -78,6 +78,12 @@ def main():
             features=development_features(selected)
             ability[lane]=features.get("term_ability_change")
             c=str(preview.get("course_number","")).strip()
+            if c in {"1","2","3","4","5","6"}:
+                preview_course_count+=1
+            else:
+                c=str(boat.get("entry_number",lane)).strip()
+                if c in {"1","2","3","4","5","6"}:
+                    entry_fallback_count+=1
             course[lane]=features.get(f"course{c}_top2_change") if c in {"1","2","3","4","5","6"} else None
             if selected: terms.add(str(selected.get("to_term","")))
         if set(ability)!=set(map(str,range(1,7))): continue
@@ -103,7 +109,7 @@ def main():
         "combined_main":";".join(xm),"combined_backup":";".join(xb),
         "eligible_ability_boats":sum(x is not None for x in ability.values()),
         "eligible_course_boats":sum(x is not None for x in course.values()),
-        "eligible_combined_boats":len(both),"term_labels":";".join(sorted(terms))})
+        "eligible_combined_boats":len(both),"preview_course_boats":preview_course_count,"entry_fallback_course_boats":entry_fallback_count,"term_labels":";".join(sorted(terms))})
     if added:
         existing.extend(added); existing.sort(key=lambda r:(r["date"],int(r["stadium_number"]),int(r["race_number"])))
         write(SHADOW,FIELDS,existing)
@@ -125,7 +131,7 @@ def main():
     summary={"research_only":True,"does_not_change_live_predictions":True,
     "shadow_predictions_append_only":True,"created_strictly_before_deadline":True,
     "term_rows_selected_only_after_effective_date":True,
-    "course_signal_requires_pre_race_preview_course":True,"same_settled_race_sample":True,
+    "course_signal_uses_pre_race_preview_or_entry_lane":True,"same_settled_race_sample":True,
     "weight":WEIGHT,"shadow_predictions_total":len(existing),"new_shadow_predictions_this_run":len(added),
     "settled_paired_races":len(evaluated),"baseline":metrics(evaluated,"baseline_hit"),
     "ability_growth":metrics(evaluated,"ability_hit"),"course_growth":metrics(evaluated,"course_hit"),
