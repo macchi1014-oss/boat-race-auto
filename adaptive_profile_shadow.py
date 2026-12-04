@@ -96,7 +96,11 @@ def profile_for(prior_rows, racer, target_course):
     sts = [x for x in sts if x is not None and 0 < x <= 1]
     course_rows = []
     for row, place in valid:
-        course = str(row.get("snapshot_course_number", "")).strip()
+        # Use the course actually raced in historical results first.
+        # Snapshot course is only a fallback for older/incomplete history rows.
+        course = str(row.get("course_number", "")).strip()
+        if course not in {"1", "2", "3", "4", "5", "6"}:
+            course = str(row.get("snapshot_course_number", "")).strip()
         if course not in {"1", "2", "3", "4", "5", "6"}:
             course = str(row.get("entry_number", "")).strip()
         if course == target_course:
