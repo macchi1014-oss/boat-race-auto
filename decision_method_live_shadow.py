@@ -83,7 +83,7 @@ def prior_method_counts(history, target_date):
     for row in history:
         if str(row.get("date", "")) >= target_date:
             continue
-        place = model.num(row.get("rank_number"))
+        place = model.num(row.get("place_number"))
         method = valid_method(row.get("technique_number"))
         course = valid_course(row.get("course_number"))
         if place != 1 or method is None:
@@ -173,7 +173,7 @@ def main():
         if len(main) != 3 or len(backup) != 3 or len(set(tickets)) != 6:
             continue
 
-        # Only the actual winning boat row (rank_number == 1) contributes a historical method.
+        # Only the actual winning boat row (place_number == 1) contributes a historical method.
         prior_wins_by_course, prior_wins_all = prior_method_counts(history, date)
 
         all_n = sum(prior_wins_all.values())
