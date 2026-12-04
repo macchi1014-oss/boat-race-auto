@@ -76,6 +76,24 @@ def valid_course(value):
     return code if code in METHODS else None
 
 
+def prior_method_counts(history, target_date):
+    """Count only valid winning methods, using actual historical courses."""
+    by_course = defaultdict(Counter)
+    overall = Counter()
+    for row in history:
+        if str(row.get("date", "")) >= target_date:
+            continue
+        place = model.num(row.get("place_number"))
+        method = valid_method(row.get("technique_number"))
+        course = valid_course(row.get("course_number"))
+        if place != 1 or method is None:
+            continue
+        overall[method] += 1
+        if course is not None:
+            by_course[course][method] += 1
+    return by_course, overall
+
+
 def normalize(counts, prior, k=PRIOR_K):
     n = sum(counts.values())
     denom = n + k
@@ -156,19 +174,7 @@ def main():
             continue
 
         # Only the actual winning boat row contributes a historical method.
-        prior_wins_by_course = defaultdict(Counter)
-        prior_wins_all = Counter()
-        for row in history:
-            if str(row.get("date", "")) >= date:
-                continue
-            place = model.num(row.get("place_number"))
-            method = valid_method(row.get("technique_number"))
-            course = valid_course(row.get("course_number"))
-            if place != 1 or method is None:
-                continue
-            prior_wins_all[method] += 1
-            if course is not None:
-                prior_wins_by_course[course][method] += 1
+        prior_wins_by_course, prior_wins_all = prior_method_counts(history, date)
 
         all_n = sum(prior_wins_all.values())
         all_prior = {m: (prior_wins_all[m] + 1.0) / (all_n + len(METHODS))
@@ -265,6 +271,7 @@ def main():
             "actual_winner_lane": winning_lane,
             "actual_winner_racer_number": winner.get("racer_number", ""),
             "actual_course_number": actual_course or "",
+            "forecast_course_number": winner_profile["expected_course"],
             "actual_technique_number": actual_method,
             "actual_technique_name": METHOD_NAMES[actual_method],
             "winner_profile_samples": winner_profile["course_win_samples"],
@@ -273,7 +280,7 @@ def main():
         })
 
     eval_fields = [*FIELDS, "actual_winner_lane", "actual_winner_racer_number",
-                   "actual_course_number", "actual_technique_number",
+                   "actual_course_number", "forecast_course_number", "actual_technique_number",
                    "actual_technique_name", "winner_profile_samples",
                    "profile_probabilities_json", "course_prior_probabilities_json"]
     write_rows(EVAL_CSV, eval_fields, evaluated)
