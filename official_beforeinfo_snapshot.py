@@ -58,6 +58,21 @@ def parse_st(value):
     return parsed, raw
 
 
+def parse_st_fields(value):
+    """Separate the numeric ST magnitude from F/L status; preserve legacy value."""
+    legacy_value, raw = parse_st(value)
+    flag = (
+        "F" if raw.startswith("F") else
+        "L" if raw.startswith("L") else
+        "NORMAL" if legacy_value is not None else "UNKNOWN"
+    )
+    value_number = (
+        abs(legacy_value) if legacy_value is not None and flag == "F"
+        else legacy_value
+    )
+    return legacy_value, value_number, flag, raw or None
+
+
 def browser_headers(now):
     anchor = datetime(2026, 8, 7, tzinfo=JST)
     major = 149 + max(0, (now.date() - anchor.date()).days // 28) + 2
@@ -135,15 +150,13 @@ def fetch_preview(session, date8, stadium, race_no, now):
             continue
         boat = boats[str(int(entry))]
         boat["course_number"] = course
-        st, raw_st = parse_st(time_node.get_text(" ", strip=True) if time_node else "")
-        boat["start_timing"] = st  # Legacy signed value retained for backward compatibility.
-        boat["start_timing_source"] = raw_st or None
-        boat["start_timing_value"] = abs(st) if st is not None and raw_st.startswith("F") else st
-        boat["start_timing_flag"] = (
-            "F" if raw_st.startswith("F") else
-            "L" if raw_st.startswith("L") else
-            "NORMAL" if st is not None else "UNKNOWN"
+        st, st_value, st_flag, raw_st = parse_st_fields(
+            time_node.get_text(" ", strip=True) if time_node else ""
         )
+        boat["start_timing"] = st  # Legacy signed value retained for backward compatibility.
+        boat["start_timing_source"] = raw_st
+        boat["start_timing_value"] = st_value
+        boat["start_timing_flag"] = st_flag
 
     edge = response.headers.get("server-timing", "")
     return {
