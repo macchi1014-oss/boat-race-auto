@@ -19,24 +19,24 @@
   "shrink_k": 5,
   "shadow_predictions_total": 32,
   "new_shadow_predictions_this_run": 0,
-  "settled_paired_races": 8,
+  "settled_paired_races": 12,
   "baseline": {
-    "races": 8,
+    "races": 12,
     "hits": 3,
-    "hit_rate_percent": 37.5,
-    "stake_yen": 4800,
+    "hit_rate_percent": 25.0,
+    "stake_yen": 7200,
     "return_yen": 11220,
-    "profit_yen": 6420,
-    "roi_percent": 233.75
+    "profit_yen": 4020,
+    "roi_percent": 155.83
   },
   "racer_plus_motor_shadow": {
-    "races": 8,
+    "races": 12,
     "hits": 1,
-    "hit_rate_percent": 12.5,
-    "stake_yen": 4800,
+    "hit_rate_percent": 8.33,
+    "stake_yen": 7200,
     "return_yen": 4190,
-    "profit_yen": -610,
-    "roi_percent": 87.29
+    "profit_yen": -3010,
+    "roi_percent": 58.19
   },
   "racer_only_control": {
     "races": 0,
@@ -92,48 +92,15 @@
       "motor_increment_roi_delta_percentage_points": null
     },
     "1": {
-      "races": 3,
-      "baseline": {
-        "races": 3,
-        "hits": 0,
-        "hit_rate_percent": 0.0,
-        "stake_yen": 1800,
-        "return_yen": 0,
-        "profit_yen": -1800,
-        "roi_percent": 0.0
-      },
-      "racer_only_control": {
-        "races": 0,
-        "hits": 0,
-        "hit_rate_percent": 0,
-        "stake_yen": 0,
-        "return_yen": 0,
-        "profit_yen": 0,
-        "roi_percent": 0
-      },
-      "adaptive_motor": {
-        "races": 3,
-        "hits": 0,
-        "hit_rate_percent": 0.0,
-        "stake_yen": 1800,
-        "return_yen": 0,
-        "profit_yen": -1800,
-        "roi_percent": 0.0
-      },
-      "adaptive_vs_baseline_roi_delta_percentage_points": 0.0,
-      "motor_increment_control_races": 0,
-      "motor_increment_roi_delta_percentage_points": null
-    },
-    "2+": {
       "races": 4,
       "baseline": {
         "races": 4,
-        "hits": 2,
-        "hit_rate_percent": 50.0,
+        "hits": 0,
+        "hit_rate_percent": 0.0,
         "stake_yen": 2400,
-        "return_yen": 7030,
-        "profit_yen": 4630,
-        "roi_percent": 292.92
+        "return_yen": 0,
+        "profit_yen": -2400,
+        "roi_percent": 0.0
       },
       "racer_only_control": {
         "races": 0,
@@ -153,13 +120,46 @@
         "profit_yen": -2400,
         "roi_percent": 0.0
       },
-      "adaptive_vs_baseline_roi_delta_percentage_points": -292.92,
+      "adaptive_vs_baseline_roi_delta_percentage_points": 0.0,
+      "motor_increment_control_races": 0,
+      "motor_increment_roi_delta_percentage_points": null
+    },
+    "2+": {
+      "races": 7,
+      "baseline": {
+        "races": 7,
+        "hits": 2,
+        "hit_rate_percent": 28.57,
+        "stake_yen": 4200,
+        "return_yen": 7030,
+        "profit_yen": 2830,
+        "roi_percent": 167.38
+      },
+      "racer_only_control": {
+        "races": 0,
+        "hits": 0,
+        "hit_rate_percent": 0,
+        "stake_yen": 0,
+        "return_yen": 0,
+        "profit_yen": 0,
+        "roi_percent": 0
+      },
+      "adaptive_motor": {
+        "races": 7,
+        "hits": 0,
+        "hit_rate_percent": 0.0,
+        "stake_yen": 4200,
+        "return_yen": 0,
+        "profit_yen": -4200,
+        "roi_percent": 0.0
+      },
+      "adaptive_vs_baseline_roi_delta_percentage_points": -167.38,
       "motor_increment_control_races": 0,
       "motor_increment_roi_delta_percentage_points": null
     }
   },
   "motor_increment_roi_delta_percentage_points": null,
-  "roi_delta_percentage_points": -146.46,
-  "last_run_at": "2026-12-04 19:00:53",
+  "roi_delta_percentage_points": -97.64,
+  "last_run_at": "2026-12-04 19:15:39",
   "caveat": "Adaptive motor weight is zero with no rising candidates, half with one, and full with two or more. Six tickets x 100 yen simulated. Static motor_top_2_percent is removed before adding rolling motor trend; all motor history is prior-date only and venue-scoped. Minimum three prior starts are required."
 }
