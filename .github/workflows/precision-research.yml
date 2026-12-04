@@ -577,6 +577,40 @@ jobs:
           print(f"Validated winner re-ranking: {d['train_races']} train / {d['test_races']} test races.")
           PY
 
+      - name: Audit boat win-rate rescue candidates outside current top four
+        run: python second_gen_boat_top2_rescue_audit.py
+
+      - name: Validate boat win-rate rescue audit safeguards
+        run: |
+          python - <<'PY'
+          import csv
+          import json
+          from pathlib import Path
+          jp = Path("data/second_gen_boat_top2_rescue_audit.json")
+          cp = Path("data/second_gen_boat_top2_rescue_audit.csv")
+          if not jp.exists() or not cp.exists() or cp.stat().st_size == 0:
+              raise SystemExit("Boat top-two rescue outputs are missing")
+          d = json.loads(jp.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions",
+                       "pre_race_boat_top2_only_for_rescue_selection",
+                       "payout_and_finish_used_only_as_evaluation_labels",
+                       "strict_chronological_whole_date_split",
+                       "exploratory_rule_selected_after_initial_holdout_inspection"):
+              if d.get(flag) is not True:
+                  raise SystemExit(f"Boat top-two rescue safeguard missing: {flag}")
+          if max(d["train_dates"]) >= min(d["test_dates"]):
+              raise SystemExit("Boat top-two rescue chronological split is invalid")
+          if d.get("paired_races", 0) <= 0 or d.get("train", {}).get("races", 0) <= 0 or d.get("test", {}).get("races", 0) <= 0:
+              raise SystemExit("Boat top-two rescue samples are empty")
+          with cp.open(newline="", encoding="utf-8-sig") as f:
+              rows = list(csv.DictReader(f))
+          if len(rows) != d["paired_races"]:
+              raise SystemExit("Boat top-two rescue CSV row count mismatch")
+          if any(r.get("base_top4_hit") not in {"0", "1"} or r.get("rescue_hit") not in {"0", "1"} for r in rows):
+              raise SystemExit("Boat top-two rescue CSV contains invalid labels")
+          print(f"Validated boat top-two rescue audit on {d['paired_races']} races; production unchanged.")
+          PY
+
       - name: Validate backup first-place-axis breadth on chronological holdout
         run: python second_gen_ticket_axis_forward_validation.py
 
