@@ -86,8 +86,6 @@ jobs:
           print(f"Validated {len(rows)} frozen recent-form predictions; {d['settled_paired_races']} settled paired races.")
           PY
 
-      - name: Save data
-
       - name: Generate and evaluate append-only adaptive shadow picks
         run: |
           python -m py_compile adaptive_profile_shadow.py adaptive_profile_live_shadow.py course_st_live_shadow.py
