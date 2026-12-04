@@ -108,6 +108,7 @@ def predict_race(race):
 
     scores = {str(lane): 0 for lane in range(1, 7)}
     used_metrics = 0
+    used_metric_weight = 0
     evaluation_details = {}
     summary_parts = []
     missing_metrics = []
@@ -136,6 +137,7 @@ def predict_race(race):
             result = {}
         if result:
             used_metrics += 1
+            used_metric_weight += weight
 
         for lane, points in result.items():
             scores[lane] += points
@@ -225,9 +227,9 @@ def predict_race(race):
     first_score = ordered_scores[0]
     second_score = ordered_scores[1]
 
-    max_possible = sum(
-        6 * weight for field, higher, weight in metrics
-    )
+    # 欠損項目は順位評価にも加点にも使っていないため、
+    # 信頼度の正規化分母からも除外する。
+    max_possible = 6 * used_metric_weight
 
     confidence_score = round(
         max(0, first_score - second_score)
