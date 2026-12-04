@@ -530,6 +530,37 @@ jobs:
       - name: Isolate prior ST dispersion from its mean
         run: python second_gen_st_dispersion_ablation.py
 
+      - name: Track frozen hierarchical ST settings on new dates only
+        run: python second_gen_st_fixed_forward.py
+
+      - name: Validate frozen ST forward monitor
+        run: |
+          python - <<'PY'
+          import csv
+          import json
+          from pathlib import Path
+          jp = Path("data/second_gen_st_fixed_forward.json")
+          cp = Path("data/second_gen_st_fixed_forward.csv")
+          if not jp.exists() or not cp.exists() or cp.stat().st_size == 0:
+              raise SystemExit("Fixed ST forward-monitor outputs are missing")
+          d = json.loads(jp.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions"):
+              if d.get(flag) is not True:
+                  raise SystemExit(f"Missing safeguard: {flag}")
+          f = d.get("fixed_forward_validation", {})
+          if f.get("cutoff_fixed_before_forward_outcomes") is not True or f.get("forward_results_used_for_weight_tuning") is not False:
+              raise SystemExit("Forward cutoff or no-tuning safeguard failed")
+          if d.get("fixed_forward_start_date") != "2026-12-05":
+              raise SystemExit("Unexpected fixed forward cutoff")
+          with cp.open(newline="", encoding="utf-8-sig") as h:
+              rows = list(csv.DictReader(h))
+          if any(r.get("date", "") < "2026-12-05" for r in rows):
+              raise SystemExit("Pre-cutoff rows leaked into fixed forward output")
+          if d.get("status") == "awaiting_forward_results" and rows:
+              raise SystemExit("Awaiting status conflicts with non-empty forward rows")
+          print(f"Validated frozen ST monitor: {len(rows)} rows; status={d.get('status')}; live predictions unchanged.")
+          PY
+
       - name: Run chronological winner re-ranking experiment
         run: python second_gen_winner_rerank_forward_validation.py
 
