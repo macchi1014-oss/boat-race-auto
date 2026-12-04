@@ -1,0 +1,28 @@
+name: Course ST Shadow Validation
+
+on:
+  pull_request:
+    paths:
+      - 'course_st_live_shadow.py'
+      - 'course_st_validation.py'
+      - 'adaptive_profile_shadow.py'
+      - '.github/workflows/course-st-validation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Compile and test course-ST shrinkage
+        run: |
+          python -m py_compile course_st_live_shadow.py adaptive_profile_shadow.py course_st_validation.py
+          python course_st_validation.py
