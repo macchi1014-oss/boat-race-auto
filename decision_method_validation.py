@@ -16,10 +16,10 @@ def main():
     assert all(one[m] < prior[m] for m in shadow.METHODS if m != "3")
 
     history = [
-        {"date": "2026-12-01", "place_number": "1", "technique_number": "3",
+        {"date": "2026-12-01", "rank_number": "6", "place_number": "1", "technique_number": "3",
          "course_number": "4", "racer_number": "1000"},
         # Non-winners must not be counted, even though the race method is repeated.
-        {"date": "2026-12-01", "place_number": "2", "technique_number": "3",
+        {"date": "2026-12-01", "rank_number": "1", "place_number": "2", "technique_number": "3",
          "course_number": "2", "racer_number": "1001"},
         # Same-day and future results must not leak into a target-date forecast.
         {"date": "2026-12-04", "place_number": "1", "technique_number": "2",
