@@ -39,6 +39,15 @@ def main():
     # Exhibition/preview course must not override the registered race entry lane.
     assert shadow.expected_profile_course("2") == "2"
     assert shadow.expected_profile_course("6") == "6"
+    # A racer's overall style is a prior for their sparse course-specific history.
+    all_prior = {m: 1 / 6 for m in shadow.METHODS}
+    racer_counts = {"3": 4}
+    course_counts = {"4": 1}
+    hierarchical = shadow.hierarchical_method_probabilities(
+        racer_counts, course_counts, all_prior, all_prior, k=8.0
+    )
+    assert math.isclose(sum(hierarchical.values()), 1.0, abs_tol=1e-12)
+    assert hierarchical["3"] > hierarchical["4"]
     print("Decision-method shadow validation passed.")
 
 

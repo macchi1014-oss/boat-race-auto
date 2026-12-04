@@ -107,6 +107,27 @@ def normalize(counts, prior, k=PRIOR_K):
     return {m: (counts.get(m, 0) + k * prior[m]) / denom for m in METHODS}
 
 
+def racer_method_counts(rows, target_date):
+    """Count a racer's own prior winning methods across all courses."""
+    counts = Counter()
+    for row in rows:
+        if str(row.get("date", "")) >= target_date:
+            continue
+        if model.num(row.get("place_number")) != 1:
+            continue
+        method = valid_method(row.get("technique_number"))
+        if method is not None:
+            counts[method] += 1
+    return counts
+
+
+def hierarchical_method_probabilities(racer_counts, course_counts,
+                                      all_prior, course_prior, k=PRIOR_K):
+    """Blend racer-wide style into the course-specific racer estimate."""
+    racer_prior = normalize(racer_counts, all_prior, k)
+    return normalize(course_counts, racer_prior, k)
+
+
 def method_metrics(rows, prefix):
     n = len(rows)
     if not n:
@@ -208,8 +229,9 @@ def main():
             if expected_course is None:
                 profiles = {}
                 break
+            racer_history = history_by_racer.get(racer_id, [])
             counts = Counter()
-            for row in history_by_racer.get(racer_id, []):
+            for row in racer_history:
                 if str(row.get("date", "")) >= date:
                     continue
                 place = model.num(row.get("place_number"))
@@ -217,8 +239,13 @@ def main():
                 course = valid_course(row.get("course_number"))
                 if place == 1 and method is not None and course == expected_course:
                     counts[method] += 1
+            racer_all_course_counts = racer_method_counts(racer_history, date)
             prior = course_priors[expected_course]
             probabilities = normalize(counts, prior)
+            racer_general_probabilities = normalize(racer_all_course_counts, all_prior)
+            hierarchical_probabilities = hierarchical_method_probabilities(
+                racer_all_course_counts, counts, all_prior, prior
+            )
             profiles[lane] = {
                 "racer_number": racer_id,
                 "expected_course": expected_course,
@@ -226,6 +253,13 @@ def main():
                 "preview_course_observation": preview_course_observation or "",
                 "course_win_samples": sum(counts.values()),
                 "probabilities": {m: round(probabilities[m], 8) for m in METHODS},
+                "racer_general_probabilities": {
+                    m: round(racer_general_probabilities[m], 8) for m in METHODS
+                },
+                "hierarchical_probabilities": {
+                    m: round(hierarchical_probabilities[m], 8) for m in METHODS
+                },
+                "racer_all_course_win_samples": sum(racer_all_course_counts.values()),
                 "course_prior_probabilities": {m: round(prior[m], 8) for m in METHODS},
                 "most_likely_method": max(METHODS, key=lambda m: (probabilities[m], -int(m))),
             }
@@ -289,13 +323,20 @@ def main():
             "actual_technique_name": METHOD_NAMES[actual_method],
             "winner_profile_samples": winner_profile["course_win_samples"],
             "profile_probabilities_json": json.dumps(method_probs, sort_keys=True),
+            "racer_general_probabilities_json": json.dumps(
+                winner_profile["racer_general_probabilities"], sort_keys=True
+            ),
+            "hierarchical_probabilities_json": json.dumps(
+                winner_profile["hierarchical_probabilities"], sort_keys=True
+            ),
             "course_prior_probabilities_json": json.dumps(course_prior_probs, sort_keys=True),
         })
 
     eval_fields = [*FIELDS, "actual_winner_lane", "actual_winner_racer_number",
                    "actual_course_number", "forecast_course_number", "actual_technique_number",
                    "actual_technique_name", "winner_profile_samples",
-                   "profile_probabilities_json", "course_prior_probabilities_json"]
+                   "profile_probabilities_json", "racer_general_probabilities_json",
+                   "hierarchical_probabilities_json", "course_prior_probabilities_json"]
     write_rows(EVAL_CSV, eval_fields, evaluated)
 
     # Normalize evaluation column names for shared scoring.
@@ -308,6 +349,8 @@ def main():
         })
     profile_scores = []
     prior_scores = []
+    racer_general_scores = []
+    hierarchical_scores = []
     for row in score_rows:
         profile_scores.append({
             "actual_technique_number": row["actual_technique_number"],
@@ -316,6 +359,14 @@ def main():
         prior_scores.append({
             "actual_technique_number": row["actual_technique_number"],
             "probabilities_json": row["course_prior_probabilities_json"],
+        })
+        racer_general_scores.append({
+            "actual_technique_number": row["actual_technique_number"],
+            "probabilities_json": row["racer_general_probabilities_json"],
+        })
+        hierarchical_scores.append({
+            "actual_technique_number": row["actual_technique_number"],
+            "probabilities_json": row["hierarchical_probabilities_json"],
         })
 
     def summarize_method(rows):
@@ -356,7 +407,10 @@ def main():
         "evaluated_winner_method_samples": len(evaluated),
         "racer_course_profile": summarize_method(profile_scores),
         "course_prior_baseline": summarize_method(prior_scores),
+        "racer_all_course_profile": summarize_method(racer_general_scores),
+        "hierarchical_racer_course_profile": summarize_method(hierarchical_scores),
         "last_run_at": now.strftime("%Y-%m-%d %H:%M:%S"),
+        "hierarchical_prior_k": PRIOR_K,
         "caveat": "Forecasts winning-method distribution conditional on the selected racer winning; method accuracy is evaluated only for the actual winning boat. Pre-race course context uses the registered entry lane; preview course is stored as a separate practice observation and is not treated as actual race entry. No live ticket changes.",
     }
     EVAL_JSON.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
