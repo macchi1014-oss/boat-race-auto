@@ -263,6 +263,24 @@ def main():
         ),
     )
     selected_test = weight_report(test)[str(selected_weight)]
+    selected_key = str(selected_weight).replace(".", "_")
+    selected_deltas = {
+        metric: [
+            r[f"w{selected_key}_{metric}"] - r[f"ability_{metric}"]
+            for r in test
+        ]
+        for metric in ("top1", "top2", "top3")
+    }
+    selected_test_comparison = {
+        "percentage_point_delta": {
+            metric: round(100 * sum(values) / len(values), 2) if values else None
+            for metric, values in selected_deltas.items()
+        },
+        "bootstrap_95pct_ci_percentage_points": {
+            metric: bootstrap_ci(values, SEED + 20 + i)
+            for i, (metric, values) in enumerate(selected_deltas.items())
+        },
+    }
 
     output = {
         "research_only": True,
@@ -289,6 +307,7 @@ def main():
         "train_weight_ablation": train_weight_results,
         "selected_course_weight_from_train_only": selected_weight,
         "selected_weight_test_result": selected_test,
+        "selected_weight_test_comparison_vs_ability_only": selected_test_comparison,
         "test_daily_results": daily_test,
         "test_equal_date_weighted_delta_percentage_points": equal_day_delta,
         "caveats": [
