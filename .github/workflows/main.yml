@@ -160,8 +160,11 @@ jobs:
           d=json.loads(e.read_text(encoding='utf-8'))
           for flag in ('research_only','does_not_change_live_predictions','shadow_predictions_append_only',
                        'created_strictly_before_deadline','term_rows_selected_only_after_effective_date',
-                       'course_signal_requires_pre_race_preview_course','same_settled_race_sample'):
+                       'course_signal_requires_pre_race_preview_course','same_settled_race_sample',
+                       'waits_for_course_snapshot_before_freezing'):
               if d.get(flag) is not True: raise SystemExit('Missing safeguard: '+flag)
+          if d.get('minimum_course_coverage_boats') != 4:
+              raise SystemExit('Term-growth course coverage threshold must remain four boats')
           print(f"Validated {len(rows)} term-growth forecasts; {d['settled_paired_races']} settled paired races.")
           PY
 
