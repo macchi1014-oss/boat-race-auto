@@ -51,6 +51,25 @@ class RacerTermFeatureTests(unittest.TestCase):
         self.assertAlmostEqual(features["term_st_improvement"], 0.005)
         self.assertAlmostEqual(features["term_grade_change"], 0.5)
 
+    def test_course_specific_features_are_kept_separate(self):
+        row = dict(
+            self.old,
+            from_starts="40",
+            to_starts="40",
+            course1_top2_delta="12.5",
+            course1_top3_delta="8.0",
+            course1_avg_st_delta="-0.02",
+            course2_top2_delta="-4.0",
+            course2_avg_st_delta="0.01",
+        )
+        features = development_features(row)
+        self.assertEqual(features["course1_top2_change"], 12.5)
+        self.assertEqual(features["course1_top3_change"], 8.0)
+        self.assertEqual(features["course1_st_improvement"], 0.02)
+        self.assertEqual(features["course2_top2_change"], -4.0)
+        self.assertEqual(features["course2_st_improvement"], -0.01)
+        self.assertNotIn("course3_top2_change", features)
+
     def test_missing_row_produces_no_features(self):
         self.assertEqual(development_features(None), {})
 
