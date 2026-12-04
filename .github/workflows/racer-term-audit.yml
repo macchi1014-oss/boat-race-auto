@@ -26,7 +26,7 @@ jobs:
         run: python racer_term_feature_audit.py
       - name: Commit audit outputs
         run: |
-          if git diff --quiet -- data/racer_term_feature_audit.json data/racer_term_feature_audit.csv; then
+          if [ -z "$(git status --porcelain -- data/racer_term_feature_audit.json data/racer_term_feature_audit.csv)" ]; then
             echo "Audit outputs unchanged"
             exit 0
           fi
