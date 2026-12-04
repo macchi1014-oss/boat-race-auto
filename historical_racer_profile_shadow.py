@@ -505,6 +505,12 @@ def main():
     # Paired bootstrap uncertainty for the training-selected variant.
     # Each resampled unit is a race, preserving baseline/selected pairing.
     rng = random.Random(20261205)
+    if [
+        (r["date"], r["stadium_number"], r["race_number"]) for r in baseline_test
+    ] != [
+        (r["date"], r["stadium_number"], r["race_number"]) for r in selected_test
+    ]:
+        raise SystemExit("Paired bootstrap requires identical race ordering")
     paired_deltas = [
         (int(b["return_yen"]) - int(a["return_yen"]),
          int(b["hit"]) - int(a["hit"]))
