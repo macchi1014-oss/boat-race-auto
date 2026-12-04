@@ -130,6 +130,7 @@ def main():
     # are skipped when they have not yet accumulated evaluation data.
     datasets = [
         ("motor_replacement", "motor_replacement_live_shadow_evaluation.csv", "baseline_hit", "combined_hit"),
+        ("term_growth", "term_growth_live_shadow_evaluation.csv", "baseline_hit", "combined_hit"),
         ("profile_plus_course_st", "course_st_live_shadow_evaluation.csv", "baseline_hit", "profile_course_st_hit"),
         ("adaptive_profile", "adaptive_profile_live_shadow_evaluation.csv", "baseline_hit", "adaptive_hit"),
         ("racer_trend", "racer_trend_live_shadow_evaluation.csv", "baseline_hit", "trend_hit"),

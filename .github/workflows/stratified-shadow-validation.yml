@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - 'shadow_stratified_evaluation.py'
+      - 'term_growth_live_shadow.py'
+      - 'racer_term_features.py'
       - 'data/*_live_shadow_evaluation.csv'
       - 'data/adaptive_motor_candidate_shadow_evaluation.csv'
       - '.github/workflows/stratified-shadow-validation.yml'
@@ -29,6 +31,10 @@ jobs:
           import csv
           from pathlib import Path
           fixtures = {
+              'term_growth_live_shadow_evaluation.csv': [
+                  {'stadium_number':'5','race_number':'2','payout_yen':'1200','baseline_hit':'1','combined_hit':'0'},
+                  {'stadium_number':'5','race_number':'10','payout_yen':'2400','baseline_hit':'0','combined_hit':'1'},
+              ],
               'motor_replacement_live_shadow_evaluation.csv': [
                   {'stadium_number':'1','race_number':'1','rising_motor_candidate_count':'0','payout_yen':'1200','baseline_hit':'1','combined_hit':'0'},
                   {'stadium_number':'1','race_number':'8','rising_motor_candidate_count':'1','payout_yen':'2400','baseline_hit':'0','combined_hit':'1'},
@@ -61,7 +67,7 @@ jobs:
                   writer.writeheader()
                   writer.writerows(rows)
           PY
-          python -m py_compile shadow_stratified_evaluation.py
+          python -m py_compile shadow_stratified_evaluation.py term_growth_live_shadow.py racer_term_features.py
           python shadow_stratified_evaluation.py
           python - <<'PY'
           import csv, json
@@ -75,6 +81,7 @@ jobs:
           assert report['evaluated_races_by_model']['racer_trend'] == 2
           assert report['evaluated_races_by_model']['motor_rising'] == 2
           assert report['evaluated_races_by_model']['adaptive_motor_candidate'] == 2
+          assert report['evaluated_races_by_model']['term_growth'] == 2
           assert any(x['model'] == 'adaptive_profile' and x['dimension'] == 'prior_history_band' for x in report['breakdowns'])
           assert any(x['model'] == 'racer_trend' and x['dimension'] == 'trend_balance' for x in report['breakdowns'])
           motor = next(x for x in report['breakdowns'] if x['model'] == 'motor_replacement' and x['dimension'] == 'venue' and x['group'] == '1')
@@ -91,7 +98,7 @@ jobs:
           assert pair['largest_positive_share_of_positive_delta_percent'] == 100
           with Path('data/shadow_stratified_evaluation.csv').open(newline='', encoding='utf-8-sig') as f:
               rows = list(csv.DictReader(f))
-          assert len(rows) == 32, len(rows)
+          assert len(rows) == 35, len(rows)
           assert all(r['sample_reliable'] == 'False' for r in rows)
           assert {'baseline_only_hits','shadow_only_hits','both_hit','neither_hit','net_return_delta_yen'} <= set(rows[0])
           print('Paired shadow outcome validation passed.')
