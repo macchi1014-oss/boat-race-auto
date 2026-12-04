@@ -132,6 +132,30 @@ def main():
     # Select course weight using training hit rate, then ROI; compare to overall at same weight.
     course_candidates=[(w,summaries[f"course|{w}"]["train"]) for w in WEIGHTS]
     selected_weight=max(course_candidates,key=lambda z:(z[1].get("hit_rate_percent",-1),z[1].get("assumed_roi_percent",-1)))[0]
+    # Daily walk-forward: select course weight using only earlier calendar dates.
+    daily_course=[]; daily_overall=[]
+    daily_weights={}
+    for day in dates:
+        prior_days=[d for d in dates if d < day]
+        prior_course=[r for r in race_rows if r["mode"]=="course" and r["date"] in prior_days]
+        if len(prior_course)>=200 and len(prior_days)>=2:
+            train_by_weight=[]
+            for w in WEIGHTS:
+                subset=[r for r in prior_course if r["weight"]==w]
+                train_by_weight.append((w, score_stats(subset)))
+            chosen=max(train_by_weight,key=lambda z:(z[1].get("hit_rate_percent",-1),
+                                                       z[1].get("assumed_roi_percent",-1)))[0]
+        else:
+            chosen=0.0
+        daily_weights[day]=chosen
+        daily_course.extend([r for r in race_rows if r["mode"]=="course" and r["date"]==day and r["weight"]==chosen])
+        daily_overall.extend([r for r in race_rows if r["mode"]=="overall" and r["date"]==day and r["weight"]==chosen])
+    daily_walk_forward={
+      "selection_rule":"prior dates only; require >=200 prior races and >=2 prior dates; maximize prior hit rate, ROI tie-break; otherwise weight 0",
+      "course_selected":score_stats(daily_course),
+      "overall_same_daily_weight":score_stats(daily_overall),
+      "daily_selected_weights":daily_weights
+    }
     result={
       "research_only":True,"does_not_change_live_predictions":True,
       "strictly_prior_calendar_dates_only":True,"same_day_results_excluded_from_features":True,
@@ -144,6 +168,7 @@ def main():
       "selected_course_holdout":summaries[f"course|{selected_weight}"]["holdout"],
       "overall_same_weight_holdout":summaries[f"overall|{selected_weight}"]["holdout"],
       "weight_summaries":summaries,
+      "daily_walk_forward":daily_walk_forward,
       "caveats":["Six-ticket generation is a controlled research construction, not the production ticket generator.",
         "Payout and ROI are hypothetical at six tickets x 100 yen per race; not actual bets.",
         "Short date history makes holdout estimates exploratory; no production changes.",
