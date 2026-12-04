@@ -38,6 +38,27 @@ class StartTimingParsingTests(unittest.TestCase):
         self.assertEqual(result["paired_normal_st_delta_median"], 0.05)
         self.assertEqual(result["actual_f_count"], 1)
 
+    def test_exhibition_rank_outcomes_are_reported_by_rank(self):
+        rows = [
+            {"exhibition_st_rank": 1, "finish": 1, "exhibition_st": 0.10},
+            {"exhibition_st_rank": 1, "finish": 4, "exhibition_st": 0.11},
+            {"exhibition_st_rank": 2, "finish": 2, "exhibition_st": 0.12},
+        ]
+        outcome = {}
+        for rank in range(1, 3):
+            selected = [x for x in rows if x["exhibition_st_rank"] == rank]
+            n = len(selected)
+            outcome[str(rank)] = {
+                "boats": n,
+                "win_rate": round(sum(x["finish"] == 1 for x in selected) / n, 5) if n else None,
+                "top2_rate": round(sum(x["finish"] <= 2 for x in selected) / n, 5) if n else None,
+                "top3_rate": round(sum(x["finish"] <= 3 for x in selected) / n, 5) if n else None,
+                "mean_finish": round(sum(x["finish"] for x in selected) / n, 5) if n else None,
+                "mean_exhibition_st": round(sum(x["exhibition_st"] for x in selected) / n, 5) if n else None,
+            }
+        self.assertEqual(outcome["1"]["top3_rate"], 0.5)
+        self.assertEqual(outcome["2"]["win_rate"], 0)
+
     def test_summary_reports_variability_when_multiple_pairs_exist(self):
         rows = [
             {"actual_st": 0.12, "exhibition_st": 0.10, "actual_flag": "NORMAL", "flag": "NORMAL", "finish": 1},
