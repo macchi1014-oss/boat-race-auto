@@ -238,6 +238,8 @@ def main():
     if new_rows:
         existing.extend(new_rows)
         existing.sort(key=lambda r: (r["date"], int(r["stadium_number"]), int(r["race_number"])))
+    # Always materialize the schema, including runs with no open predictions.
+    if new_rows or not SHADOW.exists():
         write_rows(SHADOW, FIELDS, existing)
 
     evaluated = []
