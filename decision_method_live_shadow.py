@@ -313,6 +313,11 @@ def main():
         winner_profile = profiles[winning_lane]
         method_probs = winner_profile["probabilities"]
         course_prior_probs = winner_profile["course_prior_probabilities"]
+        # Older append-only forecasts predate the hierarchical fields. Keep
+        # their original racer-course/course-prior evaluation, but never invent
+        # racer-general or hierarchical probabilities for frozen legacy rows.
+        racer_general_probs = winner_profile.get("racer_general_probabilities")
+        hierarchical_probs = winner_profile.get("hierarchical_probabilities")
         evaluated.append({
             **row,
             "actual_winner_lane": winning_lane,
@@ -323,11 +328,13 @@ def main():
             "actual_technique_name": METHOD_NAMES[actual_method],
             "winner_profile_samples": winner_profile["course_win_samples"],
             "profile_probabilities_json": json.dumps(method_probs, sort_keys=True),
-            "racer_general_probabilities_json": json.dumps(
-                winner_profile["racer_general_probabilities"], sort_keys=True
+            "racer_general_probabilities_json": (
+                json.dumps(racer_general_probs, sort_keys=True)
+                if racer_general_probs is not None else ""
             ),
-            "hierarchical_probabilities_json": json.dumps(
-                winner_profile["hierarchical_probabilities"], sort_keys=True
+            "hierarchical_probabilities_json": (
+                json.dumps(hierarchical_probs, sort_keys=True)
+                if hierarchical_probs is not None else ""
             ),
             "course_prior_probabilities_json": json.dumps(course_prior_probs, sort_keys=True),
         })
@@ -360,14 +367,16 @@ def main():
             "actual_technique_number": row["actual_technique_number"],
             "probabilities_json": row["course_prior_probabilities_json"],
         })
-        racer_general_scores.append({
-            "actual_technique_number": row["actual_technique_number"],
-            "probabilities_json": row["racer_general_probabilities_json"],
-        })
-        hierarchical_scores.append({
-            "actual_technique_number": row["actual_technique_number"],
-            "probabilities_json": row["hierarchical_probabilities_json"],
-        })
+        if row.get("racer_general_probabilities_json"):
+            racer_general_scores.append({
+                "actual_technique_number": row["actual_technique_number"],
+                "probabilities_json": row["racer_general_probabilities_json"],
+            })
+        if row.get("hierarchical_probabilities_json"):
+            hierarchical_scores.append({
+                "actual_technique_number": row["actual_technique_number"],
+                "probabilities_json": row["hierarchical_probabilities_json"],
+            })
 
     def summarize_method(rows):
         n = len(rows)
