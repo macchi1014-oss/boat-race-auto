@@ -227,12 +227,17 @@ jobs:
                   tickets = (r[prefix + '_main'] + ';' + r[prefix + '_backup']).split(';')
                   if len(tickets) != 6 or len(set(tickets)) != 6:
                       raise SystemExit('Invalid adaptive motor-candidate six-ticket set')
+              if r.get('racer_only_main') or r.get('racer_only_backup'):
+                  tickets = (r['racer_only_main'] + ';' + r['racer_only_backup']).split(';')
+                  if len(tickets) != 6 or len(set(tickets)) != 6:
+                      raise SystemExit('Invalid racer-only control six-ticket set')
           d = json.loads(e.read_text(encoding='utf-8'))
           for flag in ('research_only', 'does_not_change_live_predictions',
                        'shadow_predictions_append_only', 'created_strictly_before_deadline',
                        'history_uses_prior_calendar_dates_only', 'motor_identity_scoped_by_venue',
                        'static_motor_metric_replaced_not_double_counted',
-                       'motor_weight_is_gated_by_rising_candidate_count', 'same_settled_race_sample'):
+                       'motor_weight_is_gated_by_rising_candidate_count', 'same_settled_race_sample',
+                       'racer_only_control_is_separate'):
               if d.get(flag) is not True:
                   raise SystemExit(f'Missing adaptive motor safeguard: {flag}')
           print(f"Validated {len(rows)} adaptive motor forecasts; {d['settled_paired_races']} settled paired races.")
