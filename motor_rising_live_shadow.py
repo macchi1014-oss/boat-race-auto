@@ -29,7 +29,7 @@ FIELDS = [
     "racer_weight", "motor_weight", "shrink_k",
     "baseline_main", "baseline_backup", "combined_main", "combined_backup",
     "eligible_racers", "eligible_motors", "rising_motors",
-    "rising_candidates", "average_motor_starts", "average_motor_recent5_finish",
+    "rising_candidates", "rising_motor_candidate_count", "average_motor_starts", "average_motor_recent5_finish",
     "average_motor_recent10_finish", "average_motor_recent5_top2",
 ]
 
@@ -88,6 +88,7 @@ def motor_metrics(rows, target_date):
         "recent5_finish": avg5,
         "recent10_finish": avg10,
         "recent20_finish": avg20,
+        "recent20_n": len(r20),
         "recent5_top2": top2_5,
         "recent5_top3": sum(p <= 3 for p in r5) / len(r5),
         "finish_improvement": (statistics.mean(p5) - avg5) if p5 else None,
@@ -209,10 +210,12 @@ def main():
         for lane in map(str, range(1, 7)):
             rm = racer_by_lane[lane]
             mm = motor_by_lane[lane]
-            racer_starts = rm["starts"] if rm else 0
-            motor_starts = mm["starts"] if mm else 0
-            racer_rel = racer_starts / (racer_starts + SHRINK_K) if racer_starts else 0
-            motor_rel = motor_starts / (motor_starts + SHRINK_K) if motor_starts else 0
+            # Reliability is capped to the 20-start feature window. A long
+            # career must not overpower uncertainty in the recent-form sample.
+            racer_recent_n = rm["recent20_n"] if rm else 0
+            motor_recent_n = mm["recent20_n"] if mm else 0
+            racer_rel = racer_recent_n / (racer_recent_n + SHRINK_K) if racer_recent_n else 0
+            motor_rel = motor_recent_n / (motor_recent_n + SHRINK_K) if motor_recent_n else 0
             adjusted[lane] = (
                 base_scores[lane]
                 + RACER_WEIGHT * racer_points[lane] * racer_rel
@@ -245,6 +248,7 @@ def main():
             "eligible_motors": len(eligible_motors),
             "rising_motors": len(rising_lanes),
             "rising_candidates": ";".join(rising_names),
+            "rising_motor_candidate_count": len(rising_lanes),
             "average_motor_starts": round(statistics.mean([m["starts"] for m in eligible_motors]), 2) if eligible_motors else 0,
             "average_motor_recent5_finish": round(statistics.mean([m["recent5_finish"] for m in eligible_motors]), 3) if eligible_motors else "",
             "average_motor_recent10_finish": round(statistics.mean([m["recent10_finish"] for m in eligible_motors]), 3) if eligible_motors else "",
