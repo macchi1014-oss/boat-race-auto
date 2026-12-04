@@ -227,8 +227,10 @@ def main():
         points = trend_points(trend_by_lane)
         adjusted = {}
         for lane, metric in trend_by_lane.items():
-            starts = metric["starts"] if metric else 0
-            reliability = starts / (starts + SHRINK_K) if starts else 0.0
+            # Trend features use at most the latest 20 starts; lifetime volume
+            # must not make a short recent window appear more certain.
+            recent_n = metric["recent20_n"] if metric else 0
+            reliability = recent_n / (recent_n + SHRINK_K) if recent_n else 0.0
             adjusted[lane] = base_scores[lane] + TREND_WEIGHT * points[lane] * reliability
         trend_main, trend_backup = model.make_six_tickets(adjusted)
         trend_tickets = trend_main + trend_backup
