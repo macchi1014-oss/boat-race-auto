@@ -192,6 +192,21 @@ def main():
             },
         }
 
+    daily_test = []
+    for day in sorted(test_dates):
+        day_rows = [r for r in test if r["date"] == day]
+        report = paired_report(day_rows)
+        daily_test.append({"date": day, **report})
+    equal_day_delta = {}
+    for metric in ("top1", "top2", "top3"):
+        day_deltas = [
+            day["composite_minus_ability_percentage_points"][metric]
+            for day in daily_test
+        ]
+        equal_day_delta[metric] = (
+            round(sum(day_deltas) / len(day_deltas), 2) if day_deltas else None
+        )
+
     output = {
         "research_only": True,
         "does_not_change_live_predictions": True,
@@ -213,6 +228,8 @@ def main():
         "test_dates": sorted(test_dates),
         "train": paired_report(train),
         "test": paired_report(test),
+        "test_daily_results": daily_test,
+        "test_equal_date_weighted_delta_percentage_points": equal_day_delta,
         "caveats": [
             "Ranking diagnostic only; it is not betting ROI or proof of causality.",
             "A short holdout can be noisy; keep this research-only until more dates accumulate.",
