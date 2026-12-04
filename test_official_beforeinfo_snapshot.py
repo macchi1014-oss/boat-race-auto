@@ -1,7 +1,7 @@
 import unittest
 
 from official_beforeinfo_snapshot import parse_st_fields
-from official_beforeinfo_st_audit import parse_st, summarize
+from official_beforeinfo_st_audit import assign_exhibition_st_ranks, parse_st, rank_outcomes, summarize
 
 
 class StartTimingParsingTests(unittest.TestCase):
@@ -37,6 +37,25 @@ class StartTimingParsingTests(unittest.TestCase):
         self.assertEqual(result["paired_normal_st_delta_mean"], 0.05)
         self.assertEqual(result["paired_normal_st_delta_median"], 0.05)
         self.assertEqual(result["actual_f_count"], 1)
+
+    def test_equal_exhibition_st_values_share_competition_rank(self):
+        rows = [
+            {"flag": "NORMAL", "exhibition_st": 0.10, "lane": 1},
+            {"flag": "NORMAL", "exhibition_st": 0.10, "lane": 2},
+            {"flag": "NORMAL", "exhibition_st": 0.12, "lane": 3},
+            {"flag": "F", "exhibition_st": 0.01, "lane": 4},
+        ]
+        valid = assign_exhibition_st_ranks(rows)
+        self.assertEqual([x["exhibition_st_rank"] for x in valid], [1, 1, 3])
+
+    def test_rank_outcomes_include_course_conditioned_sample(self):
+        rows = [
+            {"exhibition_st_rank": 1, "finish": 1, "exhibition_st": 0.10},
+            {"exhibition_st_rank": 1, "finish": 4, "exhibition_st": 0.10},
+        ]
+        outcomes = rank_outcomes(rows)
+        self.assertEqual(outcomes["1"]["boats"], 2)
+        self.assertEqual(outcomes["1"]["top3_rate"], 0.5)
 
     def test_exhibition_rank_outcomes_are_reported_by_rank(self):
         rows = [
