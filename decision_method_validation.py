@@ -48,6 +48,24 @@ def main():
     )
     assert math.isclose(sum(hierarchical.values()), 1.0, abs_tol=1e-12)
     assert hierarchical["3"] > hierarchical["4"]
+
+    # Racer-wide and hierarchical distributions must both be normalized.
+    racer_general = shadow.normalize(racer_counts, all_prior, k=8.0)
+    assert math.isclose(sum(racer_general.values()), 1.0, abs_tol=1e-12)
+    assert set(racer_general) == set(shadow.METHODS)
+    assert set(hierarchical) == set(shadow.METHODS)
+
+    # With no course-specific evidence, the hierarchical result must equal
+    # the racer-wide prior exactly; sparse course data must then update it
+    # without producing negative or non-finite probabilities.
+    no_course = shadow.hierarchical_method_probabilities(
+        racer_counts, {}, all_prior, all_prior, k=8.0
+    )
+    assert all(math.isclose(no_course[m], racer_general[m], abs_tol=1e-12)
+               for m in shadow.METHODS)
+    assert all(math.isfinite(v) and 0.0 <= v <= 1.0
+               for v in hierarchical.values())
+    assert math.isclose(sum(hierarchical.values()), 1.0, abs_tol=1e-12)
     print("Decision-method shadow validation passed.")
 
 
