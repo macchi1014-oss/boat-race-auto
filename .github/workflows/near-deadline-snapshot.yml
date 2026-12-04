@@ -17,6 +17,7 @@ on:
       - 'second_gen_near_deadline_snapshot.py'
       - 'direct_boatcast_preview_capture.py'
       - 'official_beforeinfo_snapshot.py'
+      - 'test_official_beforeinfo_snapshot.py'
 
 permissions:
   contents: write
@@ -42,6 +43,8 @@ jobs:
           python-version: '3.11'
       - name: Install Python dependencies
         run: python -m pip install -r requirements.txt
+      - name: Test official pre-race ST parsing
+        run: python -m unittest -v test_official_beforeinfo_snapshot.py
       - name: Capture near-deadline snapshots
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
