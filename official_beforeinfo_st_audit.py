@@ -428,6 +428,61 @@ def exhibition_st_gap_stratified_outcomes(rows, field, close_max=0.01, moderate_
     }
 
 
+
+def exhibition_st_gap_stadium_outcomes(rows, close_max=0.01, moderate_max=0.03):
+    """Summarize fastest/second ST groups within each venue and gap bucket."""
+    races = defaultdict(list)
+    for item in rows:
+        races[(item["date"], item["stadium"], item["race"])].append(item)
+    grouped = defaultdict(lambda: {
+        "races": 0, "fastest": [], "second": [], "top_two": [],
+        "winner_in_top_two": 0,
+    })
+    for key, race_rows in races.items():
+        if len(race_rows) != 6 or {x["lane"] for x in race_rows} != {1, 2, 3, 4, 5, 6}:
+            continue
+        if any(x["flag"] != "NORMAL" or x["exhibition_st"] is None for x in race_rows):
+            continue
+        ordered = sorted(x["exhibition_st"] for x in race_rows)
+        gap = round(ordered[1] - ordered[0], 5)
+        bucket = ("close" if gap <= close_max else
+                  "moderate" if gap <= moderate_max else "wide")
+        fastest = [x for x in race_rows if x["exhibition_st"] == ordered[0]]
+        second = [x for x in race_rows if x["exhibition_st"] == ordered[1]]
+        top_two = list({id(x): x for x in fastest + second}.values())
+        group = grouped[(int(key[1]), bucket)]
+        group["races"] += 1
+        group["fastest"].extend(fastest)
+        group["second"].extend(second)
+        group["top_two"].extend(top_two)
+        group["winner_in_top_two"] += int(any(x["finish"] == 1 for x in top_two))
+
+    def outcome(items):
+        n = len(items)
+        return {
+            "boats": n,
+            "win_rate": round(sum(x["finish"] == 1 for x in items) / n, 5) if n else None,
+            "top2_rate": round(sum(x["finish"] <= 2 for x in items) / n, 5) if n else None,
+            "top3_rate": round(sum(x["finish"] <= 3 for x in items) / n, 5) if n else None,
+            "mean_finish": mean([x["finish"] for x in items]),
+        }
+
+    return {
+        f"stadium_{stadium}_{bucket}": {
+            "stadium": stadium,
+            "gap_bucket": bucket,
+            "races": data["races"],
+            "fastest_time_group": outcome(data["fastest"]),
+            "second_time_group": outcome(data["second"]),
+            "fastest_two_time_groups": outcome(data["top_two"]),
+            "winner_in_fastest_two_rate": round(
+                data["winner_in_top_two"] / data["races"], 5
+            ) if data["races"] else None,
+        }
+        for (stadium, bucket), data in sorted(grouped.items())
+    }
+
+
 def main():
     if not os.path.exists(SNAPSHOT_FILE):
         print("No official snapshots; skipping audit.")
@@ -585,7 +640,7 @@ def main():
         "exhibition_st_rank_1_vs_2_paired": paired_rank_comparison(rank_rows),
         "exhibition_st_gap_outcomes": exhibition_st_gap_outcomes(rows),
         "exhibition_st_gap_by_course": exhibition_st_gap_stratified_outcomes(rows, "course"),
-        "exhibition_st_gap_by_stadium": exhibition_st_gap_stratified_outcomes(rows, "stadium"),
+        "exhibition_st_gap_by_stadium": exhibition_st_gap_stadium_outcomes(rows),
         "exhibition_st_gap_paired_bootstrap": exhibition_st_gap_paired_bootstrap(rows),
         "exhibition_st_course_outcomes": exhibition_st_course_outcomes,
         "racer_samples_min_3": {
