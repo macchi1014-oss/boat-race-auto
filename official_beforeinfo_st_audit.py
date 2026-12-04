@@ -248,6 +248,7 @@ def main():
         by_race[(item["date"], item["stadium"], item["race"])].append(item)
     rank_eligible_races = 0
     rank_excluded_incomplete_races = 0
+    rank_exclusion_reasons = defaultdict(int)
     for race_rows in by_race.values():
         # Never calculate within-race ranks from a partial field: a missing boat
         # would make every following exhibition rank artificially improve.
@@ -259,6 +260,17 @@ def main():
         )
         if not complete_field:
             rank_excluded_incomplete_races += 1
+            if len(race_rows) != 6 or lanes != {1, 2, 3, 4, 5, 6}:
+                rank_exclusion_reasons["missing_or_duplicate_lane_result_rows"] += 1
+            missing_exhibition = sum(
+                item["flag"] != "NORMAL" or item["exhibition_st"] is None
+                for item in race_rows
+            )
+            if missing_exhibition:
+                rank_exclusion_reasons["missing_or_flagged_exhibition_st"] += 1
+            if any(item["actual_flag"] != "NORMAL" or item["actual_st"] is None
+                   for item in race_rows):
+                rank_exclusion_reasons["missing_or_flagged_actual_st"] += 1
             continue
         rank_eligible_races += 1
         valid = assign_exhibition_st_ranks(race_rows)
@@ -292,6 +304,7 @@ def main():
         "valid_normal_exhibition_and_actual_st_rank_samples": len(rank_rows),
         "rank_eligible_complete_six_boat_races": rank_eligible_races,
         "rank_excluded_incomplete_or_missing_exhibition_races": rank_excluded_incomplete_races,
+        "rank_exclusion_reason_race_counts": dict(sorted(rank_exclusion_reasons.items())),
         "exhibition_st_rank_winner_counts": {
             str(rank): sum(x["exhibition_st_rank"] == rank and x["finish"] == 1 for x in rank_rows)
             for rank in range(1, 7)
