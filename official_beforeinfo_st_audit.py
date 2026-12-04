@@ -68,6 +68,33 @@ def summarize(rows):
     }
 
 
+def assign_exhibition_st_ranks(race_rows):
+    """Competition ranks: equal hundredth-second ST values share the same rank."""
+    valid = [x for x in race_rows if x["flag"] == "NORMAL" and x["exhibition_st"] is not None]
+    for item in valid:
+        item["exhibition_st_rank"] = 1 + sum(
+            other["exhibition_st"] < item["exhibition_st"] for other in valid
+        )
+    return valid
+
+
+def rank_outcomes(rows):
+    outcomes = {}
+    ranks = sorted({int(x["exhibition_st_rank"]) for x in rows if x.get("exhibition_st_rank") is not None})
+    for rank in ranks:
+        selected = [x for x in rows if x.get("exhibition_st_rank") == rank]
+        n = len(selected)
+        outcomes[str(rank)] = {
+            "boats": n,
+            "win_rate": round(sum(x["finish"] == 1 for x in selected) / n, 5) if n else None,
+            "top2_rate": round(sum(x["finish"] <= 2 for x in selected) / n, 5) if n else None,
+            "top3_rate": round(sum(x["finish"] <= 3 for x in selected) / n, 5) if n else None,
+            "mean_finish": mean([x["finish"] for x in selected]),
+            "mean_exhibition_st": mean([x["exhibition_st"] for x in selected]),
+        }
+    return outcomes
+
+
 def main():
     if not os.path.exists(SNAPSHOT_FILE):
         print("No official snapshots; skipping audit.")
@@ -143,25 +170,24 @@ def main():
     for item in rows:
         by_race[(item["date"], item["stadium"], item["race"])].append(item)
     for race_rows in by_race.values():
-        valid = [x for x in race_rows if x["flag"] == "NORMAL" and x["exhibition_st"] is not None]
-        valid.sort(key=lambda x: x["exhibition_st"])
-        for rank, item in enumerate(valid, 1):
-            item["exhibition_st_rank"] = rank
+        valid = assign_exhibition_st_ranks(race_rows)
+        for item in valid:
             if item["actual_flag"] == "NORMAL" and item["actual_st"] is not None:
                 rank_rows.append(item)
 
-    exhibition_rank_outcomes = {}
-    for rank in range(1, 7):
-        selected = [x for x in rank_rows if x.get("exhibition_st_rank") == rank]
-        n = len(selected)
-        exhibition_rank_outcomes[str(rank)] = {
-            "boats": n,
-            "win_rate": round(sum(x["finish"] == 1 for x in selected) / n, 5) if n else None,
-            "top2_rate": round(sum(x["finish"] <= 2 for x in selected) / n, 5) if n else None,
-            "top3_rate": round(sum(x["finish"] <= 3 for x in selected) / n, 5) if n else None,
-            "mean_finish": mean([x["finish"] for x in selected]),
-            "mean_exhibition_st": mean([x["exhibition_st"] for x in selected]),
+    exhibition_rank_outcomes = rank_outcomes(rank_rows)
+    rank_course_groups = defaultdict(list)
+    for item in rank_rows:
+        if item["course"] is not None and 1 <= int(item["course"]) <= 6:
+            key = (str(int(item["course"])), str(int(item["exhibition_st_rank"])))
+            rank_course_groups[key].append(item)
+    exhibition_st_course_outcomes = {
+        f"course_{course}_rank_{rank}": {
+            "course": int(course), "exhibition_st_rank": int(rank),
+            **rank_outcomes(value)[rank]
         }
+        for (course, rank), value in sorted(rank_course_groups.items())
+    }
 
     output = {
         "research_only": True,
@@ -178,6 +204,7 @@ def main():
             for rank in range(1, 7)
         },
         "exhibition_st_rank_outcomes": exhibition_rank_outcomes,
+        "exhibition_st_course_outcomes": exhibition_st_course_outcomes,
         "racer_samples_min_3": {
             key: summarize(value) for key, value in sorted(racer_groups.items()) if len(value) >= 3
         },
