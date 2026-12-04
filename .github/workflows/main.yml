@@ -15,6 +15,9 @@ on:
       - 'adaptive_profile_live_shadow.py'
       - 'course_st_live_shadow.py'
       - 'racer_trend_live_shadow.py'
+      - 'term_growth_live_shadow.py'
+      - 'racer_term_features.py'
+      - 'data/racer_term_development/official_racer_term_changes.csv'
       - 'motor_rising_live_shadow.py'
       - 'motor_replacement_shadow.py'
       - 'adaptive_motor_candidate_shadow.py'
@@ -135,6 +138,31 @@ jobs:
           if d.get('settled_paired_races', 0) != d.get('baseline', {}).get('races', 0):
               raise SystemExit('Recent-form evaluation count mismatch')
           print(f"Validated {len(rows)} frozen recent-form predictions; {d['settled_paired_races']} settled paired races.")
+          PY
+
+      - name: Generate official term-growth shadow predictions
+        run: |
+          python -m py_compile racer_term_features.py term_growth_live_shadow.py
+          python term_growth_live_shadow.py
+          python - <<'PY'
+          import csv, json
+          from pathlib import Path
+          p=Path('data/term_growth_live_shadow.csv')
+          e=Path('data/term_growth_live_shadow_evaluation.json')
+          if not p.exists() or not e.exists(): raise SystemExit('Term-growth outputs missing')
+          with p.open(newline='',encoding='utf-8-sig') as f: rows=list(csv.DictReader(f))
+          keys=[(r['date'],r['stadium_number'],r['race_number']) for r in rows]
+          if len(keys)!=len(set(keys)): raise SystemExit('Duplicate term-growth keys')
+          for r in rows:
+              for prefix in ('baseline','ability','course','combined'):
+                  ts=(r[prefix+'_main']+';'+r[prefix+'_backup']).split(';')
+                  if len(ts)!=6 or len(set(ts))!=6: raise SystemExit('Invalid term-growth ticket set')
+          d=json.loads(e.read_text(encoding='utf-8'))
+          for flag in ('research_only','does_not_change_live_predictions','shadow_predictions_append_only',
+                       'created_strictly_before_deadline','term_rows_selected_only_after_effective_date',
+                       'course_signal_requires_pre_race_preview_course','same_settled_race_sample'):
+              if d.get(flag) is not True: raise SystemExit('Missing safeguard: '+flag)
+          print(f"Validated {len(rows)} term-growth forecasts; {d['settled_paired_races']} settled paired races.")
           PY
 
       - name: Generate and evaluate racer plus motor rising-trend shadow predictions
