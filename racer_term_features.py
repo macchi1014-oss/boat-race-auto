@@ -68,6 +68,20 @@ def development_features(row: Optional[dict]) -> Dict[str, float]:
         "term_ability_change": _float_or_none(row.get("ability_index")),
         "term_grade_change": _float_or_none(row.get("grade_change")),
     }
+
+    # Course-specific trend is often more actionable than a single overall
+    # average. Keep all six lanes separate so race-flow logic can use the
+    # relevant course without leaking information across lanes.
+    for course in range(1, 7):
+        for metric, suffix, invert in (
+            ("top2", "top2_change", False),
+            ("top3", "top3_change", False),
+            ("avg_st", "st_improvement", True),
+        ):
+            value = _float_or_none(row.get(f"course{course}_{metric}_delta"))
+            if value is not None:
+                raw[f"course{course}_{suffix}"] = -value if invert else value
+
     return {
         key: round(value * reliability, 6)
         for key, value in raw.items()
