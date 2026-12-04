@@ -560,6 +560,25 @@ def main():
             if item["course"] is not None:
                 racer_course_groups[(racer_key, str(int(item["course"])))].append(item)
 
+    racer_date_counts = defaultdict(set)
+    racer_race_counts = defaultdict(set)
+    for item in rows:
+        if item["racer_number"] is None:
+            continue
+        racer_key = str(item["racer_number"])
+        racer_date_counts[racer_key].add(item["date"])
+        racer_race_counts[racer_key].add((item["date"], item["stadium"], item["race"]))
+    racer_profile_coverage = {
+        "boats_with_racer_number": sum(item["racer_number"] is not None for item in rows),
+        "boats_missing_racer_number": sum(item["racer_number"] is None for item in rows),
+        "unique_racers": len(racer_race_counts),
+        "snapshot_dates": len({item["date"] for item in rows}),
+        "max_races_per_racer_in_current_audit": max((len(v) for v in racer_race_counts.values()), default=0),
+        "racers_with_2_or_more_races": sum(len(v) >= 2 for v in racer_race_counts.values()),
+        "racers_with_3_or_more_races": sum(len(v) >= 3 for v in racer_race_counts.values()),
+        "racers_with_5_or_more_races": sum(len(v) >= 5 for v in racer_race_counts.values()),
+    }
+
     rank_rows = []
     by_race = defaultdict(list)
     for item in rows:
@@ -616,6 +635,7 @@ def main():
         "generated_at": datetime.utcnow().isoformat(timespec="seconds") + "Z",
         "matched_races": race_count,
         "matched_boats": len(rows),
+        "racer_profile_coverage": racer_profile_coverage,
         "exhibition_flag_groups": {key: summarize(value) for key, value in sorted(groups.items())},
         "exhibition_flag_by_course": exhibition_flag_stratified_summaries(rows, "course"),
         "exhibition_flag_by_entry_lane": exhibition_flag_stratified_summaries(rows, "lane"),
