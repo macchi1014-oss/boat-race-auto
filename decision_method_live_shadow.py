@@ -94,6 +94,11 @@ def prior_method_counts(history, target_date):
     return by_course, overall
 
 
+def expected_profile_course(entry_lane):
+    """Use the registered entry lane; preview course is practice data, not race entry."""
+    return valid_course(entry_lane)
+
+
 def normalize(counts, prior, k=PRIOR_K):
     n = sum(counts.values())
     denom = n + k
@@ -198,7 +203,11 @@ def main():
             if not racer_id:
                 profiles = {}
                 break
-            expected_course = valid_course(preview.get("course_number")) or lane
+            expected_course = expected_profile_course(lane)
+            preview_course_observation = valid_course(preview.get("course_number"))
+            if expected_course is None:
+                profiles = {}
+                break
             counts = Counter()
             for row in history_by_racer.get(racer_id, []):
                 if str(row.get("date", "")) >= date:
@@ -213,6 +222,8 @@ def main():
             profiles[lane] = {
                 "racer_number": racer_id,
                 "expected_course": expected_course,
+                "course_basis": "entry_lane",
+                "preview_course_observation": preview_course_observation or "",
                 "course_win_samples": sum(counts.values()),
                 "probabilities": {m: round(probabilities[m], 8) for m in METHODS},
                 "course_prior_probabilities": {m: round(prior[m], 8) for m in METHODS},
@@ -346,7 +357,7 @@ def main():
         "racer_course_profile": summarize_method(profile_scores),
         "course_prior_baseline": summarize_method(prior_scores),
         "last_run_at": now.strftime("%Y-%m-%d %H:%M:%S"),
-        "caveat": "Forecasts winning-method distribution conditional on the selected racer winning; method accuracy is evaluated only for the actual winning boat. Current-race course uses the available preview course, falling back to entry lane. No live ticket changes.",
+        "caveat": "Forecasts winning-method distribution conditional on the selected racer winning; method accuracy is evaluated only for the actual winning boat. Pre-race course context uses the registered entry lane; preview course is stored as a separate practice observation and is not treated as actual race entry. No live ticket changes.",
     }
     EVAL_JSON.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps({
