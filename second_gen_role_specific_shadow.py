@@ -124,7 +124,7 @@ def evaluate(rows):
     if not n:
         return {"races": 0}
     hits = sum(r["hit"] for r in rows)
-    payout = sum(r.get("return_yen", r["payout_yen"]) for r in rows)
+    payout = sum(r.get("return_yen", 0) for r in rows)
     stake = n * 600
     return {
         "races": n,
@@ -219,6 +219,7 @@ def main():
                         "date": k[0], "stadium_number": k[1], "race_number": k[2],
                         "w1": w1, "w2": w2, "w3": w3,
                         "actual": actual, "payout_yen": int(payout),
+                        "return_yen": int(payout) if hit else 0,
                         "tickets": ";".join(tickets),
                         "hit": hit,
                         "first_covered": int(any(t.split("-")[0] == actual_parts[0] for t in tickets)),
