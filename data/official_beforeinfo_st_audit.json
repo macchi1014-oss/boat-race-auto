@@ -1,7 +1,7 @@
 {
   "research_only": true,
   "does_not_change_live_predictions": true,
-  "generated_at": "2026-12-04T20:52:32Z",
+  "generated_at": "2026-12-04T20:53:37Z",
   "matched_races": 147,
   "matched_boats": 871,
   "exhibition_flag_groups": {
@@ -1414,6 +1414,98 @@
           "mean_finish": 3.25
         },
         "winner_in_fastest_two_rate": 0.44444
+      }
+    }
+  },
+  "exhibition_st_gap_paired_bootstrap": {
+    "close": {
+      "paired_races": 23,
+      "bootstrap_repetitions": 2000,
+      "differences": {
+        "win": {
+          "second_minus_fastest_mean_difference": 0.19565,
+          "ci95": [
+            0.02174,
+            0.3913
+          ],
+          "fraction_races_second_group_higher": 0.26087
+        },
+        "top2": {
+          "second_minus_fastest_mean_difference": 0.19565,
+          "ci95": [
+            0.0,
+            0.3913
+          ],
+          "fraction_races_second_group_higher": 0.26087
+        },
+        "top3": {
+          "second_minus_fastest_mean_difference": 0.13043,
+          "ci95": [
+            -0.08696,
+            0.34783
+          ],
+          "fraction_races_second_group_higher": 0.21739
+        }
+      }
+    },
+    "moderate": {
+      "paired_races": 23,
+      "bootstrap_repetitions": 2000,
+      "differences": {
+        "win": {
+          "second_minus_fastest_mean_difference": -0.06522,
+          "ci95": [
+            -0.30435,
+            0.17391
+          ],
+          "fraction_races_second_group_higher": 0.21739
+        },
+        "top2": {
+          "second_minus_fastest_mean_difference": -0.06522,
+          "ci95": [
+            -0.32609,
+            0.19565
+          ],
+          "fraction_races_second_group_higher": 0.26087
+        },
+        "top3": {
+          "second_minus_fastest_mean_difference": 0.21739,
+          "ci95": [
+            -0.06522,
+            0.52174
+          ],
+          "fraction_races_second_group_higher": 0.43478
+        }
+      }
+    },
+    "wide": {
+      "paired_races": 18,
+      "bootstrap_repetitions": 2000,
+      "differences": {
+        "win": {
+          "second_minus_fastest_mean_difference": 0.19444,
+          "ci95": [
+            -0.08333,
+            0.47222
+          ],
+          "fraction_races_second_group_higher": 0.33333
+        },
+        "top2": {
+          "second_minus_fastest_mean_difference": 0.25,
+          "ci95": [
+            -0.08333,
+            0.55556
+          ],
+          "fraction_races_second_group_higher": 0.44444
+        },
+        "top3": {
+          "second_minus_fastest_mean_difference": 0.08333,
+          "ci95": [
+            -0.27778,
+            0.41667
+          ],
+          "fraction_races_second_group_higher": 0.33333
+        }
       }
     }
   },
