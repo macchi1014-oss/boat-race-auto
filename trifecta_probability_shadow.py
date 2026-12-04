@@ -258,7 +258,7 @@ def main():
 
     output = []
     daily_deltas = defaultdict(list)
-    actual_logloss, actual_top1 = [], []
+    actual_logloss, actual_top1, probability_mass_errors = [], [], []
     for race in test_races:
         boats = race["boats"]
         pair_logits = {}
@@ -276,14 +276,15 @@ def main():
                 values.append(pair_logits[(a, b)] if (a, b) in pair_logits else -pair_logits[(b, a)])
             utilities[a] = sum(values) / len(values)
         probabilities = pl_probabilities(utilities)
+        probability_mass_errors.append(abs(sum(probabilities.values()) - 1.0))
         ml_tickets = select_six(probabilities, utilities)
         base_tickets = baseline_tickets(boats)
         if base_tickets is None:
             diagnostics["skipped"]["baseline_unavailable_test"] += 1
             continue
-        actual = "-".join(sorted(LANES, key=lambda lane: race["finish"][lane])[:3])
         # Actual finishing order, not sorted lane numbers.
-        actual = "-".join(sorted(LANES, key=lambda lane: race["finish"][lane])[:3])
+        actual = "-".join(sorted(LANES, key=lambda lane: race["finish"][lane]))[:5]
+        actual = actual[:1] + "-" + actual[1:2] + "-" + actual[2:3]
         p_actual = max(probabilities.get(actual, 0.0), 1e-15)
         actual_logloss.append(-math.log(p_actual))
         actual_top1.append(int(max(LANES, key=lambda lane: utilities[lane]) ==
@@ -340,6 +341,8 @@ def main():
         "actual_trifecta_probability": {
             "mean_log_loss": round(sum(actual_logloss) / len(actual_logloss), 5),
             "top1_winner_accuracy_percent": round(100 * sum(actual_top1) / len(actual_top1), 3),
+            "maximum_probability_mass_error": round(max(probability_mass_errors), 12),
+            "mean_probability_mass_error": round(sum(probability_mass_errors) / len(probability_mass_errors), 12),
             "interpretation": "Probability model quality is assessed separately from six-ticket ROI.",
         },
         "caveats": [
