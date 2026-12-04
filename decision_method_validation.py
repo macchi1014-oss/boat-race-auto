@@ -36,6 +36,9 @@ def main():
     assert shadow.valid_method("6") == "6"
     assert shadow.valid_method("7") is None
     assert shadow.valid_course("0") is None
+    # Exhibition/preview course must not override the registered race entry lane.
+    assert shadow.expected_profile_course("2") == "2"
+    assert shadow.expected_profile_course("6") == "6"
     print("Decision-method shadow validation passed.")
 
 
