@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Research-only audit: compare official pre-race exhibition ST with actual race ST/results."""
+"""Research-only audit: compare exhibition ST with actual-race ST/results."""
 import json
 import os
 from collections import defaultdict
@@ -15,8 +15,7 @@ def load_daily_program(date):
     if not os.path.exists(path):
         return {}
     with open(path, encoding="utf-8") as stream:
-        payload = json.load(stream)
-    return payload.get("programs", {}).get("stadiums", {})
+        return json.load(stream).get("programs", {}).get("stadiums", {})
 
 
 def num(value):
@@ -26,23 +25,42 @@ def num(value):
         return None
 
 
+def parse_st(raw, fallback=None):
+    """Return absolute ST magnitude and independent NORMAL/F/L/UNKNOWN flag."""
+    source = str(raw or "").strip().upper()
+    if source.startswith("F"):
+        return num(fallback), "F"
+    if source.startswith("L"):
+        return None, "L"
+    value = num(fallback)
+    if value is None:
+        return None, "UNKNOWN"
+    return abs(value), "NORMAL"
+
+
 def mean(values):
     return round(sum(values) / len(values), 5) if values else None
 
 
 def summarize(rows):
     n = len(rows)
+    deltas = [
+        x["actual_st"] - x["exhibition_st"]
+        for x in rows
+        if x["actual_flag"] == "NORMAL" and x["flag"] == "NORMAL"
+        and x["actual_st"] is not None and x["exhibition_st"] is not None
+    ]
     return {
         "boats": n,
         "top3_rate": round(sum(x["finish"] <= 3 for x in rows) / n, 5) if n else None,
         "win_rate": round(sum(x["finish"] == 1 for x in rows) / n, 5) if n else None,
         "mean_finish": mean([x["finish"] for x in rows]),
-        "mean_exhibition_st": mean([x["exhibition_st"] for x in rows if x["exhibition_st"] is not None]),
-        "mean_actual_st": mean([x["actual_st"] for x in rows if x["actual_st"] is not None]),
-        "mean_st_delta_actual_minus_exhibition": mean([
-            x["actual_st"] - x["exhibition_st"]
-            for x in rows if x["actual_st"] is not None and x["exhibition_st"] is not None
-        ]),
+        "mean_exhibition_st": mean([x["exhibition_st"] for x in rows if x["flag"] == "NORMAL" and x["exhibition_st"] is not None]),
+        "mean_actual_st_normal_only": mean([x["actual_st"] for x in rows if x["actual_flag"] == "NORMAL" and x["actual_st"] is not None]),
+        "actual_f_count": sum(x["actual_flag"] == "F" for x in rows),
+        "actual_l_count": sum(x["actual_flag"] == "L" for x in rows),
+        "paired_normal_st_delta_mean": mean(deltas),
+        "paired_normal_st_delta_samples": len(deltas),
     }
 
 
@@ -64,34 +82,35 @@ def main():
     rows = []
     race_count = 0
     for (date, stadium, race_no), snapshot in latest.items():
-        stadiums = load_daily_program(date)
-        race = (stadiums.get(stadium, {}).get("races", {}) or {}).get(race_no)
+        race = (load_daily_program(date).get(stadium, {}).get("races", {}) or {}).get(race_no)
         if not race:
             continue
         actual = (race.get("result") or {}).get("racers") or {}
         racers = race.get("racers") or {}
         preview = (race.get("preview") or {}).get("racers") or {}
-        boats = snapshot.get("boats") or {}
         race_rows = []
-        for lane, snap_boat in boats.items():
+        for lane, snap_boat in (snapshot.get("boats") or {}).items():
             result_boat = actual.get(str(lane)) or {}
             program_boat = racers.get(str(lane)) or {}
             preview_boat = preview.get(str(lane)) or {}
             finish = num(result_boat.get("place_number"))
-            if finish is None:
+            # Exclude DNS/欠場/etc. codes such as 16 from finish-position metrics.
+            if finish is None or finish not in (1, 2, 3, 4, 5, 6):
                 continue
-            raw = str(snap_boat.get("start_timing_source") or "").strip().upper()
-            flag = snap_boat.get("start_timing_flag") or ("F" if raw.startswith("F") else "L" if raw.startswith("L") else "NORMAL")
-            exhibition_st = num(snap_boat.get("start_timing_value"))
-            if exhibition_st is None and flag == "NORMAL":
-                exhibition_st = num(snap_boat.get("start_timing"))
-            actual_st = num(result_boat.get("start_timing"))
+
+            exhibition_raw = snap_boat.get("start_timing_source")
+            exhibition_value = snap_boat.get("start_timing_value", snap_boat.get("start_timing"))
+            exhibition_st, exhibition_flag = parse_st(exhibition_raw, exhibition_value)
+            actual_st, actual_flag = parse_st(
+                result_boat.get("start_timing_source"),
+                result_boat.get("start_timing")
+            )
             item = {
                 "date": date, "stadium": int(stadium), "race": int(race_no),
                 "lane": int(lane), "racer_number": program_boat.get("number"),
-                "flag": flag, "finish": int(finish),
-                "exhibition_st": exhibition_st, "actual_st": actual_st,
-                "exhibition_time": num(snap_boat.get("exhibition_time")),
+                "flag": exhibition_flag, "actual_flag": actual_flag,
+                "finish": int(finish), "exhibition_st": exhibition_st,
+                "actual_st": actual_st, "exhibition_time": num(snap_boat.get("exhibition_time")),
                 "course": num(snap_boat.get("course_number")),
                 "preview_st": num(preview_boat.get("start_timing")),
             }
@@ -101,15 +120,16 @@ def main():
             race_count += 1
 
     groups = defaultdict(list)
+    actual_groups = defaultdict(list)
     lane_groups = defaultdict(list)
     racer_groups = defaultdict(list)
     for item in rows:
         groups[item["flag"]].append(item)
+        actual_groups[item["actual_flag"]].append(item)
         lane_groups[str(item["lane"])].append(item)
         if item["racer_number"] is not None:
             racer_groups[str(item["racer_number"])].append(item)
 
-    # Rank only valid NORMAL exhibition ST values; smaller ST is faster.
     rank_rows = []
     by_race = defaultdict(list)
     for item in rows:
@@ -119,7 +139,7 @@ def main():
         valid.sort(key=lambda x: x["exhibition_st"])
         for rank, item in enumerate(valid, 1):
             item["exhibition_st_rank"] = rank
-            if item["actual_st"] is not None:
+            if item["actual_flag"] == "NORMAL" and item["actual_st"] is not None:
                 rank_rows.append(item)
 
     output = {
@@ -128,9 +148,10 @@ def main():
         "generated_at": datetime.utcnow().isoformat(timespec="seconds") + "Z",
         "matched_races": race_count,
         "matched_boats": len(rows),
-        "flag_groups": {key: summarize(value) for key, value in sorted(groups.items())},
+        "exhibition_flag_groups": {key: summarize(value) for key, value in sorted(groups.items())},
+        "actual_start_flag_groups": {key: summarize(value) for key, value in sorted(actual_groups.items())},
         "lane_groups": {key: summarize(value) for key, value in sorted(lane_groups.items())},
-        "valid_exhibition_st_rank_samples": len(rank_rows),
+        "valid_normal_exhibition_and_actual_st_rank_samples": len(rank_rows),
         "exhibition_st_rank_winner_counts": {
             str(rank): sum(x["exhibition_st_rank"] == rank and x["finish"] == 1 for x in rank_rows)
             for rank in range(1, 7)
@@ -140,9 +161,10 @@ def main():
         },
         "limitations": [
             "Only latest official pre-deadline snapshot per race is used.",
-            "F/L flags are exhibition display statuses, not actual-race disqualifications.",
-            "Descriptive associations are not causal and are not used by live predictions.",
-            "Racer-level summaries require at least three matched races and remain exploratory."
+            "Exhibition F/L and actual-race F/L are parsed separately.",
+            "F/L observations are never treated as numeric normal ST.",
+            "Only finish positions 1-6 are included; absence/withdrawal codes are excluded.",
+            "Descriptive associations are not causal and are not used by live predictions."
         ]
     }
     with open(OUTPUT_FILE, "w", encoding="utf-8") as stream:
@@ -150,7 +172,8 @@ def main():
         stream.write("\n")
     print(json.dumps({
         "matched_races": race_count, "matched_boats": len(rows),
-        "flag_groups": output["flag_groups"],
+        "exhibition_flags": {key: value["boats"] for key, value in output["exhibition_flag_groups"].items()},
+        "actual_flags": {key: value["boats"] for key, value in output["actual_start_flag_groups"].items()},
         "rank_samples": len(rank_rows)
     }, ensure_ascii=False))
 
