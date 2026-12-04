@@ -50,6 +50,8 @@ jobs:
               raise SystemExit("Insufficient train/test sample")
           if r["paired_delta_ml_minus_baseline"]["bootstrap_replicates"] != 2000:
               raise SystemExit("Unexpected bootstrap count")
+          if r["actual_trifecta_probability"]["maximum_probability_mass_error"] > 1e-8:
+              raise SystemExit("120-way probabilities do not sum to one")
           if len(r["actual_trifecta_probability"]) == 0:
               raise SystemExit("Missing probability quality metrics")
           print("Validated", d["train_races"], "train races and", d["paired_test_rows"], "paired 2026 test races")
