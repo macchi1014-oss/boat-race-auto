@@ -84,9 +84,16 @@ jobs:
           holdout = report["chronological_holdout"]
           if holdout["train_races"] + holdout["test_races"] != report["paired_races"]:
               raise SystemExit("Chronological train/test counts do not sum")
-          if holdout["selected_weight"] not in expected - {"baseline"}:
-              raise SystemExit("Invalid training-selected weight")
+          if holdout["selected_weight"] not in {"w025", "w050", "w075", "w100"}:
+              raise SystemExit("Training selection must use only the four predeclared profile weights")
           paired = holdout["paired_outcomes"]
+          for key in ("bootstrap_95pct_ci_roi_delta_percentage_points",
+                      "bootstrap_95pct_ci_hit_rate_delta_percentage_points"):
+              interval = paired.get(key)
+              if not isinstance(interval, list) or len(interval) != 2 or any(v is None for v in interval):
+                  raise SystemExit(f"Missing paired bootstrap interval: {key}")
+          if paired.get("bootstrap_replicates") != 2000:
+              raise SystemExit("Unexpected paired bootstrap replicate count")
           total = sum(paired[k] for k in ("both_hit", "baseline_only_hit", "selected_only_hit", "both_miss"))
           if total != holdout["test_races"]:
               raise SystemExit("Holdout paired-outcome accounting mismatch")
