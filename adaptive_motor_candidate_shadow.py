@@ -161,6 +161,41 @@ def summarize(rows, field):
     }
 
 
+def summarize_candidate_buckets(rows):
+    """Compare baseline, racer-only control, and adaptive motor picks by gate tier."""
+    buckets = {"0": [], "1": [], "2+": []}
+    for row in rows:
+        try:
+            count = int(row.get("rising_motor_candidate_count", 0) or 0)
+        except (TypeError, ValueError):
+            continue
+        bucket = "0" if count == 0 else ("1" if count == 1 else "2+")
+        buckets[bucket].append(row)
+
+    output = {}
+    for bucket, members in buckets.items():
+        baseline = summarize(members, "baseline_hit")
+        combined = summarize(members, "combined_hit")
+        control = [r for r in members if r.get("racer_only_hit") in (0, 1, "0", "1")]
+        racer_only = summarize(control, "racer_only_hit")
+        combined_control = summarize(control, "combined_hit")
+        output[bucket] = {
+            "races": len(members),
+            "baseline": baseline,
+            "racer_only_control": racer_only,
+            "adaptive_motor": combined,
+            "adaptive_vs_baseline_roi_delta_percentage_points": (
+                round(combined["roi_percent"] - baseline["roi_percent"], 2) if members else None
+            ),
+            "motor_increment_control_races": len(control),
+            "motor_increment_roi_delta_percentage_points": (
+                round(combined_control["roi_percent"] - racer_only["roi_percent"], 2)
+                if control else None
+            ),
+        }
+    return output
+
+
 def main():
     now = datetime.now(JST)
     history = base.read_csv(base.HISTORY)
@@ -351,6 +386,7 @@ def main():
         "racer_only_control": racer_only_control_summary,
         "racer_plus_motor_on_control_sample": combined_control_summary,
         "motor_increment_control_races": len(control_rows),
+        "by_rising_motor_candidate_count": summarize_candidate_buckets(evaluated),
         "motor_increment_roi_delta_percentage_points": (
             round(combined_control_summary["roi_percent"] - racer_only_control_summary["roi_percent"], 2)
             if control_rows else None
