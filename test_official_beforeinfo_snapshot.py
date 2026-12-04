@@ -242,8 +242,8 @@ class StartTimingParsingTests(unittest.TestCase):
             for lane, st in enumerate(times, 1):
                 rows.append({
                     "date": "2026-12-05", "stadium": race_no, "race": 1,
-                    "lane": lane, "course": lane, "flag": "NORMAL",
-                    "exhibition_st": st, "finish": lane,
+                    "lane": lane, "course": lane, "flag": "NORMAL", "actual_flag": "NORMAL",
+                    "exhibition_st": st, "actual_st": 0.15, "finish": lane,
                 })
         by_course = exhibition_st_gap_stratified_outcomes(rows, "course")
         by_stadium = exhibition_st_gap_stratified_outcomes(rows, "stadium")
