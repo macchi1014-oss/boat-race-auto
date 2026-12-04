@@ -277,6 +277,11 @@ def main():
     output = []
     daily_deltas = defaultdict(list)
     actual_logloss, actual_top1, probability_mass_errors = [], [], []
+    position_logloss = {str(pos): [] for pos in (1, 2, 3)}
+    position_accuracy = {str(pos): [] for pos in (1, 2, 3)}
+    position_brier = {str(pos): [] for pos in (1, 2, 3)}
+    position_calibration = {str(pos): [] for pos in (1, 2, 3)}
+    trifecta_brier = []
     for race in test_races:
         boats = race["boats"]
         pair_logits = {}
@@ -305,8 +310,32 @@ def main():
         actual = "-".join(ordered_finish[:3])
         p_actual = max(probabilities.get(actual, 0.0), 1e-15)
         actual_logloss.append(-math.log(p_actual))
+        trifecta_brier.append(sum(
+            (probabilities[combo] - float(combo == actual)) ** 2
+            for combo in probabilities
+        ))
         actual_top1.append(int(max(LANES, key=lambda lane: utilities[lane]) ==
                                min(LANES, key=lambda lane: race["finish"][lane])))
+        # Marginal probability metrics for each finishing position.
+        for position in (1, 2, 3):
+            pos_key = str(position)
+            marginal = {
+                lane: sum(prob for combo, prob in probabilities.items()
+                          if combo.split("-")[position - 1] == lane)
+                for lane in LANES
+            }
+            actual_lane = ordered_finish[position - 1]
+            actual_p = max(marginal[actual_lane], 1e-15)
+            position_logloss[pos_key].append(-math.log(actual_p))
+            position_accuracy[pos_key].append(int(
+                max(LANES, key=lambda lane: (marginal[lane], -int(lane))) == actual_lane
+            ))
+            position_brier[pos_key].append(sum(
+                (marginal[lane] - float(lane == actual_lane)) ** 2 for lane in LANES
+            ))
+            position_calibration[pos_key].extend(
+                (marginal[lane], int(lane == actual_lane)) for lane in LANES
+            )
         ml_return = sum(race["payouts"].get(t, 0) for t in ml_tickets)
         base_return = sum(race["payouts"].get(t, 0) for t in base_tickets)
         ml_hit, base_hit = int(ml_return > 0), int(base_return > 0)
@@ -336,6 +365,39 @@ def main():
         return [round(values[int((len(values)-1)*0.025)], 3),
                 round(values[int((len(values)-1)*0.975)], 3)] if values else [None, None]
 
+    def calibration_bins(samples, bins=10):
+        result = []
+        for index in range(bins):
+            lower, upper = index / bins, (index + 1) / bins
+            selected = [(p, y) for p, y in samples
+                        if lower <= p < upper or (index == bins - 1 and p == 1.0)]
+            result.append({
+                "range": [round(lower, 2), round(upper, 2)],
+                "count": len(selected),
+                "mean_predicted_probability": round(
+                    sum(p for p, _ in selected) / len(selected), 5
+                ) if selected else None,
+                "observed_frequency": round(
+                    sum(y for _, y in selected) / len(selected), 5
+                ) if selected else None,
+            })
+        return result
+
+    position_metrics = {}
+    for position in ("1", "2", "3"):
+        position_metrics[position] = {
+            "mean_log_loss": round(
+                sum(position_logloss[position]) / len(position_logloss[position]), 5
+            ),
+            "top_probability_lane_accuracy_percent": round(
+                100 * sum(position_accuracy[position]) / len(position_accuracy[position]), 3
+            ),
+            "mean_multiclass_brier_score": round(
+                sum(position_brier[position]) / len(position_brier[position]), 5
+            ),
+            "calibration_bins": calibration_bins(position_calibration[position]),
+        }
+
     report = {
         "research_only": True, "does_not_change_live_predictions": True,
         "design": "Pairwise logistic comparisons -> Bradley-Terry-style latent utilities -> Plackett-Luce top-three probabilities for all 120 trifectas.",
@@ -359,10 +421,15 @@ def main():
         },
         "actual_trifecta_probability": {
             "mean_log_loss": round(sum(actual_logloss) / len(actual_logloss), 5),
+            "mean_multiclass_brier_score": round(sum(trifecta_brier) / len(trifecta_brier), 5),
             "top1_winner_accuracy_percent": round(100 * sum(actual_top1) / len(actual_top1), 3),
             "maximum_probability_mass_error": round(max(probability_mass_errors), 12),
             "mean_probability_mass_error": round(sum(probability_mass_errors) / len(probability_mass_errors), 12),
             "interpretation": "Probability model quality is assessed separately from six-ticket ROI.",
+        },
+        "finishing_position_probability": {
+            "description": "Marginal probability metrics by actual 1st, 2nd, and 3rd place; calibration uses all six lane probabilities per race.",
+            "positions": position_metrics,
         },
         "caveats": [
             "Historical preview files are final archived snapshots, not guaranteed exact deadline snapshots.",
