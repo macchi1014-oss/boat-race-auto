@@ -591,7 +591,7 @@ def main():
         "date_range": [dates[0], dates[-1]],
         "variants_full_year": by_variant,
         "chronological_holdout": {
-            "selection_rule": "Select only among four predeclared profile-strength weights (0.25, 0.50, 0.75, 1.00) using first 70% of target dates only; lower weight wins ties. Other exploratory variants cannot enter this selection."
+            "selection_rule": "Select only among four predeclared profile-strength weights (0.25, 0.50, 0.75, 1.00) using first 70% of target dates only; lower weight wins ties. Other exploratory variants cannot enter this selection.",
             "train_date_range": [dates[0], dates[split - 1]],
             "test_date_range": [dates[split], dates[-1]],
             "train_races": len([r for r in train if r["variant"] == "baseline"]),
