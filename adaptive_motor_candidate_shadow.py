@@ -97,6 +97,15 @@ def motor_metrics(rows, target_date):
 
 
 
+def adaptive_motor_weight(candidate_count):
+    """Gate motor trend influence by the number of qualifying rising motors."""
+    if candidate_count <= 0:
+        return 0.0
+    if candidate_count == 1:
+        return MOTOR_WEIGHT * 0.5
+    return MOTOR_WEIGHT
+
+
 def base_scores_without_static_motor(prediction):
     """Remove the existing static motor metric before adding rolling motor form."""
     scores = base.current_base_scores(prediction)
@@ -226,7 +235,7 @@ def main():
         rising_lanes = [lane for lane, mm in motor_by_lane.items()
                         if mm and mm["recent5_n"] >= 3 and (mm["finish_improvement"] or 0) >= 0.4]
         rising_count = len(rising_lanes)
-        adaptive_motor_weight = 0.0 if rising_count == 0 else (MOTOR_WEIGHT * 0.5 if rising_count == 1 else MOTOR_WEIGHT)
+        adaptive_motor_weight_value = adaptive_motor_weight(rising_count)
         for lane in map(str, range(1, 7)):
             rm = racer_by_lane[lane]
             mm = motor_by_lane[lane]
@@ -239,7 +248,7 @@ def main():
             adjusted[lane] = (
                 replacement_base_scores[lane]
                 + RACER_WEIGHT * racer_points[lane] * racer_rel
-                + adaptive_motor_weight * motor_points[lane] * motor_rel
+                + adaptive_motor_weight_value * motor_points[lane] * motor_rel
             )
 
         combined_main, combined_backup = base.make_six_tickets(adjusted)
@@ -257,7 +266,7 @@ def main():
             "date": date, "stadium_number": venue, "race_number": race_no,
             "closed_at": prediction.get("closed_at", ""),
             "generated_at": now.strftime("%Y-%m-%d %H:%M:%S"),
-            "racer_weight": RACER_WEIGHT, "motor_weight": adaptive_motor_weight,
+            "racer_weight": RACER_WEIGHT, "motor_weight": adaptive_motor_weight_value,
             "shrink_k": int(SHRINK_K),
             "baseline_main": ";".join(main), "baseline_backup": ";".join(backup),
             "combined_main": ";".join(combined_main),
