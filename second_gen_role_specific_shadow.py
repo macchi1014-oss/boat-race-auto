@@ -124,7 +124,7 @@ def evaluate(rows):
     if not n:
         return {"races": 0}
     hits = sum(r["hit"] for r in rows)
-    payout = sum(r["payout_yen"] for r in rows if r["hit"])
+    payout = sum(r.get("return_yen", r["payout_yen"]) for r in rows)
     stake = n * 600
     return {
         "races": n,
@@ -248,7 +248,9 @@ def main():
         baseline_by_key[k] = {
             "date": k[0],
             "hit": int(actual in tickets),
-            "payout_yen": int(number(pred["payout_yen"]) or 0) * tickets.count(actual),
+            "payout_yen": int(number(pred["payout_yen"]) or 0),
+            "return_yen": (int(number(pred["payout_yen"]) or 0) * tickets.count(actual)
+                           if actual in tickets else 0),
             "first_covered": int(any(t.split("-")[0] == a[0] for t in tickets)),
             "second_covered": int(any(t.split("-")[1] == a[1] for t in tickets)),
             "third_covered": int(any(t.split("-")[2] == a[2] for t in tickets)),
