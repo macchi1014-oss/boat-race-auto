@@ -72,9 +72,11 @@ def shrink_course_st(course_values, overall_st, prior_k=COURSE_ST_PRIOR_K):
 
 
 def score_metrics(rows, prefix):
-    n = len(rows)
-    hits = sum(int(r[prefix + "_hit"]) for r in rows)
-    returned = sum(int(r["payout_yen"]) for r in rows if int(r[prefix + "_hit"]))
+    # Legacy append-only rows predate shrinkage variants; never fabricate them.
+    eligible = [r for r in rows if r.get(prefix + "_hit") not in (None, "")]
+    n = len(eligible)
+    hits = sum(int(r[prefix + "_hit"]) for r in eligible)
+    returned = sum(int(r["payout_yen"]) for r in eligible if int(r[prefix + "_hit"]))
     stake = n * 600
     return {
         "races": n, "hits": hits,
@@ -241,8 +243,14 @@ def main():
         payout = model.num(result.get("payout_yen"))
         if not winning or payout is None:
             continue
-        for prefix in ("baseline", "course_st", "profile_course_st", "course_st_shrunk", "profile_shrunk_course_st"):
-            tickets = model.split(row[prefix + "_main"]) + model.split(row[prefix + "_backup"])
+        for prefix in ("baseline", "course_st", "profile_course_st",
+                       "course_st_shrunk", "profile_shrunk_course_st"):
+            main_key, backup_key = prefix + "_main", prefix + "_backup"
+            if not row.get(main_key) or not row.get(backup_key):
+                if prefix in ("baseline", "course_st", "profile_course_st"):
+                    raise SystemExit(f"Missing frozen legacy {prefix} tickets: {k}")
+                continue
+            tickets = model.split(row[main_key]) + model.split(row[backup_key])
             if len(tickets) != 6 or len(set(tickets)) != 6:
                 raise SystemExit(f"Invalid frozen {prefix} tickets: {k}")
         evaluated.append({
@@ -250,8 +258,14 @@ def main():
             "baseline_hit": int(winning in set(model.split(row["baseline_main"]) + model.split(row["baseline_backup"]))),
             "course_st_hit": int(winning in set(model.split(row["course_st_main"]) + model.split(row["course_st_backup"]))),
             "profile_course_st_hit": int(winning in set(model.split(row["profile_course_st_main"]) + model.split(row["profile_course_st_backup"]))),
-            "course_st_shrunk_hit": int(winning in set(model.split(row["course_st_shrunk_main"]) + model.split(row["course_st_shrunk_backup"]))),
-            "profile_shrunk_course_st_hit": int(winning in set(model.split(row["profile_shrunk_course_st_main"]) + model.split(row["profile_shrunk_course_st_backup"]))),
+            "course_st_shrunk_hit": (
+                int(winning in set(model.split(row["course_st_shrunk_main"]) + model.split(row["course_st_shrunk_backup"])))
+                if row.get("course_st_shrunk_main") and row.get("course_st_shrunk_backup") else None
+            ),
+            "profile_shrunk_course_st_hit": (
+                int(winning in set(model.split(row["profile_shrunk_course_st_main"]) + model.split(row["profile_shrunk_course_st_backup"])))
+                if row.get("profile_shrunk_course_st_main") and row.get("profile_shrunk_course_st_backup") else None
+            ),
         })
 
     evaluated.sort(key=lambda r: (r["date"], int(r["stadium_number"]), int(r["race_number"])))
