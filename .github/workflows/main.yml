@@ -535,6 +535,38 @@ jobs:
           print(f"Validated {len(rows)} fixed-first rows across {d['paired_races']} paired races.")
           PY
 
+      - name: Generate and validate pair-direction-only shadow experiment
+        run: |
+          python -m py_compile second_gen_pair_direction_shadow.py
+          python second_gen_pair_direction_shadow.py
+          python - <<'PY'
+          import csv, json
+          from pathlib import Path
+          p = Path('data/second_gen_pair_direction_shadow.csv')
+          e = Path('data/second_gen_pair_direction_shadow_evaluation.json')
+          if not p.exists() or not e.exists():
+              raise SystemExit('Pair-direction shadow outputs are missing')
+          with p.open(newline='', encoding='utf-8-sig') as f:
+              rows = list(csv.DictReader(f))
+          keys = [(r['date'], r['stadium_number'], r['race_number'], r['w1'], r['w2'], r['w3']) for r in rows]
+          if len(keys) != len(set(keys)):
+              raise SystemExit('Duplicate pair-direction shadow keys')
+          for r in rows:
+              tickets = r['tickets'].split(';')
+              if len(tickets) != 6 or len(set(tickets)) != 6:
+                  raise SystemExit('Invalid pair-direction six-ticket set')
+          d = json.loads(e.read_text(encoding='utf-8'))
+          for flag in ('research_only', 'does_not_change_live_predictions',
+                       'strictly_prior_calendar_dates_only', 'same_day_results_excluded_from_features',
+                       'baseline_fixed_top_four_pool', 'baseline_first_lane_allocation_preserved_exactly',
+                       'baseline_unordered_second_third_pair_pool_preserved_exactly'):
+              if d.get(flag) is not True:
+                  raise SystemExit('Missing pair-direction safeguard: ' + flag)
+          if d.get('paired_races', 0) < 1 or not d.get('selected_configuration_holdout'):
+              raise SystemExit('Pair-direction chronological evaluation is incomplete')
+          print(f"Validated {len(rows)} pair-direction rows across {d['paired_races']} paired races.")
+          PY
+
       - name: Save data
         run: |
           git config user.name "github-actions[bot]"
