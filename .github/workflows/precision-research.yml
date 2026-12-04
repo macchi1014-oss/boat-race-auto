@@ -527,6 +527,9 @@ jobs:
       - name: Compare hierarchical ST with motor and exhibition metrics
         run: python second_gen_hierarchical_st_combo.py
 
+      - name: Isolate prior ST dispersion from its mean
+        run: python second_gen_st_dispersion_ablation.py
+
       - name: Run chronological winner re-ranking experiment
         run: python second_gen_winner_rerank_forward_validation.py
 
