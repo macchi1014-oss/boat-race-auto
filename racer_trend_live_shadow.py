@@ -123,10 +123,12 @@ def recent_metrics(rows, target_date):
 
 def trend_points(metrics_by_lane):
     configs = [
-        ("recent5_finish", 0.30, False),
-        ("recent5_top2", 0.20, True),
-        ("finish_improvement", 0.25, True),
-        ("top2_improvement", 0.15, True),
+        ("recent5_finish", 0.25, False),
+        ("recent10_finish", 0.15, False),
+        ("recent20_finish", 0.10, False),
+        ("recent5_top2", 0.15, True),
+        ("finish_improvement", 0.15, True),
+        ("top2_improvement", 0.10, True),
         ("st_improvement", 0.10, True),
     ]
     lanes = list(metrics_by_lane)
@@ -134,7 +136,7 @@ def trend_points(metrics_by_lane):
     scores = {lane: 0.0 for lane in lanes}
     used = {lane: 0.0 for lane in lanes}
     for field, weight, higher in configs:
-        values = {lane: (m.get(field) if m else None)
+        values = {lane: (m.get(field) if m and m["recent5_n"] >= 3 else None)
                   for lane, m in metrics_by_lane.items()}
         ranks = model.average_rank_points(values, higher)
         for lane in lanes:
