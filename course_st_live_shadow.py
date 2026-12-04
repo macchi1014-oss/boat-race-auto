@@ -17,13 +17,16 @@ EVAL_CSV = DATA / "course_st_live_shadow_evaluation.csv"
 EVAL_JSON = DATA / "course_st_live_shadow_evaluation.json"
 PROFILE_WEIGHT = 0.25
 PROFILE_K = 5.0
+COURSE_ST_PRIOR_K = 5.0
 
 FIELDS = [
     "date", "stadium_number", "race_number", "closed_at", "generated_at",
     "baseline_main", "baseline_backup",
     "course_st_main", "course_st_backup",
     "profile_course_st_main", "profile_course_st_backup",
-    "course_st_active_boats", "prior_history_boats",
+    "course_st_shrunk_main", "course_st_shrunk_backup",
+    "profile_shrunk_course_st_main", "profile_shrunk_course_st_backup",
+    "course_st_sample_counts", "course_st_active_boats", "prior_history_boats",
 ]
 
 
@@ -58,6 +61,14 @@ def rank_points(values):
     # Average occupied ranks for equal ST values; do not reward a lower lane
     # number merely because two racers recorded the same timing.
     return model.average_rank_points(values, higher=False)
+
+
+def shrink_course_st(course_values, overall_st, prior_k=COURSE_ST_PRIOR_K):
+    """Pull sparse course-specific ST means toward the racer's overall ST."""
+    valid = [x for x in course_values if x is not None and 0 < x <= 1]
+    if not valid or overall_st is None or not 0 < overall_st <= 1:
+        return None
+    return (sum(valid) + prior_k * overall_st) / (len(valid) + prior_k)
 
 
 def score_metrics(rows, prefix):
@@ -127,7 +138,7 @@ def main():
 
         racers = race.get("racers") or {}
         preview_racers = (race.get("preview") or {}).get("racers") or {}
-        records, course_st = {}, {}
+        records, course_st, course_st_n, course_st_shrunk = {}, {}, {}, {}
         seen = set()
         for lane in map(str, range(1, 7)):
             boat = racers.get(lane) or {}
@@ -143,14 +154,20 @@ def main():
             prior = [r for r in history_by_racer.get(racer_id, []) if r.get("date", "") < date]
             records[lane] = model.profile_for(prior, racer_id, target_course)
 
-            sts = []
+            all_st, sts = [], []
             for row in prior:
-                if str(row.get("course_number", "")).strip() != target_course:
-                    continue
                 st = model.num(row.get("result_start_timing"))
-                if st is not None and 0 < st <= 1:
+                if st is None or not 0 < st <= 1:
+                    continue
+                all_st.append(st)
+                if str(row.get("course_number", "")).strip() == target_course:
                     sts.append(st)
             course_st[lane] = statistics.mean(sts) if sts else None
+            course_st_n[lane] = len(sts)
+            overall_st = statistics.mean(all_st) if all_st else None
+            # Empirical-Bayes shrinkage: sparse course-specific ST samples
+            # are pulled toward the racer's broader historical ST mean.
+            course_st_shrunk[lane] = shrink_course_st(sts, overall_st)
         if set(records) != set(map(str, range(1, 7))):
             continue
 
@@ -165,12 +182,26 @@ def main():
         combined_scores = {
             lane: profile_scores[lane] + st_points.get(lane, 0) for lane in base_scores
         }
+        shrunk_st_points = rank_points(course_st_shrunk)
+        shrunk_course_scores = {
+            lane: base_scores[lane] + shrunk_st_points.get(lane, 0) for lane in base_scores
+        }
+        shrunk_combined_scores = {
+            lane: profile_scores[lane] + shrunk_st_points.get(lane, 0) for lane in base_scores
+        }
         st_main, st_backup = model.make_six_tickets(course_scores)
         combo_main, combo_backup = model.make_six_tickets(combined_scores)
-        if any(len(x) != 3 for x in (st_main, st_backup, combo_main, combo_backup)):
+        shrunk_main, shrunk_backup = model.make_six_tickets(shrunk_course_scores)
+        profile_shrunk_main, profile_shrunk_backup = model.make_six_tickets(shrunk_combined_scores)
+        ticket_sets = (st_main, st_backup, combo_main, combo_backup,
+                       shrunk_main, shrunk_backup, profile_shrunk_main, profile_shrunk_backup)
+        if any(len(x) != 3 for x in ticket_sets):
             raise SystemExit(f"Invalid course-ST candidate tickets: {race_key}")
-        if len(set(st_main + st_backup)) != 6 or len(set(combo_main + combo_backup)) != 6:
-            raise SystemExit(f"Duplicate course-ST candidate tickets: {race_key}")
+        for main_tickets, backup_tickets in ((st_main, st_backup), (combo_main, combo_backup),
+                                             (shrunk_main, shrunk_backup),
+                                             (profile_shrunk_main, profile_shrunk_backup)):
+            if len(set(main_tickets + backup_tickets)) != 6:
+                raise SystemExit(f"Duplicate course-ST candidate tickets: {race_key}")
 
         new_rows.append({
             "date": date, "stadium_number": venue, "race_number": race_no,
@@ -182,6 +213,11 @@ def main():
             "course_st_backup": ";".join(st_backup),
             "profile_course_st_main": ";".join(combo_main),
             "profile_course_st_backup": ";".join(combo_backup),
+            "course_st_shrunk_main": ";".join(shrunk_main),
+            "course_st_shrunk_backup": ";".join(shrunk_backup),
+            "profile_shrunk_course_st_main": ";".join(profile_shrunk_main),
+            "profile_shrunk_course_st_backup": ";".join(profile_shrunk_backup),
+            "course_st_sample_counts": ";".join(f"{lane}:{course_st_n[lane]}" for lane in sorted(course_st_n, key=int)),
             "course_st_active_boats": sum(x is not None for x in course_st.values()),
             "prior_history_boats": sum(x is not None for x in records.values()),
         })
@@ -205,7 +241,7 @@ def main():
         payout = model.num(result.get("payout_yen"))
         if not winning or payout is None:
             continue
-        for prefix in ("baseline", "course_st", "profile_course_st"):
+        for prefix in ("baseline", "course_st", "profile_course_st", "course_st_shrunk", "profile_shrunk_course_st"):
             tickets = model.split(row[prefix + "_main"]) + model.split(row[prefix + "_backup"])
             if len(tickets) != 6 or len(set(tickets)) != 6:
                 raise SystemExit(f"Invalid frozen {prefix} tickets: {k}")
@@ -214,11 +250,14 @@ def main():
             "baseline_hit": int(winning in set(model.split(row["baseline_main"]) + model.split(row["baseline_backup"]))),
             "course_st_hit": int(winning in set(model.split(row["course_st_main"]) + model.split(row["course_st_backup"]))),
             "profile_course_st_hit": int(winning in set(model.split(row["profile_course_st_main"]) + model.split(row["profile_course_st_backup"]))),
+            "course_st_shrunk_hit": int(winning in set(model.split(row["course_st_shrunk_main"]) + model.split(row["course_st_shrunk_backup"]))),
+            "profile_shrunk_course_st_hit": int(winning in set(model.split(row["profile_shrunk_course_st_main"]) + model.split(row["profile_shrunk_course_st_backup"]))),
         })
 
     evaluated.sort(key=lambda r: (r["date"], int(r["stadium_number"]), int(r["race_number"])))
     eval_fields = [*FIELDS, "winning_combination", "payout_yen",
-                   "baseline_hit", "course_st_hit", "profile_course_st_hit"]
+                   "baseline_hit", "course_st_hit", "profile_course_st_hit",
+                   "course_st_shrunk_hit", "profile_shrunk_course_st_hit"]
     write_rows(EVAL_CSV, eval_fields, evaluated)
     summary = {
         "research_only": True,
@@ -234,6 +273,9 @@ def main():
         "baseline": score_metrics(evaluated, "baseline"),
         "course_st_raw": score_metrics(evaluated, "course_st"),
         "profile_plus_course_st": score_metrics(evaluated, "profile_course_st"),
+        "course_st_shrunk": score_metrics(evaluated, "course_st_shrunk"),
+        "profile_plus_shrunk_course_st": score_metrics(evaluated, "profile_shrunk_course_st"),
+        "course_st_prior_k": COURSE_ST_PRIOR_K,
         "last_run_at": now.strftime("%Y-%m-%d %H:%M:%S"),
         "caveat": "Course-specific ST and profile candidates are research-only, six tickets x 100 yen simulated, and do not alter live picks.",
     }
@@ -243,6 +285,7 @@ def main():
         "total_shadow_predictions": len(existing),
         "settled_paired_races": len(evaluated),
         "course_st_active_races": summary["course_st_feature_active_races"],
+        "shrunk_course_st_prior_k": COURSE_ST_PRIOR_K,
     }, ensure_ascii=False))
 
 

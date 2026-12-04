@@ -200,7 +200,7 @@ jobs:
           if len(course_keys) != len(set(course_keys)):
               raise SystemExit('Duplicate course-ST shadow race keys')
           for r in course_rows:
-              for prefix in ('baseline', 'course_st', 'profile_course_st'):
+              for prefix in ('baseline', 'course_st', 'profile_course_st', 'course_st_shrunk', 'profile_shrunk_course_st'):
                   tickets = (r[prefix + '_main'] + ';' + r[prefix + '_backup']).split(';')
                   if len(tickets) != 6 or len(set(tickets)) != 6:
                       raise SystemExit('Invalid course-ST shadow ticket set')
