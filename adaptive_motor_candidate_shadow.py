@@ -340,6 +340,7 @@ def main():
         "motor_weight_is_gated_by_rising_candidate_count": True,
         "adaptive_motor_weight_rule": {"zero_candidates": 0.0, "one_candidate": MOTOR_WEIGHT * 0.5, "two_or_more_candidates": MOTOR_WEIGHT},
         "same_settled_race_sample": True,
+        "racer_only_control_is_separate": True,
         "racer_weight": RACER_WEIGHT, "motor_weight": MOTOR_WEIGHT,
         "shrink_k": int(SHRINK_K),
         "shadow_predictions_total": len(existing),
