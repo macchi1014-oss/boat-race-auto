@@ -158,6 +158,44 @@ def fetch_preview(session, date8, stadium, race_no, now):
         boat["start_timing_value"] = st_value
         boat["start_timing_flag"] = st_flag
 
+    # Preserve compact DOM diagnostics when the official page loads but selectors
+    # no longer match its preview markup. This is research-only and stores no full page.
+    if not any(field_counts(boats).values()):
+        def preview_rows(table, limit=2):
+            rows = table.select("tbody tr")[:limit]
+            return [
+                {
+                    "text": row.get_text(" ", strip=True)[:500],
+                    "html": str(row)[:1200],
+                    "cells": [
+                        {
+                            "text": cell.get_text(" ", strip=True)[:120],
+                            "classes": cell.get("class", []),
+                        }
+                        for cell in row.find_all(["th", "td"], recursive=False)[:10]
+                    ],
+                }
+                for row in rows
+            ]
+
+        debug = {
+            "html_chars": len(response.text),
+            "page_title": soup.title.get_text(" ", strip=True)[:200] if soup.title else None,
+            "exhibition_table_classes": exhibition_table.get("class", []),
+            "exhibition_tbody_count": len(exhibition_table.find_all("tbody", recursive=False)),
+            "exhibition_rows": preview_rows(exhibition_table),
+            "start_table_classes": start_table.get("class", []),
+            "start_tbody_count": len(start_table.find_all("tbody")),
+            "start_row_count": len(start_rows),
+            "start_number_selector_count": len(start_table.select(".table1_boatImage1Number")),
+            "start_time_selector_count": len(start_table.select(".table1_boatImage1Time")),
+            "start_rows": preview_rows(start_table),
+        }
+        raise ValueError(
+            "official page loaded but no preview values were parsed; DOM="
+            + json.dumps(debug, ensure_ascii=False, separators=(",", ":"))
+        )
+
     edge = response.headers.get("server-timing", "")
     return {
         "boats": boats,
