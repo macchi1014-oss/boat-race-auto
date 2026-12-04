@@ -18,6 +18,7 @@ on:
       - 'motor_rising_live_shadow.py'
       - 'motor_replacement_shadow.py'
       - 'decision_method_live_shadow.py'
+      - 'decision_method_validation.py'
   workflow_dispatch:
 
 permissions:
@@ -60,7 +61,8 @@ jobs:
 
       - name: Generate and validate racer-course decision-method shadow forecasts
         run: |
-          python -m py_compile decision_method_live_shadow.py
+          python -m py_compile decision_method_live_shadow.py decision_method_validation.py
+          python decision_method_validation.py
           python decision_method_live_shadow.py
           python - <<'PY'
           import csv, json, math
