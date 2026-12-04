@@ -106,24 +106,31 @@ def rank_points(records, metrics):
 
 
 def make_role_tickets(top4, points, w1, w2, w3, base_main, base_backup):
-    # Preserve each baseline first-lane quota and each unordered 2nd/3rd pair.
+    # Preserve the exact multiset of first-lane + unordered second/third pairs.
     base_tickets = base_main + base_backup
-    first_lanes = [t.split("-")[0] for t in base_tickets]
-    quotas = {lane: first_lanes.count(lane) for lane in set(first_lanes)}
-    selected = []
-    for first, quota in quotas.items():
-        pair_pool = sorted({tuple(sorted(t.split("-")[1:]))
-                            for t in base_tickets if t.split("-")[0] == first})
-        candidates = [(first, b, c) for pair in pair_pool
-                      for b, c in (pair, pair[::-1])]
-        def score(ticket):
-            _, b, c = ticket
-            return (2.0 * (points["base"].get(b, 0) + w2 * points["second"].get(b, 0))
-                    + (points["base"].get(c, 0) + w3 * points["third"].get(c, 0)))
-        candidates.sort(key=lambda t: (-score(t), tuple(int(x) for x in t)))
-        selected.extend(candidates[:quota])
-    return ["-".join(t) for t in selected]
+    groups = {}
+    for ticket in base_tickets:
+        first, second, third = ticket.split("-")
+        key = (first, tuple(sorted((second, third))))
+        groups[key] = groups.get(key, 0) + 1
 
+    selected = []
+    for (first, pair), count in sorted(groups.items()):
+        orientations = [(first, pair[0], pair[1]), (first, pair[1], pair[0])]
+        def score(ticket):
+            _, second, third = ticket
+            return (2.0 * (points["base"].get(second, 0) + w2 * points["second"].get(second, 0))
+                    + (points["base"].get(third, 0) + w3 * points["third"].get(third, 0)))
+        orientations.sort(key=lambda t: (-score(t), tuple(int(x) for x in t)))
+        # If the baseline contains both orientations, retain both; otherwise select the better one.
+        baseline_orientations = [t for t in base_tickets
+                                 if t.split("-")[0] == first
+                                 and tuple(sorted(t.split("-")[1:])) == pair]
+        if count >= 2:
+            selected.extend(orientations)
+        else:
+            selected.append(orientations[0])
+    return ["-".join(t) for t in selected]
 
 def evaluate(rows):
     n = len(rows)
@@ -328,7 +335,7 @@ def main():
         "same_day_results_excluded_from_features": True,
         "baseline_fixed_top_four_pool": True,
         "baseline_first_lane_allocation_preserved_exactly": True,
-        "baseline_unordered_second_third_pair_pool_preserved_exactly": True,
+        "baseline_unordered_second_third_pair_multiset_preserved_exactly": True,
         "role_specific_features": {
             "first": "Prior win rate and same-course win rate",
             "second": "Prior top-two rate, same-course top-two rate, average finish",
