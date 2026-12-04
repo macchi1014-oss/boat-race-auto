@@ -86,12 +86,51 @@ def exhibition_flag_stratified_summaries(rows, field):
         value = item.get(field)
         if value is None:
             continue
-        if field == "course" and not 1 <= int(value) <= 6:
+        try:
+            value = int(value)
+        except (TypeError, ValueError):
             continue
-        grouped[(item["flag"], str(int(value)))].append(item)
+        if field == "course" and not 1 <= value <= 6:
+            continue
+        grouped[(item["flag"], str(value))].append(item)
     return {
         f"{flag}_{field}_{value}": {"flag": flag, field: int(value), **summarize(items)}
         for (flag, value), items in sorted(grouped.items())
+    }
+
+
+def actual_flag_stratified_summaries(rows, field):
+    """Summarize actual-race NORMAL/F/L outcomes by actual course or entry lane."""
+    grouped = defaultdict(list)
+    for item in rows:
+        value = item.get(field)
+        if value is None:
+            continue
+        try:
+            value = int(value)
+        except (TypeError, ValueError):
+            continue
+        if field == "actual_course" and not 1 <= value <= 6:
+            continue
+        grouped[(item["actual_flag"], str(value))].append(item)
+    return {
+        f"{flag}_{field}_{value}": {"actual_flag": flag, field: int(value), **summarize(items)}
+        for (flag, value), items in sorted(grouped.items())
+    }
+
+
+def exhibition_to_actual_flag_summaries(rows):
+    """Cross-tab exhibition flag against actual-race flag without numeric ST coercion."""
+    grouped = defaultdict(list)
+    for item in rows:
+        grouped[(item["flag"], item["actual_flag"])].append(item)
+    return {
+        f"{exhibition_flag}_to_{actual_flag}": {
+            "exhibition_flag": exhibition_flag,
+            "actual_flag": actual_flag,
+            **summarize(items),
+        }
+        for (exhibition_flag, actual_flag), items in sorted(grouped.items())
     }
 
 
@@ -236,6 +275,7 @@ def main():
                 "finish": int(finish), "exhibition_st": exhibition_st,
                 "actual_st": actual_st, "exhibition_time": num(snap_boat.get("exhibition_time")),
                 "course": num(snap_boat.get("course_number")),
+                "actual_course": num(result_boat.get("course_number")),
                 "preview_st": num(preview_boat.get("start_timing")),
             }
             rows.append(item)
@@ -317,7 +357,10 @@ def main():
         "exhibition_flag_groups": {key: summarize(value) for key, value in sorted(groups.items())},
         "exhibition_flag_by_course": exhibition_flag_stratified_summaries(rows, "course"),
         "exhibition_flag_by_entry_lane": exhibition_flag_stratified_summaries(rows, "lane"),
+        "exhibition_to_actual_flag": exhibition_to_actual_flag_summaries(rows),
         "actual_start_flag_groups": {key: summarize(value) for key, value in sorted(actual_groups.items())},
+        "actual_flag_by_course": actual_flag_stratified_summaries(rows, "actual_course"),
+        "actual_flag_by_entry_lane": actual_flag_stratified_summaries(rows, "lane"),
         "lane_groups": {key: summarize(value) for key, value in sorted(lane_groups.items())},
         "valid_normal_exhibition_and_actual_st_rank_samples": len(rank_rows),
         "rank_eligible_complete_six_boat_races": rank_eligible_races,
