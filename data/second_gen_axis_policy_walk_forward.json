@@ -19,7 +19,8 @@
     "2026-11-30",
     "2026-12-01",
     "2026-12-02",
-    "2026-12-03"
+    "2026-12-03",
+    "2026-12-04"
   ],
   "out_of_sample_dates": [
     "2026-11-28",
@@ -27,10 +28,11 @@
     "2026-11-30",
     "2026-12-01",
     "2026-12-02",
-    "2026-12-03"
+    "2026-12-03",
+    "2026-12-04"
   ],
-  "fold_count": 6,
-  "out_of_sample_races": 877,
+  "fold_count": 7,
+  "out_of_sample_races": 907,
   "folds": [
     {
       "train_dates": [
@@ -763,120 +765,242 @@
           "high_payout_hits_10000_plus": 1
         }
       }
+    },
+    {
+      "train_dates": [
+        "2026-11-25",
+        "2026-12-03"
+      ],
+      "test_date": "2026-12-04",
+      "train_races": 1345,
+      "test_races": 30,
+      "selected_policy": "fixed_3_axes",
+      "selected_test": {
+        "races": 30,
+        "hits": 6,
+        "hit_percent": 20.0,
+        "stake_yen": 18000,
+        "return_yen": 19990,
+        "profit_yen": 1990,
+        "roi_percent": 111.06,
+        "high_payout_hits_10000_plus": 0
+      },
+      "baseline_test": {
+        "races": 30,
+        "hits": 7,
+        "hit_percent": 23.33,
+        "stake_yen": 18000,
+        "return_yen": 22580,
+        "profit_yen": 4580,
+        "roi_percent": 125.44,
+        "high_payout_hits_10000_plus": 0
+      },
+      "test_metrics": {
+        "baseline": {
+          "races": 30,
+          "hits": 7,
+          "hit_percent": 23.33,
+          "stake_yen": 18000,
+          "return_yen": 22580,
+          "profit_yen": 4580,
+          "roi_percent": 125.44,
+          "high_payout_hits_10000_plus": 0
+        },
+        "fixed_2_axes": {
+          "races": 30,
+          "hits": 8,
+          "hit_percent": 26.67,
+          "stake_yen": 18000,
+          "return_yen": 23820,
+          "profit_yen": 5820,
+          "roi_percent": 132.33,
+          "high_payout_hits_10000_plus": 0
+        },
+        "fixed_3_axes": {
+          "races": 30,
+          "hits": 6,
+          "hit_percent": 20.0,
+          "stake_yen": 18000,
+          "return_yen": 19990,
+          "profit_yen": 1990,
+          "roi_percent": 111.06,
+          "high_payout_hits_10000_plus": 0
+        },
+        "conc3_to2_else3": {
+          "races": 30,
+          "hits": 6,
+          "hit_percent": 20.0,
+          "stake_yen": 18000,
+          "return_yen": 19990,
+          "profit_yen": 1990,
+          "roi_percent": 111.06,
+          "high_payout_hits_10000_plus": 0
+        },
+        "conc3_to3_else2": {
+          "races": 30,
+          "hits": 8,
+          "hit_percent": 26.67,
+          "stake_yen": 18000,
+          "return_yen": 23820,
+          "profit_yen": 5820,
+          "roi_percent": 132.33,
+          "high_payout_hits_10000_plus": 0
+        },
+        "conc2_to2_else3": {
+          "races": 30,
+          "hits": 8,
+          "hit_percent": 26.67,
+          "stake_yen": 18000,
+          "return_yen": 23820,
+          "profit_yen": 5820,
+          "roi_percent": 132.33,
+          "high_payout_hits_10000_plus": 0
+        },
+        "conc2_to3_else2": {
+          "races": 30,
+          "hits": 6,
+          "hit_percent": 20.0,
+          "stake_yen": 18000,
+          "return_yen": 19990,
+          "profit_yen": 1990,
+          "roi_percent": 111.06,
+          "high_payout_hits_10000_plus": 0
+        },
+        "conc1_to2_else3": {
+          "races": 30,
+          "hits": 6,
+          "hit_percent": 20.0,
+          "stake_yen": 18000,
+          "return_yen": 19990,
+          "profit_yen": 1990,
+          "roi_percent": 111.06,
+          "high_payout_hits_10000_plus": 0
+        },
+        "conc1_to3_else2": {
+          "races": 30,
+          "hits": 8,
+          "hit_percent": 26.67,
+          "stake_yen": 18000,
+          "return_yen": 23820,
+          "profit_yen": 5820,
+          "roi_percent": 132.33,
+          "high_payout_hits_10000_plus": 0
+        }
+      }
     }
   ],
   "aggregate_policy_metrics": {
     "baseline": {
-      "races": 877,
-      "hits": 168,
-      "hit_percent": 19.16,
-      "stake_yen": 526200,
-      "return_yen": 334520,
-      "profit_yen": -191680,
-      "roi_percent": 63.57,
+      "races": 907,
+      "hits": 175,
+      "hit_percent": 19.29,
+      "stake_yen": 544200,
+      "return_yen": 357100,
+      "profit_yen": -187100,
+      "roi_percent": 65.62,
       "high_payout_hits_10000_plus": 5
     },
     "fixed_2_axes": {
-      "races": 877,
-      "hits": 186,
-      "hit_percent": 21.21,
-      "stake_yen": 526200,
-      "return_yen": 363190,
-      "profit_yen": -163010,
-      "roi_percent": 69.02,
+      "races": 907,
+      "hits": 194,
+      "hit_percent": 21.39,
+      "stake_yen": 544200,
+      "return_yen": 387010,
+      "profit_yen": -157190,
+      "roi_percent": 71.12,
       "high_payout_hits_10000_plus": 3
     },
     "fixed_3_axes": {
-      "races": 877,
-      "hits": 170,
-      "hit_percent": 19.38,
-      "stake_yen": 526200,
-      "return_yen": 368220,
-      "profit_yen": -157980,
-      "roi_percent": 69.98,
+      "races": 907,
+      "hits": 176,
+      "hit_percent": 19.4,
+      "stake_yen": 544200,
+      "return_yen": 388210,
+      "profit_yen": -155990,
+      "roi_percent": 71.34,
       "high_payout_hits_10000_plus": 5
     },
     "conc3_to2_else3": {
-      "races": 877,
-      "hits": 178,
-      "hit_percent": 20.3,
-      "stake_yen": 526200,
-      "return_yen": 379750,
-      "profit_yen": -146450,
-      "roi_percent": 72.17,
+      "races": 907,
+      "hits": 184,
+      "hit_percent": 20.29,
+      "stake_yen": 544200,
+      "return_yen": 399740,
+      "profit_yen": -144460,
+      "roi_percent": 73.45,
       "high_payout_hits_10000_plus": 4
     },
     "conc3_to3_else2": {
-      "races": 877,
-      "hits": 178,
-      "hit_percent": 20.3,
-      "stake_yen": 526200,
-      "return_yen": 351660,
-      "profit_yen": -174540,
-      "roi_percent": 66.83,
+      "races": 907,
+      "hits": 186,
+      "hit_percent": 20.51,
+      "stake_yen": 544200,
+      "return_yen": 375480,
+      "profit_yen": -168720,
+      "roi_percent": 69.0,
       "high_payout_hits_10000_plus": 4
     },
     "conc2_to2_else3": {
-      "races": 877,
-      "hits": 178,
-      "hit_percent": 20.3,
-      "stake_yen": 526200,
-      "return_yen": 351660,
-      "profit_yen": -174540,
-      "roi_percent": 66.83,
+      "races": 907,
+      "hits": 186,
+      "hit_percent": 20.51,
+      "stake_yen": 544200,
+      "return_yen": 375480,
+      "profit_yen": -168720,
+      "roi_percent": 69.0,
       "high_payout_hits_10000_plus": 4
     },
     "conc2_to3_else2": {
-      "races": 877,
-      "hits": 178,
-      "hit_percent": 20.3,
-      "stake_yen": 526200,
-      "return_yen": 379750,
-      "profit_yen": -146450,
-      "roi_percent": 72.17,
+      "races": 907,
+      "hits": 184,
+      "hit_percent": 20.29,
+      "stake_yen": 544200,
+      "return_yen": 399740,
+      "profit_yen": -144460,
+      "roi_percent": 73.45,
       "high_payout_hits_10000_plus": 4
     },
     "conc1_to2_else3": {
-      "races": 877,
-      "hits": 170,
-      "hit_percent": 19.38,
-      "stake_yen": 526200,
-      "return_yen": 368220,
-      "profit_yen": -157980,
-      "roi_percent": 69.98,
+      "races": 907,
+      "hits": 176,
+      "hit_percent": 19.4,
+      "stake_yen": 544200,
+      "return_yen": 388210,
+      "profit_yen": -155990,
+      "roi_percent": 71.34,
       "high_payout_hits_10000_plus": 5
     },
     "conc1_to3_else2": {
-      "races": 877,
-      "hits": 186,
-      "hit_percent": 21.21,
-      "stake_yen": 526200,
-      "return_yen": 363190,
-      "profit_yen": -163010,
-      "roi_percent": 69.02,
+      "races": 907,
+      "hits": 194,
+      "hit_percent": 21.39,
+      "stake_yen": 544200,
+      "return_yen": 387010,
+      "profit_yen": -157190,
+      "roi_percent": 71.12,
       "high_payout_hits_10000_plus": 3
     }
   },
   "daily_selected_policy_strategy": {
-    "races": 877,
-    "hits": 168,
-    "hit_percent": 19.16,
-    "stake_yen": 526200,
-    "return_yen": 333210,
-    "profit_yen": -192990,
-    "roi_percent": 63.32
+    "races": 907,
+    "hits": 174,
+    "hit_percent": 19.18,
+    "stake_yen": 544200,
+    "return_yen": 353200,
+    "profit_yen": -191000,
+    "roi_percent": 64.9
   },
   "baseline_same_dates": {
-    "races": 877,
-    "hits": 168,
-    "hit_percent": 19.16,
-    "stake_yen": 526200,
-    "return_yen": 334520,
-    "profit_yen": -191680,
-    "roi_percent": 63.57,
+    "races": 907,
+    "hits": 175,
+    "hit_percent": 19.29,
+    "stake_yen": 544200,
+    "return_yen": 357100,
+    "profit_yen": -187100,
+    "roi_percent": 65.62,
     "high_payout_hits_10000_plus": 5
   },
-  "selected_strategy_roi_difference_vs_baseline_pp": -0.25,
+  "selected_strategy_roi_difference_vs_baseline_pp": -0.72,
   "caveats": [
     "The number of available calendar dates is small; results are exploratory.",
     "Each daily policy is selected using earlier dates only, but repeated policy comparison can still overfit.",
