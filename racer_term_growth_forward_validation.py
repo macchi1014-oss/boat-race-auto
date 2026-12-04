@@ -50,6 +50,23 @@ def ranks(values):
     return result
 
 
+def expected_top_k(values, target, k):
+    """Expected inclusion in top-k under uniform ordering of tied scores."""
+    target_score = values[target]
+    scores = list(values.values())
+    better = sum(score > target_score for score in scores)
+    tied = sum(score == target_score for score in scores)
+    slots = max(0, min(tied, k - better))
+    return slots / tied if tied else 0.0
+
+
+def top_group_mean_finish(values, finishes):
+    """Mean actual finish among all boats tied at the highest score."""
+    best = max(values.values())
+    group = [r for r, score in values.items() if score == best]
+    return sum(finishes[r] for r in group) / len(group)
+
+
 def summarize(records):
     n = len(records)
     if not n:
@@ -136,8 +153,8 @@ def main():
         composite_rank = {
             r: ability_rank[r] + course_rank[r] for r in feature_values
         }
-        ability_order = sorted(feature_values, key=lambda r: (ability_rank[r], r))
-        composite_order = sorted(feature_values, key=lambda r: (composite_rank[r], r))
+        ability_scores = {r: feature_values[r][0] for r in feature_values}
+        composite_scores = composite_rank
         winners = [r for r, place in finishes.items() if place == 1]
         if len(winners) != 1:
             continue
@@ -145,14 +162,14 @@ def main():
         records.append({
             "date": key[0], "stadium_number": key[1], "race_number": key[2],
             "eligible_boats": len(feature_values),
-            "ability_top1": int(winner in ability_order[:1]),
-            "ability_top2": int(winner in ability_order[:2]),
-            "ability_top3": int(winner in ability_order[:3]),
-            "ability_top_finish": finishes[ability_order[0]],
-            "composite_top1": int(winner in composite_order[:1]),
-            "composite_top2": int(winner in composite_order[:2]),
-            "composite_top3": int(winner in composite_order[:3]),
-            "composite_top_finish": finishes[composite_order[0]],
+            "ability_top1": expected_top_k(ability_scores, winner, 1),
+            "ability_top2": expected_top_k(ability_scores, winner, 2),
+            "ability_top3": expected_top_k(ability_scores, winner, 3),
+            "ability_top_finish": top_group_mean_finish(ability_scores, finishes),
+            "composite_top1": expected_top_k(composite_scores, winner, 1),
+            "composite_top2": expected_top_k(composite_scores, winner, 2),
+            "composite_top3": expected_top_k(composite_scores, winner, 3),
+            "composite_top_finish": top_group_mean_finish(composite_scores, finishes),
         })
         eligible_boats += len(feature_values)
 
