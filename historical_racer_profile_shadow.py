@@ -69,7 +69,7 @@ def index(rows):
             for r in rows if isinstance(r, dict)}
 
 
-def update_history(result_rows, history):
+def update_history(result_rows, history, result_date):
     for race in result_rows:
         for boat in (race.get("boats") or []):
             racer = str(boat.get("racer_number") or "").strip()
@@ -81,6 +81,7 @@ def update_history(result_rows, history):
                 course = ""
             st = base.number(boat.get("racer_start_timing"))
             record = history[racer]
+            record["records"].append({"date": result_date, "course": course, "place": place, "st": st})
             record["starts"] += 1
             record["wins"] += int(place == 1)
             record["top2"] += int(place <= 2)
@@ -93,13 +94,28 @@ def update_history(result_rows, history):
                 record["st_count"] += 1
 
 
-def profile_for(history, racer, course):
+def profile_for(history, racer, course, as_of_date):
     record = history.get(racer)
     if not record or record["starts"] <= 0:
         return None
     starts = record["starts"]
     course_starts = record["course_starts"].get(course, 0)
     course_wins = record["course_wins"].get(course, 0)
+    cutoff90 = (date.fromisoformat(as_of_date) - timedelta(days=90)).isoformat()
+    cutoff180 = (date.fromisoformat(as_of_date) - timedelta(days=180)).isoformat()
+    recent90 = [x for x in record["records"] if cutoff90 <= x["date"] < as_of_date]
+    recent180 = [x for x in record["records"] if cutoff180 <= x["date"] < as_of_date]
+    def recent_metrics(items):
+        if not items:
+            return {"win": None, "top2": None, "finish": None, "starts": 0}
+        n = len(items)
+        return {
+            "win": (sum(x["place"] == 1 for x in items) + 1.5) / (n + 9.0),
+            "top2": (sum(x["place"] <= 2 for x in items) + 3.0) / (n + 9.0),
+            "finish": (sum(x["place"] for x in items) + 9.0 * 3.5) / (n + 9.0),
+            "starts": n,
+        }
+    r90, r180 = recent_metrics(recent90), recent_metrics(recent180)
     return {
         "overall_win": (record["wins"] + 3.0) / (starts + 18.0),
         "entry_win": (course_wins + 2.0) / (course_starts + 12.0),
@@ -108,6 +124,11 @@ def profile_for(history, racer, course):
         "st_mean": (record["st_sum"] + 20.0 * 0.17) / (record["st_count"] + 20.0),
         "starts": starts,
         "course_starts": course_starts,
+        "recent90_win": r90["win"], "recent90_top2": r90["top2"],
+        "recent90_finish": r90["finish"], "recent90_starts": r90["starts"],
+        "recent180_win": r180["win"], "recent180_top2": r180["top2"],
+        "recent180_finish": r180["finish"], "recent180_starts": r180["starts"],
+        "course_win": (course_wins + 1.0) / (course_starts + 6.0),
     }
 
 
@@ -149,6 +170,32 @@ def profile_scores(records):
         for lane in lanes:
             scores[lane] += weight * points.get(lane, neutral)
     return scores
+
+
+
+def feature_rank_points(profiles, fields, minimum_starts=3):
+    lanes = list(map(str, range(1, 7)))
+    neutral = 3.5
+    scores = {lane: 0.0 for lane in lanes}
+    used = 0
+    for field, higher in fields:
+        values = {}
+        for lane in lanes:
+            p = profiles.get(lane)
+            if not p:
+                values[lane] = None
+                continue
+            key = "recent90_starts" if field.startswith("recent90") else (
+                "recent180_starts" if field.startswith("recent180") else "course_starts")
+            values[lane] = p.get(field) if p.get(key, 0) >= minimum_starts else None
+        points = average_rank(values, higher)
+        if points:
+            used += 1
+            for lane in lanes:
+                scores[lane] += points.get(lane, neutral)
+    if used:
+        return {lane: scores[lane] / used - neutral for lane in lanes}
+    return {lane: 0.0 for lane in lanes}
 
 
 def build_race_boats(program, preview):
@@ -281,6 +328,7 @@ def main():
         "starts": 0, "wins": 0, "top2": 0, "finish_sum": 0,
         "st_sum": 0.0, "st_count": 0,
         "course_starts": defaultdict(int), "course_wins": defaultdict(int),
+        "records": [],
     })
     diagnostics = {"history_dates_ok": 0, "target_dates_ok": 0,
                    "history_result_races": 0, "target_paired_races": 0}
@@ -293,7 +341,7 @@ def main():
             continue
         diagnostics["history_dates_ok"] += 1
         diagnostics["history_result_races"] += len(payload["results"])
-        update_history(payload["results"], history)
+        update_history(payload["results"], history, day)
 
     output = []
     daily = {}
@@ -319,11 +367,17 @@ def main():
             # Strictly prior-date history only: history is not updated until all
             # predictions for this calendar date have been created.
             profiles = {
-                lane: profile_for(history, racer_ids[lane], courses[lane])
+                lane: profile_for(history, racer_ids[lane], courses[lane], day)
                 for lane in map(str, range(1, 7))
             }
             p_scores = profile_scores(profiles)
             variants = {"baseline": base.make_tickets(scores)}
+            r90 = feature_rank_points(profiles, [("recent90_win", True), ("recent90_top2", True), ("recent90_finish", False)], 3)
+            r180 = feature_rank_points(profiles, [("recent180_win", True), ("recent180_top2", True), ("recent180_finish", False)], 4)
+            course = feature_rank_points(profiles, [("course_win", True)], 3)
+            combined = {lane: 0.5 * r90[lane] + 0.5 * course[lane] for lane in map(str, range(1, 7))}
+            for name, points in (("recent90", r90), ("recent180", r180), ("course", course), ("recent90_course", combined)):
+                variants[name] = base.make_tickets({lane: scores[lane] + points[lane] for lane in map(str, range(1, 7))})
             for weight in WEIGHTS:
                 adjusted = {}
                 for lane in map(str, range(1, 7)):
@@ -388,7 +442,7 @@ def main():
 
     if not output:
         raise SystemExit("No two-year racer-profile shadow races were evaluated.")
-    variants = (["baseline"] +
+    variants = (["baseline", "recent90", "recent180", "course", "recent90_course"] +
                 [name for w in WEIGHTS for name in (f"w{int(w * 100):03d}", f"sec{int(w * 100):03d}")] +
                 ["st1", "st2", "stp1", "stp2"])
     by_variant = {}
@@ -463,6 +517,9 @@ def main():
         "secondary_only_variants_keep_baseline_first_place_axis": True,
         "preview_start_timing_used_as_pre_race_feature": True,
         "partial_preview_st_ranking_minimum_four_boats": True,
+        "recent_form_90_and_180_day_features": True,
+        "course_aptitude_feature": True,
+        "strict_prior_date_recent_form": True,
         "history_source": "2024 daily results archives; target-day results are added only after that date's predictions",
         "target_period": ["2025-01-01", "2025-12-31"],
         "history_period": ["2024-01-01", "2024-12-31"],
