@@ -1,0 +1,31 @@
+name: Recent Form Shadow Validation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'recent_form_shadow_validation.py'
+      - '.github/workflows/recent-form-shadow-validation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  recent-form-shadow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Validate and run shadow experiment
+        run: |
+          python -m py_compile recent_form_shadow_validation.py
+          python recent_form_shadow_validation.py
+      - name: Upload report
+        uses: actions/upload-artifact@v4
+        with:
+          name: recent-form-shadow-validation
+          path: data/recent_form_shadow/recent_form_shadow_validation.json
