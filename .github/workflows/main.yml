@@ -49,6 +49,11 @@ jobs:
       - name: Run prediction system
         run: python main.py
 
+      - name: Append completed-race racer history
+        run: |
+          python -m py_compile racer_history_collector.py
+          python racer_history_collector.py
+
       - name: Generate and evaluate append-only adaptive shadow picks
         run: |
           python -m py_compile adaptive_profile_shadow.py adaptive_profile_live_shadow.py course_st_live_shadow.py
