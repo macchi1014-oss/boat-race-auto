@@ -6,6 +6,7 @@ on:
       - "racer_history_collector.py"
       - "adaptive_profile_shadow.py"
       - "course_st_live_shadow.py"
+      - "racer_trend_live_shadow.py"
       - ".github/workflows/racer-history-validation.yml"
   workflow_dispatch:
 
@@ -27,7 +28,7 @@ jobs:
 
       - name: Compile research modules
         run: |
-          python -m py_compile racer_history_collector.py adaptive_profile_shadow.py adaptive_profile_live_shadow.py course_st_live_shadow.py
+          python -m py_compile racer_history_collector.py adaptive_profile_shadow.py adaptive_profile_live_shadow.py course_st_live_shadow.py racer_trend_live_shadow.py
 
       - name: Verify history collection is idempotent
         run: |
