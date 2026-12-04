@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""Small deterministic tests for the decision-method shadow estimator."""
+import math
+
+import decision_method_live_shadow as shadow
+
+
+def main():
+    prior = {m: 1 / 6 for m in shadow.METHODS}
+    empty = shadow.normalize({}, prior)
+    assert all(math.isclose(empty[m], prior[m], abs_tol=1e-12) for m in shadow.METHODS)
+
+    one = shadow.normalize({"3": 1}, prior, k=8.0)
+    assert math.isclose(sum(one.values()), 1.0, abs_tol=1e-12)
+    assert one["3"] > prior["3"]
+    assert all(one[m] < prior[m] for m in shadow.METHODS if m != "3")
+
+    history = [
+        {"date": "2026-12-01", "place_number": "1", "technique_number": "3",
+         "course_number": "4", "racer_number": "1000"},
+        # Non-winners must not be counted, even though the race method is repeated.
+        {"date": "2026-12-01", "place_number": "2", "technique_number": "3",
+         "course_number": "2", "racer_number": "1001"},
+        # Same-day and future results must not leak into a target-date forecast.
+        {"date": "2026-12-04", "place_number": "1", "technique_number": "2",
+         "course_number": "1", "racer_number": "1002"},
+        {"date": "2026-12-05", "place_number": "1", "technique_number": "1",
+         "course_number": "1", "racer_number": "1003"},
+        # Invalid method and course codes are ignored.
+        {"date": "2026-12-02", "place_number": "1", "technique_number": "9",
+         "course_number": "1", "racer_number": "1004"},
+    ]
+    by_course, overall = shadow.prior_method_counts(history, "2026-12-04")
+    assert by_course["4"]["3"] == 1
+    assert sum(overall.values()) == 1
+    assert shadow.valid_method("6") == "6"
+    assert shadow.valid_method("7") is None
+    assert shadow.valid_course("0") is None
+    print("Decision-method shadow validation passed.")
+
+
+if __name__ == "__main__":
+    main()
