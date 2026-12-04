@@ -68,14 +68,12 @@ def main():
         obs.sort(key=lambda x: x["captured_at"])
         ex = [x for x in obs if x["_exh"] is not None]
         st = [x for x in obs if x["_st"] is not None]
-        if not ex:
-            continue
         by_race[key].append({
             "date": key[0], "stadium_number": key[1], "race_number": key[2],
             "entry_number": lane, "racer_number": racer,
             "observations": len(obs), "exhibition_observations": len(ex),
-            "latest_minutes_before_deadline": num(ex[-1].get("minutes_before_deadline")),
-            "latest_exhibition_time": ex[-1]["_exh"],
+            "latest_minutes_before_deadline": num(ex[-1].get("minutes_before_deadline")) if ex else None,
+            "latest_exhibition_time": ex[-1]["_exh"] if ex else None,
             "exhibition_time_delta": ex[-1]["_exh"] - ex[0]["_exh"] if len(ex) >= 2 else None,
             "latest_start_timing": st[-1]["_st"] if st else None,
             "start_timing_delta": st[-1]["_st"] - st[0]["_st"] if len(st) >= 2 else None,
@@ -87,10 +85,19 @@ def main():
         if key not in outcomes:
             continue
         boats = [b for b in boats if b["finish_position"] is not None]
-        if len(boats) < 3:
+        if len(boats) != 6:
             continue
         lanes = [b["entry_number"] for b in boats]
-        exh = {b["entry_number"]: b["latest_exhibition_time"] for b in boats}
+        available_exh = [b["latest_exhibition_time"] for b in boats
+                         if b["latest_exhibition_time"] is not None]
+        if len(available_exh) < 3:
+            continue
+        # Median-impute missing exhibition values so every boat in the race
+        # remains in the ranking; record coverage and never drop non-podium boats.
+        median_exh = sorted(available_exh)[len(available_exh) // 2]
+        exh = {b["entry_number"]: (
+            b["latest_exhibition_time"] if b["latest_exhibition_time"] is not None
+            else median_exh) for b in boats}
         de = {b["entry_number"]: b["exhibition_time_delta"] for b in boats}
         st = {b["entry_number"]: b["latest_start_timing"] for b in boats}
         ds = {b["entry_number"]: b["start_timing_delta"] for b in boats}
@@ -108,10 +115,23 @@ def main():
         actual = {b["entry_number"]: b["finish_position"] for b in boats}
         def mae(pred):
             return mean(abs(pred[lane] - actual[lane]) for lane in actual)
+        actual_podium = {lane: pos for lane, pos in actual.items() if pos in (1, 2, 3)}
+        def podium_top3_recall(pred):
+            return sum(pred[lane] <= 3 for lane in actual_podium) / 3
+        def podium_mean_rank(pred):
+            return mean(pred[lane] for lane in actual_podium)
         metrics.append({
-            "boats": len(boats), "delta_boats": sum(v is not None for v in de.values()),
+            "boats": len(boats),
+            "exhibition_coverage": len(available_exh) / 6,
+            "delta_boats": sum(v is not None for v in de.values()),
             "baseline_mae": mae(base_rank), "trend_mae": mae(tr_rank),
             "combined_mae": mae(co_rank),
+            "baseline_podium_top3_recall": podium_top3_recall(base_rank),
+            "trend_podium_top3_recall": podium_top3_recall(tr_rank),
+            "combined_podium_top3_recall": podium_top3_recall(co_rank),
+            "baseline_podium_mean_rank": podium_mean_rank(base_rank),
+            "trend_podium_mean_rank": podium_mean_rank(tr_rank),
+            "combined_podium_mean_rank": podium_mean_rank(co_rank),
         })
         for b in boats:
             lane = b["entry_number"]
@@ -137,14 +157,24 @@ def main():
         "settled_races": n, "boat_rows": len(output),
         "boats_with_multiple_exhibition_observations": sum(
             x["exhibition_observations"] >= 2 for x in output),
+        "mean_exhibition_coverage_per_race": round(
+            mean(x["exhibition_coverage"] for x in metrics), 4) if n else 0,
         "races_with_any_exhibition_delta": sum(x["delta_boats"] > 0 for x in metrics),
-        "mean_rank_absolute_error": {
+        "mean_rank_absolute_error_on_full_six_boats": {
             "latest_exhibition_only": avg("baseline_mae"),
             "exhibition_level_plus_trend": avg("trend_mae"),
             "exhibition_plus_ST_trend": avg("combined_mae")},
+        "actual_podium_predicted_top3_recall": {
+            "latest_exhibition_only": avg("baseline_podium_top3_recall"),
+            "exhibition_level_plus_trend": avg("trend_podium_top3_recall"),
+            "exhibition_plus_ST_trend": avg("combined_podium_top3_recall")},
+        "mean_predicted_rank_of_actual_podium": {
+            "latest_exhibition_only": avg("baseline_podium_mean_rank"),
+            "exhibition_level_plus_trend": avg("trend_podium_mean_rank"),
+            "exhibition_plus_ST_trend": avg("combined_podium_mean_rank")},
         "mean_exhibition_delta_boats_per_race": round(
             mean(x["delta_boats"] for x in metrics), 2) if n else 0,
-        "note": "Rank MAE compares predicted ranks with known trifecta positions only; it is not a betting ROI metric."
+        "note": "Ranks are calculated across all six boats. Only actual podium finish positions are available from the trifecta result; missing exhibition values are median-imputed within race. These are ranking diagnostics, not betting ROI."
     }
     OUT_JSON.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(report, ensure_ascii=False))
