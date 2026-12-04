@@ -63,6 +63,14 @@ def rank_points(values):
     return model.average_rank_points(values, higher=False)
 
 
+def shrink_course_st(course_values, overall_st, prior_k=COURSE_ST_PRIOR_K):
+    """Pull sparse course-specific ST means toward the racer's overall ST."""
+    valid = [x for x in course_values if x is not None and 0 < x <= 1]
+    if not valid or overall_st is None or not 0 < overall_st <= 1:
+        return None
+    return (sum(valid) + prior_k * overall_st) / (len(valid) + prior_k)
+
+
 def score_metrics(rows, prefix):
     n = len(rows)
     hits = sum(int(r[prefix + "_hit"]) for r in rows)
@@ -159,11 +167,7 @@ def main():
             overall_st = statistics.mean(all_st) if all_st else None
             # Empirical-Bayes shrinkage: sparse course-specific ST samples
             # are pulled toward the racer's broader historical ST mean.
-            course_st_shrunk[lane] = (
-                (sum(sts) + COURSE_ST_PRIOR_K * overall_st) /
-                (len(sts) + COURSE_ST_PRIOR_K)
-                if sts and overall_st is not None else None
-            )
+            course_st_shrunk[lane] = shrink_course_st(sts, overall_st)
         if set(records) != set(map(str, range(1, 7))):
             continue
 
