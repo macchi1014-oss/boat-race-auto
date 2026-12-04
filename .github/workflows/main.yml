@@ -201,7 +201,13 @@ jobs:
               raise SystemExit('Duplicate course-ST shadow race keys')
           for r in course_rows:
               for prefix in ('baseline', 'course_st', 'profile_course_st', 'course_st_shrunk', 'profile_shrunk_course_st'):
-                  tickets = (r[prefix + '_main'] + ';' + r[prefix + '_backup']).split(';')
+                  main = r.get(prefix + '_main', '')
+                  backup = r.get(prefix + '_backup', '')
+                  if not main or not backup:
+                      if prefix in ('baseline', 'course_st', 'profile_course_st'):
+                          raise SystemExit('Missing legacy course-ST shadow ticket set')
+                      continue
+                  tickets = (main + ';' + backup).split(';')
                   if len(tickets) != 6 or len(set(tickets)) != 6:
                       raise SystemExit('Invalid course-ST shadow ticket set')
           cd = json.loads(ce.read_text(encoding='utf-8'))
