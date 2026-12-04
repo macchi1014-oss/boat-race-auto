@@ -155,11 +155,17 @@ def main():
         }
         ability_scores = {r: feature_values[r][0] for r in feature_values}
         composite_scores = {r: -rank for r, rank in composite_rank.items()}
+        weight_scores = {}
+        for weight in (0, 0.25, 0.5, 0.75, 1, 1.5, 2):
+            weight_scores[weight] = {
+                r: -(ability_rank[r] + weight * course_rank[r])
+                for r in feature_values
+            }
         winners = [r for r, place in finishes.items() if place == 1]
         if len(winners) != 1:
             continue
         winner = winners[0]
-        records.append({
+        record = {
             "date": key[0], "stadium_number": key[1], "race_number": key[2],
             "eligible_boats": len(feature_values),
             "ability_top1": expected_top_k(ability_scores, winner, 1),
@@ -170,7 +176,14 @@ def main():
             "composite_top2": expected_top_k(composite_scores, winner, 2),
             "composite_top3": expected_top_k(composite_scores, winner, 3),
             "composite_top_finish": top_group_mean_finish(composite_scores, finishes),
-        })
+        }
+        for weight, scores in weight_scores.items():
+            key_name = str(weight).replace(".", "_")
+            record[f"w{key_name}_top1"] = expected_top_k(scores, winner, 1)
+            record[f"w{key_name}_top2"] = expected_top_k(scores, winner, 2)
+            record[f"w{key_name}_top3"] = expected_top_k(scores, winner, 3)
+            record[f"w{key_name}_top_finish"] = top_group_mean_finish(scores, finishes)
+        records.append(record)
         eligible_boats += len(feature_values)
 
     dates = sorted({r["date"] for r in records})
@@ -224,6 +237,33 @@ def main():
             round(sum(day_deltas) / len(day_deltas), 2) if day_deltas else None
         )
 
+    weight_grid = (0, 0.25, 0.5, 0.75, 1, 1.5, 2)
+
+    def weight_report(sample):
+        report = {}
+        for weight in weight_grid:
+            key_name = str(weight).replace(".", "_")
+            vals = [{
+                "top1": r[f"w{key_name}_top1"],
+                "top2": r[f"w{key_name}_top2"],
+                "top3": r[f"w{key_name}_top3"],
+                "top_finish": r[f"w{key_name}_top_finish"],
+            } for r in sample]
+            report[str(weight)] = summarize(vals)
+        return report
+
+    train_weight_results = weight_report(train)
+    selected_weight = max(
+        weight_grid,
+        key=lambda w: (
+            train_weight_results[str(w)]["winner_top1_percent"],
+            train_weight_results[str(w)]["winner_top2_percent"],
+            -train_weight_results[str(w)]["mean_top_ranked_finish"],
+            -w,
+        ),
+    )
+    selected_test = weight_report(test)[str(selected_weight)]
+
     output = {
         "research_only": True,
         "does_not_change_live_predictions": True,
@@ -245,6 +285,10 @@ def main():
         "test_dates": sorted(test_dates),
         "train": paired_report(train),
         "test": paired_report(test),
+        "predeclared_course_weight_grid": list(weight_grid),
+        "train_weight_ablation": train_weight_results,
+        "selected_course_weight_from_train_only": selected_weight,
+        "selected_weight_test_result": selected_test,
         "test_daily_results": daily_test,
         "test_equal_date_weighted_delta_percentage_points": equal_day_delta,
         "caveats": [
