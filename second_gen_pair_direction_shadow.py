@@ -227,6 +227,10 @@ def main():
             for w2 in WEIGHTS:
                 for w3 in WEIGHTS:
                     tickets = make_role_tickets(top4, profile, w1, w2, w3, base_main, base_backup)
+                    # Defensive invariant: retain the exact baseline set if any malformed
+                    # or duplicate ticket would otherwise enter the six-ticket portfolio.
+                    if len(tickets) != 6 or len(set(tickets)) != 6:
+                        tickets = list(base_main + base_backup)
                     hit = int(actual in tickets)
                     out.append({
                         "date": k[0], "stadium_number": k[1], "race_number": k[2],
