@@ -4,6 +4,7 @@ import json
 import os
 from collections import defaultdict
 from datetime import datetime
+from statistics import median, pstdev
 
 DATA_DIR = "data"
 SNAPSHOT_FILE = os.path.join(DATA_DIR, "official_beforeinfo_snapshots.jsonl")
@@ -61,6 +62,8 @@ def summarize(rows):
         "actual_f_count": sum(x["actual_flag"] == "F" for x in rows),
         "actual_l_count": sum(x["actual_flag"] == "L" for x in rows),
         "paired_normal_st_delta_mean": mean(deltas),
+        "paired_normal_st_delta_median": round(median(deltas), 5) if deltas else None,
+        "paired_normal_st_delta_stddev": round(pstdev(deltas), 5) if len(deltas) >= 2 else None,
         "paired_normal_st_delta_samples": len(deltas),
     }
 
@@ -124,12 +127,16 @@ def main():
     actual_groups = defaultdict(list)
     lane_groups = defaultdict(list)
     racer_groups = defaultdict(list)
+    racer_course_groups = defaultdict(list)
     for item in rows:
         groups[item["flag"]].append(item)
         actual_groups[item["actual_flag"]].append(item)
         lane_groups[str(item["lane"])].append(item)
         if item["racer_number"] is not None:
-            racer_groups[str(item["racer_number"])].append(item)
+            racer_key = str(item["racer_number"])
+            racer_groups[racer_key].append(item)
+            if item["course"] is not None:
+                racer_course_groups[(racer_key, str(int(item["course"])))].append(item)
 
     rank_rows = []
     by_race = defaultdict(list)
@@ -159,6 +166,13 @@ def main():
         },
         "racer_samples_min_3": {
             key: summarize(value) for key, value in sorted(racer_groups.items()) if len(value) >= 3
+        },
+        "racer_profiles_min_5": {
+            key: summarize(value) for key, value in sorted(racer_groups.items()) if len(value) >= 5
+        },
+        "racer_course_profiles_min_3": {
+            f"{racer}:{course}": summarize(value)
+            for (racer, course), value in sorted(racer_course_groups.items()) if len(value) >= 3
         },
         "limitations": [
             "Only latest official pre-deadline snapshot per race is used.",
