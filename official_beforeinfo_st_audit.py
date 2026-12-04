@@ -150,6 +150,19 @@ def main():
             if item["actual_flag"] == "NORMAL" and item["actual_st"] is not None:
                 rank_rows.append(item)
 
+    exhibition_rank_outcomes = {}
+    for rank in range(1, 7):
+        selected = [x for x in rank_rows if x.get("exhibition_st_rank") == rank]
+        n = len(selected)
+        exhibition_rank_outcomes[str(rank)] = {
+            "boats": n,
+            "win_rate": round(sum(x["finish"] == 1 for x in selected) / n, 5) if n else None,
+            "top2_rate": round(sum(x["finish"] <= 2 for x in selected) / n, 5) if n else None,
+            "top3_rate": round(sum(x["finish"] <= 3 for x in selected) / n, 5) if n else None,
+            "mean_finish": mean([x["finish"] for x in selected]),
+            "mean_exhibition_st": mean([x["exhibition_st"] for x in selected]),
+        }
+
     output = {
         "research_only": True,
         "does_not_change_live_predictions": True,
@@ -164,6 +177,7 @@ def main():
             str(rank): sum(x["exhibition_st_rank"] == rank and x["finish"] == 1 for x in rank_rows)
             for rank in range(1, 7)
         },
+        "exhibition_st_rank_outcomes": exhibition_rank_outcomes,
         "racer_samples_min_3": {
             key: summarize(value) for key, value in sorted(racer_groups.items()) if len(value) >= 3
         },
