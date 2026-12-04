@@ -388,6 +388,46 @@ def exhibition_st_gap_paired_bootstrap(rows, repetitions=2000, seed=20261207):
     return output
 
 
+
+def exhibition_st_gap_stratified_outcomes(rows, field, close_max=0.01, moderate_max=0.03):
+    """Break down each race-level ST-gap bucket by actual course or stadium."""
+    races = defaultdict(list)
+    for item in rows:
+        races[(item["date"], item["stadium"], item["race"])].append(item)
+    grouped = defaultdict(list)
+    race_counts = defaultdict(set)
+    for key, race_rows in races.items():
+        if len(race_rows) != 6 or {x["lane"] for x in race_rows} != {1, 2, 3, 4, 5, 6}:
+            continue
+        if any(x["flag"] != "NORMAL" or x["exhibition_st"] is None for x in race_rows):
+            continue
+        ordered = sorted(x["exhibition_st"] for x in race_rows)
+        gap = round(ordered[1] - ordered[0], 5)
+        bucket = ("close" if gap <= close_max else
+                  "moderate" if gap <= moderate_max else "wide")
+        for item in race_rows:
+            value = item.get(field)
+            if value is None:
+                continue
+            try:
+                value = int(value)
+            except (TypeError, ValueError):
+                continue
+            if field == "course" and not 1 <= value <= 6:
+                continue
+            grouped[(bucket, value)].append(item)
+            race_counts[(bucket, value)].add(key)
+    return {
+        f"{bucket}_{field}_{value}": {
+            "gap_bucket": bucket,
+            field: value,
+            "races": len(race_counts[(bucket, value)]),
+            **summarize(items),
+        }
+        for (bucket, value), items in sorted(grouped.items())
+    }
+
+
 def main():
     if not os.path.exists(SNAPSHOT_FILE):
         print("No official snapshots; skipping audit.")
@@ -544,6 +584,8 @@ def main():
         "exhibition_st_rank_cluster_bootstrap": clustered_rank_bootstrap(rank_rows),
         "exhibition_st_rank_1_vs_2_paired": paired_rank_comparison(rank_rows),
         "exhibition_st_gap_outcomes": exhibition_st_gap_outcomes(rows),
+        "exhibition_st_gap_by_course": exhibition_st_gap_stratified_outcomes(rows, "course"),
+        "exhibition_st_gap_by_stadium": exhibition_st_gap_stratified_outcomes(rows, "stadium"),
         "exhibition_st_gap_paired_bootstrap": exhibition_st_gap_paired_bootstrap(rows),
         "exhibition_st_course_outcomes": exhibition_st_course_outcomes,
         "racer_samples_min_3": {
