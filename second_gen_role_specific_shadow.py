@@ -284,6 +284,29 @@ def main():
         by_combo[k]["hit_percent"], by_combo[k]["assumed_roi_percent"],
         by_combo[k]["second_position_coverage_percent"],
         by_combo[k]["third_position_coverage_percent"]))
+
+    # Daily paired comparison for the training-selected configuration.
+    selected_parts = tuple(float(x) for x in selected.split("|"))
+    selected_rows = [r for r in out
+                     if (r["w1"], r["w2"], r["w3"]) == selected_parts]
+    daily_comparison = {}
+    for date in split_dates:
+        model_day = [r for r in selected_rows if r["date"] == date]
+        base_day = [v for v in baseline_by_key.values() if v["date"] == date]
+        daily_comparison[date] = {
+            "role_specific": evaluate(model_day),
+            "baseline": evaluate(base_day),
+            "payout_10000_or_more": {
+                "role_specific": evaluate([r for r in model_day if r["payout_yen"] >= 10000]),
+                "baseline": evaluate([r for r in base_day if r["payout_yen"] >= 10000]),
+            },
+            "payout_under_10000": {
+                "role_specific": evaluate([r for r in model_day if r["payout_yen"] < 10000]),
+                "baseline": evaluate([r for r in base_day if r["payout_yen"] < 10000]),
+            },
+        }
+    holdout_daily = {date: daily_comparison[date] for date in sorted(test_dates)}
+
     fields = list(out[0])
     with OUT_CSV.open("w", newline="", encoding="utf-8-sig") as f:
         writer = csv.DictWriter(f, fieldnames=fields)
@@ -311,6 +334,8 @@ def main():
         "selected_on_training_only": selected,
         "selected_configuration_holdout": selected_holdout,
         "baseline_holdout_reference": baseline_holdout,
+        "daily_paired_comparison": daily_comparison,
+        "holdout_daily_paired_comparison": holdout_daily,
         "best_all_date_configuration_descriptive_only": best,
         "selection_rule": "Training hit percent, then hypothetical ROI, then second/third position coverage; frozen weights evaluated on later whole dates.",
     }
