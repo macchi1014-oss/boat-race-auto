@@ -305,6 +305,33 @@ jobs:
                 f"{cd['settled_paired_races']} settled paired races.")
           PY
 
+      - name: Generate stratified shadow evaluation reports
+        run: |
+          python -m py_compile shadow_stratified_evaluation.py
+          python shadow_stratified_evaluation.py
+          python - <<'PY'
+          import csv, json
+          from pathlib import Path
+          p = Path('data/shadow_stratified_evaluation.csv')
+          j = Path('data/shadow_stratified_evaluation.json')
+          if not p.exists() or not j.exists():
+              raise SystemExit('Stratified shadow evaluation outputs are missing')
+          d = json.loads(j.read_text(encoding='utf-8'))
+          for flag in ('research_only', 'does_not_change_live_predictions',
+                       'same_frozen_race_samples_within_each_group'):
+              if d.get(flag) is not True:
+                  raise SystemExit(f'Missing stratified evaluation safeguard: {flag}')
+          with p.open(newline='', encoding='utf-8-sig') as f:
+              rows = list(csv.DictReader(f))
+          if not rows:
+              raise SystemExit('Stratified evaluation produced no groups')
+          for row in rows:
+              if int(row['races']) < 0:
+                  raise SystemExit('Invalid stratified sample count')
+          print(f"Validated {len(rows)} stratified groups; "
+                f"{sum(r['sample_reliable'] == 'True' for r in rows)} have at least 20 races.")
+          PY
+
       - name: Save data
         run: |
           git config user.name "github-actions[bot]"
