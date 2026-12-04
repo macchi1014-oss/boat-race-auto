@@ -283,8 +283,8 @@ def main():
             diagnostics["skipped"]["baseline_unavailable_test"] += 1
             continue
         # Actual finishing order, not sorted lane numbers.
-        actual = "-".join(sorted(LANES, key=lambda lane: race["finish"][lane]))[:5]
-        actual = actual[:1] + "-" + actual[1:2] + "-" + actual[2:3]
+        ordered_finish = sorted(LANES, key=lambda lane: race["finish"][lane])
+        actual = "-".join(ordered_finish[:3])
         p_actual = max(probabilities.get(actual, 0.0), 1e-15)
         actual_logloss.append(-math.log(p_actual))
         actual_top1.append(int(max(LANES, key=lambda lane: utilities[lane]) ==
