@@ -54,10 +54,17 @@ def course_rank_map(rows):
 def score(race, weight):
     base = race["baseline"]
     course = race["course"]
-    scores = {
-        lane: (1 - weight) * base[lane] + weight * course[lane]
-        for lane in base
-    }
+    # A zero course weight is the pure baseline and must remain scoreable
+    # even when pre-race course snapshots are missing or incomplete.
+    if weight == 0:
+        scores = dict(base)
+    else:
+        if course is None:
+            raise ValueError("Course features are required for a non-zero course weight")
+        scores = {
+            lane: (1 - weight) * base[lane] + weight * course[lane]
+            for lane in base
+        }
     order = sorted(scores, key=lambda lane: (scores[lane], int(lane)))
     rank = order.index(race["winner"]) + 1
     return {"rank": rank, "top1": int(rank == 1), "top2": int(rank <= 2),
