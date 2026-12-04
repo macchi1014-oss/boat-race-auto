@@ -214,8 +214,10 @@ def build_race_boats(program, preview):
         if not racer:
             return None
         course = str(v.get("racer_course_number") or "").strip()
+        # Never substitute the boat lane for an unknown actual course.
+        # Entry/course changes make lane != course possible; unknown stays blank.
         if course not in {"1", "2", "3", "4", "5", "6"}:
-            course = lane
+            course = ""
         exhibition = base.number(v.get("racer_exhibition_time"))
         if exhibition == 0:
             exhibition = None
@@ -459,9 +461,13 @@ def main():
     train_dates, test_dates = set(dates[:split]), set(dates[split:])
     train = [r for r in output if r["date"] in train_dates]
     test = [r for r in output if r["date"] in test_dates]
+    # Select only among the four predeclared profile-strength weights.
+    # Recent-form/course-only and exhibition-ST variants remain descriptive
+    # shadow comparisons and cannot win the holdout selection by chance.
+    selection_variants = [f"w{int(w * 100):03d}" for w in WEIGHTS]
     train_scores = {
         variant: summarize([r for r in train if r["variant"] == variant])
-        for variant in variants[1:]
+        for variant in selection_variants
     }
     def variant_strength(name):
         if name in {"recent90", "recent180", "course", "recent90_course"}:
@@ -473,8 +479,8 @@ def main():
         return int(name[-3:])
 
     selected = max(
-        variants[1:],
-        key=lambda v: (train_scores[v]["roi_percent"], -variant_strength(v), v.startswith("w"))
+        selection_variants,
+        key=lambda v: (train_scores[v]["roi_percent"], -variant_strength(v))
     )
     test_summary = {
         variant: summarize([r for r in test if r["variant"] == variant])
@@ -579,7 +585,7 @@ def main():
         "date_range": [dates[0], dates[-1]],
         "variants_full_year": by_variant,
         "chronological_holdout": {
-            "selection_rule": "Select the highest ROI profile weight using the first 70% of target dates only; lower weight wins ties.",
+            "selection_rule": "Select only among four predeclared profile-strength weights (0.25, 0.50, 0.75, 1.00) using first 70% of target dates only; lower weight wins ties. Other exploratory variants cannot enter this selection."
             "train_date_range": [dates[0], dates[split - 1]],
             "test_date_range": [dates[split], dates[-1]],
             "train_races": len([r for r in train if r["variant"] == "baseline"]),
