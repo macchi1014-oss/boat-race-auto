@@ -41,7 +41,7 @@ def main():
     for x in read(RACES):
         k=(x.get("date",""),str(x.get("stadium_number","")),str(x.get("race_number","")))
         if all(k): grouped[k].append(x)
-    names=("ability_only","course_top2_snapshot_only","course_top3_snapshot_only",
+    names=("ability_only","ability_only_paired_cohort","course_top2_snapshot_only","course_top3_snapshot_only",
            "course_st_snapshot_only","ability_plus_course_top2_snapshot")
     results={g:[] for g in ("snapshot_verified","entry_fallback_or_other")}
     details=[]
@@ -97,6 +97,14 @@ def main():
                     score={r:ar[r]+cr[r] for r in pairs}
                     order=sorted(score,key=lambda r:(score[r],r))
                     winner=next(r for r,v in subset.items() if v["finish"]==1)
+                    # Paired baseline: ability-only on exactly the same boats/races
+                    # that have both growth signals. This avoids cohort-size bias.
+                    paired_order=sorted(pairs,key=lambda r:(-pairs[r][0],r))
+                    paired={"group":group,"feature":"ability_only_paired_cohort","date":key[0],
+                         "stadium":key[1],"race":key[2],"boats":len(pairs),
+                         "top1":int(winner in paired_order[:1]),"top2":int(winner in paired_order[:2]),
+                         "top3":int(winner in paired_order[:3]),"top_finish":subset[paired_order[0]]["finish"]}
+                    results[group].append(paired); details.append(paired)
                     rec={"group":group,"feature":"ability_plus_course_top2_snapshot","date":key[0],
                          "stadium":key[1],"race":key[2],"boats":len(score),
                          "top1":int(winner in order[:1]),"top2":int(winner in order[:2]),
