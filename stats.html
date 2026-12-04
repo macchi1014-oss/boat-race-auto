@@ -223,6 +223,16 @@ input,select{padding:10px;border:1px solid #ccd2dc;border-radius:7px;background:
 </section>
 
 <section>
+<h2>展示・直前情報の取得状況</h2>
+<div id="snapshotQualityStatus" class="muted">スナップショット取得状況を読み込み中...</div>
+<div class="tablewrap"><table>
+<thead><tr><th>締切まで</th><th>観測数</th><th>進入コース</th><th>展示ST</th><th>展示タイム</th><th>体重</th><th>チルト</th></tr></thead>
+<tbody id="snapshotQualityRows"></tbody>
+</table></div>
+<div class="muted">各割合は選手別観測レコードに対する取得率です。予想ロジックには影響しない研究用のデータ品質指標です。</div>
+</section>
+
+<section>
 <h2>レース別結果</h2>
 <div class="filters">
 <input id="search" placeholder="開催場・日付などで検索">
@@ -860,6 +870,34 @@ el("secondRankDistribution").innerHTML = [1, 2, 3, 4, 5, 6].map(rank => {
  el("analysisStatus").textContent =
     `分析対象：${rows.length}レース ／ 予想照合：${checked}レース`;
 }
+
+function renderSnapshotQuality(data){
+ const fields=[
+  ["course_number","course_number_coverage_percent"],
+  ["start_timing","start_timing_coverage_percent"],
+  ["exhibition_time","exhibition_time_coverage_percent"],
+  ["weight","weight_coverage_percent"],
+  ["tilt_adjustment","tilt_adjustment_coverage_percent"]
+ ];
+ const names=["進入コース","展示ST","展示タイム","体重","チルト"];
+ const overall=data.overall_field_coverage||{};
+ el("snapshotQualityStatus").textContent=
+  "観測："+Number(data.observation_rows||0).toLocaleString("ja-JP")+"件"+
+  " ／ 6艇揃い："+Number(data.six_boat_capture_groups||0).toLocaleString("ja-JP")+
+  "/"+Number(data.race_capture_groups||0).toLocaleString("ja-JP")+"組"+
+  " ／ 重複："+(Number(data.observation_rows||0)-Number(data.unique_observations||0))+"件"+
+  " ／ 全体取得率："+names.map((n,i)=>n+" "+Number(overall[fields[i][0]]?.percent||0).toFixed(1)+"%").join("・");
+ const rows=Array.isArray(data.by_minutes_before_deadline)?data.by_minutes_before_deadline:[];
+ el("snapshotQualityRows").innerHTML=rows.map(r=>`<tr>
+  <td>${r.window}分</td>
+  <td>${Number(r.observations||0).toLocaleString("ja-JP")}</td>
+  ${fields.map(([filled,rate])=>`<td>${Number(r[rate]||0).toFixed(1)}%（${Number(r[filled]||0)}）</td>`).join("")}
+ </tr>`).join("")||'<tr><td colspan="7">集計データがありません</td></tr>';
+}
+fetch("./data/snapshot_quality_report.json?t="+Date.now())
+ .then(response=>{if(!response.ok)throw new Error("取得状況レポートを読み込めません");return response.json()})
+ .then(renderSnapshotQuality)
+ .catch(error=>{el("snapshotQualityStatus").textContent="取得状況の読み込みエラー："+error.message;});
 
 fetch("./data/race_analysis.csv?t=" + Date.now())
   .then(response => {
