@@ -2,6 +2,7 @@
 """Research-only audit: compare exhibition ST with actual-race ST/results."""
 import json
 import os
+import random
 from collections import defaultdict
 from datetime import datetime
 from statistics import median, pstdev
@@ -93,6 +94,44 @@ def rank_outcomes(rows):
             "mean_exhibition_st": mean([x["exhibition_st"] for x in selected]),
         }
     return outcomes
+
+
+def clustered_rank_bootstrap(rows, repetitions=1000, seed=20261205):
+    """Race-cluster bootstrap CIs for rank win/top3 rates; descriptive, not causal."""
+    clusters = defaultdict(list)
+    for item in rows:
+        clusters[(item["date"], item["stadium"], item["race"])].append(item)
+    keys = sorted(clusters)
+    if len(keys) < 2:
+        return {"cluster_count": len(keys), "repetitions": 0, "by_rank": {}}
+    rng = random.Random(seed)
+    ranks = sorted({int(x["exhibition_st_rank"]) for x in rows})
+    samples = {rank: {"win": [], "top3": []} for rank in ranks}
+    for _ in range(repetitions):
+        draw = [keys[rng.randrange(len(keys))] for _ in keys]
+        for rank in ranks:
+            selected = [boat for key in draw for boat in clusters[key]
+                        if int(boat["exhibition_st_rank"]) == rank]
+            if selected:
+                samples[rank]["win"].append(sum(x["finish"] == 1 for x in selected) / len(selected))
+                samples[rank]["top3"].append(sum(x["finish"] <= 3 for x in selected) / len(selected))
+    def interval(values):
+        if not values:
+            return None
+        values.sort()
+        return [round(values[int(0.025 * (len(values) - 1))], 5),
+                round(values[int(0.975 * (len(values) - 1))], 5)]
+    return {
+        "cluster_count": len(keys),
+        "repetitions": repetitions,
+        "by_rank": {
+            str(rank): {
+                "win_rate_95ci": interval(values["win"]),
+                "top3_rate_95ci": interval(values["top3"]),
+                "bootstrap_valid_reps": len(values["win"]),
+            } for rank, values in samples.items()
+        },
+    }
 
 
 def main():
@@ -204,6 +243,7 @@ def main():
             for rank in range(1, 7)
         },
         "exhibition_st_rank_outcomes": exhibition_rank_outcomes,
+        "exhibition_st_rank_cluster_bootstrap": clustered_rank_bootstrap(rank_rows),
         "exhibition_st_course_outcomes": exhibition_st_course_outcomes,
         "racer_samples_min_3": {
             key: summarize(value) for key, value in sorted(racer_groups.items()) if len(value) >= 3
