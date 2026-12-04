@@ -2,7 +2,10 @@ import unittest
 from official_beforeinfo_st_audit import clustered_rank_bootstrap, paired_rank_comparison
 
 from official_beforeinfo_snapshot import parse_st_fields
-from official_beforeinfo_st_audit import assign_exhibition_st_ranks, parse_st, rank_outcomes, summarize
+from official_beforeinfo_st_audit import (
+    actual_flag_stratified_summaries, assign_exhibition_st_ranks,
+    exhibition_to_actual_flag_summaries, parse_st, rank_outcomes, summarize,
+)
 
 
 class StartTimingParsingTests(unittest.TestCase):
@@ -95,6 +98,25 @@ class StartTimingParsingTests(unittest.TestCase):
         self.assertEqual(by_course["F_course_2"]["win_rate"], 0.5)
         self.assertEqual(by_lane["F_lane_4"]["boats"], 1)
         self.assertNotIn("F_course_7", by_course)
+
+    def test_exhibition_to_actual_flag_transition_and_actual_course_breakdown(self):
+        rows = [
+            {"flag": "F", "actual_flag": "NORMAL", "finish": 2,
+             "actual_st": 0.15, "exhibition_st": 0.03, "actual_course": 2, "lane": 4},
+            {"flag": "F", "actual_flag": "F", "finish": 6,
+             "actual_st": 0.03, "exhibition_st": 0.02, "actual_course": 3, "lane": 5},
+            {"flag": "NORMAL", "actual_flag": "F", "finish": 5,
+             "actual_st": 0.02, "exhibition_st": 0.10, "actual_course": 4, "lane": 6},
+        ]
+        transitions = exhibition_to_actual_flag_summaries(rows)
+        self.assertEqual(transitions["F_to_NORMAL"]["boats"], 1)
+        self.assertEqual(transitions["F_to_F"]["boats"], 1)
+        self.assertEqual(transitions["NORMAL_to_F"]["boats"], 1)
+        by_course = actual_flag_stratified_summaries(rows, "actual_course")
+        self.assertEqual(by_course["F_actual_course_3"]["boats"], 1)
+        self.assertEqual(by_course["F_actual_course_3"]["win_rate"], 0)
+        by_lane = actual_flag_stratified_summaries(rows, "lane")
+        self.assertEqual(by_lane["F_lane_6"]["boats"], 1)
 
     def test_rank_analysis_excludes_partial_six_boat_fields(self):
         from official_beforeinfo_st_audit import assign_exhibition_st_ranks
