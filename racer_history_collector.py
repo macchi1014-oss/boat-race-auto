@@ -47,11 +47,11 @@ def parse_dt(value):
 
 def read_history():
     if not HISTORY.exists():
-        return [], set()
+        return [], list(FIELDS), set()
     with HISTORY.open(newline="", encoding="utf-8-sig") as f:
         reader = csv.DictReader(f)
         rows = list(reader)
-        fields = reader.fieldnames or FIELDS
+        fields = list(dict.fromkeys([*(reader.fieldnames or []), *FIELDS]))
     keys = {
         (r.get("date", ""), str(r.get("stadium_number", "")),
          str(r.get("race_number", "")), str(r.get("racer_number", "")))
@@ -181,7 +181,7 @@ def main():
 
     if added:
         with HISTORY.open("w", newline="", encoding="utf-8-sig") as f:
-            writer = csv.DictWriter(f, fieldnames=sorted(fields, key=lambda x: FIELDS.index(x) if x in FIELDS else len(FIELDS)))
+            writer = csv.DictWriter(f, fieldnames=fields)
             writer.writeheader()
             writer.writerows(existing + added)
 
