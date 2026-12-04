@@ -1,17 +1,23 @@
 #!/usr/bin/env python3
-"""Append every valid pre-deadline racer observation from race_snapshots.jsonl.
+"""Append valid pre-deadline racer observations from all snapshot sources.
 
-Rows are immutable and deduplicated by race, capture timestamp, and racer.
-This is research-only source data; it does not alter live predictions.
+Main prediction snapshots, five-minute near-deadline snapshots, and official
+BOAT RACE before-information captures are merged into one immutable history.
+Rows are deduplicated by race, capture timestamp, and racer. Research only.
 """
 import csv
 import json
+from collections import Counter
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 DATA = Path("data")
-SOURCE = DATA / "race_snapshots.jsonl"
+SOURCES = [
+    DATA / "race_snapshots.jsonl",
+    DATA / "race_snapshots_fast.jsonl",
+]
+OFFICIAL_SOURCE = DATA / "official_beforeinfo_snapshots.jsonl"
 OUTPUT = DATA / "racer_snapshot_history.csv"
 JST = ZoneInfo("Asia/Tokyo")
 FIELDS = [
@@ -30,83 +36,131 @@ def parse_dt(value):
     if not value:
         return None
     try:
-        dt = datetime.fromisoformat(str(value))
+        dt = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
         return dt.replace(tzinfo=JST) if dt.tzinfo is None else dt.astimezone(JST)
     except (TypeError, ValueError):
         return None
 
 
+def read_jsonl(path):
+    if not path.exists():
+        return []
+    rows = []
+    with path.open(encoding="utf-8") as source:
+        for line in source:
+            try:
+                item = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if isinstance(item, dict):
+                rows.append(item)
+    return rows
+
+
+def race_key(item):
+    return (
+        str(item.get("date", "")),
+        str(item.get("stadium_number", "")),
+        str(item.get("race_number", "")),
+    )
+
+
 def main():
     DATA.mkdir(exist_ok=True)
-    if not SOURCE.exists():
-        raise SystemExit(f"Snapshot source is missing: {SOURCE}")
+    if not SOURCES[0].exists():
+        raise SystemExit(f"Snapshot source is missing: {SOURCES[0]}")
 
     known = set()
     if OUTPUT.exists():
         with OUTPUT.open(newline="", encoding="utf-8-sig") as f:
             for row in csv.DictReader(f):
-                known.add((row.get("date", ""), str(row.get("stadium_number", "")),
-                           str(row.get("race_number", "")), row.get("captured_at", ""),
-                           str(row.get("racer_number", ""))))
+                known.add((
+                    row.get("date", ""), str(row.get("stadium_number", "")),
+                    str(row.get("race_number", "")), row.get("captured_at", ""),
+                    str(row.get("racer_number", "")),
+                ))
+
+    snapshots = []
+    source_counts = Counter()
+    base_by_race = {}
+    for path in SOURCES:
+        rows = read_jsonl(path)
+        source_counts[path.name] = len(rows)
+        for item in rows:
+            snapshots.append((item, path.name))
+            key = race_key(item)
+            racers = item.get("racers") or {}
+            if len(racers) == 6 and key not in base_by_race:
+                base_by_race[key] = racers
+
+    official_rows = read_jsonl(OFFICIAL_SOURCE)
+    source_counts[OFFICIAL_SOURCE.name] = len(official_rows)
+    for item in official_rows:
+        # Official before-info stores the six lane-specific preview values as
+        # "boats". Join them to stable racer IDs from a race-card snapshot.
+        base = base_by_race.get(race_key(item))
+        if not base:
+            continue
+        normalized = dict(item)
+        normalized["racers"] = base
+        normalized["preview"] = {"racers": item.get("boats") or {}}
+        snapshots.append((normalized, OFFICIAL_SOURCE.name))
 
     added = []
-    snapshots_read = 0
-    snapshots_eligible = 0
-    with SOURCE.open(encoding="utf-8") as source:
-        for line in source:
-            try:
-                snap = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            snapshots_read += 1
-            captured = parse_dt(snap.get("captured_at"))
-            deadline = parse_dt(snap.get("closed_at"))
-            if not captured or not deadline or captured >= deadline:
-                continue
-            snapshots_eligible += 1
-            date = str(snap.get("date", ""))
-            venue = str(snap.get("stadium_number", ""))
-            race_no = str(snap.get("race_number", ""))
-            preview_racers = ((snap.get("preview") or {}).get("racers") or {})
-            racers = snap.get("racers") or {}
-            prediction = snap.get("prediction") or {}
-            minutes = round((deadline - captured).total_seconds() / 60, 2)
+    eligible = Counter()
+    for snap, source_name in snapshots:
+        captured = parse_dt(snap.get("captured_at"))
+        deadline = parse_dt(snap.get("closed_at"))
+        if not captured or not deadline or captured >= deadline:
+            continue
+        eligible[source_name] += 1
+        date, venue, race_no = race_key(snap)
+        racers = snap.get("racers") or {}
+        preview_racers = ((snap.get("preview") or {}).get("racers") or {})
+        prediction = snap.get("prediction") or {}
+        minutes = round((deadline - captured).total_seconds() / 60, 2)
 
-            for lane in map(str, range(1, 7)):
-                base = racers.get(lane) or {}
-                boat = preview_racers.get(lane) or {}
-                racer = str(base.get("number") or boat.get("number") or "").strip()
-                if not racer:
-                    continue
-                key = (date, venue, race_no, captured.strftime("%Y-%m-%d %H:%M:%S"), racer)
-                if key in known:
-                    continue
-                added.append({
-                    "date": date, "stadium_number": venue, "race_number": race_no,
-                    "closed_at": snap.get("closed_at", ""),
-                    "captured_at": captured.strftime("%Y-%m-%d %H:%M:%S"),
-                    "minutes_before_deadline": minutes, "entry_number": lane,
-                    "racer_number": racer, "name": base.get("name") or boat.get("name", ""),
-                    "rank_number": base.get("rank_number"), "age": base.get("age"),
-                    "course_number": boat.get("course_number") or base.get("course_number"),
-                    "average_start_timing": base.get("average_start_timing"),
-                    "national_win_rate": base.get("national_win_rate"),
-                    "local_win_rate": base.get("local_win_rate"),
-                    "motor_number": base.get("motor_number"),
-                    "motor_top_2_percent": base.get("motor_top_2_percent"),
-                    "boat_number": base.get("boat_number"),
-                    "boat_top_2_percent": base.get("boat_top_2_percent"),
-                    "start_timing": boat.get("start_timing"),
-                    "start_timing_source": boat.get("start_timing_source"),
-                    "flying_flag": boat.get("flying_flag"),
-                    "exhibition_time": boat.get("exhibition_time"),
-                    "weight": boat.get("weight"),
-                    "tilt_adjustment": boat.get("tilt_adjustment"),
-                    "main_candidates": prediction.get("main_candidates"),
-                    "backup_candidates": prediction.get("backup_candidates"),
-                    "confidence_score": prediction.get("confidence_score"),
-                })
-                known.add(key)
+        for lane in map(str, range(1, 7)):
+            base = racers.get(lane) or {}
+            boat = preview_racers.get(lane) or {}
+            racer = str(base.get("number") or base.get("racer_number")
+                        or boat.get("number") or "").strip()
+            if not racer:
+                continue
+            key = (
+                date, venue, race_no,
+                captured.strftime("%Y-%m-%d %H:%M:%S"), racer,
+            )
+            if key in known:
+                continue
+            added.append({
+                "date": date, "stadium_number": venue, "race_number": race_no,
+                "closed_at": snap.get("closed_at", ""),
+                "captured_at": captured.strftime("%Y-%m-%d %H:%M:%S"),
+                "minutes_before_deadline": minutes, "entry_number": lane,
+                "racer_number": racer,
+                "name": base.get("name") or boat.get("name", ""),
+                "rank_number": base.get("rank_number"),
+                "age": base.get("age"),
+                "course_number": boat.get("course_number") or base.get("course_number"),
+                "average_start_timing": base.get("average_start_timing"),
+                "national_win_rate": base.get("national_win_rate"),
+                "local_win_rate": base.get("local_win_rate"),
+                "motor_number": base.get("motor_number"),
+                "motor_top_2_percent": base.get("motor_top_2_percent"),
+                "boat_number": base.get("boat_number"),
+                "boat_top_2_percent": base.get("boat_top_2_percent"),
+                "start_timing": boat.get("start_timing"),
+                "start_timing_source": boat.get("start_timing_source"),
+                "flying_flag": boat.get("flying_flag"),
+                "exhibition_time": boat.get("exhibition_time"),
+                "weight": boat.get("weight"),
+                "tilt_adjustment": boat.get("tilt_adjustment"),
+                "main_candidates": prediction.get("main_candidates"),
+                "backup_candidates": prediction.get("backup_candidates"),
+                "confidence_score": prediction.get("confidence_score"),
+            })
+            known.add(key)
 
     if added:
         write_header = not OUTPUT.exists() or OUTPUT.stat().st_size == 0
@@ -119,8 +173,8 @@ def main():
     print(json.dumps({
         "research_only": True,
         "does_not_change_live_predictions": True,
-        "snapshots_read": snapshots_read,
-        "eligible_pre_deadline_snapshots": snapshots_eligible,
+        "source_rows_read": dict(source_counts),
+        "eligible_pre_deadline_snapshots_by_source": dict(eligible),
         "history_rows_added": len(added),
         "unique_observations_total": len(known),
     }, ensure_ascii=False))
