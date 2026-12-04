@@ -546,10 +546,10 @@ def main():
         frac = pos - lo
         return round(ordered[lo] * (1 - frac) + ordered[hi] * frac, 2)
     paired["roi_delta_percentage_points"] = round(
-        sum(x[0] for x in paired_deltas) / len(paired_deltas) / STAKE * 100, 2
+        sum(x[1] for x in paired_deltas) / len(paired_deltas) / STAKE * 100, 2
     ) if paired_deltas else None
     paired["hit_rate_delta_percentage_points"] = round(
-        sum(x[1] for x in paired_deltas) / len(paired_deltas) * 100, 2
+        sum(x[2] for x in paired_deltas) / len(paired_deltas) * 100, 2
     ) if paired_deltas else None
     paired["bootstrap_95pct_ci_roi_delta_percentage_points"] = [
         percentile(bootstrap_roi_deltas, 0.025),
