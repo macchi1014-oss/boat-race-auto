@@ -1,5 +1,5 @@
 import unittest
-from official_beforeinfo_st_audit import (clustered_rank_bootstrap, paired_rank_comparison, exhibition_st_gap_outcomes)
+from official_beforeinfo_st_audit import (clustered_rank_bootstrap, paired_rank_comparison, exhibition_st_gap_outcomes, exhibition_st_gap_paired_bootstrap)
 
 from official_beforeinfo_snapshot import parse_st_fields
 from official_beforeinfo_st_audit import (
@@ -210,6 +210,29 @@ class StartTimingParsingTests(unittest.TestCase):
         ]
         result = exhibition_st_gap_outcomes(rows)
         self.assertEqual(result["by_gap"], {})
+
+
+    def test_gap_paired_bootstrap_is_race_clustered_and_reports_second_minus_fastest(self):
+        rows = []
+        for race_no, gap in enumerate([0.01, 0.02, 0.04], 1):
+            times = [0.10, round(0.10 + gap, 2), 0.20, 0.22, 0.24, 0.26]
+            for lane, st in enumerate(times, 1):
+                rows.append({
+                    "date": "2026-12-05", "stadium": 1, "race": race_no,
+                    "lane": lane, "flag": "NORMAL", "exhibition_st": st,
+                    "finish": 1 if lane == 2 else 4,
+                })
+        result = exhibition_st_gap_paired_bootstrap(rows, repetitions=100, seed=9)
+        self.assertEqual(result["close"]["paired_races"], 1)
+        self.assertEqual(
+            result["close"]["differences"]["win"]["second_minus_fastest_mean_difference"],
+            1.0,
+        )
+        self.assertEqual(
+            result["moderate"]["differences"]["top3"]["second_minus_fastest_mean_difference"],
+            1.0,
+        )
+        self.assertEqual(result["wide"]["bootstrap_repetitions"], 100)
 
 
 if __name__ == "__main__":
