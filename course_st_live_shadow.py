@@ -55,8 +55,9 @@ def rank_points(values):
     observed = [(lane, value) for lane, value in values.items() if value is not None]
     if len(observed) < 3:
         return {}
-    observed.sort(key=lambda x: (x[1], int(x[0])))
-    return {lane: len(observed) - i for i, (lane, _) in enumerate(observed)}
+    # Average occupied ranks for equal ST values; do not reward a lower lane
+    # number merely because two racers recorded the same timing.
+    return model.average_rank_points(values, higher=False)
 
 
 def score_metrics(rows, prefix):
