@@ -48,6 +48,13 @@ def deadline(value):
         return None
 
 
+def rank_points(values):
+    observed = sum(value is not None for value in values.values())
+    if observed < 3:
+        return {}
+    return model.average_rank_points(values, higher=False)
+
+
 def valid_st(row):
     value = model.num(row.get("result_start_timing"))
     return value if value is not None and 0 < value <= 1 else None
@@ -151,8 +158,8 @@ def main():
         if len(course_means) != 6:
             continue
 
-        speed_points = model.average_rank_points(course_means, higher=False)
-        stability_points = model.average_rank_points(course_sds, higher=False)
+        speed_points = rank_points(course_means)
+        stability_points = rank_points(course_sds)
         # Require at least three observed boats for each component. The blended
         # candidate weights speed 70% and consistency 30%; missing boats receive
         # no extra points rather than an optimistic imputation.
