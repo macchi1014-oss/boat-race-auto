@@ -99,6 +99,38 @@ def exhibition_flag_stratified_summaries(rows, field):
     }
 
 
+def flag_observation_counts(rows, field=None):
+    """Count actual NORMAL/F/L transitions, retaining disqualification codes."""
+    grouped = defaultdict(list)
+    for item in rows:
+        key = (item["flag"], item["actual_flag"])
+        if field is not None:
+            try:
+                value = int(item.get(field))
+            except (TypeError, ValueError):
+                continue
+            if field == "actual_course" and not 1 <= value <= 6:
+                continue
+            key += (str(value),)
+        grouped[key].append(item)
+    output = {}
+    for key, items in sorted(grouped.items()):
+        exhibition_flag, actual_flag = key[:2]
+        name = f"{exhibition_flag}_to_{actual_flag}"
+        if field is not None:
+            name += f"_{field}_{key[2]}"
+        output[name] = {
+            "exhibition_flag": exhibition_flag,
+            "actual_flag": actual_flag,
+            "observations": len(items),
+            "finish_codes": dict(sorted(
+                (str(code), sum(x["finish_code"] == code for x in items))
+                for code in {x["finish_code"] for x in items}
+            )),
+        }
+    return output
+
+
 def actual_flag_stratified_summaries(rows, field):
     """Summarize actual-race NORMAL/F/L outcomes by actual course or entry lane."""
     grouped = defaultdict(list)
@@ -243,6 +275,7 @@ def main():
                 continue
 
     rows = []
+    flag_observations = []
     race_count = 0
     for (date, stadium, race_no), snapshot in latest.items():
         race = (load_daily_program(date).get(stadium, {}).get("races", {}) or {}).get(race_no)
@@ -257,10 +290,6 @@ def main():
             program_boat = racers.get(str(lane)) or {}
             preview_boat = preview.get(str(lane)) or {}
             finish = num(result_boat.get("place_number"))
-            # Exclude DNS/欠場/etc. codes such as 16 from finish-position metrics.
-            if finish is None or finish not in (1, 2, 3, 4, 5, 6):
-                continue
-
             exhibition_raw = snap_boat.get("start_timing_source")
             exhibition_value = snap_boat.get("start_timing_value", snap_boat.get("start_timing"))
             exhibition_st, exhibition_flag = parse_st(exhibition_raw, exhibition_value)
@@ -268,6 +297,15 @@ def main():
                 result_boat.get("start_timing_source"),
                 result_boat.get("start_timing")
             )
+            if actual_flag in ("NORMAL", "F", "L"):
+                flag_observations.append({
+                    "date": date, "stadium": int(stadium), "race": int(race_no),
+                    "lane": int(lane), "flag": exhibition_flag, "actual_flag": actual_flag,
+                    "finish_code": finish, "actual_course": num(result_boat.get("course_number")),
+                })
+            # Exclude disqualification/absence codes from finish-position metrics only.
+            if finish is None or finish not in (1, 2, 3, 4, 5, 6):
+                continue
             item = {
                 "date": date, "stadium": int(stadium), "race": int(race_no),
                 "lane": int(lane), "racer_number": program_boat.get("number"),
@@ -358,6 +396,9 @@ def main():
         "exhibition_flag_by_course": exhibition_flag_stratified_summaries(rows, "course"),
         "exhibition_flag_by_entry_lane": exhibition_flag_stratified_summaries(rows, "lane"),
         "exhibition_to_actual_flag": exhibition_to_actual_flag_summaries(rows),
+        "actual_flag_observations_including_disqualifications": flag_observation_counts(flag_observations),
+        "actual_flag_observations_by_course": flag_observation_counts(flag_observations, "actual_course"),
+        "actual_flag_observations_by_entry_lane": flag_observation_counts(flag_observations, "lane"),
         "actual_start_flag_groups": {key: summarize(value) for key, value in sorted(actual_groups.items())},
         "actual_flag_by_course": actual_flag_stratified_summaries(rows, "actual_course"),
         "actual_flag_by_entry_lane": actual_flag_stratified_summaries(rows, "lane"),
