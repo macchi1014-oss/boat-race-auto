@@ -81,15 +81,17 @@ def main():
             course[lane]=features.get(f"course{c}_top2_change") if c in {"1","2","3","4","5","6"} else None
             if selected: terms.add(str(selected.get("to_term","")))
         if set(ability)!=set(map(str,range(1,7))): continue
-        ap=model.average_rank_points(ability,higher=True)
-        cp=model.average_rank_points(course,higher=True)
+        eligible_ability={lane:value for lane,value in ability.items() if value is not None}
+        eligible_course={lane:value for lane,value in course.items() if value is not None}
+        ap=model.average_rank_points(eligible_ability,higher=True) if len(eligible_ability)>=4 else {}
+        cp=model.average_rank_points(eligible_course,higher=True) if len(eligible_course)>=4 else {}
         both={lane for lane in ability if ability[lane] is not None and course[lane] is not None}
-        # Re-rank both signals on the identical eligible cohort before combining;
-        # raw values and rank-point scales from different cohorts are never mixed.
-        paired_ability=model.average_rank_points({lane:ability[lane] for lane in both},higher=True)
-        paired_course=model.average_rank_points({lane:course[lane] for lane in both},higher=True)
-        rank_sums={lane:paired_ability[lane]+paired_course[lane] for lane in both}
-        xp=model.average_rank_points(rank_sums,higher=False)
+        # Re-rank both signals on the identical cohort; require four boats so
+        # a one- or two-boat fragment cannot move the candidate order.
+        paired_ability=model.average_rank_points({lane:ability[lane] for lane in both},higher=True) if len(both)>=4 else {}
+        paired_course=model.average_rank_points({lane:course[lane] for lane in both},higher=True) if len(both)>=4 else {}
+        rank_sums={lane:paired_ability[lane]+paired_course[lane] for lane in both} if len(both)>=4 else {}
+        xp=model.average_rank_points(rank_sums,higher=False) if len(both)>=4 else {}
         am,ab=tickets({k:base[k]+WEIGHT*ap.get(k,0) for k in base})
         cm,cb=tickets({k:base[k]+WEIGHT*cp.get(k,0) for k in base})
         xm,xb=tickets({k:base[k]+WEIGHT*xp.get(k,0) for k in base})
