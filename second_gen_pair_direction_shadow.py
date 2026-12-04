@@ -108,6 +108,12 @@ def rank_points(records, metrics):
 def make_role_tickets(top4, points, w1, w2, w3, base_main, base_backup):
     # Preserve the exact multiset of first-lane + unordered second/third pairs.
     base_tickets = base_main + base_backup
+    def signature(items):
+        return sorted((t.split("-")[0],
+                       tuple(sorted(t.split("-")[1:])))
+                      for t in items)
+    if len(base_tickets) != 6 or len(set(base_tickets)) != 6:
+        raise ValueError("Baseline portfolio must contain six unique tickets")
     groups = {}
     for ticket in base_tickets:
         first, second, third = ticket.split("-")
@@ -130,7 +136,12 @@ def make_role_tickets(top4, points, w1, w2, w3, base_main, base_backup):
             selected.extend(orientations)
         else:
             selected.append(orientations[0])
-    return ["-".join(t) for t in selected]
+    result = ["-".join(t) for t in selected]
+    if signature(result) != signature(base_tickets):
+        raise AssertionError("First-lane/unordered-pair multiset changed")
+    if len(result) != 6 or len(set(result)) != 6:
+        raise AssertionError("Pair-direction portfolio is not six unique tickets")
+    return result
 
 def evaluate(rows):
     n = len(rows)
@@ -194,6 +205,10 @@ def main():
             continue
         if len(base_main) != 3 or len(base_backup) != 3:
             continue
+        # Exclude malformed legacy portfolios rather than letting their
+        # duplicate slots invalidate the six-distinct-ticket comparison.
+        if len(set(base_main + base_backup)) != 6:
+            continue
 
         # Strictly prior calendar dates only; same-day race outcomes never enter features.
         prior = [r for date, rows in history_by_date.items() if date < k[0] for r in rows]
@@ -227,10 +242,8 @@ def main():
             for w2 in WEIGHTS:
                 for w3 in WEIGHTS:
                     tickets = make_role_tickets(top4, profile, w1, w2, w3, base_main, base_backup)
-                    # Defensive invariant: retain the exact baseline set if any malformed
-                    # or duplicate ticket would otherwise enter the six-ticket portfolio.
-                    if len(tickets) != 6 or len(set(tickets)) != 6:
-                        tickets = list(base_main + base_backup)
+                    # make_role_tickets asserts exact pair-multiset preservation
+                    # and six distinct tickets; malformed baselines were excluded above.
                     hit = int(actual in tickets)
                     out.append({
                         "date": k[0], "stadium_number": k[1], "race_number": k[2],
