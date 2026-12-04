@@ -126,36 +126,64 @@ def build_groups(rows, group_field, value_fn, baseline_field, shadow_field, mode
 
 
 def main():
-    motor_path = DATA / "motor_replacement_live_shadow_evaluation.csv"
-    course_path = DATA / "course_st_live_shadow_evaluation.csv"
-    if not motor_path.exists() or not course_path.exists():
-        raise SystemExit("Required frozen evaluation CSV is missing")
-
-    motor_rows = read_csv(motor_path)
-    course_rows = read_csv(course_path)
-    motor_rows = [r for r in motor_rows if r.get("baseline_hit") not in ("", None)]
-    course_rows = [
-        r for r in course_rows
-        if r.get("baseline_hit") not in ("", None)
-        and r.get("profile_course_st_hit") not in ("", None)
+    # Each model is evaluated against the same frozen race rows. Optional datasets
+    # are skipped when they have not yet accumulated evaluation data.
+    datasets = [
+        ("motor_replacement", "motor_replacement_live_shadow_evaluation.csv", "baseline_hit", "combined_hit"),
+        ("profile_plus_course_st", "course_st_live_shadow_evaluation.csv", "baseline_hit", "profile_course_st_hit"),
+        ("adaptive_profile", "adaptive_profile_live_shadow_evaluation.csv", "baseline_hit", "adaptive_hit"),
+        ("racer_trend", "racer_trend_live_shadow_evaluation.csv", "baseline_hit", "trend_hit"),
+        ("motor_rising", "motor_rising_live_shadow_evaluation.csv", "baseline_hit", "combined_hit"),
+        ("adaptive_motor_candidate", "adaptive_motor_candidate_shadow_evaluation.csv", "baseline_hit", "combined_hit"),
     ]
 
     breakdown = []
-    for dimension, fn in (
-        ("venue", lambda r: str(int(r["stadium_number"]))),
-        ("race_band", lambda r: race_band(r["race_number"])),
-        ("rising_motor_candidates", lambda r: candidate_band(r.get("rising_motor_candidate_count"))),
-    ):
-        breakdown.extend(build_groups(
-            motor_rows, dimension, fn, "baseline_hit", "combined_hit", "motor_replacement"
-        ))
-    for dimension, fn in (
-        ("venue", lambda r: str(int(r["stadium_number"]))),
-        ("race_band", lambda r: race_band(r["race_number"])),
-    ):
-        breakdown.extend(build_groups(
-            course_rows, dimension, fn, "baseline_hit", "profile_course_st_hit", "profile_plus_course_st"
-        ))
+    model_counts = {}
+    for model_name, filename, baseline_field, shadow_field in datasets:
+        path = DATA / filename
+        if not path.exists():
+            model_counts[model_name] = 0
+            continue
+        rows = [
+            row for row in read_csv(path)
+            if row.get(baseline_field) not in ("", None)
+            and row.get(shadow_field) not in ("", None)
+            and row.get("payout_yen") not in ("", None)
+        ]
+        model_counts[model_name] = len(rows)
+        if not rows:
+            continue
+
+        dimensions = [
+            ("venue", lambda r: str(int(r["stadium_number"]))),
+            ("race_band", lambda r: race_band(r["race_number"])),
+        ]
+        if model_name in ("motor_replacement", "motor_rising", "adaptive_motor_candidate"):
+            dimensions.append((
+                "rising_motor_candidates",
+                lambda r: candidate_band(r.get("rising_motor_candidate_count")),
+            ))
+        if model_name == "adaptive_profile":
+            dimensions.append((
+                "prior_history_band",
+                lambda r: (
+                    "0-1" if float(r.get("prior_history_boats") or 0) <= 1
+                    else ("2-3" if float(r.get("prior_history_boats") or 0) <= 3 else "4+")
+                ),
+            ))
+        if model_name == "racer_trend":
+            dimensions.append((
+                "trend_balance",
+                lambda r: (
+                    "improving" if int(r.get("improving_boats") or 0) > int(r.get("declining_boats") or 0)
+                    else ("declining" if int(r.get("declining_boats") or 0) > int(r.get("improving_boats") or 0) else "balanced")
+                ),
+            ))
+
+        for dimension, fn in dimensions:
+            breakdown.extend(build_groups(
+                rows, dimension, fn, baseline_field, shadow_field, model_name
+            ))
 
     result = {
         "research_only": True,
@@ -163,8 +191,9 @@ def main():
         "same_frozen_race_samples_within_each_group": True,
         "ticket_stake_yen_per_race": 600,
         "minimum_sample_for_reliable_flag": MIN_RELIABLE_N,
-        "motor_replacement_evaluated_races": len(motor_rows),
-        "profile_plus_course_st_evaluated_races": len(course_rows),
+        "evaluated_races_by_model": model_counts,
+        "motor_replacement_evaluated_races": model_counts.get("motor_replacement", 0),
+        "profile_plus_course_st_evaluated_races": model_counts.get("profile_plus_course_st", 0),
         "breakdowns": breakdown,
         "caveat": "Small groups are descriptive only. ROI is simulated from six tickets at 100 yen each; paired return differences can be dominated by a single high payout.",
     }
@@ -213,8 +242,7 @@ def main():
         writer.writerows(flat)
 
     print(json.dumps({
-        "motor_races": len(motor_rows),
-        "course_st_races": len(course_rows),
+        "evaluated_races_by_model": model_counts,
         "breakdown_groups": len(breakdown),
         "reliable_groups": sum(x["sample_reliable"] for x in breakdown),
     }, ensure_ascii=False))
