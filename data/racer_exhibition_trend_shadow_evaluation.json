@@ -5,15 +5,26 @@
   "uses_final_30_minute_window": true,
   "same_settled_race_and_boat_samples": true,
   "trend_adjustment_is_experimental_not_live_weight": true,
-  "settled_races": 344,
-  "boat_rows": 1032,
-  "boats_with_multiple_exhibition_observations": 405,
-  "races_with_any_exhibition_delta": 135,
-  "mean_rank_absolute_error": {
-    "latest_exhibition_only": 0.7558,
-    "exhibition_level_plus_trend": 0.7558,
-    "exhibition_plus_ST_trend": 0.8004
+  "settled_races": 0,
+  "boat_rows": 0,
+  "boats_with_multiple_exhibition_observations": 0,
+  "mean_exhibition_coverage_per_race": 0,
+  "races_with_any_exhibition_delta": 0,
+  "mean_rank_absolute_error_on_full_six_boats": {
+    "latest_exhibition_only": null,
+    "exhibition_level_plus_trend": null,
+    "exhibition_plus_ST_trend": null
   },
-  "mean_exhibition_delta_boats_per_race": 1.18,
-  "note": "Rank MAE compares predicted ranks with known trifecta positions only; it is not a betting ROI metric."
+  "actual_podium_predicted_top3_recall": {
+    "latest_exhibition_only": null,
+    "exhibition_level_plus_trend": null,
+    "exhibition_plus_ST_trend": null
+  },
+  "mean_predicted_rank_of_actual_podium": {
+    "latest_exhibition_only": null,
+    "exhibition_level_plus_trend": null,
+    "exhibition_plus_ST_trend": null
+  },
+  "mean_exhibition_delta_boats_per_race": 0,
+  "note": "Ranks are calculated across all six boats. Only actual podium finish positions are available from the trifecta result; missing exhibition values are median-imputed within race. These are ranking diagnostics, not betting ROI."
 }
