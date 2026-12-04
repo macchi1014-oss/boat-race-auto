@@ -79,6 +79,23 @@ class StartTimingParsingTests(unittest.TestCase):
         self.assertEqual(outcome["1"]["top3_rate"], 0.5)
         self.assertEqual(outcome["2"]["win_rate"], 0)
 
+    def test_exhibition_f_outcomes_are_stratified_by_course_and_lane(self):
+        from official_beforeinfo_st_audit import exhibition_flag_stratified_summaries
+        rows = [
+            {"flag": "F", "course": 2, "lane": 4, "finish": 1,
+             "actual_flag": "NORMAL", "actual_st": 0.15, "exhibition_st": 0.03},
+            {"flag": "F", "course": 2, "lane": 5, "finish": 4,
+             "actual_flag": "NORMAL", "actual_st": 0.18, "exhibition_st": 0.02},
+            {"flag": "NORMAL", "course": 1, "lane": 1, "finish": 2,
+             "actual_flag": "NORMAL", "actual_st": 0.13, "exhibition_st": 0.10},
+        ]
+        by_course = exhibition_flag_stratified_summaries(rows, "course")
+        by_lane = exhibition_flag_stratified_summaries(rows, "lane")
+        self.assertEqual(by_course["F_course_2"]["boats"], 2)
+        self.assertEqual(by_course["F_course_2"]["win_rate"], 0.5)
+        self.assertEqual(by_lane["F_lane_4"]["boats"], 1)
+        self.assertNotIn("F_course_7", by_course)
+
     def test_rank_analysis_excludes_partial_six_boat_fields(self):
         from official_beforeinfo_st_audit import assign_exhibition_st_ranks
         full = [
