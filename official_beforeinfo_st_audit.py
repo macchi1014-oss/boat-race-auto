@@ -325,6 +325,69 @@ def exhibition_st_gap_outcomes(rows, close_max=0.01, moderate_max=0.03):
     }
 
 
+
+def exhibition_st_gap_paired_bootstrap(rows, repetitions=2000, seed=20261207):
+    """Race-cluster bootstrap of second-time-group minus fastest-group rates per gap bucket."""
+    races = defaultdict(list)
+    for item in rows:
+        races[(item["date"], item["stadium"], item["race"])].append(item)
+    paired = defaultdict(list)
+    for race_rows in races.values():
+        if len(race_rows) != 6 or {x["lane"] for x in race_rows} != {1, 2, 3, 4, 5, 6}:
+            continue
+        if any(x["flag"] != "NORMAL" or x["exhibition_st"] is None
+               for x in race_rows):
+            continue
+        ordered = sorted(x["exhibition_st"] for x in race_rows)
+        gap = round(ordered[1] - ordered[0], 5)
+        bucket = ("close" if gap <= 0.01 else
+                  "moderate" if gap <= 0.03 else "wide")
+        fastest = [x for x in race_rows if x["exhibition_st"] == ordered[0]]
+        second = [x for x in race_rows if x["exhibition_st"] == ordered[1]]
+        def rates(group):
+            n = len(group)
+            return {
+                metric: sum(test(x) for x in group) / n
+                for metric, test in (
+                    ("win", lambda x: x["finish"] == 1),
+                    ("top2", lambda x: x["finish"] <= 2),
+                    ("top3", lambda x: x["finish"] <= 3),
+                )
+            }
+        a, b = rates(fastest), rates(second)
+        paired[bucket].append({metric: b[metric] - a[metric]
+                               for metric in ("win", "top2", "top3")})
+
+    rng = random.Random(seed)
+    output = {}
+    for bucket, observations in sorted(paired.items()):
+        n = len(observations)
+        metrics = {}
+        for metric in ("win", "top2", "top3"):
+            values = [x[metric] for x in observations]
+            boot = [
+                sum(values[rng.randrange(n)] for _ in range(n)) / n
+                for _ in range(repetitions)
+            ]
+            boot.sort()
+            metrics[metric] = {
+                "second_minus_fastest_mean_difference": round(sum(values) / n, 5),
+                "ci95": [
+                    round(boot[int(0.025 * (repetitions - 1))], 5),
+                    round(boot[int(0.975 * (repetitions - 1))], 5),
+                ],
+                "fraction_races_second_group_higher": round(
+                    sum(x > 0 for x in values) / n, 5
+                ),
+            }
+        output[bucket] = {
+            "paired_races": n,
+            "bootstrap_repetitions": repetitions,
+            "differences": metrics,
+        }
+    return output
+
+
 def main():
     if not os.path.exists(SNAPSHOT_FILE):
         print("No official snapshots; skipping audit.")
@@ -481,6 +544,7 @@ def main():
         "exhibition_st_rank_cluster_bootstrap": clustered_rank_bootstrap(rank_rows),
         "exhibition_st_rank_1_vs_2_paired": paired_rank_comparison(rank_rows),
         "exhibition_st_gap_outcomes": exhibition_st_gap_outcomes(rows),
+        "exhibition_st_gap_paired_bootstrap": exhibition_st_gap_paired_bootstrap(rows),
         "exhibition_st_course_outcomes": exhibition_st_course_outcomes,
         "racer_samples_min_3": {
             key: summarize(value) for key, value in sorted(racer_groups.items()) if len(value) >= 3
