@@ -14,6 +14,8 @@ on:
       - 'adaptive_profile_shadow.py'
       - 'adaptive_profile_live_shadow.py'
       - 'course_st_live_shadow.py'
+      - 'racer_trend_live_shadow.py'
+      - 'motor_rising_live_shadow.py'
   workflow_dispatch:
 
 permissions:
@@ -84,6 +86,40 @@ jobs:
           if d.get('settled_paired_races', 0) != d.get('baseline', {}).get('races', 0):
               raise SystemExit('Recent-form evaluation count mismatch')
           print(f"Validated {len(rows)} frozen recent-form predictions; {d['settled_paired_races']} settled paired races.")
+          PY
+
+      - name: Generate and evaluate racer plus motor rising-trend shadow predictions
+        run: |
+          python -m py_compile motor_rising_live_shadow.py
+          python motor_rising_live_shadow.py
+          python - <<'PY'
+          import csv, json
+          from pathlib import Path
+          p = Path('data/motor_rising_live_shadow.csv')
+          e = Path('data/motor_rising_live_shadow_evaluation.json')
+          if not p.exists() or not e.exists():
+              raise SystemExit('Motor-rising shadow outputs are missing')
+          with p.open(newline='', encoding='utf-8-sig') as f:
+              rows = list(csv.DictReader(f))
+          keys = [(r['date'], r['stadium_number'], r['race_number']) for r in rows]
+          if len(keys) != len(set(keys)):
+              raise SystemExit('Duplicate motor-rising shadow keys')
+          for r in rows:
+              for prefix in ('baseline', 'combined'):
+                  tickets = (r[prefix + '_main'] + ';' + r[prefix + '_backup']).split(';')
+                  if len(tickets) != 6 or len(set(tickets)) != 6:
+                      raise SystemExit('Invalid motor-rising six-ticket set')
+          d = json.loads(e.read_text(encoding='utf-8'))
+          for flag in ('research_only', 'does_not_change_live_predictions',
+                       'shadow_predictions_append_only', 'created_strictly_before_deadline',
+                       'history_uses_prior_calendar_dates_only', 'motor_identity_scoped_by_venue',
+                       'same_settled_race_sample'):
+              if d.get(flag) is not True:
+                  raise SystemExit(f'Missing motor-rising safeguard: {flag}')
+          if d.get('settled_paired_races', 0) != d.get('baseline', {}).get('races', 0):
+              raise SystemExit('Motor-rising evaluation count mismatch')
+          print(f"Validated {len(rows)} frozen racer+motor predictions; "
+                f"{d['settled_paired_races']} settled paired races.")
           PY
 
       - name: Generate and evaluate append-only adaptive shadow picks
