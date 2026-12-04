@@ -1,0 +1,110 @@
+{
+  "research_only": true,
+  "does_not_change_live_predictions": true,
+  "strict_chronological_date_holdout": true,
+  "term_features_use_effective_date_cutoff": true,
+  "course_features_require_verified_pre_race_snapshot": true,
+  "baseline_and_composite_use_identical_boats_and_races": true,
+  "feature_construction": "Within each race, rank term ability change and the current-course top-2 rate change separately; lower summed rank is better.",
+  "source_six_boat_races": 1502,
+  "source_boat_rows": 9012,
+  "eligible_boat_rows": 1847,
+  "excluded_races_for_insufficient_verified_features": 1158,
+  "eligible_races": 333,
+  "eligible_date_range": [
+    "2026-11-25",
+    "2026-12-04"
+  ],
+  "train_dates": [
+    "2026-11-25",
+    "2026-11-26",
+    "2026-11-27",
+    "2026-11-28",
+    "2026-11-29",
+    "2026-11-30",
+    "2026-12-01"
+  ],
+  "test_dates": [
+    "2026-12-02",
+    "2026-12-03",
+    "2026-12-04"
+  ],
+  "train": {
+    "paired_races": 164,
+    "ability_only": {
+      "races": 164,
+      "winner_top1_percent": 25.61,
+      "winner_top2_percent": 44.51,
+      "winner_top3_percent": 65.85,
+      "mean_top_ranked_finish": 3.14
+    },
+    "ability_plus_course_top2": {
+      "races": 164,
+      "winner_top1_percent": 27.44,
+      "winner_top2_percent": 43.9,
+      "winner_top3_percent": 63.41,
+      "mean_top_ranked_finish": 3.244
+    },
+    "composite_minus_ability_percentage_points": {
+      "top1": 1.83,
+      "top2": -0.61,
+      "top3": -2.44
+    },
+    "bootstrap_95pct_ci_percentage_points": {
+      "top1": [
+        -4.27,
+        8.54
+      ],
+      "top2": [
+        -7.93,
+        6.71
+      ],
+      "top3": [
+        -9.15,
+        4.27
+      ]
+    }
+  },
+  "test": {
+    "paired_races": 169,
+    "ability_only": {
+      "races": 169,
+      "winner_top1_percent": 21.3,
+      "winner_top2_percent": 38.46,
+      "winner_top3_percent": 58.58,
+      "mean_top_ranked_finish": 3.195
+    },
+    "ability_plus_course_top2": {
+      "races": 169,
+      "winner_top1_percent": 23.67,
+      "winner_top2_percent": 43.2,
+      "winner_top3_percent": 60.95,
+      "mean_top_ranked_finish": 2.976
+    },
+    "composite_minus_ability_percentage_points": {
+      "top1": 2.37,
+      "top2": 4.73,
+      "top3": 2.37
+    },
+    "bootstrap_95pct_ci_percentage_points": {
+      "top1": [
+        -4.73,
+        9.47
+      ],
+      "top2": [
+        -3.55,
+        13.02
+      ],
+      "top3": [
+        -4.73,
+        10.06
+      ]
+    }
+  },
+  "caveats": [
+    "Ranking diagnostic only; it is not betting ROI or proof of causality.",
+    "A short holdout can be noisy; keep this research-only until more dates accumulate.",
+    "The target race finish is used only as an evaluation label, never as a feature.",
+    "No production prediction or ticket logic is modified."
+  ]
+}
