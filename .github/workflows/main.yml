@@ -28,6 +28,7 @@ on:
       - 'decision_method_validation.py'
       - 'racer_exhibition_trend_shadow.py'
       - 'second_gen_role_specific_shadow.py'
+      - 'second_gen_fixed_first_shadow.py'
   workflow_dispatch:
 
 permissions:
@@ -501,6 +502,37 @@ jobs:
               raise SystemExit('Role-specific chronological evaluation is incomplete')
           print(f"Validated {len(rows)} role-specific shadow rows across "
                 f"{d['paired_races']} paired races; selected on training dates only.")
+          PY
+
+      - name: Generate and validate fixed-first-lane role-specific shadow experiment
+        run: |
+          python -m py_compile second_gen_fixed_first_shadow.py
+          python second_gen_fixed_first_shadow.py
+          python - <<'PY'
+          import csv, json
+          from pathlib import Path
+          p = Path('data/second_gen_fixed_first_shadow.csv')
+          e = Path('data/second_gen_fixed_first_shadow_evaluation.json')
+          if not p.exists() or not e.exists():
+              raise SystemExit('Fixed-first shadow outputs are missing')
+          with p.open(newline='', encoding='utf-8-sig') as f:
+              rows = list(csv.DictReader(f))
+          keys = [(r['date'], r['stadium_number'], r['race_number'], r['w1'], r['w2'], r['w3']) for r in rows]
+          if len(keys) != len(set(keys)):
+              raise SystemExit('Duplicate fixed-first shadow keys')
+          for r in rows:
+              tickets = r['tickets'].split(';')
+              if len(tickets) != 6 or len(set(tickets)) != 6:
+                  raise SystemExit('Invalid fixed-first six-ticket set')
+          d = json.loads(e.read_text(encoding='utf-8'))
+          for flag in ('research_only', 'does_not_change_live_predictions',
+                       'strictly_prior_calendar_dates_only', 'same_day_results_excluded_from_features',
+                       'baseline_fixed_top_four_pool', 'baseline_first_lane_allocation_preserved_exactly'):
+              if d.get(flag) is not True:
+                  raise SystemExit('Missing fixed-first safeguard: ' + flag)
+          if d.get('paired_races', 0) < 1 or not d.get('selected_configuration_holdout'):
+              raise SystemExit('Fixed-first chronological evaluation is incomplete')
+          print(f"Validated {len(rows)} fixed-first rows across {d['paired_races']} paired races.")
           PY
 
       - name: Save data
