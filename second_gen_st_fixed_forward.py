@@ -230,8 +230,8 @@ def main():
     }
     SUMMARY.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(result, ensure_ascii=False, indent=2))
-    if not result["paired_races"]:
-        raise SystemExit("No common paired races across hierarchical ST combinations")
+    if not result["paired_races"] and result["status"] != "awaiting_forward_results":
+        raise SystemExit("No common paired races across fixed forward dates")
 
 
 if __name__ == "__main__":
