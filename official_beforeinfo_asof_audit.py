@@ -73,6 +73,17 @@ def load_races():
     return races
 
 
+def wilson_interval(successes, total, z=1.96):
+    """95% Wilson score interval for a binomial proportion."""
+    if total <= 0:
+        return None
+    p = successes / total
+    denominator = 1 + z * z / total
+    center = (p + z * z / (2 * total)) / denominator
+    margin = z * ((p * (1 - p) / total + z * z / (4 * total * total)) ** 0.5) / denominator
+    return [round(max(0.0, center - margin), 5), round(min(1.0, center + margin), 5)]
+
+
 def summarize_rank(rows, field, course=None):
     grouped = defaultdict(list)
     for race in rows:
@@ -88,7 +99,9 @@ def summarize_rank(rows, field, course=None):
             "boats": count,
             "wins": wins,
             "win_rate": round(wins / count, 5) if count else None,
+            "win_rate_wilson_95": wilson_interval(wins, count),
             "top3_rate": round(top3 / count, 5) if count else None,
+            "top3_rate_wilson_95": wilson_interval(top3, count),
             "mean_finish": round(sum(b["finish"] for b in boats) / count, 4) if count else None,
         }
     return output
@@ -102,7 +115,9 @@ def summarize_boats(boats):
         "boats": count,
         "wins": wins,
         "win_rate": round(wins / count, 5) if count else None,
+        "win_rate_wilson_95": wilson_interval(wins, count),
         "top3_rate": round(top3 / count, 5) if count else None,
+        "top3_rate_wilson_95": wilson_interval(top3, count),
         "mean_finish": round(sum(b["finish"] for b in boats) / count, 4) if count else None,
     }
 
@@ -210,7 +225,9 @@ def summarize_time_st_cross(complete_normal):
                     "wins": sum(finish == 1 for finish in finishes),
                     "top3": sum(finish <= 3 for finish in finishes),
                     "win_rate": round(sum(finish == 1 for finish in finishes) / count, 4),
+                    "win_rate_wilson_95": wilson_interval(sum(finish == 1 for finish in finishes), count),
                     "top3_rate": round(sum(finish <= 3 for finish in finishes) / count, 4),
+                    "top3_rate_wilson_95": wilson_interval(sum(finish <= 3 for finish in finishes), count),
                     "mean_finish": round(sum(finishes) / count, 3),
                 }
         output[str(course)] = course_data
