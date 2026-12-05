@@ -1,5 +1,7 @@
 import unittest
 from official_beforeinfo_st_audit import (clustered_rank_bootstrap, paired_rank_comparison, exhibition_st_gap_outcomes, exhibition_st_gap_paired_bootstrap, exhibition_st_gap_stratified_outcomes, exhibition_st_gap_stadium_outcomes)
+from official_beforeinfo_asof_audit import summarize_capture_quality
+from datetime import datetime, timezone
 
 from types import SimpleNamespace
 
@@ -9,6 +11,27 @@ from official_beforeinfo_st_audit import (
     flag_observation_counts,
     exhibition_to_actual_flag_summaries, parse_st, rank_outcomes, summarize,
 )
+
+
+class SnapshotCaptureQualityTests(unittest.TestCase):
+    def test_capture_quality_tracks_repeat_gaps_and_first_complete_snapshot(self):
+        first = datetime(2026, 12, 5, 9, 0, tzinfo=timezone.utc)
+        second = datetime(2026, 12, 5, 9, 4, tzinfo=timezone.utc)
+        snapshots = {
+            ("2026-12-05", "1", "1"): [
+                (first, {"date": "2026-12-05", "minutes_left": 9,
+                         "all_six_exhibition_times": False, "all_six_start_timings": False}),
+                (second, {"date": "2026-12-05", "minutes_left": 5,
+                          "all_six_exhibition_times": True, "all_six_start_timings": True}),
+            ]
+        }
+        result = summarize_capture_quality(snapshots)
+        self.assertEqual(result["snapshot_rows"], 2)
+        self.assertEqual(result["unique_races"], 1)
+        self.assertEqual(result["captures_per_race"], {"2": 1})
+        self.assertEqual(result["repeat_interval_minutes"]["mean"], 4.0)
+        self.assertEqual(result["first_complete_capture_minutes_before_deadline"]["mean"], 5.0)
+        self.assertEqual(result["by_date"]["2026-12-05"]["complete_snapshots"], 1)
 
 
 class StartTimingParsingTests(unittest.TestCase):
