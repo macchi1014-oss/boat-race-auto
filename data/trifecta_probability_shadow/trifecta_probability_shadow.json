@@ -1,0 +1,384 @@
+{
+  "research_only": true,
+  "does_not_change_live_predictions": true,
+  "design": "Pairwise logistic comparisons -> Bradley-Terry-style latent utilities -> Plackett-Luce top-three probabilities for all 120 trifectas.",
+  "train_period": [
+    "2025-01-01",
+    "2025-12-31"
+  ],
+  "test_period": [
+    "2026-01-01",
+    "2026-12-04"
+  ],
+  "feature_source": "programs and previews only; outcome/payout fields are read only after pre-race feature construction",
+  "features": [
+    "national_win",
+    "local_win",
+    "motor_top2",
+    "avg_st",
+    "exhibition",
+    "age",
+    "missingness indicators",
+    "actual course one-hot",
+    "entry lane one-hot",
+    "course-entry difference"
+  ],
+  "model": "StandardScaler + LogisticRegression(C=0.25); one sample per unordered boat pair",
+  "baseline_reproduction": "Exact main.py rank_scores tie handling and main/backup duplicate exclusion; six distinct tickets per race.",
+  "stake_assumption": "600 yen per race; six tickets x 100 yen; hypothetical only",
+  "diagnostics": {
+    "train_days_complete": 365,
+    "test_days_complete": 338,
+    "train_races": 54815,
+    "test_races": 51636,
+    "skipped": {
+      "invalid_finish_or_payout": 2137,
+      "baseline_unavailable_test": 312
+    },
+    "pairwise_training_rows": 822225,
+    "paired_test_rows": 51324,
+    "test_days_with_deltas": 336
+  },
+  "ml_six_ticket_results": {
+    "races": 51324,
+    "hits": 16183,
+    "hit_rate_percent": 31.531,
+    "stake_yen": 30794400,
+    "return_yen": 23477910,
+    "profit_yen": -7316490,
+    "roi_percent": 76.241
+  },
+  "baseline_six_ticket_results": {
+    "races": 51324,
+    "hits": 8974,
+    "hit_rate_percent": 17.485,
+    "stake_yen": 30794400,
+    "return_yen": 22570470,
+    "profit_yen": -8223930,
+    "roi_percent": 73.294
+  },
+  "paired_delta_ml_minus_baseline": {
+    "roi_percentage_points": 2.947,
+    "hit_rate_percentage_points": 14.046,
+    "date_cluster_bootstrap_95pct_ci_roi": [
+      -0.21,
+      6.076
+    ],
+    "date_cluster_bootstrap_95pct_ci_hit_rate": [
+      13.598,
+      14.472
+    ],
+    "bootstrap_replicates": 2000,
+    "bootstrap_unit": "calendar_date"
+  },
+  "actual_trifecta_probability": {
+    "mean_log_loss": 3.92481,
+    "mean_multiclass_brier_score": 0.96405,
+    "top1_winner_accuracy_percent": 57.03,
+    "maximum_probability_mass_error": 0.0,
+    "mean_probability_mass_error": 0.0,
+    "interpretation": "Probability model quality is assessed separately from six-ticket ROI."
+  },
+  "finishing_position_probability": {
+    "description": "Marginal probability metrics by actual 1st, 2nd, and 3rd place; calibration uses all six lane probabilities per race.",
+    "positions": {
+      "1": {
+        "mean_log_loss": 1.22268,
+        "top_probability_lane_accuracy_percent": 57.03,
+        "mean_multiclass_brier_score": 0.59709,
+        "calibration_bins": [
+          {
+            "range": [
+              0.0,
+              0.1
+            ],
+            "count": 150371,
+            "mean_predicted_probability": 0.0528,
+            "observed_frequency": 0.03574
+          },
+          {
+            "range": [
+              0.1,
+              0.2
+            ],
+            "count": 77240,
+            "mean_predicted_probability": 0.14106,
+            "observed_frequency": 0.12117
+          },
+          {
+            "range": [
+              0.2,
+              0.3
+            ],
+            "count": 28483,
+            "mean_predicted_probability": 0.24347,
+            "observed_frequency": 0.24801
+          },
+          {
+            "range": [
+              0.3,
+              0.4
+            ],
+            "count": 15599,
+            "mean_predicted_probability": 0.34681,
+            "observed_frequency": 0.39656
+          },
+          {
+            "range": [
+              0.4,
+              0.5
+            ],
+            "count": 12981,
+            "mean_predicted_probability": 0.44886,
+            "observed_frequency": 0.54033
+          },
+          {
+            "range": [
+              0.5,
+              0.6
+            ],
+            "count": 11533,
+            "mean_predicted_probability": 0.5483,
+            "observed_frequency": 0.64727
+          },
+          {
+            "range": [
+              0.6,
+              0.7
+            ],
+            "count": 7779,
+            "mean_predicted_probability": 0.64433,
+            "observed_frequency": 0.73287
+          },
+          {
+            "range": [
+              0.7,
+              0.8
+            ],
+            "count": 3341,
+            "mean_predicted_probability": 0.73926,
+            "observed_frequency": 0.78988
+          },
+          {
+            "range": [
+              0.8,
+              0.9
+            ],
+            "count": 603,
+            "mean_predicted_probability": 0.82797,
+            "observed_frequency": 0.84245
+          },
+          {
+            "range": [
+              0.9,
+              1.0
+            ],
+            "count": 14,
+            "mean_predicted_probability": 0.91314,
+            "observed_frequency": 0.92857
+          }
+        ]
+      },
+      "2": {
+        "mean_log_loss": 1.67218,
+        "top_probability_lane_accuracy_percent": 23.942,
+        "mean_multiclass_brier_score": 0.80084,
+        "calibration_bins": [
+          {
+            "range": [
+              0.0,
+              0.1
+            ],
+            "count": 87338,
+            "mean_predicted_probability": 0.0592,
+            "observed_frequency": 0.06403
+          },
+          {
+            "range": [
+              0.1,
+              0.2
+            ],
+            "count": 105432,
+            "mean_predicted_probability": 0.14721,
+            "observed_frequency": 0.16986
+          },
+          {
+            "range": [
+              0.2,
+              0.3
+            ],
+            "count": 97336,
+            "mean_predicted_probability": 0.25391,
+            "observed_frequency": 0.22863
+          },
+          {
+            "range": [
+              0.3,
+              0.4
+            ],
+            "count": 16926,
+            "mean_predicted_probability": 0.32633,
+            "observed_frequency": 0.30521
+          },
+          {
+            "range": [
+              0.4,
+              0.5
+            ],
+            "count": 873,
+            "mean_predicted_probability": 0.42884,
+            "observed_frequency": 0.43299
+          },
+          {
+            "range": [
+              0.5,
+              0.6
+            ],
+            "count": 38,
+            "mean_predicted_probability": 0.5286,
+            "observed_frequency": 0.65789
+          },
+          {
+            "range": [
+              0.6,
+              0.7
+            ],
+            "count": 1,
+            "mean_predicted_probability": 0.60852,
+            "observed_frequency": 0.0
+          },
+          {
+            "range": [
+              0.7,
+              0.8
+            ],
+            "count": 0,
+            "mean_predicted_probability": null,
+            "observed_frequency": null
+          },
+          {
+            "range": [
+              0.8,
+              0.9
+            ],
+            "count": 0,
+            "mean_predicted_probability": null,
+            "observed_frequency": null
+          },
+          {
+            "range": [
+              0.9,
+              1.0
+            ],
+            "count": 0,
+            "mean_predicted_probability": null,
+            "observed_frequency": null
+          }
+        ]
+      },
+      "3": {
+        "mean_log_loss": 1.73258,
+        "top_probability_lane_accuracy_percent": 21.641,
+        "mean_multiclass_brier_score": 0.81665,
+        "calibration_bins": [
+          {
+            "range": [
+              0.0,
+              0.1
+            ],
+            "count": 58581,
+            "mean_predicted_probability": 0.06249,
+            "observed_frequency": 0.07823
+          },
+          {
+            "range": [
+              0.1,
+              0.2
+            ],
+            "count": 137949,
+            "mean_predicted_probability": 0.15443,
+            "observed_frequency": 0.16277
+          },
+          {
+            "range": [
+              0.2,
+              0.3
+            ],
+            "count": 108011,
+            "mean_predicted_probability": 0.23378,
+            "observed_frequency": 0.21523
+          },
+          {
+            "range": [
+              0.3,
+              0.4
+            ],
+            "count": 3298,
+            "mean_predicted_probability": 0.32275,
+            "observed_frequency": 0.30321
+          },
+          {
+            "range": [
+              0.4,
+              0.5
+            ],
+            "count": 103,
+            "mean_predicted_probability": 0.42286,
+            "observed_frequency": 0.37864
+          },
+          {
+            "range": [
+              0.5,
+              0.6
+            ],
+            "count": 2,
+            "mean_predicted_probability": 0.52844,
+            "observed_frequency": 0.5
+          },
+          {
+            "range": [
+              0.6,
+              0.7
+            ],
+            "count": 0,
+            "mean_predicted_probability": null,
+            "observed_frequency": null
+          },
+          {
+            "range": [
+              0.7,
+              0.8
+            ],
+            "count": 0,
+            "mean_predicted_probability": null,
+            "observed_frequency": null
+          },
+          {
+            "range": [
+              0.8,
+              0.9
+            ],
+            "count": 0,
+            "mean_predicted_probability": null,
+            "observed_frequency": null
+          },
+          {
+            "range": [
+              0.9,
+              1.0
+            ],
+            "count": 0,
+            "mean_predicted_probability": null,
+            "observed_frequency": null
+          }
+        ]
+      }
+    }
+  },
+  "caveats": [
+    "Historical preview files are final archived snapshots, not guaranteed exact deadline snapshots.",
+    "Pairwise comparisons are correlated within races; date-cluster bootstrap is used for ticket outcome deltas.",
+    "This is a research benchmark, not a live betting recommendation or proof of profitability.",
+    "Only complete six-finisher races with trifecta payouts and baseline-aligned features enter the paired evaluation."
+  ]
+}
