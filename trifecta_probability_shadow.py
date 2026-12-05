@@ -413,6 +413,55 @@ def main():
     venue_breakdown = grouped_ticket_metrics("stadium_number")
     selected_axis_breakdown = grouped_ticket_metrics("predicted_axis")
     winner_lane_breakdown = grouped_ticket_metrics("actual_winner")
+
+    # Venue x predicted-axis diagnostics: quantify both over-selection and
+    # conditional winner accuracy without applying any correction to tickets.
+    venue_axis_breakdown = {}
+    venue_groups = defaultdict(list)
+    for row in output:
+        venue_groups[str(row["stadium_number"])].append(row)
+    for venue, rows in sorted(venue_groups.items(), key=lambda item: int(item[0])):
+        n = len(rows)
+        venue_axis_breakdown[venue] = {}
+        for lane in LANES:
+            selected = [row for row in rows if str(row["predicted_axis"]) == lane]
+            wins = sum(str(row["actual_winner"]) == lane for row in rows)
+            correct = sum(str(row["actual_winner"]) == lane for row in selected)
+            venue_axis_breakdown[venue][lane] = {
+                "races": n,
+                "selected_count": len(selected),
+                "selected_share_percent": round(100 * len(selected) / n, 3),
+                "actual_winner_count": wins,
+                "actual_winner_share_percent": round(100 * wins / n, 3),
+                "selection_gap_percentage_points": round(100 * (len(selected) - wins) / n, 3),
+                "conditional_axis_accuracy_percent": round(100 * correct / len(selected), 3) if selected else None,
+            }
+
+    race_segment_breakdown = {}
+    segment_groups = defaultdict(list)
+    for row in output:
+        race_number = int(row["race_number"])
+        segment = "R1-4" if race_number <= 4 else ("R5-8" if race_number <= 8 else "R9-12")
+        segment_groups[segment].append(row)
+    for segment in ("R1-4", "R5-8", "R9-12"):
+        rows = segment_groups.get(segment, [])
+        if not rows:
+            continue
+        n = len(rows)
+        ml_return = sum(int(row["ml_return"]) for row in rows)
+        base_return = sum(int(row["baseline_return"]) for row in rows)
+        axis1 = sum(str(row["predicted_axis"]) == "1" for row in rows)
+        winner1 = sum(str(row["actual_winner"]) == "1" for row in rows)
+        race_segment_breakdown[segment] = {
+            "races": n,
+            "predicted_axis_1_share_percent": round(100 * axis1 / n, 3),
+            "actual_winner_1_share_percent": round(100 * winner1 / n, 3),
+            "ml_hit_rate_percent": round(100 * sum(int(row["ml_hit"]) for row in rows) / n, 3),
+            "baseline_hit_rate_percent": round(100 * sum(int(row["baseline_hit"]) for row in rows) / n, 3),
+            "ml_roi_percent": round(100 * ml_return / (n * STAKE), 3),
+            "baseline_roi_percent": round(100 * base_return / (n * STAKE), 3),
+            "roi_delta_percentage_points": round(100 * (ml_return - base_return) / (n * STAKE), 3),
+        }
     dates = sorted(daily_deltas)
     rng = random.Random(20261205)
     roi_boot, hit_boot = [], []
@@ -476,6 +525,8 @@ def main():
                        "test_days_with_deltas": len(dates)},
         "ml_six_ticket_results": ml_summary, "baseline_six_ticket_results": base_summary,
         "venue_breakdown": venue_breakdown,
+        "venue_axis_breakdown": venue_axis_breakdown,
+        "race_segment_breakdown": race_segment_breakdown,
         "selected_axis_breakdown": selected_axis_breakdown,
         "actual_winner_lane_breakdown": winner_lane_breakdown,
         "predicted_axis_vs_actual_winner_counts": axis_winner_matrix,
