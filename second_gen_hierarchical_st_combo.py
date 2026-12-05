@@ -54,7 +54,11 @@ def picks(boats, variant):
     main = combos[:3]
     if len(main) != 3:
         return None
-    backup = [x for x in combos if x[1] != main[0][1]][:3]
+    main_keys = {tuple(x[1:]) for x in main}
+    backup = [
+        x for x in combos
+        if x[1] != main[0][1] and tuple(x[1:]) not in main_keys
+    ][:3]
     if len(backup) != 3:
         return None
     return {
