@@ -204,16 +204,32 @@ def summarize_exhibition_exceptions(rows):
                 fast_but_unplaced.append(item)
             if time_boat["rank"] >= 4 and st_boat["finish"] <= 3:
                 slow_but_placed.append(item)
+    def distributions(items, field):
+        counts = defaultdict(int)
+        for item in items:
+            counts[str(item[field])] += 1
+        return dict(sorted(counts.items(), key=lambda pair: int(pair[0])))
+
+    def summarize_group(items):
+        by_course = distributions(items, "course")
+        by_st_rank = distributions(items, "exhibition_st_rank")
+        by_finish = distributions(items, "finish")
+        by_course_st = defaultdict(int)
+        for item in items:
+            by_course_st[f'{item["course"]}-{item["exhibition_st_rank"]}'] += 1
+        return {
+            "count": len(items),
+            "by_course": by_course,
+            "by_exhibition_st_rank": by_st_rank,
+            "by_finish": by_finish,
+            "by_course_and_exhibition_st_rank": dict(sorted(by_course_st.items())),
+            "examples": items[:30],
+        }
+
     return {
-        "fast_exhibition_time_but_finish_4_to_6": {
-            "count": len(fast_but_unplaced),
-            "examples": fast_but_unplaced[:30],
-        },
-        "lower_exhibition_time_rank_but_finish_top3": {
-            "count": len(slow_but_placed),
-            "examples": slow_but_placed[:30],
-        },
-        "definition": "Descriptive outlier groups: exhibition time rank 1-2 with finish 4-6, and exhibition time rank 4-6 with finish 1-3. These are investigation targets, not causal labels.",
+        "fast_exhibition_time_but_finish_4_to_6": summarize_group(fast_but_unplaced),
+        "lower_exhibition_time_rank_but_finish_top3": summarize_group(slow_but_placed),
+        "definition": "Descriptive outlier groups: exhibition time rank 1-2 with finish 4-6, and exhibition time rank 4-6 with finish 1-3. Distributions show course, exhibition ST rank and finish; these are investigation targets, not causal labels.",
     }
 
 
