@@ -135,10 +135,29 @@ def fetch_preview(session, date8, stadium, race_no, now):
         if entry is None or int(entry) not in range(1, 7):
             continue
         boat = boats[str(int(entry))]
+        # Current official DOM layout:
+        # number, photo, racer, weight, F/L marker, exhibition time,
+        # tilt, propeller, "R", course number. Older layouts may be shorter.
         boat["weight"] = number(cells[3].get_text(" ", strip=True)) if len(cells) > 3 else None
-        boat["exhibition_time"] = number(cells[4].get_text(" ", strip=True)) if len(cells) > 4 else None
-        boat["tilt_adjustment"] = number(cells[5].get_text(" ", strip=True)) if len(cells) > 5 else None
-        boat["propeller"] = cells[6].get_text(" ", strip=True) if len(cells) > 6 else None
+        boat["exhibition_start_flag"] = (
+            cells[4].get_text(" ", strip=True).strip().upper()
+            if len(cells) > 4 else ""
+        ) or None
+        boat["exhibition_time"] = number(cells[5].get_text(" ", strip=True)) if len(cells) > 5 else (
+            number(cells[4].get_text(" ", strip=True)) if len(cells) > 4 else None
+        )
+        boat["tilt_adjustment"] = number(cells[6].get_text(" ", strip=True)) if len(cells) > 6 else (
+            number(cells[5].get_text(" ", strip=True)) if len(cells) > 5 else None
+        )
+        boat["propeller"] = cells[7].get_text(" ", strip=True) if len(cells) > 7 else (
+            cells[6].get_text(" ", strip=True) if len(cells) > 6 else None
+        )
+        # Course assignment is rendered in the final cell of the racer row
+        # (e.g. the cell following the "R" label); it is not the boat number.
+        if len(cells) >= 10:
+            boat["course_number"] = number(cells[9].get_text(" ", strip=True))
+        elif len(cells) >= 8:
+            boat["course_number"] = number(cells[-1].get_text(" ", strip=True))
 
     start_body = start_table.find("tbody")
     start_rows = start_body.find_all("tr", recursive=False) if start_body else []
