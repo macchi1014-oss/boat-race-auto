@@ -3,6 +3,7 @@
 import json
 import requests
 from bs4 import BeautifulSoup
+from official_trifecta_odds_snapshot import parse_official_odds_html
 
 URL = "https://www.boatrace.jp/owpc/pc/race/odds3t"
 PARAMS = {"hd": "20261205", "jcd": "17", "rno": "10"}
@@ -18,6 +19,7 @@ def main():
     response.raise_for_status()
     response.encoding = response.apparent_encoding or response.encoding or "utf-8"
     soup = BeautifulSoup(response.text, "html.parser")
+    mapped_values, mapped_order = parse_official_odds_html(response.text)
     cells = soup.select("td.oddsPoint")
     if len(cells) != 120:
         raise SystemExit(f"Expected 120 oddsPoint cells, got {len(cells)}")
@@ -41,6 +43,8 @@ def main():
         "http_status": response.status_code,
         "title": soup.title.get_text(" ", strip=True) if soup.title else "",
         "cell_count": len(cells),
+        "dom_mapping_count": len(mapped_values),
+        "dom_mapping_first_18": mapped_order[:18],
         "rows_with_odds": len(rows),
         "table_headers": table_headers,
         "first_3_rows_all_cells": [
