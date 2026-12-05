@@ -118,6 +118,7 @@ def summarize_capture_quality(snapshots):
     for race_key, pairs in snapshots.items():
         ordered = sorted(pairs, key=lambda pair: pair[0])
         race_rows.append(ordered)
+        complete_seen = False
         for index, (captured, item) in enumerate(ordered):
             date_stats = by_date[str(item.get("date") or race_key[0])]
             date_stats["snapshots"] += 1
@@ -126,8 +127,9 @@ def summarize_capture_quality(snapshots):
                             and item.get("all_six_start_timings"))
             if complete:
                 date_stats["complete"] += 1
-                if index == 0:
+                if not complete_seen:
                     first_complete_minutes_left.append(number(item.get("minutes_left")))
+                    complete_seen = True
         for previous, current in zip(ordered, ordered[1:]):
             gaps.append((current[0] - previous[0]).total_seconds() / 60)
     capture_counts = defaultdict(int)
