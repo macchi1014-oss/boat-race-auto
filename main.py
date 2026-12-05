@@ -25,7 +25,7 @@ PROBABILITY_SHADOW_FILE = os.path.join(DATA_DIR, "predictions_probability_shadow
 PROBABILITY_SHADOW_FIELDS = [
     "date", "stadium_number", "race_number", "closed_at", "model_version",
     "main_candidates", "backup_candidates", "top1_lane", "top1_probability",
-    "six_ticket_probability", "probability_mass", "course_known_count", "generated_at"
+    "six_ticket_probability", "ticket_probabilities", "probability_mass", "course_known_count", "generated_at"
 ]
 PROBABILITY_SHADOW_RESULT_FILE = os.path.join(DATA_DIR, "results_probability_shadow.csv")
 PROBABILITY_SHADOW_RESULT_FIELDS = [
