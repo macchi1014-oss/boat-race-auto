@@ -107,6 +107,60 @@ def summarize_boats(boats):
     }
 
 
+
+def summarize_capture_quality(snapshots):
+    captures = [pair for race_rows in snapshots.values() for pair in race_rows]
+    captures.sort(key=lambda pair: pair[0])
+    race_rows = []
+    gaps = []
+    first_complete_minutes_left = []
+    by_date = defaultdict(lambda: {"snapshots": 0, "races": set(), "complete": 0})
+    for race_key, pairs in snapshots.items():
+        ordered = sorted(pairs, key=lambda pair: pair[0])
+        race_rows.append(ordered)
+        for index, (captured, item) in enumerate(ordered):
+            date_stats = by_date[str(item.get("date") or race_key[0])]
+            date_stats["snapshots"] += 1
+            date_stats["races"].add("|".join(race_key))
+            complete = bool(item.get("all_six_exhibition_times")
+                            and item.get("all_six_start_timings"))
+            if complete:
+                date_stats["complete"] += 1
+                if index == 0:
+                    first_complete_minutes_left.append(number(item.get("minutes_left")))
+        for previous, current in zip(ordered, ordered[1:]):
+            gaps.append((current[0] - previous[0]).total_seconds() / 60)
+    capture_counts = defaultdict(int)
+    for pairs in race_rows:
+        capture_counts[str(len(pairs))] += 1
+
+    def stats(values):
+        values = sorted(value for value in values if value is not None)
+        if not values:
+            return {"count": 0, "mean": None, "median": None, "min": None, "max": None}
+        middle = len(values) // 2
+        median = values[middle] if len(values) % 2 else (values[middle - 1] + values[middle]) / 2
+        return {
+            "count": len(values), "mean": round(sum(values) / len(values), 2),
+            "median": round(median, 2), "min": round(values[0], 2), "max": round(values[-1], 2),
+        }
+
+    return {
+        "snapshot_rows": len(captures),
+        "unique_races": len(race_rows),
+        "captures_per_race": dict(sorted(capture_counts.items(), key=lambda item: int(item[0]))),
+        "repeat_interval_minutes": stats(gaps),
+        "first_complete_capture_minutes_before_deadline": stats(first_complete_minutes_left),
+        "by_date": {
+            date: {
+                "snapshot_rows": item["snapshots"], "unique_races": len(item["races"]),
+                "complete_snapshots": item["complete"],
+            }
+            for date, item in sorted(by_date.items())
+        },
+    }
+
+
 def summarize_combined_signal(rows, course=None):
     groups = defaultdict(list)
     for race in rows:
@@ -229,6 +283,7 @@ def main():
         "research_only": True,
         "live_prediction_model_changed": False,
         "timestamp_policy": "Use only the latest official snapshot captured at or before prediction.generated_at; all naive timestamps are interpreted as JST.",
+        "capture_quality": summarize_capture_quality(snapshots),
         "counts": {
             "prediction_races": len(prediction_map), "races_with_any_snapshot": matched,
             "races_with_snapshot_asof_prediction": asof_available,
