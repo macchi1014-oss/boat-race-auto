@@ -364,6 +364,33 @@ def main():
     model_path = OUT / "trifecta_probability_model.json"
     model_path.write_text(json.dumps(model_payload, ensure_ascii=False, indent=2), encoding="utf-8")
 
+    def infer_second_marginal(race):
+        boats = race["boats"]
+        pair_items = [(a, b) for i, a in enumerate(LANES) for b in LANES[i + 1:]]
+        pair_features = [feature_diff(boats[a]["vector"], boats[b]["vector"]) for a, b in pair_items]
+        pair_values = model.decision_function(pair_features)
+        pair_logits = {pair: float(value) for pair, value in zip(pair_items, pair_values)}
+        utilities = {}
+        for a in LANES:
+            values = [pair_logits[(a, b)] if (a, b) in pair_logits else -pair_logits[(b, a)]
+                      for b in LANES if b != a]
+            utilities[a] = sum(values) / len(values)
+        probabilities = pl_probabilities(utilities)
+        marginal = {lane: sum(prob for combo, prob in probabilities.items()
+                              if combo.split("-")[1] == lane) for lane in LANES}
+        return utilities, probabilities, marginal
+
+    calibration_x, calibration_y = [], []
+    for race in calibration_races:
+        _, _, marginal = infer_second_marginal(race)
+        calibration_x.append([math.log(max(marginal[lane], 1e-8)) for lane in LANES])
+        calibration_y.append(sorted(LANES, key=lambda lane: race["finish"][lane])[1])
+    calibrator = LogisticRegression(C=1.0, max_iter=1000, solver="lbfgs")
+    calibrator.fit(calibration_x, calibration_y)
+    calibration_classes = [str(x) for x in calibrator.classes_]
+    if set(calibration_classes) != set(LANES):
+        raise SystemExit("Calibration did not observe all six second-place lanes")
+
     output = []
     daily_deltas = defaultdict(list)
     actual_logloss, actual_top1, probability_mass_errors = [], [], []
@@ -374,31 +401,20 @@ def main():
     trifecta_brier = []
     for race in test_races:
         boats = race["boats"]
-        pair_logits = {}
-        pair_items = [(a, b) for i, a in enumerate(LANES) for b in LANES[i + 1:]]
-        pair_features = [
-            feature_diff(boats[a]["vector"], boats[b]["vector"])
-            for a, b in pair_items
-        ]
-        # Batch all 15 pairwise inferences for this race to avoid sklearn call overhead.
-        pair_values = model.decision_function(pair_features)
-        pair_logits = {
-            pair: float(value) for pair, value in zip(pair_items, pair_values)
-        }
-        utilities = {}
-        for a in LANES:
-            values = []
-            for b in LANES:
-                if a == b:
-                    continue
-                values.append(pair_logits[(a, b)] if (a, b) in pair_logits else -pair_logits[(b, a)])
-            utilities[a] = sum(values) / len(values)
-        probabilities = pl_probabilities(utilities)
+        utilities, probabilities, second_marginal = infer_second_marginal(race)
         probability_mass_errors.append(abs(sum(probabilities.values()) - 1.0))
-        second_marginal = {
-            lane: sum(prob for combo, prob in probabilities.items() if combo.split("-")[1] == lane)
-            for lane in LANES
+        cal_probs = calibrator.predict_proba([[
+            math.log(max(second_marginal[lane], 1e-8)) for lane in LANES
+        ]])[0]
+        calibrated_second = {lane: 0.0 for lane in LANES}
+        for class_name, probability in zip(calibration_classes, cal_probs):
+            calibrated_second[class_name] = float(probability)
+        calibrated_probabilities = {
+            combo: probability * calibrated_second[combo.split("-")[1]] /
+                   max(second_marginal[combo.split("-")[1]], 1e-12)
+            for combo, probability in probabilities.items()
         }
+        calibrated_tickets = select_six(calibrated_probabilities, utilities)
         adaptive_tickets, adaptive_k, adaptive_ratio = select_adaptive(
             probabilities, utilities, second_marginal
         )
@@ -443,6 +459,7 @@ def main():
         position_return = sum(race["payouts"].get(t, 0) for t in position_tickets)
         base_return = sum(race["payouts"].get(t, 0) for t in base_tickets)
         adaptive_return = sum(race["payouts"].get(t, 0) for t in adaptive_tickets)
+        calibrated_return = sum(race["payouts"].get(t, 0) for t in calibrated_tickets)
         ml_hit, position_hit, base_hit = int(ml_return > 0), int(position_return > 0), int(base_return > 0)
         preview_st_available_boats = sum(
             boats[lane]["raw"]["preview_st"] is not None for lane in LANES
@@ -457,6 +474,7 @@ def main():
                        "position_tickets": ";".join(position_tickets),
                        "baseline_tickets": ";".join(base_tickets),
                        "adaptive_tickets": ";".join(adaptive_tickets),
+                       "calibrated_tickets": ";".join(calibrated_tickets),
                        "adaptive_k": adaptive_k, "adaptive_longshot_to_inside_second_ratio": round(adaptive_ratio, 6),
                        "p2_lane1": round(second_marginal["1"], 8),
                        "p2_lane2": round(second_marginal["2"], 8),
@@ -465,10 +483,13 @@ def main():
                        "p2_lane5": round(second_marginal["5"], 8),
                        "p2_lane6": round(second_marginal["6"], 8),
                        "p2_lane456": round(sum(second_marginal[x] for x in "456"), 8),
+                       **{f"cal_p2_lane{lane}": round(calibrated_second[lane], 8) for lane in LANES},
                        "ml_hit": ml_hit, "position_hit": position_hit, "baseline_hit": base_hit,
                        "adaptive_hit": int(adaptive_return > 0),
+                       "calibrated_hit": int(calibrated_return > 0),
                        "ml_return": ml_return, "position_return": position_return,
-                       "baseline_return": base_return, "adaptive_return": adaptive_return})
+                       "baseline_return": base_return, "adaptive_return": adaptive_return,
+                       "calibrated_return": calibrated_return})
         daily_deltas[race["date"]].append((ml_return - base_return, ml_hit - base_hit))
 
     if len(output) < 1000:
@@ -477,6 +498,7 @@ def main():
         summarize(output, "ml"), summarize(output, "position"), summarize(output, "baseline")
     )
     adaptive_summary = summarize(output, "adaptive")
+    calibrated_summary = summarize(output, "calibrated")
 
     # Position-specific capture diagnostics for the current and second-slot challenger.
     actual_orders = [row["actual_trifecta"].split("-") if "actual_trifecta" in row else None
@@ -675,10 +697,26 @@ def main():
             "bins": bins,
         }
 
+    calibrated_lane_metrics = {}
+    for lane in LANES:
+        raw_p = [float(row[f"p2_lane{lane}"]) for row in output]
+        cal_p = [float(row[f"cal_p2_lane{lane}"]) for row in output]
+        observed = [int(row["actual_trifecta"].split("-")[1] == lane) for row in output]
+        raw_brier = sum((p-y)**2 for p, y in zip(raw_p, observed)) / len(output)
+        cal_brier = sum((p-y)**2 for p, y in zip(cal_p, observed)) / len(output)
+        calibrated_lane_metrics[lane] = {
+            "observed_frequency_percent": round(100 * sum(observed) / len(observed), 3),
+            "raw_mean_probability_percent": round(100 * sum(raw_p) / len(raw_p), 3),
+            "calibrated_mean_probability_percent": round(100 * sum(cal_p) / len(cal_p), 3),
+            "raw_brier": round(raw_brier, 6), "calibrated_brier": round(cal_brier, 6),
+            "brier_improvement": round(raw_brier - cal_brier, 6),
+        }
+
     report = {
         "research_only": True, "does_not_change_live_predictions": True,
         "design": "Pairwise logistic comparisons -> Bradley-Terry-style latent utilities -> Plackett-Luce top-three probabilities for all 120 trifectas.",
         "train_period": [TRAIN_START.isoformat(), TRAIN_END.isoformat()],
+        "calibration_period": [CAL_START.isoformat(), CAL_END.isoformat()],
         "test_period": [TEST_START.isoformat(), TEST_END.isoformat()],
         "feature_source": "programs and previews only; includes exhibition start timing from preview; outcome/payout fields are read only after pre-race feature construction",
         "features": list(CONTINUOUS) + ["missingness indicators", "actual course one-hot", "entry lane one-hot", "course-entry difference"],
@@ -692,6 +730,13 @@ def main():
         "second_slot_challenger_six_ticket_results": position_summary,
         "baseline_six_ticket_results": base_summary,
         "adaptive_second_slot_six_ticket_results": adaptive_summary,
+        "calibrated_second_slot_six_ticket_results": calibrated_summary,
+        "second_place_lane_calibration": {
+            "training_period": [CAL_START.isoformat(), CAL_END.isoformat()],
+            "training_races": len(calibration_races),
+            "method": "Multinomial logistic calibration on six log second-place marginals, trained on 2025 H2 only.",
+            "test_metrics": calibrated_lane_metrics,
+        },
         "adaptive_slot_count_distribution": {str(k): sum(int(row["adaptive_k"]) == k for row in output) for k in (0, 1, 2)},
         "adaptive_rule": "k=0 if P2(4-6)/P2(1)<0.75; k=1 if ratio<1.50; otherwise k=2. Keep first 6-k current ML tickets and replace remaining slots with highest-probability unused tickets whose second-place lane is 4,5,6.",
         "second_position_capture_comparison": position_capture,
