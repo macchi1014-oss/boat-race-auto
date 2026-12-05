@@ -73,11 +73,12 @@ def load_races():
     return races
 
 
-def summarize_rank(rows, field):
+def summarize_rank(rows, field, course=None):
     grouped = defaultdict(list)
     for race in rows:
         for boat in race[field]:
-            grouped[boat["rank"]].append(boat)
+            if course is None or boat.get("course") == course:
+                grouped[boat["rank"]].append(boat)
     output = {}
     for rank, boats in sorted(grouped.items()):
         count = len(boats)
@@ -160,10 +161,10 @@ def main():
             continue
         st_items, time_items = [], []
         for lane, boat in boats.items():
-            st_items.append({"lane": int(lane), "value": number(boat["start_timing_value"]),
-                             "finish": finishes[lane]})
-            time_items.append({"lane": int(lane), "value": number(boat["exhibition_time"]),
-                               "finish": finishes[lane]})
+            st_items.append({"lane": int(lane), "course": int(actual[lane].get("course_number") or lane),
+                             "value": number(boat["start_timing_value"]), "finish": finishes[lane]})
+            time_items.append({"lane": int(lane), "course": int(actual[lane].get("course_number") or lane),
+                               "value": number(boat["exhibition_time"]), "finish": finishes[lane]})
         st_rank = competition_ranks(st_items, "value")
         time_rank = competition_ranks(time_items, "value")
         complete_normal.append({
@@ -204,6 +205,14 @@ def main():
         },
         "exhibition_start_timing_rank": summarize_rank(complete_normal, "st_rank"),
         "exhibition_time_rank": summarize_rank(complete_normal, "time_rank"),
+        "exhibition_start_timing_rank_by_course": {
+            str(course): summarize_rank(complete_normal, "st_rank", course)
+            for course in range(1, 7)
+        },
+        "exhibition_time_rank_by_course": {
+            str(course): summarize_rank(complete_normal, "time_rank", course)
+            for course in range(1, 7)
+        },
         "existing_prediction_performance_on_settled_complete_subset": {
             "races": len(settled), "main_hits": main_hits, "backup_hits": backup_hits,
             "any_hits": any_hits, "hit_rate_percent": round(any_hits / len(settled) * 100, 2) if settled else None,
