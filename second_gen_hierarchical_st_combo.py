@@ -110,6 +110,10 @@ def main():
     output = []
     for date in sorted(by_date):
         today = by_date[date]
+        # The prior-date population is fixed for the whole target date.
+        # Cache its moments once instead of rescanning all historical STs per boat.
+        pop_mean = statistics.mean(population) if population else 0.17
+        pop_std = statistics.pstdev(population) if len(population) >= 2 else 0.04
         races = defaultdict(list)
         for row in today:
             races[(str(row.get("stadium_number", "")), str(row.get("race_number", "")))].append(row)
@@ -133,18 +137,24 @@ def main():
                     racer_all[racer],
                     population,
                 ]
+                level_moments = {}
                 for threshold in THRESHOLDS:
                     chosen = population
                     for values in levels:
                         if len(values) >= threshold:
                             chosen = values
                             break
-                    n = len(chosen)
-                    pop_mean = statistics.mean(population) if population else 0.17
-                    pop_std = statistics.pstdev(population) if len(population) >= 2 else 0.04
-                    mean = (sum(chosen) + PRIOR_STRENGTH*pop_mean)/(n+PRIOR_STRENGTH)
-                    std = statistics.pstdev(chosen) if n >= 2 else pop_std
-                    std = (std*n + PRIOR_STRENGTH*pop_std)/(n+PRIOR_STRENGTH)
+                    cache_key = id(chosen)
+                    if cache_key not in level_moments:
+                        level_n = len(chosen)
+                        level_moments[cache_key] = (
+                            level_n,
+                            sum(chosen),
+                            statistics.pstdev(chosen) if level_n >= 2 else pop_std,
+                        )
+                    n, chosen_sum, chosen_std = level_moments[cache_key]
+                    mean = (chosen_sum + PRIOR_STRENGTH*pop_mean)/(n+PRIOR_STRENGTH)
+                    std = (chosen_std*n + PRIOR_STRENGTH*pop_std)/(n+PRIOR_STRENGTH)
                     boat[f"hier_t{threshold}_mean"] = mean
                     boat[f"hier_t{threshold}_std"] = std
                 boats[lane] = boat
