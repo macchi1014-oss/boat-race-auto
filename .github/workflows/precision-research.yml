@@ -551,6 +551,89 @@ jobs:
       - name: Isolate prior ST dispersion from its mean
         run: python second_gen_st_dispersion_ablation.py
 
+      - name: Validate hierarchical ST comparison and dispersion ablation safeguards
+        run: |
+          python - <<'PY'
+          import csv
+          import json
+          from pathlib import Path
+
+          specs = {
+              "hierarchical ST comparison": (
+                  Path("data/second_gen_hierarchical_st_combo.json"),
+                  Path("data/second_gen_hierarchical_st_combo.csv"),
+                  {
+                      "base_only",
+                      "base_plus_hier_t1_mean", "base_plus_hier_t1_combined",
+                      "base_plus_hier_t3_mean", "base_plus_hier_t3_combined",
+                      "base_plus_hier_t5_mean", "base_plus_hier_t5_combined",
+                  },
+              ),
+              "ST dispersion ablation": (
+                  Path("data/second_gen_st_dispersion_ablation.json"),
+                  Path("data/second_gen_st_dispersion_ablation.csv"),
+                  {
+                      "base_only", "base_plus_hier_t5_mean",
+                      "base_plus_hier_t5_std", "base_plus_hier_t5_combined",
+                  },
+              ),
+          }
+
+          reference_keys = None
+          for label, (jp, cp, expected_variants) in specs.items():
+              if not jp.exists() or not cp.exists() or cp.stat().st_size == 0:
+                  raise SystemExit(f"{label}: JSON/CSV output is missing")
+              d = json.loads(jp.read_text(encoding="utf-8"))
+              for flag in ("research_only", "does_not_change_live_predictions",
+                           "strict_prior_date_only", "same_day_results_excluded",
+                           "pre_race_course_only"):
+                  if d.get(flag) is not True:
+                      raise SystemExit(f"{label}: safeguard {flag} is missing")
+              n = d.get("paired_races")
+              variants = d.get("variants", {})
+              if not isinstance(n, int) or n <= 0:
+                  raise SystemExit(f"{label}: paired race count is invalid")
+              if set(variants) != expected_variants:
+                  raise SystemExit(f"{label}: unexpected variant set")
+              for name, m in variants.items():
+                  if m.get("races") != n or m.get("payout_matched_races") != n:
+                      raise SystemExit(f"{label}/{name}: race counts are not fully paired")
+                  stake = m.get("assumed_stake_yen")
+                  returned = m.get("assumed_return_yen")
+                  profit = m.get("assumed_profit_yen")
+                  roi = m.get("assumed_roi_percent")
+                  if stake != n * 600 or not all(isinstance(v, (int, float)) for v in (returned, profit, roi)):
+                      raise SystemExit(f"{label}/{name}: six-ticket stake/return fields are invalid")
+                  if profit != returned - stake or abs(roi - (100 * returned / stake)) > 0.02:
+                      raise SystemExit(f"{label}/{name}: payout arithmetic does not reconcile")
+
+              with cp.open(newline="", encoding="utf-8-sig") as h:
+                  rows = list(csv.DictReader(h))
+              keys_by_variant = {}
+              for name in expected_variants:
+                  selected = [r for r in rows if r.get("variant") == name]
+                  if len(selected) != n:
+                      raise SystemExit(f"{label}/{name}: CSV row count does not match JSON")
+                  keys = {(r["date"], r["stadium_number"], r["race_number"]) for r in selected}
+                  if len(keys) != n:
+                      raise SystemExit(f"{label}/{name}: duplicate race keys detected")
+                  for r in selected:
+                      main = r.get("main_candidates", "").split(";")
+                      backup = r.get("backup_candidates", "").split(";")
+                      if len(main) != 3 or len(backup) != 3 or len(set(main + backup)) != 6:
+                          raise SystemExit(f"{label}/{name}: six distinct tickets are not present")
+                      if r.get("payout_yen", "") == "":
+                          raise SystemExit(f"{label}/{name}: payout-matched race is missing payout")
+                  keys_by_variant[name] = keys
+              first = next(iter(keys_by_variant.values()))
+              if any(keys != first for keys in keys_by_variant.values()):
+                  raise SystemExit(f"{label}: variants do not use identical race keys")
+              if reference_keys is not None and first != reference_keys:
+                  raise SystemExit("Hierarchical comparison and ablation use different race sets")
+              reference_keys = first
+              print(f"Validated {label}: {n} identical races, {len(expected_variants)} variants; live model unchanged.")
+          PY
+
       - name: Track frozen hierarchical ST settings on new dates only
         run: python second_gen_st_fixed_forward.py
 
