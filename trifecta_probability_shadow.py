@@ -181,8 +181,8 @@ def baseline_tickets(boats):
 def pl_probabilities(utilities):
     weights = {lane: math.exp(max(-30.0, min(30.0, utilities[lane]))) for lane in LANES}
     probs = {}
+    total = sum(weights.values())
     for a, b, c in PERMUTATIONS:
-        total = sum(weights.values())
         p1 = weights[a] / total
         remaining = total - weights[a]
         p2 = weights[b] / remaining
@@ -307,11 +307,16 @@ def main():
     for race in test_races:
         boats = race["boats"]
         pair_logits = {}
-        for i, a in enumerate(LANES):
-            for b in LANES[i + 1:]:
-                x = feature_diff(boats[a]["vector"], boats[b]["vector"])
-                logit = float(model.decision_function([x])[0])
-                pair_logits[(a, b)] = logit
+        pair_items = [(a, b) for i, a in enumerate(LANES) for b in LANES[i + 1:]]
+        pair_features = [
+            feature_diff(boats[a]["vector"], boats[b]["vector"])
+            for a, b in pair_items
+        ]
+        # Batch all 15 pairwise inferences for this race to avoid sklearn call overhead.
+        pair_values = model.decision_function(pair_features)
+        pair_logits = {
+            pair: float(value) for pair, value in zip(pair_items, pair_values)
+        }
         utilities = {}
         for a in LANES:
             values = []
