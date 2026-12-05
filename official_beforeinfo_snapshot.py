@@ -331,7 +331,7 @@ def main():
 
     latest = load_latest()
     attempts, saved, complete = 0, 0, 0
-    errors, counts_total = [], {
+    errors, not_ready, counts_total = [], [], {
         "exhibition_time": 0, "course_number": 0, "start_timing": 0,
         "start_timing_value": 0, "start_timing_f_flag": 0, "start_timing_l_flag": 0,
     }
@@ -394,10 +394,19 @@ def main():
                     counts_total[field] += value
                 latest[key] = now
             except Exception as exc:
-                errors.append({
-                    "date": date_str, "stadium_number": stadium, "race_number": race_no,
-                    "error": f"{type(exc).__name__}: {exc}",
-                })
+                message = str(exc)
+                if "official page loaded but no preview values were parsed" in message:
+                    # The official page can be available before exhibition/start fields are published.
+                    # Keep this separate from parser/network failures; the next 5-minute run retries it.
+                    not_ready.append({
+                        "date": date_str, "stadium_number": stadium, "race_number": race_no,
+                        "reason": "preview_fields_not_yet_available_or_unrecognized",
+                    })
+                else:
+                    errors.append({
+                        "date": date_str, "stadium_number": stadium, "race_number": race_no,
+                        "error": f"{type(exc).__name__}: {message[:500]}",
+                    })
             time.sleep(REQUEST_INTERVAL)
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
@@ -420,6 +429,8 @@ def main():
         "sample_window_races": sample_window_races,
         "races_attempted": attempts, "new_records": saved,
         "races_with_all_three_fields_for_all_six_boats": complete,
+        "races_deferred_no_preview_fields": len(not_ready),
+        "not_ready_samples": not_ready[:20],
         "field_value_counts": counts_total, "errors": errors[:20],
     }
     DIAG.write_text(json.dumps(diagnostics, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
