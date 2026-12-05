@@ -10,6 +10,10 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import requests
+import sys
+
+# The script lives under research/, while the shared collector is at repo root.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from official_trifecta_odds_snapshot import API_URL, JST, fetch_odds, parse_datetime
 
