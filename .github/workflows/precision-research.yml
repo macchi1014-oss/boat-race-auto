@@ -624,6 +624,8 @@ jobs:
                           raise SystemExit(f"{label}/{name}: main/backup must each contain three tickets")
                       if len(set(main)) != 3 or len(set(backup)) != 3:
                           raise SystemExit(f"{label}/{name}: duplicate ticket within main or backup")
+                      if len(set(main + backup)) != 6:
+                          raise SystemExit(f"{label}/{name}: main and backup contain overlapping tickets")
                       for ticket in main + backup:
                           parts = ticket.split("-")
                           if len(parts) != 3 or len(set(parts)) != 3 or any(p not in {"1","2","3","4","5","6"} for p in parts):
