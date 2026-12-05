@@ -217,6 +217,19 @@ def summarize_time_st_cross(complete_normal):
     return output
 
 
+def summarize_time_st_cross_by_stadium(complete_normal):
+    grouped = defaultdict(list)
+    for race in complete_normal:
+        grouped[str(race["key"][1])].append(race)
+    output = {}
+    for stadium, races in sorted(grouped.items(), key=lambda item: int(item[0])):
+        output[stadium] = {
+            "races": len(races),
+            "course_cross": summarize_time_st_cross(races),
+        }
+    return output
+
+
 def summarize_exhibition_exceptions(rows):
     fast_but_unplaced = []
     slow_but_placed = []
@@ -331,6 +344,9 @@ def main():
         if len(finishes) != 6:
             excluded["nonstandard_finish_code"] += 1
             continue
+        if sorted(finishes.values()) != [1, 2, 3, 4, 5, 6]:
+            excluded["duplicate_or_missing_finish_position"] += 1
+            continue
         st_items, time_items = [], []
         for lane, boat in boats.items():
             st_items.append({"lane": int(lane), "course": int(actual[lane].get("course_number") or lane),
@@ -388,6 +404,7 @@ def main():
         },
         "exhibition_time_outlier_analysis": summarize_exhibition_exceptions(complete_normal),
         "exhibition_time_and_st_cross_by_course": summarize_time_st_cross(complete_normal),
+        "exhibition_time_and_st_cross_by_stadium": summarize_time_st_cross_by_stadium(complete_normal),
         "combined_exhibition_signals_top2": summarize_combined_signal(complete_normal),
         "combined_exhibition_signals_top2_by_course": {
             str(course): summarize_combined_signal(complete_normal, course)
