@@ -184,6 +184,39 @@ def summarize_combined_signal(rows, course=None):
             for name in ("both_top", "time_only", "st_only", "neither_top")}
 
 
+def summarize_exhibition_exceptions(rows):
+    fast_but_unplaced = []
+    slow_but_placed = []
+    for race in rows:
+        st_by_lane = {boat["lane"]: boat for boat in race["st_rank"]}
+        time_by_lane = {boat["lane"]: boat for boat in race["time_rank"]}
+        for lane, time_boat in time_by_lane.items():
+            st_boat = st_by_lane.get(lane)
+            if not st_boat:
+                continue
+            item = {
+                "date": race["key"][0], "stadium_number": race["key"][1],
+                "race_number": race["key"][2], "lane": lane,
+                "course": st_boat["course"], "exhibition_time_rank": time_boat["rank"],
+                "exhibition_st_rank": st_boat["rank"], "finish": st_boat["finish"],
+            }
+            if time_boat["rank"] <= 2 and st_boat["finish"] >= 4:
+                fast_but_unplaced.append(item)
+            if time_boat["rank"] >= 4 and st_boat["finish"] <= 3:
+                slow_but_placed.append(item)
+    return {
+        "fast_exhibition_time_but_finish_4_to_6": {
+            "count": len(fast_but_unplaced),
+            "examples": fast_but_unplaced[:30],
+        },
+        "lower_exhibition_time_rank_but_finish_top3": {
+            "count": len(slow_but_placed),
+            "examples": slow_but_placed[:30],
+        },
+        "definition": "Descriptive outlier groups: exhibition time rank 1-2 with finish 4-6, and exhibition time rank 4-6 with finish 1-3. These are investigation targets, not causal labels.",
+    }
+
+
 def main():
     predictions = read_csv(PREDICTION_FILE)
     results = {key(r.get("date"), r.get("stadium_number"), r.get("race_number")): r
@@ -304,6 +337,7 @@ def main():
             str(course): summarize_rank(complete_normal, "time_rank", course)
             for course in range(1, 7)
         },
+        "exhibition_time_outlier_analysis": summarize_exhibition_exceptions(complete_normal),
         "combined_exhibition_signals_top2": summarize_combined_signal(complete_normal),
         "combined_exhibition_signals_top2_by_course": {
             str(course): summarize_combined_signal(complete_normal, course)
