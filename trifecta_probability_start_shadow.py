@@ -217,6 +217,34 @@ def select_six(probabilities, utilities):
     return main + backup
 
 
+def select_second_longshot(probabilities, utilities):
+    """
+    Research challenger: keep the four strongest current tickets, then reserve
+    two tickets for second-place lanes 4-6. Choose the best probability ticket
+    for each of lanes 4, 5, 6, then take the two strongest distinct extras.
+    """
+    base = select_six(probabilities, utilities)
+    selected = list(base[:4])
+    ranked = sorted(probabilities, key=lambda combo: (-probabilities[combo], combo))
+    extras = []
+    for second_lane in "456":
+        candidate = next((combo for combo in ranked
+                          if combo[1] == second_lane and combo not in selected), None)
+        if candidate is not None:
+            extras.append(candidate)
+    extras.sort(key=lambda combo: (-probabilities[combo], combo))
+    for combo in extras:
+        if combo not in selected and len(selected) < 6:
+            selected.append(combo)
+    # If a lane had no eligible extra, fill remaining slots with best unused tickets.
+    for combo in ranked:
+        if len(selected) == 6:
+            break
+        if combo not in selected:
+            selected.append(combo)
+    return selected[:6]
+
+
 def main():
     days = [(TRAIN_START + timedelta(days=i)).isoformat()
             for i in range((TRAIN_END - TRAIN_START).days + 1)]
@@ -331,6 +359,7 @@ def main():
         probabilities = pl_probabilities(utilities)
         probability_mass_errors.append(abs(sum(probabilities.values()) - 1.0))
         ml_tickets = select_six(probabilities, utilities)
+        position_tickets = select_second_longshot(probabilities, utilities)
         base_tickets = baseline_tickets(boats)
         if base_tickets is None:
             diagnostics["skipped"]["baseline_unavailable_test"] += 1
@@ -367,8 +396,9 @@ def main():
                 (marginal[lane], int(lane == actual_lane)) for lane in LANES
             )
         ml_return = sum(race["payouts"].get(t, 0) for t in ml_tickets)
+        position_return = sum(race["payouts"].get(t, 0) for t in position_tickets)
         base_return = sum(race["payouts"].get(t, 0) for t in base_tickets)
-        ml_hit, base_hit = int(ml_return > 0), int(base_return > 0)
+        ml_hit, position_hit, base_hit = int(ml_return > 0), int(position_return > 0), int(base_return > 0)
         preview_st_available_boats = sum(
             boats[lane]["raw"]["preview_st"] is not None for lane in LANES
         )
@@ -378,14 +408,44 @@ def main():
                        "predicted_axis": ml_tickets[0][0],
                        "actual_winner": ordered_finish[0], "actual_trifecta": actual,
                        "actual_probability": round(p_actual, 10),
-                       "ml_tickets": ";".join(ml_tickets), "baseline_tickets": ";".join(base_tickets),
-                       "ml_hit": ml_hit, "baseline_hit": base_hit,
-                       "ml_return": ml_return, "baseline_return": base_return})
+                       "ml_tickets": ";".join(ml_tickets),
+                       "position_tickets": ";".join(position_tickets),
+                       "baseline_tickets": ";".join(base_tickets),
+                       "ml_hit": ml_hit, "position_hit": position_hit, "baseline_hit": base_hit,
+                       "ml_return": ml_return, "position_return": position_return,
+                       "baseline_return": base_return})
         daily_deltas[race["date"]].append((ml_return - base_return, ml_hit - base_hit))
 
     if len(output) < 1000:
         raise SystemExit("Too few paired test races after baseline alignment")
-    ml_summary, base_summary = summarize(output, "ml"), summarize(output, "baseline")
+    ml_summary, position_summary, base_summary = (
+        summarize(output, "ml"), summarize(output, "position"), summarize(output, "baseline")
+    )
+
+    # Position-specific capture diagnostics for the current and second-slot challenger.
+    actual_orders = [row["actual_trifecta"].split("-") if "actual_trifecta" in row else None
+                     for row in output]
+    position_capture = {}
+    for model_name, ticket_field in (("current", "ml_tickets"), ("second_slot_challenger", "position_tickets"),
+                                     ("baseline", "baseline_tickets")):
+        exact_second = []
+        longshot_second = []
+        any_position_second = []
+        for row in output:
+            actual_order = row["actual_trifecta"].split("-")
+            tickets = [x.split("-") for x in row[ticket_field].split(";")]
+            exact_second.append(any(t[1] == actual_order[1] for t in tickets))
+            any_position_second.append(any(actual_order[1] in t for t in tickets))
+            if int(actual_order[1]) >= 4:
+                longshot_second.append(any(t[1] == actual_order[1] for t in tickets))
+        position_capture[model_name] = {
+            "actual_second_lane_covered_in_second_position_percent": round(100 * sum(exact_second) / len(exact_second), 3),
+            "actual_second_lane_covered_any_position_percent": round(100 * sum(any_position_second) / len(any_position_second), 3),
+            "actual_second_lane_4_to_6_covered_in_second_position_percent": round(
+                100 * sum(longshot_second) / len(longshot_second), 3
+            ) if longshot_second else None,
+            "actual_second_lane_4_to_6_sample": len(longshot_second),
+        }
 
     def grouped_ticket_metrics(key_name):
         groups = defaultdict(list)
@@ -531,7 +591,10 @@ def main():
         "diagnostics": {**dict(diagnostics), "skipped": dict(diagnostics["skipped"]),
                        "pairwise_training_rows": len(train_y), "paired_test_rows": len(output),
                        "test_days_with_deltas": len(dates)},
-        "ml_six_ticket_results": ml_summary, "baseline_six_ticket_results": base_summary,
+        "ml_six_ticket_results": ml_summary,
+        "second_slot_challenger_six_ticket_results": position_summary,
+        "baseline_six_ticket_results": base_summary,
+        "second_position_capture_comparison": position_capture,
         "venue_breakdown": venue_breakdown,
         "venue_axis_breakdown": venue_axis_breakdown,
         "race_segment_breakdown": race_segment_breakdown,
