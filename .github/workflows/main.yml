@@ -90,6 +90,13 @@ jobs:
           bands = alignment.get('first_post_prediction_snapshot_delay_bands', {})
           if sum(bands.values()) != delays.get('count'):
               raise SystemExit('Snapshot alignment delay bands do not reconcile')
+          complete_after = alignment.get('races_with_complete_normal_snapshot_after_prediction')
+          complete_delay = alignment.get('first_complete_normal_snapshot_after_prediction_delay_minutes', {})
+          complete_minutes_left = alignment.get('minutes_left_at_first_complete_normal_snapshot_after_prediction', {})
+          if not isinstance(complete_after, int) or not 0 <= complete_after <= alignment.get('matched_prediction_races', 0):
+              raise SystemExit('Post-prediction complete ST race count is invalid')
+          if complete_delay.get('count') != complete_after or complete_minutes_left.get('count') != complete_after:
+              raise SystemExit('Post-prediction complete ST timing samples do not reconcile')
           print('Prediction-time-safe exhibition audit:', json.dumps(counts, ensure_ascii=False))
           print('Snapshot/prediction alignment:', json.dumps(alignment, ensure_ascii=False))
           PY
