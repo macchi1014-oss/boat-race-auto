@@ -10,10 +10,6 @@ concurrency:
   group: near-deadline-snapshot-${{ github.ref }}
   cancel-in-progress: false
 
-concurrency:
-  group: official-trifecta-odds-snapshot-${{ github.ref }}
-  cancel-in-progress: false
-
 jobs:
   capture:
     runs-on: ubuntu-latest
