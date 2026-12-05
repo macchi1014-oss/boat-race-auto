@@ -1,0 +1,237 @@
+#!/usr/bin/env python3
+"""Research-only, prediction-time-safe audit for official beforeinfo snapshots.
+
+Only snapshots captured at or before each saved prediction's generated_at are
+eligible. This script never changes the live prediction model.
+"""
+import csv
+import json
+import os
+from collections import defaultdict
+from datetime import datetime, timezone, timedelta
+
+DATA_DIR = "data"
+SNAPSHOT_FILE = os.path.join(DATA_DIR, "official_beforeinfo_snapshots.jsonl")
+PREDICTION_FILE = os.path.join(DATA_DIR, "predictions.csv")
+RESULT_FILE = os.path.join(DATA_DIR, "race_results.csv")
+OUTPUT_FILE = os.path.join(DATA_DIR, "official_beforeinfo_asof_audit.json")
+JST = timezone(timedelta(hours=9))
+
+
+def read_csv(path):
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding="utf-8-sig", newline="") as stream:
+        return list(csv.DictReader(stream))
+
+
+def parse_time(value):
+    if not value:
+        return None
+    value = str(value).strip()
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return parsed.replace(tzinfo=JST) if parsed.tzinfo is None else parsed
+    except ValueError:
+        return None
+
+
+def key(date, stadium, race):
+    return str(date), str(stadium), str(race)
+
+
+def number(value):
+    try:
+        return float(value) if value not in (None, "") else None
+    except (TypeError, ValueError):
+        return None
+
+
+def competition_ranks(items, field):
+    valid = [dict(item) for item in items if number(item.get(field)) is not None]
+    for item in valid:
+        item["rank"] = 1 + sum(
+            number(other[field]) < number(item[field]) for other in valid
+        )
+    return valid
+
+
+def load_races():
+    races = {}
+    for filename in sorted(os.listdir(DATA_DIR)):
+        if not (filename.endswith(".json") and filename[:8].isdigit()):
+            continue
+        path = os.path.join(DATA_DIR, filename)
+        try:
+            with open(path, encoding="utf-8") as stream:
+                data = json.load(stream)
+        except (OSError, json.JSONDecodeError):
+            continue
+        for stadium, stadium_data in (data.get("programs", {}).get("stadiums") or {}).items():
+            for race_no, race in (stadium_data.get("races") or {}).items():
+                races[key(race.get("date"), stadium, race_no)] = race
+    return races
+
+
+def summarize_rank(rows, field):
+    grouped = defaultdict(list)
+    for race in rows:
+        for boat in race[field]:
+            grouped[boat["rank"]].append(boat)
+    output = {}
+    for rank, boats in sorted(grouped.items()):
+        count = len(boats)
+        wins = sum(boat["finish"] == 1 for boat in boats)
+        top3 = sum(boat["finish"] <= 3 for boat in boats)
+        output[str(rank)] = {
+            "boats": count,
+            "wins": wins,
+            "win_rate": round(wins / count, 5) if count else None,
+            "top3_rate": round(top3 / count, 5) if count else None,
+            "mean_finish": round(sum(b["finish"] for b in boats) / count, 4) if count else None,
+        }
+    return output
+
+
+def main():
+    predictions = read_csv(PREDICTION_FILE)
+    results = {key(r.get("date"), r.get("stadium_number"), r.get("race_number")): r
+               for r in read_csv(RESULT_FILE)}
+    prediction_map = {}
+    for prediction in predictions:
+        k = key(prediction.get("date"), prediction.get("stadium_number"), prediction.get("race_number"))
+        generated = parse_time(prediction.get("generated_at"))
+        if generated and (k not in prediction_map or generated > prediction_map[k][0]):
+            prediction_map[k] = (generated, prediction)
+
+    snapshots = defaultdict(list)
+    if os.path.exists(SNAPSHOT_FILE):
+        with open(SNAPSHOT_FILE, encoding="utf-8") as stream:
+            for line in stream:
+                try:
+                    item = json.loads(line)
+                    k = key(item.get("date"), item.get("stadium_number"), item.get("race_number"))
+                    captured = parse_time(item.get("captured_at"))
+                    if captured:
+                        snapshots[k].append((captured, item))
+                except (json.JSONDecodeError, TypeError):
+                    continue
+
+    races = load_races()
+    matched = 0
+    asof_available = 0
+    after_prediction_only = 0
+    complete_normal = []
+    excluded = defaultdict(int)
+    for k, (generated, prediction) in prediction_map.items():
+        candidates = snapshots.get(k, [])
+        if not candidates:
+            continue
+        matched += 1
+        eligible = [(captured, item) for captured, item in candidates if captured <= generated]
+        if not eligible:
+            after_prediction_only += 1
+            continue
+        asof_available += 1
+        captured, snapshot = max(eligible, key=lambda pair: pair[0])
+        boats = snapshot.get("boats") or {}
+        if len(boats) != 6 or set(boats) != {"1", "2", "3", "4", "5", "6"}:
+            excluded["incomplete_six_boat_snapshot"] += 1
+            continue
+        if any((boat.get("start_timing_flag") != "NORMAL"
+                or number(boat.get("start_timing_value")) is None
+                or number(boat.get("exhibition_time")) is None)
+               for boat in boats.values()):
+            excluded["flagged_or_missing_exhibition_metric"] += 1
+            continue
+        race = races.get(k)
+        actual = (race or {}).get("result", {}).get("racers") or {}
+        if set(actual) != {"1", "2", "3", "4", "5", "6"}:
+            excluded["missing_six_result_boats"] += 1
+            continue
+        finishes = {}
+        for lane, boat in actual.items():
+            finish = number(boat.get("place_number"))
+            if finish not in (1, 2, 3, 4, 5, 6):
+                break
+            finishes[lane] = int(finish)
+        if len(finishes) != 6:
+            excluded["nonstandard_finish_code"] += 1
+            continue
+        st_items, time_items = [], []
+        for lane, boat in boats.items():
+            st_items.append({"lane": int(lane), "value": number(boat["start_timing_value"]),
+                             "finish": finishes[lane]})
+            time_items.append({"lane": int(lane), "value": number(boat["exhibition_time"]),
+                               "finish": finishes[lane]})
+        st_rank = competition_ranks(st_items, "value")
+        time_rank = competition_ranks(time_items, "value")
+        complete_normal.append({
+            "key": list(k), "generated_at": generated.isoformat(),
+            "snapshot_at": captured.isoformat(), "snapshot_age_seconds": int((generated-captured).total_seconds()),
+            "prediction": prediction, "result": results.get(k, {}),
+            "st_rank": st_rank, "time_rank": time_rank,
+        })
+
+    settled = [race for race in complete_normal if race["result"].get("winning_combination")]
+    main_hits = backup_hits = any_hits = returned = main_returned = backup_returned = 0
+    for race in settled:
+        result = race["result"]
+        winning = result.get("winning_combination", "")
+        payout = number(result.get("payout_yen")) or 0
+        main = [x for x in (race["prediction"].get("main_candidates") or "").split(";") if x]
+        backup = [x for x in (race["prediction"].get("backup_candidates") or "").split(";") if x]
+        main_hit, backup_hit = winning in main, winning in backup
+        main_hits += int(main_hit)
+        backup_hits += int(backup_hit)
+        any_hits += int(main_hit or backup_hit)
+        main_returned += payout * 100 if main_hit else 0
+        backup_returned += payout * 100 if backup_hit else 0
+        returned += payout * 100 if main_hit or backup_hit else 0
+
+    stake = len(settled) * 600
+    output = {
+        "research_only": True,
+        "live_prediction_model_changed": False,
+        "timestamp_policy": "Use only the latest official snapshot captured at or before prediction.generated_at; all naive timestamps are interpreted as JST.",
+        "counts": {
+            "prediction_races": len(prediction_map), "races_with_any_snapshot": matched,
+            "races_with_snapshot_asof_prediction": asof_available,
+            "races_with_only_post_prediction_snapshots": after_prediction_only,
+            "complete_six_boat_normal_st_races": len(complete_normal),
+            "settled_complete_races": len(settled),
+            "excluded_after_asof_snapshot": dict(sorted(excluded.items())),
+        },
+        "exhibition_start_timing_rank": summarize_rank(complete_normal, "st_rank"),
+        "exhibition_time_rank": summarize_rank(complete_normal, "time_rank"),
+        "existing_prediction_performance_on_settled_complete_subset": {
+            "races": len(settled), "main_hits": main_hits, "backup_hits": backup_hits,
+            "any_hits": any_hits, "hit_rate_percent": round(any_hits / len(settled) * 100, 2) if settled else None,
+            "assumed_stake_yen": stake, "main_return_yen": main_returned,
+            "backup_return_yen": backup_returned, "total_return_yen": returned,
+            "profit_yen": returned - stake,
+            "roi_percent": round(returned / stake * 100, 2) if stake else None,
+            "assumption": "Existing six combinations are evaluated at 100 yen each; 600 yen total per race. This is a historical simulation, not a purchase record.",
+        },
+        "race_details": [{
+            "date": race["key"][0], "stadium_number": race["key"][1], "race_number": race["key"][2],
+            "generated_at": race["generated_at"], "snapshot_at": race["snapshot_at"],
+            "winning_combination": race["result"].get("winning_combination", ""),
+            "payout_yen": race["result"].get("payout_yen", ""),
+            "st_rank_by_lane": {str(x["lane"]): x["rank"] for x in race["st_rank"]},
+            "time_rank_by_lane": {str(x["lane"]): x["rank"] for x in race["time_rank"]},
+        } for race in settled],
+        "limitations": [
+            "Small sample; descriptive only and not evidence of causality.",
+            "Only six-boat races with all six normal exhibition ST values and standard finish positions are included in rank comparisons.",
+            "No exhibition ST feature is added to the live prediction model.",
+        ],
+    }
+    with open(OUTPUT_FILE, "w", encoding="utf-8") as stream:
+        json.dump(output, stream, ensure_ascii=False, indent=2)
+        stream.write("\n")
+    print(json.dumps(output["counts"], ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()
