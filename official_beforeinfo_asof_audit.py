@@ -130,6 +130,7 @@ def summarize_capture_quality(snapshots):
     gaps = []
     first_complete_minutes_left = []
     by_date = defaultdict(lambda: {"snapshots": 0, "races": set(), "complete": 0})
+    by_stadium = defaultdict(lambda: {"snapshots": 0, "races": set(), "complete": 0})
     for race_key, pairs in snapshots.items():
         ordered = sorted(pairs, key=lambda pair: pair[0])
         race_rows.append(ordered)
@@ -138,10 +139,14 @@ def summarize_capture_quality(snapshots):
             date_stats = by_date[str(item.get("date") or race_key[0])]
             date_stats["snapshots"] += 1
             date_stats["races"].add("|".join(race_key))
+            stadium_stats = by_stadium[str(item.get("stadium_number") or race_key[1])]
+            stadium_stats["snapshots"] += 1
+            stadium_stats["races"].add("|".join(race_key))
             complete = bool(item.get("all_six_exhibition_times")
                             and item.get("all_six_start_timings"))
             if complete:
                 date_stats["complete"] += 1
+                stadium_stats["complete"] += 1
                 if not complete_seen:
                     first_complete_minutes_left.append(number(item.get("minutes_left")))
                     complete_seen = True
@@ -174,6 +179,13 @@ def summarize_capture_quality(snapshots):
                 "complete_snapshots": item["complete"],
             }
             for date, item in sorted(by_date.items())
+        },
+        "by_stadium": {
+            stadium: {
+                "snapshot_rows": item["snapshots"], "unique_races": len(item["races"]),
+                "complete_snapshots": item["complete"],
+            }
+            for stadium, item in sorted(by_stadium.items(), key=lambda pair: int(pair[0]))
         },
     }
 
