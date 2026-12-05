@@ -1,0 +1,205 @@
+#!/usr/bin/env python3
+"""Research-only, rate-limited snapshots of official BOAT RACE trifecta odds."""
+import itertools
+import json
+import re
+import time
+from datetime import datetime, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import requests
+from bs4 import BeautifulSoup
+
+JST = ZoneInfo("Asia/Tokyo")
+API_URL = "https://boatraceopenapi.github.io/api/v1/today.json"
+ODDS_URL = "https://www.boatrace.jp/owpc/pc/race/odds3t"
+OUT = Path("data/official_trifecta_odds_snapshots.jsonl")
+DIAG = Path("data/official_trifecta_odds_capture_diagnostics.json")
+LOOKAHEAD_MINUTES = 90
+MINUTES_AFTER_START = 3
+COOLDOWN_MINUTES = 12
+MAX_RACES_PER_RUN = 8
+REQUEST_INTERVAL_SECONDS = 1.25
+RETENTION_DAYS = 30
+COMBINATIONS = [
+    f"{a}-{b}-{c}"
+    for a, b, c in itertools.permutations(range(1, 7), 3)
+]
+
+
+def parse_datetime(value):
+    if not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=JST)
+        return parsed.astimezone(JST)
+    except (TypeError, ValueError):
+        return None
+
+
+def load_latest():
+    latest = {}
+    if not OUT.exists():
+        return latest
+    with OUT.open(encoding="utf-8") as handle:
+        for line in handle:
+            try:
+                item = json.loads(line)
+                key = (item["date"], str(item["stadium_number"]), str(item["race_number"]))
+                captured = parse_datetime(item.get("captured_at"))
+                if captured and (key not in latest or captured > latest[key]):
+                    latest[key] = captured
+            except (ValueError, KeyError, TypeError):
+                continue
+    return latest
+
+
+def fetch_odds(session, date8, stadium, race_number):
+    params = {"hd": date8, "jcd": f"{int(stadium):02d}", "rno": str(int(race_number))}
+    response = session.get(ODDS_URL, params=params, timeout=22)
+    response.raise_for_status()
+    response.encoding = response.apparent_encoding or response.encoding or "utf-8"
+    soup = BeautifulSoup(response.text, "html.parser")
+    cells = soup.select("td.oddsPoint")
+    if len(cells) != 120:
+        raise ValueError(
+            f"expected 120 td.oddsPoint cells, got {len(cells)}; "
+            f"html_chars={len(response.text)}; title={soup.title.get_text(' ', strip=True) if soup.title else ''}"
+        )
+    values = {}
+    for combo, cell in zip(COMBINATIONS, cells):
+        raw = cell.get_text(" ", strip=True).replace(",", "")
+        match = re.search(r"^\d+(?:\.\d+)?$", raw)
+        if not match:
+            raise ValueError(f"invalid odds cell for {combo}: {raw!r}")
+        value = float(match.group(0))
+        if value <= 0:
+            raise ValueError(f"non-positive odds for {combo}: {raw!r}")
+        values[combo] = value
+    if len(values) != 120 or len(set(values)) != 120:
+        raise ValueError("combination coverage or uniqueness check failed")
+    return values, response
+
+
+def prune_old_records(now):
+    if not OUT.exists():
+        return 0
+    cutoff = now - timedelta(days=RETENTION_DAYS)
+    kept = []
+    removed = 0
+    with OUT.open(encoding="utf-8") as handle:
+        for line in handle:
+            try:
+                item = json.loads(line)
+                captured = parse_datetime(item.get("captured_at"))
+                if captured and captured >= cutoff:
+                    kept.append(line.rstrip("\n"))
+                else:
+                    removed += 1
+            except (ValueError, TypeError):
+                removed += 1
+    OUT.write_text("\n".join(kept) + ("\n" if kept else ""), encoding="utf-8")
+    return removed
+
+
+def main():
+    now = datetime.now(JST)
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    latest = load_latest()
+    session = requests.Session()
+    session.headers.update({
+        "User-Agent": "Mozilla/5.0 (compatible; BoatRaceResearch/1.0)",
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "ja,en-US;q=0.8",
+    })
+
+    diagnostics = {
+        "research_only": True,
+        "does_not_change_live_predictions": True,
+        "captured_at": now.isoformat(timespec="seconds"),
+        "attempted": 0,
+        "saved": 0,
+        "skipped_cooldown": 0,
+        "errors": [],
+        "records": [],
+    }
+    try:
+        response = session.get(API_URL, timeout=20)
+        response.raise_for_status()
+        payload = response.json()
+    except Exception as exc:
+        diagnostics["api_error"] = f"{type(exc).__name__}: {exc}"
+        DIAG.write_text(json.dumps(diagnostics, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(json.dumps(diagnostics, ensure_ascii=False))
+        return
+
+    candidates = []
+    stadiums = (payload.get("programs") or {}).get("stadiums") or {}
+    for stadium_key, stadium_data in stadiums.items():
+        for race_key, race in ((stadium_data or {}).get("races") or {}).items():
+            deadline = parse_datetime(race.get("closed_at"))
+            if deadline is None:
+                continue
+            minutes_left = (deadline - now).total_seconds() / 60
+            if not MINUTES_AFTER_START < minutes_left <= LOOKAHEAD_MINUTES:
+                continue
+            date_value = str(race.get("date") or now.strftime("%Y-%m-%d"))
+            stadium = int(race.get("stadium_number") or stadium_key)
+            race_number = int(race.get("race_number") or race_key)
+            key = (date_value, str(stadium), str(race_number))
+            previous = latest.get(key)
+            if previous and now - previous < timedelta(minutes=COOLDOWN_MINUTES):
+                diagnostics["skipped_cooldown"] += 1
+                continue
+            candidates.append((deadline, date_value, stadium, race_number, key))
+
+    candidates.sort(key=lambda item: item[0])
+    selected = candidates[:MAX_RACES_PER_RUN]
+    diagnostics["eligible_races"] = len(candidates)
+    diagnostics["selected_races"] = len(selected)
+
+    for index, (deadline, date_value, stadium, race_number, key) in enumerate(selected):
+        diagnostics["attempted"] += 1
+        try:
+            odds, response = fetch_odds(
+                session, date_value.replace("-", ""), stadium, race_number
+            )
+            record = {
+                "date": date_value,
+                "stadium_number": stadium,
+                "race_number": race_number,
+                "closed_at": deadline.isoformat(timespec="seconds"),
+                "captured_at": datetime.now(JST).isoformat(timespec="seconds"),
+                "minutes_to_deadline": round((deadline - datetime.now(JST)).total_seconds() / 60, 2),
+                "source": "official_boatrace_odds3t",
+                "http_status": response.status_code,
+                "response_seconds": round(response.elapsed.total_seconds(), 3),
+                "combination_count": len(odds),
+                "odds": odds,
+            }
+            with OUT.open("a", encoding="utf-8") as handle:
+                handle.write(json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\n")
+            latest[key] = parse_datetime(record["captured_at"])
+            diagnostics["saved"] += 1
+            diagnostics["records"].append({
+                "date": date_value, "stadium_number": stadium,
+                "race_number": race_number, "combination_count": len(odds),
+            })
+        except Exception as exc:
+            diagnostics["errors"].append({
+                "date": date_value, "stadium_number": stadium,
+                "race_number": race_number, "error": f"{type(exc).__name__}: {exc}",
+            })
+        if index + 1 < len(selected):
+            time.sleep(REQUEST_INTERVAL_SECONDS)
+
+    diagnostics["pruned_records"] = prune_old_records(now)
+    DIAG.write_text(json.dumps(diagnostics, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(diagnostics, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()
