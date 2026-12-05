@@ -313,6 +313,8 @@ def summarize_prediction_alignment(prediction_map, snapshots):
     """Quantify whether the first official capture preceded each saved prediction."""
     asof_ages = []
     post_prediction_delays = []
+    post_prediction_complete_delays = []
+    post_prediction_complete_minutes_left = []
     matched = 0
     asof_count = 0
     post_only_count = 0
@@ -330,6 +332,23 @@ def summarize_prediction_alignment(prediction_map, snapshots):
         else:
             post_only_count += 1
             post_prediction_delays.append((first_capture - generated).total_seconds() / 60)
+
+        for captured, item in ordered:
+            if captured <= generated:
+                continue
+            boats = item.get("boats") or {}
+            if set(boats) != {"1", "2", "3", "4", "5", "6"}:
+                continue
+            if not all(
+                boat.get("start_timing_flag") == "NORMAL"
+                and number(boat.get("start_timing_value")) is not None
+                and number(boat.get("exhibition_time")) is not None
+                for boat in boats.values()
+            ):
+                continue
+            post_prediction_complete_delays.append((captured - generated).total_seconds() / 60)
+            post_prediction_complete_minutes_left.append(number(item.get("minutes_left")))
+            break
 
     def stats(values):
         values = sorted(values)
@@ -357,6 +376,9 @@ def summarize_prediction_alignment(prediction_map, snapshots):
         "latest_asof_snapshot_age_minutes": stats(asof_ages),
         "first_post_prediction_snapshot_delay_minutes": stats(post_prediction_delays),
         "first_post_prediction_snapshot_delay_bands": bands,
+        "races_with_complete_normal_snapshot_after_prediction": len(post_prediction_complete_delays),
+        "first_complete_normal_snapshot_after_prediction_delay_minutes": stats(post_prediction_complete_delays),
+        "minutes_left_at_first_complete_normal_snapshot_after_prediction": stats(post_prediction_complete_minutes_left),
         "interpretation": "A post-prediction capture is excluded from prediction-time features; negative leakage is never introduced.",
     }
 
