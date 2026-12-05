@@ -21,13 +21,13 @@ OUT = Path("data/research_odds_1_to_3_minute_trial.jsonl")
 DIAG = Path("data/research_odds_1_to_3_minute_trial_diagnostics.json")
 TARGET_REMAINING_SECONDS = 150
 MIN_INITIAL_LEAD_SECONDS = 180
-MAX_LOOKAHEAD_MINUTES = 12
+MAX_LOOKAHEAD_MINUTES = 20
 
 
 def save_diag(diag):
     diag["completed_at"] = datetime.now(JST).isoformat(timespec="seconds")
     DIAG.parent.mkdir(parents=True, exist_ok=True)
-    DIAG.write_text(json.dumps(diag, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    DIAG.write_text(json.dumps(diag, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(diag, ensure_ascii=False, indent=2))
 
 
@@ -132,7 +132,7 @@ def main():
         if record["mapping_verified"]:
             OUT.parent.mkdir(parents=True, exist_ok=True)
             with OUT.open("a", encoding="utf-8") as handle:
-                handle.write(json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\\n")
+                handle.write(json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\n")
             diag["saved"] = 1
     except Exception as exc:
         diag["errors"].append({
