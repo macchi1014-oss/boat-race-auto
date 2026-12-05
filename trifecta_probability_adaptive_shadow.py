@@ -454,6 +454,11 @@ def main():
                        "adaptive_tickets": ";".join(adaptive_tickets),
                        "adaptive_k": adaptive_k, "adaptive_longshot_to_inside_second_ratio": round(adaptive_ratio, 6),
                        "p2_lane1": round(second_marginal["1"], 8),
+                       "p2_lane2": round(second_marginal["2"], 8),
+                       "p2_lane3": round(second_marginal["3"], 8),
+                       "p2_lane4": round(second_marginal["4"], 8),
+                       "p2_lane5": round(second_marginal["5"], 8),
+                       "p2_lane6": round(second_marginal["6"], 8),
                        "p2_lane456": round(sum(second_marginal[x] for x in "456"), 8),
                        "ml_hit": ml_hit, "position_hit": position_hit, "baseline_hit": base_hit,
                        "adaptive_hit": int(adaptive_return > 0),
@@ -639,6 +644,32 @@ def main():
             "calibration_bins": calibration_bins(position_calibration[position]),
         }
 
+    second_lane_calibration = {}
+    for lane in LANES:
+        predicted = [float(row[f"p2_lane{lane}"]) for row in output]
+        observed = [int(row["actual_trifecta"].split("-")[1] == lane) for row in output]
+        bins = []
+        for index in range(10):
+            lower, upper = index / 10, (index + 1) / 10
+            selected = [(p, y) for p, y in zip(predicted, observed)
+                        if lower <= p < upper or (index == 9 and p == 1.0)]
+            bins.append({
+                "range": [round(lower, 2), round(upper, 2)],
+                "races": len(selected),
+                "mean_predicted": round(sum(p for p, _ in selected) / len(selected), 5) if selected else None,
+                "observed_frequency": round(sum(y for _, y in selected) / len(selected), 5) if selected else None,
+            })
+        mean_predicted = sum(predicted) / len(predicted)
+        observed_frequency = sum(observed) / len(observed)
+        second_lane_calibration[lane] = {
+            "races": len(output),
+            "mean_predicted_probability": round(mean_predicted, 5),
+            "observed_frequency": round(observed_frequency, 5),
+            "calibration_gap_pp": round((mean_predicted - observed_frequency) * 100, 3),
+            "binary_brier_score": round(sum((p-y)**2 for p, y in zip(predicted, observed)) / len(output), 5),
+            "bins": bins,
+        }
+
     report = {
         "research_only": True, "does_not_change_live_predictions": True,
         "design": "Pairwise logistic comparisons -> Bradley-Terry-style latent utilities -> Plackett-Luce top-three probabilities for all 120 trifectas.",
@@ -659,6 +690,7 @@ def main():
         "adaptive_slot_count_distribution": {str(k): sum(int(row["adaptive_k"]) == k for row in output) for k in (0, 1, 2)},
         "adaptive_rule": "k=0 if P2(4-6)/P2(1)<0.75; k=1 if ratio<1.50; otherwise k=2. Keep first 6-k current ML tickets and replace remaining slots with highest-probability unused tickets whose second-place lane is 4,5,6.",
         "second_position_capture_comparison": position_capture,
+        "second_place_lane_probability_calibration": second_lane_calibration,
         "venue_breakdown": venue_breakdown,
         "venue_axis_breakdown": venue_axis_breakdown,
         "race_segment_breakdown": race_segment_breakdown,
