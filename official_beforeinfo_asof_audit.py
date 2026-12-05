@@ -308,6 +308,59 @@ def summarize_exhibition_exceptions(rows):
     }
 
 
+
+def summarize_prediction_alignment(prediction_map, snapshots):
+    """Quantify whether the first official capture preceded each saved prediction."""
+    asof_ages = []
+    post_prediction_delays = []
+    matched = 0
+    asof_count = 0
+    post_only_count = 0
+    for race_key, (generated, _prediction) in prediction_map.items():
+        candidates = snapshots.get(race_key, [])
+        if not candidates:
+            continue
+        matched += 1
+        ordered = sorted(candidates, key=lambda pair: pair[0])
+        first_capture = ordered[0][0]
+        eligible = [captured for captured, _item in ordered if captured <= generated]
+        if eligible:
+            asof_count += 1
+            asof_ages.append((generated - max(eligible)).total_seconds() / 60)
+        else:
+            post_only_count += 1
+            post_prediction_delays.append((first_capture - generated).total_seconds() / 60)
+
+    def stats(values):
+        values = sorted(values)
+        if not values:
+            return {"count": 0, "mean": None, "median": None, "min": None, "max": None}
+        middle = len(values) // 2
+        median = values[middle] if len(values) % 2 else (values[middle - 1] + values[middle]) / 2
+        return {
+            "count": len(values), "mean": round(sum(values) / len(values), 2),
+            "median": round(median, 2), "min": round(values[0], 2),
+            "max": round(values[-1], 2),
+        }
+
+    bands = {
+        "0_to_1_min": sum(0 <= value < 1 for value in post_prediction_delays),
+        "1_to_3_min": sum(1 <= value < 3 for value in post_prediction_delays),
+        "3_to_5_min": sum(3 <= value < 5 for value in post_prediction_delays),
+        "5_to_10_min": sum(5 <= value < 10 for value in post_prediction_delays),
+        "10_min_or_more": sum(value >= 10 for value in post_prediction_delays),
+    }
+    return {
+        "matched_prediction_races": matched,
+        "races_with_snapshot_asof_prediction": asof_count,
+        "races_with_only_post_prediction_snapshots": post_only_count,
+        "latest_asof_snapshot_age_minutes": stats(asof_ages),
+        "first_post_prediction_snapshot_delay_minutes": stats(post_prediction_delays),
+        "first_post_prediction_snapshot_delay_bands": bands,
+        "interpretation": "A post-prediction capture is excluded from prediction-time features; negative leakage is never introduced.",
+    }
+
+
 def main():
     predictions = read_csv(PREDICTION_FILE)
     results = {key(r.get("date"), r.get("stadium_number"), r.get("race_number")): r
@@ -431,6 +484,7 @@ def main():
         "live_prediction_model_changed": False,
         "timestamp_policy": "Use only the latest official snapshot captured at or before prediction.generated_at; all naive timestamps are interpreted as JST.",
         "capture_quality": summarize_capture_quality(snapshots),
+        "prediction_snapshot_alignment": summarize_prediction_alignment(prediction_map, snapshots),
         "counts": {
             "prediction_races": len(prediction_map), "races_with_any_snapshot": matched,
             "races_with_snapshot_asof_prediction": asof_available,
