@@ -246,6 +246,30 @@ def select_second_longshot(probabilities, utilities):
     return selected[:6]
 
 
+def select_second_longshot_calibrated(raw_probabilities, calibrated_probabilities, utilities):
+    """Keep the raw model's four strongest tickets; rank only the two 4-6 second-place slots with calibrated probabilities."""
+    base = select_six(raw_probabilities, utilities)
+    selected = list(base[:4])
+    ranked = sorted(calibrated_probabilities,
+                    key=lambda combo: (-calibrated_probabilities[combo], combo))
+    extras = []
+    for second_lane in "456":
+        candidate = next((combo for combo in ranked
+                          if combo[1] == second_lane and combo not in selected), None)
+        if candidate is not None:
+            extras.append(candidate)
+    extras.sort(key=lambda combo: (-calibrated_probabilities[combo], combo))
+    for combo in extras:
+        if combo not in selected and len(selected) < 6:
+            selected.append(combo)
+    for combo in ranked:
+        if len(selected) == 6:
+            break
+        if combo not in selected:
+            selected.append(combo)
+    return selected[:6]
+
+
 def select_adaptive(probabilities, utilities, second_marginal):
     """
     Experimental rule: use 0, 1, or 2 longshot second-place slots according
@@ -421,6 +445,10 @@ def main():
             for combo, probability in probabilities.items()
         }
         calibrated_tickets = select_six(calibrated_probabilities, utilities)
+        calibrated_position_tickets = select_second_longshot(calibrated_probabilities, utilities)
+        calibrated_extra_tickets = select_second_longshot_calibrated(
+            probabilities, calibrated_probabilities, utilities
+        )
         adaptive_tickets, adaptive_k, adaptive_ratio = select_adaptive(
             probabilities, utilities, second_marginal
         )
@@ -466,6 +494,8 @@ def main():
         base_return = sum(race["payouts"].get(t, 0) for t in base_tickets)
         adaptive_return = sum(race["payouts"].get(t, 0) for t in adaptive_tickets)
         calibrated_return = sum(race["payouts"].get(t, 0) for t in calibrated_tickets)
+        calibrated_position_return = sum(race["payouts"].get(t, 0) for t in calibrated_position_tickets)
+        calibrated_extra_return = sum(race["payouts"].get(t, 0) for t in calibrated_extra_tickets)
         ml_hit, position_hit, base_hit = int(ml_return > 0), int(position_return > 0), int(base_return > 0)
         preview_st_available_boats = sum(
             boats[lane]["raw"]["preview_st"] is not None for lane in LANES
@@ -481,6 +511,8 @@ def main():
                        "baseline_tickets": ";".join(base_tickets),
                        "adaptive_tickets": ";".join(adaptive_tickets),
                        "calibrated_tickets": ";".join(calibrated_tickets),
+                       "calibrated_position_tickets": ";".join(calibrated_position_tickets),
+                       "calibrated_extra_tickets": ";".join(calibrated_extra_tickets),
                        "adaptive_k": adaptive_k, "adaptive_longshot_to_inside_second_ratio": round(adaptive_ratio, 6),
                        "p2_lane1": round(second_marginal["1"], 8),
                        "p2_lane2": round(second_marginal["2"], 8),
@@ -493,9 +525,13 @@ def main():
                        "ml_hit": ml_hit, "position_hit": position_hit, "baseline_hit": base_hit,
                        "adaptive_hit": int(adaptive_return > 0),
                        "calibrated_hit": int(calibrated_return > 0),
+                       "calibrated_position_hit": int(calibrated_position_return > 0),
+                       "calibrated_extra_hit": int(calibrated_extra_return > 0),
                        "ml_return": ml_return, "position_return": position_return,
                        "baseline_return": base_return, "adaptive_return": adaptive_return,
-                       "calibrated_return": calibrated_return})
+                       "calibrated_return": calibrated_return,
+                       "calibrated_position_return": calibrated_position_return,
+                       "calibrated_extra_return": calibrated_extra_return})
         daily_deltas[race["date"]].append((ml_return - base_return, ml_hit - base_hit))
 
     if len(output) < 1000:
@@ -505,6 +541,8 @@ def main():
     )
     adaptive_summary = summarize(output, "adaptive")
     calibrated_summary = summarize(output, "calibrated")
+    calibrated_position_summary = summarize(output, "calibrated_position")
+    calibrated_extra_summary = summarize(output, "calibrated_extra")
 
     # Position-specific capture diagnostics for the current and second-slot challenger.
     actual_orders = [row["actual_trifecta"].split("-") if "actual_trifecta" in row else None
@@ -737,6 +775,8 @@ def main():
         "baseline_six_ticket_results": base_summary,
         "adaptive_second_slot_six_ticket_results": adaptive_summary,
         "calibrated_second_slot_six_ticket_results": calibrated_summary,
+        "calibrated_second_slot_challenger_results": calibrated_position_summary,
+        "raw_core_calibrated_longshot_slots_results": calibrated_extra_summary,
         "second_place_lane_calibration": {
             "training_period": [CAL_START.isoformat(), CAL_END.isoformat()],
             "training_races": len(calibration_races),
