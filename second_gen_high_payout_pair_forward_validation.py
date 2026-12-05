@@ -6,6 +6,7 @@ only as the binary outcome. Feature pairs, directions and cutoff are selected
 on earlier dates only; the later date block is untouched until evaluation.
 No live prediction or ticket logic is modified.
 """
+import bisect
 import csv
 import json
 import math
@@ -54,9 +55,10 @@ def rank_percentiles(rows, feature, direction):
     n = len(ordered)
     out = []
     for v in vals:
-        less = sum(x < v for x in ordered)
-        equal = sum(x == v for x in ordered)
-        pct = (less + (equal - 1) / 2) / max(1, n - 1)
+        left = bisect.bisect_left(ordered, v)
+        right = bisect.bisect_right(ordered, v)
+        equal = right - left
+        pct = (left + (equal - 1) / 2) / max(1, n - 1)
         out.append(pct if direction == "higher" else 1 - pct)
     return out
 
@@ -193,9 +195,10 @@ def main():
     ref2 = sorted(r[f2] for r in train_pair)
 
     def frozen_pct(v, ref, direction):
-        less = sum(x < v for x in ref)
-        equal = sum(x == v for x in ref)
-        pct = (less + equal / 2) / len(ref)
+        left = bisect.bisect_left(ref, v)
+        right = bisect.bisect_right(ref, v)
+        equal = right - left
+        pct = (left + equal / 2) / len(ref)
         return pct if direction == "higher" else 1 - pct
 
     train_scores = [(frozen_pct(r[f1], ref1, d1) + frozen_pct(r[f2], ref2, d2)) / 2 for r in train_pair]
