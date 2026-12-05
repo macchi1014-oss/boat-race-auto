@@ -184,6 +184,39 @@ def summarize_combined_signal(rows, course=None):
             for name in ("both_top", "time_only", "st_only", "neither_top")}
 
 
+def summarize_time_st_cross(complete_normal):
+    groups = defaultdict(list)
+    for race in complete_normal:
+        st_by_lane = {boat["lane"]: boat for boat in race["st_rank"]}
+        for time_boat in race["time_rank"]:
+            st_boat = st_by_lane.get(time_boat["lane"])
+            if not st_boat:
+                continue
+            time_band = "top2" if time_boat["rank"] <= 2 else ("middle2" if time_boat["rank"] <= 4 else "bottom2")
+            st_band = "top2" if st_boat["rank"] <= 2 else ("middle2" if st_boat["rank"] <= 4 else "bottom2")
+            groups[(str(st_boat["course"]), time_band, st_band)].append(st_boat["finish"])
+
+    output = {}
+    for course in range(1, 7):
+        course_data = {}
+        for time_band in ("top2", "middle2", "bottom2"):
+            for st_band in ("top2", "middle2", "bottom2"):
+                finishes = groups.get((str(course), time_band, st_band), [])
+                if not finishes:
+                    continue
+                count = len(finishes)
+                course_data[f"time_{time_band}__st_{st_band}"] = {
+                    "boats": count,
+                    "wins": sum(finish == 1 for finish in finishes),
+                    "top3": sum(finish <= 3 for finish in finishes),
+                    "win_rate": round(sum(finish == 1 for finish in finishes) / count, 4),
+                    "top3_rate": round(sum(finish <= 3 for finish in finishes) / count, 4),
+                    "mean_finish": round(sum(finishes) / count, 3),
+                }
+        output[str(course)] = course_data
+    return output
+
+
 def summarize_exhibition_exceptions(rows):
     fast_but_unplaced = []
     slow_but_placed = []
@@ -354,6 +387,7 @@ def main():
             for course in range(1, 7)
         },
         "exhibition_time_outlier_analysis": summarize_exhibition_exceptions(complete_normal),
+        "exhibition_time_and_st_cross_by_course": summarize_time_st_cross(complete_normal),
         "combined_exhibition_signals_top2": summarize_combined_signal(complete_normal),
         "combined_exhibition_signals_top2_by_course": {
             str(course): summarize_combined_signal(complete_normal, course)
