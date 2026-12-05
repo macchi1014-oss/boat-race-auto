@@ -1,0 +1,56 @@
+{
+  "research_only": true,
+  "does_not_change_live_predictions": true,
+  "live_prediction_model_changed": false,
+  "prediction_time_safe": true,
+  "minimum_minutes_before_deadline": 2.0,
+  "selection_policy": "First complete six-boat NORMAL exhibition-ST/time snapshot captured after the saved prediction and at least two minutes before deadline.",
+  "inference_input_policy": "Only racer program fields and preview fields are passed to the existing scorer; the official snapshot overrides course and exhibition time.",
+  "official_exhibition_st_used_as_model_feature": false,
+  "official_exhibition_st_used_as_snapshot_quality_gate": true,
+  "outcomes_used_only_after_shadow_prediction": true,
+  "hypothetical_stake": "600 yen per race; six unique tickets x 100 yen; not actual purchases.",
+  "counts": {
+    "saved_predictions": 1854,
+    "snapshot_matched_predictions": 310,
+    "historical_shadow_events": 83,
+    "new_shadow_events_this_run": 83,
+    "unique_races_with_shadow": 83,
+    "settled_unique_races": 82,
+    "invalid_baseline_ticket_sets": 0,
+    "missing_daily_race_data": 0,
+    "shadow_scorer_unavailable": 0
+  },
+  "latest_shadow_per_race": {
+    "baseline": {
+      "races": 82,
+      "hits": 18,
+      "hit_rate_percent": 21.951,
+      "stake_yen": 49200,
+      "return_yen": 37950,
+      "profit_yen": -11250,
+      "roi_percent": 77.134
+    },
+    "late_snapshot_refresh": {
+      "races": 82,
+      "hits": 16,
+      "hit_rate_percent": 19.512,
+      "stake_yen": 49200,
+      "return_yen": 33350,
+      "profit_yen": -15850,
+      "roi_percent": 67.785
+    },
+    "paired": true,
+    "roi_delta_percentage_points": -9.349,
+    "hit_rate_delta_percentage_points": -2.439,
+    "profit_delta_yen": -4600,
+    "tickets_changed_races": 55,
+    "main_axis_changed_races": 21
+  },
+  "limitations": [
+    "This is a replayed shadow refresh, not a record of a real-time wager.",
+    "The current scorer uses official exhibition time and course; exhibition ST is only a completeness gate, not a model feature.",
+    "Latest shadow event per race is used in the headline comparison to avoid counting repeated snapshots as separate races.",
+    "Small and changing samples are descriptive only; no deployment or profitability claim is made."
+  ]
+}
