@@ -136,9 +136,9 @@ def mark_legacy_snapshot_records():
                     marked += 1
                 rewritten.append(json.dumps(item, ensure_ascii=False, separators=(",", ":")))
             except (ValueError, TypeError):
-                rewritten.append(line.rstrip("\\n"))
+                rewritten.append(line.rstrip("\n"))
     if marked:
-        OUT.write_text("\\n".join(rewritten) + "\\n", encoding="utf-8")
+        OUT.write_text("\n".join(rewritten) + "\n", encoding="utf-8")
     return marked
 
 
