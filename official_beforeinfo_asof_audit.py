@@ -211,7 +211,7 @@ def main():
             "backup_return_yen": backup_returned, "total_return_yen": returned,
             "profit_yen": returned - stake,
             "roi_percent": round(returned / stake * 100, 2) if stake else None,
-            "assumption": "Existing six combinations are evaluated at 100 yen each; 600 yen total per race. This is a historical simulation, not a purchase record.",
+            "assumption": "race_results.csv payout_yen is the return for a 100-yen unit; the winning combination is counted once at that recorded amount. The assumed stake is 600 yen per race for six picks at 100 yen each. Historical simulation, not a purchase record.",
         },
         "race_details": [{
             "date": race["key"][0], "stadium_number": race["key"][1], "race_number": race["key"][2],
