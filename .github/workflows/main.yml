@@ -77,7 +77,21 @@ jobs:
           if report.get('research_only') is not True or report.get('live_prediction_model_changed') is not False:
               raise SystemExit('Official exhibition audit must remain research-only')
           counts = report.get('counts', {})
+          alignment = report.get('prediction_snapshot_alignment', {})
+          if alignment.get('matched_prediction_races') != counts.get('races_with_any_snapshot'):
+              raise SystemExit('Snapshot alignment matched-race count does not reconcile')
+          if alignment.get('races_with_snapshot_asof_prediction') != counts.get('races_with_snapshot_asof_prediction'):
+              raise SystemExit('Snapshot alignment as-of count does not reconcile')
+          if alignment.get('races_with_only_post_prediction_snapshots') != counts.get('races_with_only_post_prediction_snapshots'):
+              raise SystemExit('Snapshot alignment post-prediction count does not reconcile')
+          delays = alignment.get('first_post_prediction_snapshot_delay_minutes', {})
+          if delays.get('count') != counts.get('races_with_only_post_prediction_snapshots'):
+              raise SystemExit('Snapshot alignment delay sample count is incomplete')
+          bands = alignment.get('first_post_prediction_snapshot_delay_bands', {})
+          if sum(bands.values()) != delays.get('count'):
+              raise SystemExit('Snapshot alignment delay bands do not reconcile')
           print('Prediction-time-safe exhibition audit:', json.dumps(counts, ensure_ascii=False))
+          print('Snapshot/prediction alignment:', json.dumps(alignment, ensure_ascii=False))
           PY
 
       - name: Append completed-race racer history
