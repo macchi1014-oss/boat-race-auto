@@ -32,6 +32,10 @@ jobs:
           pip install requests scikit-learn==1.6.1
       - name: Compile model
         run: python -m py_compile trifecta_probability_start_shadow.py
+      - name: Validate exhibition ST feature is wired
+        run: |
+          grep -q '"preview_st"' trifecta_probability_start_shadow.py
+          grep -q 'racer_start_timing' trifecta_probability_start_shadow.py
       - name: Run independent 2026 holdout with exhibition ST
         run: python trifecta_probability_start_shadow.py
       - name: Validate probability and paired evaluation
