@@ -94,6 +94,40 @@ def summarize_rank(rows, field, course=None):
     return output
 
 
+def summarize_boats(boats):
+    count = len(boats)
+    wins = sum(boat["finish"] == 1 for boat in boats)
+    top3 = sum(boat["finish"] <= 3 for boat in boats)
+    return {
+        "boats": count,
+        "wins": wins,
+        "win_rate": round(wins / count, 5) if count else None,
+        "top3_rate": round(top3 / count, 5) if count else None,
+        "mean_finish": round(sum(b["finish"] for b in boats) / count, 4) if count else None,
+    }
+
+
+def summarize_combined_signal(rows, course=None):
+    groups = defaultdict(list)
+    for race in rows:
+        st_by_lane = {boat["lane"]: boat for boat in race["st_rank"]}
+        time_by_lane = {boat["lane"]: boat for boat in race["time_rank"]}
+        for lane, st_boat in st_by_lane.items():
+            time_boat = time_by_lane.get(lane)
+            if not time_boat:
+                continue
+            if course is not None and st_boat.get("course") != course:
+                continue
+            st_top = st_boat["rank"] <= 2
+            time_top = time_boat["rank"] <= 2
+            group = ("both_top" if st_top and time_top else
+                     "time_only" if time_top else
+                     "st_only" if st_top else "neither_top")
+            groups[group].append({"finish": st_boat["finish"]})
+    return {name: summarize_boats(groups.get(name, []))
+            for name in ("both_top", "time_only", "st_only", "neither_top")}
+
+
 def main():
     predictions = read_csv(PREDICTION_FILE)
     results = {key(r.get("date"), r.get("stadium_number"), r.get("race_number")): r
@@ -211,6 +245,11 @@ def main():
         },
         "exhibition_time_rank_by_course": {
             str(course): summarize_rank(complete_normal, "time_rank", course)
+            for course in range(1, 7)
+        },
+        "combined_exhibition_signals_top2": summarize_combined_signal(complete_normal),
+        "combined_exhibition_signals_top2_by_course": {
+            str(course): summarize_combined_signal(complete_normal, course)
             for course in range(1, 7)
         },
         "existing_prediction_performance_on_settled_complete_subset": {
