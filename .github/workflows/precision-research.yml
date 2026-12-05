@@ -450,6 +450,27 @@ jobs:
               raise SystemExit("Adaptive reliability train/test dates overlap")
           if d.get("eligible_matched_races", 0) <= 0:
               raise SystemExit("Adaptive reliability matched sample is empty")
+          # Require paired uncertainty estimates on the exact same chronological
+          # holdout used by both six-ticket policies.
+          mean_delta = d.get("paired_test_mean_return_delta_yen_per_race")
+          roi_ci = d.get("paired_test_roi_delta_bootstrap_95_ci_percentage_points")
+          bootstrap = d.get("paired_test_bootstrap", {})
+          if not isinstance(mean_delta, (int, float)):
+              raise SystemExit("Adaptive reliability paired mean return delta is missing")
+          if not isinstance(roi_ci, list) or len(roi_ci) != 2:
+              raise SystemExit("Adaptive reliability paired ROI confidence interval is missing")
+          if not all(isinstance(v, (int, float)) for v in roi_ci) or roi_ci[0] > roi_ci[1]:
+              raise SystemExit("Adaptive reliability paired ROI confidence interval is invalid")
+          if bootstrap.get("method") != "paired race-level percentile bootstrap":
+              raise SystemExit("Adaptive reliability bootstrap method is unexpected")
+          if bootstrap.get("samples") != 10000 or bootstrap.get("seed") != 20261205:
+              raise SystemExit("Adaptive reliability bootstrap sample count or seed changed")
+          if bootstrap.get("same_test_races_for_both_policies") is not True:
+              raise SystemExit("Adaptive reliability bootstrap is not paired on identical races")
+          expected_roi_delta = mean_delta / 600 * 100
+          observed_roi_delta = d.get("test_roi_delta_vs_baseline_points")
+          if not isinstance(observed_roi_delta, (int, float)) or abs(expected_roi_delta - observed_roi_delta) > 0.03:
+              raise SystemExit("Adaptive reliability paired return delta and ROI delta do not reconcile")
           if d["selected_policy"]["train"]["races"] + d["selected_policy"]["test"]["races"] != d["eligible_matched_races"]:
               raise SystemExit("Adaptive reliability train/test counts do not reconcile")
           if d["selected_policy"]["train"]["races"] <= 0 or d["selected_policy"]["test"]["races"] <= 0:
