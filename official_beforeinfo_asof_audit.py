@@ -326,6 +326,7 @@ def main():
     after_prediction_only = 0
     complete_normal = []
     excluded = defaultdict(int)
+    exclusion_details = defaultdict(int)
     for k, (generated, prediction) in prediction_map.items():
         candidates = snapshots.get(k, [])
         if not candidates:
@@ -341,10 +342,27 @@ def main():
         if len(boats) != 6 or set(boats) != {"1", "2", "3", "4", "5", "6"}:
             excluded["incomplete_six_boat_snapshot"] += 1
             continue
-        if any((boat.get("start_timing_flag") != "NORMAL"
-                or number(boat.get("start_timing_value")) is None
-                or number(boat.get("exhibition_time")) is None)
-               for boat in boats.values()):
+        # Keep the legacy combined exclusion count, but split the underlying
+        # causes so capture-quality work can target F/L flags vs absent values.
+        flagged_st = [boat for boat in boats.values()
+                      if boat.get("start_timing_flag") != "NORMAL"]
+        missing_numeric_st = [boat for boat in boats.values()
+                              if number(boat.get("start_timing_value")) is None]
+        missing_exhibition_time = [boat for boat in boats.values()
+                                   if number(boat.get("exhibition_time")) is None]
+        for boat in boats.values():
+            flag = str(boat.get("start_timing_flag") or "UNKNOWN").upper()
+            if flag != "NORMAL":
+                exclusion_details[f"exhibition_st_flag_{flag.lower()}_boat_observations"] += 1
+        exclusion_details["missing_numeric_exhibition_st_boat_observations"] += len(missing_numeric_st)
+        exclusion_details["missing_exhibition_time_boat_observations"] += len(missing_exhibition_time)
+        if flagged_st:
+            exclusion_details["races_with_flagged_exhibition_st"] += 1
+        if missing_numeric_st:
+            exclusion_details["races_with_missing_numeric_exhibition_st"] += 1
+        if missing_exhibition_time:
+            exclusion_details["races_with_missing_exhibition_time"] += 1
+        if flagged_st or missing_numeric_st or missing_exhibition_time:
             excluded["flagged_or_missing_exhibition_metric"] += 1
             continue
         race = races.get(k)
@@ -408,6 +426,7 @@ def main():
             "complete_six_boat_normal_st_races": len(complete_normal),
             "settled_complete_races": len(settled),
             "excluded_after_asof_snapshot": dict(sorted(excluded.items())),
+            "exhibition_metric_exclusion_detail": dict(sorted(exclusion_details.items())),
         },
         "exhibition_start_timing_rank": summarize_rank(complete_normal, "st_rank"),
         "exhibition_time_rank": summarize_rank(complete_normal, "time_rank"),
