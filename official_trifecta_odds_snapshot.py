@@ -28,6 +28,81 @@ COMBINATIONS = [
 ]
 
 
+
+def parse_official_odds_html(html):
+    """Map official DOM cells to combinations using the table's boat headers and rowspans."""
+    soup = BeautifulSoup(html, "html.parser")
+    cells = soup.select("td.oddsPoint")
+    if len(cells) != 120:
+        raise ValueError(
+            f"expected 120 td.oddsPoint cells, got {len(cells)}; "
+            f"html_chars={len(html)}; title={soup.title.get_text(' ', strip=True) if soup.title else ''}"
+        )
+    table = cells[0].find_parent("table")
+    if table is None:
+        raise ValueError("official odds table not found")
+    rows = table.find_all("tr")
+    if not rows:
+        raise ValueError("official odds table has no rows")
+    header_cells = rows[0].find_all(["th", "td"], recursive=False)
+    header_boats = [
+        cell.get_text(" ", strip=True)
+        for cell in header_cells[::2]
+    ]
+    if len(header_boats) != 6 or header_boats != [str(i) for i in range(1, 7)]:
+        raise ValueError(f"unexpected official odds headers: {header_boats!r}")
+
+    # Expand HTML rowspans into a logical 18-column grid (six groups of 2 boat
+    # numbers plus one odds cell), preserving the DOM's actual combination order.
+    grid = [{} for _ in rows]
+    odds_positions = []
+    for row_index, row in enumerate(rows[1:], start=1):
+        col_index = 0
+        direct_cells = row.find_all(["th", "td"], recursive=False)
+        for cell in direct_cells:
+            while col_index in grid[row_index]:
+                col_index += 1
+            value = cell.get_text(" ", strip=True)
+            grid[row_index][col_index] = value
+            rowspan = int(cell.get("rowspan") or 1)
+            for offset in range(1, rowspan):
+                target_row = row_index + offset
+                if target_row < len(grid):
+                    grid[target_row][col_index] = value
+            if "oddsPoint" in (cell.get("class") or []):
+                odds_positions.append((row_index, col_index, value))
+            col_index += 1
+
+    values = {}
+    ordered = []
+    for row_index, col_index, raw in odds_positions:
+        group = col_index // 3
+        if col_index % 3 != 2 or group >= 6:
+            raise ValueError(f"unexpected odds cell position row={row_index} col={col_index}")
+        first = header_boats[group]
+        second = grid[row_index].get(group * 3)
+        third = grid[row_index].get(group * 3 + 1)
+        combo = f"{first}-{second}-{third}"
+        if combo not in COMBINATIONS or combo in values:
+            raise ValueError(f"invalid or duplicate DOM combination {combo!r}")
+        match = re.fullmatch(r"\d+(?:\.\d+)?", raw.replace(",", ""))
+        if not match:
+            raise ValueError(f"invalid odds cell for {combo}: {raw!r}")
+        value = float(match.group(0))
+        if value <= 0:
+            raise ValueError(f"non-positive odds for {combo}: {raw!r}")
+        values[combo] = value
+        ordered.append({"combination": combo, "odds": value, "row": row_index, "column_group": group + 1})
+
+    if len(values) != 120 or set(values) != set(COMBINATIONS):
+        missing = sorted(set(COMBINATIONS) - set(values))
+        extra = sorted(set(values) - set(COMBINATIONS))
+        raise ValueError(
+            f"DOM combination coverage failed: count={len(values)} missing={missing[:5]} extra={extra[:5]}"
+        )
+    return values, ordered
+
+
 def parse_datetime(value):
     if not value:
         return None
@@ -62,25 +137,7 @@ def fetch_odds(session, date8, stadium, race_number):
     response = session.get(ODDS_URL, params=params, timeout=22)
     response.raise_for_status()
     response.encoding = response.apparent_encoding or response.encoding or "utf-8"
-    soup = BeautifulSoup(response.text, "html.parser")
-    cells = soup.select("td.oddsPoint")
-    if len(cells) != 120:
-        raise ValueError(
-            f"expected 120 td.oddsPoint cells, got {len(cells)}; "
-            f"html_chars={len(response.text)}; title={soup.title.get_text(' ', strip=True) if soup.title else ''}"
-        )
-    values = {}
-    for combo, cell in zip(COMBINATIONS, cells):
-        raw = cell.get_text(" ", strip=True).replace(",", "")
-        match = re.search(r"^\d+(?:\.\d+)?$", raw)
-        if not match:
-            raise ValueError(f"invalid odds cell for {combo}: {raw!r}")
-        value = float(match.group(0))
-        if value <= 0:
-            raise ValueError(f"non-positive odds for {combo}: {raw!r}")
-        values[combo] = value
-    if len(values) != 120 or len(set(values)) != 120:
-        raise ValueError("combination coverage or uniqueness check failed")
+    values, _ordered = parse_official_odds_html(response.text)
     return values, response
 
 
@@ -178,6 +235,7 @@ def main():
                 "http_status": response.status_code,
                 "response_seconds": round(response.elapsed.total_seconds(), 3),
                 "combination_count": len(odds),
+                "odds_mapping_version": "official_dom_grid_v1",
                 "odds": odds,
             }
             with OUT.open("a", encoding="utf-8") as handle:
