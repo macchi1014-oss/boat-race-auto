@@ -8,10 +8,13 @@ URL = "https://www.boatrace.jp/owpc/pc/race/odds3t"
 PARAMS = {"hd": "20261205", "jcd": "17", "rno": "10"}
 
 def main():
-    response = requests.get(
-        URL, params=PARAMS, timeout=25,
-        headers={"User-Agent": "Mozilla/5.0 (compatible; BoatRaceDOMAudit/1.0)"},
-    )
+    session = requests.Session()
+    session.headers.update({
+        "User-Agent": "Mozilla/5.0 (compatible; BoatRaceResearch/1.0)",
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "ja,en-US;q=0.8",
+    })
+    response = session.get(URL, params=PARAMS, timeout=25)
     response.raise_for_status()
     response.encoding = response.apparent_encoding or response.encoding or "utf-8"
     soup = BeautifulSoup(response.text, "html.parser")
