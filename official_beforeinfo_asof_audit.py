@@ -185,9 +185,9 @@ def main():
         main_hits += int(main_hit)
         backup_hits += int(backup_hit)
         any_hits += int(main_hit or backup_hit)
-        main_returned += payout * 100 if main_hit else 0
-        backup_returned += payout * 100 if backup_hit else 0
-        returned += payout * 100 if main_hit or backup_hit else 0
+        main_returned += payout if main_hit else 0
+        backup_returned += payout if backup_hit else 0
+        returned += payout if main_hit or backup_hit else 0
 
     stake = len(settled) * 600
     output = {
