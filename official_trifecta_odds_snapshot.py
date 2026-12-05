@@ -115,6 +115,33 @@ def parse_datetime(value):
         return None
 
 
+
+def mark_legacy_snapshot_records():
+    """Preserve old raw snapshots but explicitly exclude their unverified combo mapping."""
+    if not OUT.exists():
+        return 0
+    rewritten = []
+    marked = 0
+    with OUT.open(encoding="utf-8") as handle:
+        for line in handle:
+            try:
+                item = json.loads(line)
+                if "odds_mapping_version" not in item:
+                    item["odds_mapping_version"] = "legacy_flat_permutation_v0"
+                    item["mapping_verified"] = False
+                    item["mapping_note"] = (
+                        "Legacy flat-cell zip did not follow official DOM row/column order; "
+                        "retain for audit only, exclude from combination-level analysis."
+                    )
+                    marked += 1
+                rewritten.append(json.dumps(item, ensure_ascii=False, separators=(",", ":")))
+            except (ValueError, TypeError):
+                rewritten.append(line.rstrip("\\n"))
+    if marked:
+        OUT.write_text("\\n".join(rewritten) + "\\n", encoding="utf-8")
+    return marked
+
+
 def load_latest():
     latest = {}
     if not OUT.exists():
@@ -165,6 +192,7 @@ def prune_old_records(now):
 def main():
     now = datetime.now(JST)
     OUT.parent.mkdir(parents=True, exist_ok=True)
+    legacy_marked = mark_legacy_snapshot_records()
     latest = load_latest()
     session = requests.Session()
     session.headers.update({
@@ -177,6 +205,7 @@ def main():
         "research_only": True,
         "does_not_change_live_predictions": True,
         "captured_at": now.isoformat(timespec="seconds"),
+        "legacy_records_marked_unverified": legacy_marked,
         "attempted": 0,
         "saved": 0,
         "skipped_cooldown": 0,
@@ -236,6 +265,7 @@ def main():
                 "response_seconds": round(response.elapsed.total_seconds(), 3),
                 "combination_count": len(odds),
                 "odds_mapping_version": "official_dom_grid_v1",
+                "mapping_verified": True,
                 "odds": odds,
             }
             with OUT.open("a", encoding="utf-8") as handle:
