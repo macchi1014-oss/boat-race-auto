@@ -26,6 +26,7 @@ on:
       - 'adaptive_motor_candidate_shadow.py'
       - 'decision_method_live_shadow.py'
       - 'decision_method_validation.py'
+      - 'official_beforeinfo_asof_audit.py'
       - 'racer_exhibition_trend_shadow.py'
       - 'second_gen_role_specific_shadow.py'
       - 'second_gen_fixed_first_shadow.py'
@@ -64,6 +65,20 @@ jobs:
 
       - name: Run prediction system
         run: python main.py
+
+      - name: Run prediction-time-safe official exhibition audit
+        run: |
+          python -m py_compile official_beforeinfo_asof_audit.py
+          python official_beforeinfo_asof_audit.py
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path('data/official_beforeinfo_asof_audit.json').read_text(encoding='utf-8'))
+          if report.get('research_only') is not True or report.get('live_prediction_model_changed') is not False:
+              raise SystemExit('Official exhibition audit must remain research-only')
+          counts = report.get('counts', {})
+          print('Prediction-time-safe exhibition audit:', json.dumps(counts, ensure_ascii=False))
+          PY
 
       - name: Append completed-race racer history
         run: |
