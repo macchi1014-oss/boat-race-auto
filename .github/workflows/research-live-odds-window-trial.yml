@@ -1,0 +1,39 @@
+name: Research - Live 1-3 Minute Odds Trial
+
+on:
+  push:
+    branches:
+      - research/odds-deadline-window-comparison
+    paths:
+      - 'research/live_odds_1_to_3_minute_trial.py'
+      - '.github/workflows/research-live-odds-window-trial.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  trial:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements.txt
+      - name: Run isolated 1-3 minute live trial
+        run: |
+          python -m py_compile research/live_odds_1_to_3_minute_trial.py
+          python research/live_odds_1_to_3_minute_trial.py
+      - name: Commit isolated trial diagnostics
+        run: |
+          for file in data/research_odds_1_to_3_minute_trial.jsonl data/research_odds_1_to_3_minute_trial_diagnostics.json; do
+            if [ -f "$file" ]; then git add "$file"; fi
+          done
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Record isolated 1-3 minute odds window trial"
+            git push
+          fi
