@@ -139,20 +139,28 @@ def fetch_preview(session, date8, stadium, race_no, now):
         # number, photo, racer, weight, F/L marker, exhibition time,
         # tilt, propeller, "R", course number. Older layouts may be shorter.
         boat["weight"] = number(cells[3].get_text(" ", strip=True)) if len(cells) > 3 else None
-        boat["exhibition_start_flag"] = (
-            cells[4].get_text(" ", strip=True).strip().upper()
-            if len(cells) > 4 else ""
-        ) or None
-        cell4_value = number(cells[4].get_text(" ", strip=True)) if len(cells) > 4 else None
-        legacy_exhibition_cell = cell4_value is not None and 6.0 <= cell4_value <= 8.0
-        current_layout = len(cells) >= 10 and not legacy_exhibition_cell
-        exhibition_index = 5 if current_layout else 4
-        tilt_index = 6 if current_layout else 5
-        propeller_index = 7 if current_layout else 6
-        boat["exhibition_time"] = (
-            number(cells[exhibition_index].get_text(" ", strip=True))
-            if len(cells) > exhibition_index else None
-        )
+        # The official table has changed column layouts over time. Identify
+        # exhibition time by its physical range (normally 6.0-8.0 seconds),
+        # not by a fixed td index: the current page can place it in cell 4
+        # even when the row contains 10+ cells. Never accept tilt/placeholder
+        # values such as 0.0 or -0.5 as an exhibition time.
+        boat["exhibition_start_flag"] = None
+        exhibition_index = None
+        exhibition_value = None
+        for candidate_index in range(4, min(len(cells), 8)):
+            candidate_text = cells[candidate_index].get_text(" ", strip=True).strip()
+            candidate_upper = candidate_text.upper()
+            if candidate_upper.startswith(("F", "L")):
+                boat["exhibition_start_flag"] = candidate_upper
+            candidate_value = number(candidate_text)
+            if candidate_value is not None and 6.0 <= candidate_value <= 8.0:
+                exhibition_index = candidate_index
+                exhibition_value = candidate_value
+                break
+        boat["exhibition_time"] = exhibition_value
+        current_layout = len(cells) >= 10
+        tilt_index = (exhibition_index + 1) if exhibition_index is not None else (6 if current_layout else 5)
+        propeller_index = tilt_index + 1
         boat["tilt_adjustment"] = (
             number(cells[tilt_index].get_text(" ", strip=True))
             if len(cells) > tilt_index else None
