@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""One-shot diagnostic for the official trifecta odds table DOM order."""
+import json
+import requests
+from bs4 import BeautifulSoup
+
+URL = "https://www.boatrace.jp/owpc/pc/race/odds3t"
+PARAMS = {"hd": "20261205", "jcd": "17", "rno": "10"}
+
+def main():
+    response = requests.get(
+        URL, params=PARAMS, timeout=25,
+        headers={"User-Agent": "Mozilla/5.0 (compatible; BoatRaceDOMAudit/1.0)"},
+    )
+    response.raise_for_status()
+    response.encoding = response.apparent_encoding or response.encoding or "utf-8"
+    soup = BeautifulSoup(response.text, "html.parser")
+    cells = soup.select("td.oddsPoint")
+    if len(cells) != 120:
+        raise SystemExit(f"Expected 120 oddsPoint cells, got {len(cells)}")
+    rows = {}
+    for index, cell in enumerate(cells):
+        tr = cell.find_parent("tr")
+        table = cell.find_parent("table")
+        row_index = list(table.find_all("tr")).index(tr) if table and tr else -1
+        odds_cells_in_row = tr.select("td.oddsPoint") if tr else []
+        col_index = odds_cells_in_row.index(cell) if cell in odds_cells_in_row else -1
+        rows.setdefault(row_index, []).append({
+            "flat_index": index,
+            "col_index": col_index,
+            "value": cell.get_text(" ", strip=True),
+            "row_text": tr.get_text(" ", strip=True)[:180] if tr else "",
+        })
+    report = {
+        "url": response.url,
+        "http_status": response.status_code,
+        "title": soup.title.get_text(" ", strip=True) if soup.title else "",
+        "cell_count": len(cells),
+        "rows_with_odds": len(rows),
+        "first_36_flat": [
+            {"index": i, "value": cells[i].get_text(" ", strip=True),
+             "row": next((r for r, entries in rows.items()
+                          if any(e["flat_index"] == i for e in entries)), None)}
+            for i in range(36)
+        ],
+        "first_12_rows": [
+            {"row": row, "cells": entries}
+            for row, entries in list(rows.items())[:12]
+        ],
+    }
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+
+if __name__ == "__main__":
+    main()
