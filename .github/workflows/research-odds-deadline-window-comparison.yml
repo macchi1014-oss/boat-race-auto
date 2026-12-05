@@ -1,0 +1,27 @@
+name: Research - Odds Deadline Window Comparison
+
+on:
+  push:
+    branches:
+      - research/odds-deadline-window-comparison
+    paths:
+      - 'research/compare_odds_deadline_windows.py'
+      - 'data/official_trifecta_odds_snapshots.jsonl'
+      - 'official_trifecta_odds_snapshot.py'
+      - '.github/workflows/research-odds-deadline-window-comparison.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Compare observed 3-minute and 1-minute windows
+        run: python research/compare_odds_deadline_windows.py
