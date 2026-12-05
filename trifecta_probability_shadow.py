@@ -367,7 +367,8 @@ def main():
         base_return = sum(race["payouts"].get(t, 0) for t in base_tickets)
         ml_hit, base_hit = int(ml_return > 0), int(base_return > 0)
         output.append({"date": race["date"], "stadium_number": race["stadium"],
-                       "race_number": race["race"], "actual_trifecta": actual,
+                       "race_number": race["race"], "predicted_axis": ml_tickets[0][0],
+                       "actual_winner": ordered_finish[0], "actual_trifecta": actual,
                        "actual_probability": round(p_actual, 10),
                        "ml_tickets": ";".join(ml_tickets), "baseline_tickets": ";".join(base_tickets),
                        "ml_hit": ml_hit, "baseline_hit": base_hit,
@@ -377,6 +378,41 @@ def main():
     if len(output) < 1000:
         raise SystemExit("Too few paired test races after baseline alignment")
     ml_summary, base_summary = summarize(output, "ml"), summarize(output, "baseline")
+
+    def grouped_ticket_metrics(key_name):
+        groups = defaultdict(list)
+        for row in output:
+            groups[str(row[key_name])].append(row)
+        result = {}
+        for key, rows in sorted(groups.items(), key=lambda item: item[0]):
+            count = len(rows)
+            ml_hits = sum(int(row["ml_hit"]) for row in rows)
+            base_hits = sum(int(row["baseline_hit"]) for row in rows)
+            ml_return = sum(int(row["ml_return"]) for row in rows)
+            base_return = sum(int(row["baseline_return"]) for row in rows)
+            stake = count * STAKE
+            result[key] = {
+                "races": count,
+                "ml_hits": ml_hits,
+                "baseline_hits": base_hits,
+                "ml_hit_rate_percent": round(100 * ml_hits / count, 3),
+                "baseline_hit_rate_percent": round(100 * base_hits / count, 3),
+                "ml_roi_percent": round(100 * ml_return / stake, 3),
+                "baseline_roi_percent": round(100 * base_return / stake, 3),
+                "roi_delta_percentage_points": round(100 * (ml_return - base_return) / stake, 3),
+            }
+        return result
+
+    axis_winner_counts = defaultdict(lambda: defaultdict(int))
+    for row in output:
+        axis_winner_counts[str(row["predicted_axis"])][str(row["actual_winner"])] += 1
+    axis_winner_matrix = {
+        axis: {winner: axis_winner_counts[axis].get(winner, 0) for winner in LANES}
+        for axis in LANES
+    }
+    venue_breakdown = grouped_ticket_metrics("stadium_number")
+    selected_axis_breakdown = grouped_ticket_metrics("predicted_axis")
+    winner_lane_breakdown = grouped_ticket_metrics("actual_winner")
     dates = sorted(daily_deltas)
     rng = random.Random(20261205)
     roi_boot, hit_boot = [], []
@@ -439,6 +475,10 @@ def main():
                        "pairwise_training_rows": len(train_y), "paired_test_rows": len(output),
                        "test_days_with_deltas": len(dates)},
         "ml_six_ticket_results": ml_summary, "baseline_six_ticket_results": base_summary,
+        "venue_breakdown": venue_breakdown,
+        "selected_axis_breakdown": selected_axis_breakdown,
+        "actual_winner_lane_breakdown": winner_lane_breakdown,
+        "predicted_axis_vs_actual_winner_counts": axis_winner_matrix,
         "paired_delta_ml_minus_baseline": {
             "roi_percentage_points": round((ml_summary["roi_percent"] or 0) - (base_summary["roi_percent"] or 0), 3),
             "hit_rate_percentage_points": round((ml_summary["hit_rate_percent"] or 0) - (base_summary["hit_rate_percent"] or 0), 3),
