@@ -369,8 +369,13 @@ def main():
         ml_return = sum(race["payouts"].get(t, 0) for t in ml_tickets)
         base_return = sum(race["payouts"].get(t, 0) for t in base_tickets)
         ml_hit, base_hit = int(ml_return > 0), int(base_return > 0)
+        preview_st_available_boats = sum(
+            boats[lane]["raw"]["preview_st"] is not None for lane in LANES
+        )
         output.append({"date": race["date"], "stadium_number": race["stadium"],
-                       "race_number": race["race"], "predicted_axis": ml_tickets[0][0],
+                       "race_number": race["race"],
+                       "preview_st_available_boats": preview_st_available_boats,
+                       "predicted_axis": ml_tickets[0][0],
                        "actual_winner": ordered_finish[0], "actual_trifecta": actual,
                        "actual_probability": round(p_actual, 10),
                        "ml_tickets": ";".join(ml_tickets), "baseline_tickets": ";".join(base_tickets),
@@ -531,6 +536,19 @@ def main():
         "venue_axis_breakdown": venue_axis_breakdown,
         "race_segment_breakdown": race_segment_breakdown,
         "selected_axis_breakdown": selected_axis_breakdown,
+        "preview_st_coverage": {
+            "paired_test_races": len(output),
+            "total_boat_slots": len(output) * 6,
+            "available_boat_values": sum(row["preview_st_available_boats"] for row in output),
+            "available_value_percent": round(
+                100 * sum(row["preview_st_available_boats"] for row in output) / (len(output) * 6), 3
+            ),
+            "races_with_all_six_values": sum(row["preview_st_available_boats"] == 6 for row in output),
+            "races_with_no_values": sum(row["preview_st_available_boats"] == 0 for row in output),
+            "average_available_boats_per_race": round(
+                sum(row["preview_st_available_boats"] for row in output) / len(output), 3
+            ),
+        },
         "actual_winner_lane_breakdown": winner_lane_breakdown,
         "predicted_axis_vs_actual_winner_counts": axis_winner_matrix,
         "paired_delta_ml_minus_baseline": {
