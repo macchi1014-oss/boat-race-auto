@@ -7,6 +7,7 @@ Research only; no production prediction logic is changed.
 """
 import csv
 import json
+import random
 from collections import defaultdict
 from pathlib import Path
 
@@ -129,6 +130,54 @@ def main():
     baseline_metric = metric(baseline_test)
     if selected_test["races"] != baseline_metric["races"]:
         raise SystemExit("Adaptive and baseline test sample sizes differ")
+
+    # Paired bootstrap on per-race returned-yen differences. Both methods use
+    # the same settled races and the same 600-yen stake assumption.
+    selected_rows = next(
+        rows for policy, rows in by_policy.items()
+        if float(policy[0]) == selected["weight"]
+        and int(policy[1]) == selected["shrink_k"]
+    )
+    selected_test_by_key = {
+        (row["date"], row["stadium_number"], row["race_number"]): row
+        for row in selected_rows if row["date"] in test_set
+    }
+    paired_return_deltas = []
+    for key in reference_keys:
+        if key[0] not in test_set:
+            continue
+        adaptive_row = selected_test_by_key[key]
+        baseline_row = eligible_base[key]["row"]
+        baseline_tickets = eligible_base[key]["tickets"]
+        adaptive_hit = adaptive_row["winning_combination"] in set(
+            split(adaptive_row.get("six_tickets"))
+        )
+        baseline_hit = baseline_row["winning_combination"] in baseline_tickets
+        adaptive_return = int(float(adaptive_row["payout_yen"])) if adaptive_hit else 0
+        baseline_return = int(float(baseline_row["payout_yen"])) if baseline_hit else 0
+        paired_return_deltas.append(adaptive_return - baseline_return)
+
+    if len(paired_return_deltas) != selected_test["races"]:
+        raise SystemExit("Paired bootstrap sample does not match test race count")
+    paired_mean_delta = (
+        sum(paired_return_deltas) / len(paired_return_deltas)
+        if paired_return_deltas else 0.0
+    )
+    rng = random.Random(20261205)
+    bootstrap_means = []
+    bootstrap_samples = 10000
+    sample_size = len(paired_return_deltas)
+    for _ in range(bootstrap_samples):
+        sampled_total = sum(
+            paired_return_deltas[rng.randrange(sample_size)]
+            for _ in range(sample_size)
+        )
+        bootstrap_means.append(sampled_total / sample_size)
+    bootstrap_means.sort()
+    ci_low = bootstrap_means[int(0.025 * (bootstrap_samples - 1))]
+    ci_high = bootstrap_means[int(0.975 * (bootstrap_samples - 1))]
+    paired_roi_delta = paired_mean_delta / 600 * 100
+    paired_roi_ci = [ci_low / 600 * 100, ci_high / 600 * 100]
     if selected["train"]["races"] != sum(
             1 for key in reference_keys if key[0] in train_set):
         raise SystemExit("Adaptive training sample does not match eligible baseline races")
@@ -156,11 +205,22 @@ def main():
         "baseline_test": baseline_metric,
         "test_roi_delta_vs_baseline_points": round(
             selected_test["roi_percent"] - baseline_metric["roi_percent"], 2),
+        "paired_test_mean_return_delta_yen_per_race": round(paired_mean_delta, 2),
+        "paired_test_roi_delta_bootstrap_95_ci_percentage_points": [
+            round(paired_roi_ci[0], 2), round(paired_roi_ci[1], 2)
+        ],
+        "paired_test_bootstrap": {
+            "method": "paired race-level percentile bootstrap",
+            "samples": bootstrap_samples,
+            "seed": 20261205,
+            "same_test_races_for_both_policies": True
+        },
         "policy_grid": summaries,
         "caveats": [
             "Uses hypothetical six tickets at 100 yen each, not actual purchase records.",
             "Adaptive and baseline results are compared only on the same races with six distinct baseline tickets.",
             "Short date range; the frozen holdout is not evidence of durable profitability.",
+            "The paired bootstrap interval describes uncertainty in this short holdout and is not proof of future profitability.",
             "The adaptive profile ranking is research-only and differs from the production ticket generator.",
         ],
     }
