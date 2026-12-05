@@ -3,10 +3,10 @@
   "live_prediction_model_changed": false,
   "timestamp_policy": "Use only the latest official snapshot captured at or before prediction.generated_at; all naive timestamps are interpreted as JST.",
   "capture_quality": {
-    "snapshot_rows": 480,
-    "unique_races": 295,
+    "snapshot_rows": 481,
+    "unique_races": 296,
     "captures_per_race": {
-      "1": 152,
+      "1": 153,
       "2": 108,
       "3": 29,
       "4": 5,
@@ -33,21 +33,21 @@
         "complete_snapshots": 238
       },
       "2026-12-05": {
-        "snapshot_rows": 240,
-        "unique_races": 148,
+        "snapshot_rows": 241,
+        "unique_races": 149,
         "complete_snapshots": 199
       }
     }
   },
   "counts": {
     "prediction_races": 1854,
-    "races_with_any_snapshot": 295,
-    "races_with_snapshot_asof_prediction": 167,
+    "races_with_any_snapshot": 296,
+    "races_with_snapshot_asof_prediction": 168,
     "races_with_only_post_prediction_snapshots": 128,
     "complete_six_boat_normal_st_races": 52,
     "settled_complete_races": 52,
     "excluded_after_asof_snapshot": {
-      "flagged_or_missing_exhibition_metric": 110,
+      "flagged_or_missing_exhibition_metric": 111,
       "nonstandard_finish_code": 5
     }
   },
@@ -670,6 +670,619 @@
         "mean_finish": 5.1818
       }
     }
+  },
+  "exhibition_time_outlier_analysis": {
+    "fast_exhibition_time_but_finish_4_to_6": {
+      "count": 44,
+      "examples": [
+        {
+          "date": "2026-12-04",
+          "stadium_number": "2",
+          "race_number": "5",
+          "lane": 1,
+          "course": 1,
+          "exhibition_time_rank": 1,
+          "exhibition_st_rank": 6,
+          "finish": 5
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "2",
+          "race_number": "5",
+          "lane": 3,
+          "course": 3,
+          "exhibition_time_rank": 2,
+          "exhibition_st_rank": 4,
+          "finish": 6
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "2",
+          "race_number": "6",
+          "lane": 6,
+          "course": 6,
+          "exhibition_time_rank": 2,
+          "exhibition_st_rank": 4,
+          "finish": 6
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "2",
+          "race_number": "10",
+          "lane": 3,
+          "course": 3,
+          "exhibition_time_rank": 2,
+          "exhibition_st_rank": 1,
+          "finish": 4
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "5",
+          "race_number": "9",
+          "lane": 4,
+          "course": 4,
+          "exhibition_time_rank": 2,
+          "exhibition_st_rank": 4,
+          "finish": 6
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "5",
+          "race_number": "11",
+          "lane": 5,
+          "course": 6,
+          "exhibition_time_rank": 1,
+          "exhibition_st_rank": 5,
+          "finish": 4
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "8",
+          "race_number": "7",
+          "lane": 5,
+          "course": 5,
+          "exhibition_time_rank": 2,
+          "exhibition_st_rank": 5,
+          "finish": 6
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "8",
+          "race_number": "8",
+          "lane": 4,
+          "course": 6,
+          "exhibition_time_rank": 2,
+          "exhibition_st_rank": 5,
+          "finish": 5
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "12",
+          "race_number": "8",
+          "lane": 6,
+          "course": 6,
+          "exhibition_time_rank": 2,
+          "exhibition_st_rank": 5,
+          "finish": 5
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "12",
+          "race_number": "10",
+          "lane": 2,
+          "course": 2,
+          "exhibition_time_rank": 1,
+          "exhibition_st_rank": 2,
+          "finish": 6
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "17",
+          "race_number": "9",
+          "lane": 6,
+          "course": 6,
+          "exhibition_time_rank": 1,
+          "exhibition_st_rank": 1,
+          "finish": 6
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "17",
+          "race_number": "10",
+          "lane": 3,
+          "course": 3,
+          "exhibition_time_rank": 1,
+          "exhibition_st_rank": 5,
+          "finish": 6
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "19",
+          "race_number": "1",
+          "lane": 4,
+          "course": 4,
+          "exhibition_time_rank": 2,
+          "exhibition_st_rank": 3,
+          "finish": 6
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "19",
+          "race_number": "2",
+          "lane": 6,
+          "course": 6,
+          "exhibition_time_rank": 1,
+          "exhibition_st_rank": 6,
+          "finish": 5
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "19",
+          "race_number": "6",
+          "lane": 5,
+          "course": 5,
+          "exhibition_time_rank": 1,
+          "exhibition_st_rank": 2,
+          "finish": 5
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "20",
+          "race_number": "8",
+          "lane": 6,
+          "course": 6,
+          "exhibition_time_rank": 2,
+          "exhibition_st_rank": 6,
+          "finish": 6
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "20",
+          "race_number": "9",
+          "lane": 3,
+          "course": 3,
+          "exhibition_time_rank": 2,
+          "exhibition_st_rank": 6,
+          "finish": 6
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "21",
+          "race_number": "4",
+          "lane": 6,
+          "course": 6,
+          "exhibition_time_rank": 1,
+          "exhibition_st_rank": 4,
+          "finish": 4
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "21",
+          "race_number": "5",
+          "lane": 5,
+          "course": 3,
+          "exhibition_time_rank": 2,
+          "exhibition_st_rank": 6,
+          "finish": 4
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "21",
+          "race_number": "10",
+          "lane": 5,
+          "course": 5,
+          "exhibition_time_rank": 1,
+          "exhibition_st_rank": 2,
+          "finish": 5
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "21",
+          "race_number": "10",
+          "lane": 6,
+          "course": 6,
+          "exhibition_time_rank": 2,
+          "exhibition_st_rank": 1,
+          "finish": 6
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "22",
+          "race_number": "4",
+          "lane": 2,
+          "course": 2,
+          "exhibition_time_rank": 2,
+          "exhibition_st_rank": 5,
+          "finish": 4
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "22",
+          "race_number": "5",
+          "lane": 5,
+          "course": 5,
+          "exhibition_time_rank": 1,
+          "exhibition_st_rank": 2,
+          "finish": 5
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "22",
+          "race_number": "6",
+          "lane": 6,
+          "course": 6,
+          "exhibition_time_rank": 2,
+          "exhibition_st_rank": 1,
+          "finish": 4
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "22",
+          "race_number": "8",
+          "lane": 2,
+          "course": 2,
+          "exhibition_time_rank": 2,
+          "exhibition_st_rank": 2,
+          "finish": 4
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "23",
+          "race_number": "2",
+          "lane": 2,
+          "course": 2,
+          "exhibition_time_rank": 2,
+          "exhibition_st_rank": 3,
+          "finish": 4
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "23",
+          "race_number": "2",
+          "lane": 6,
+          "course": 6,
+          "exhibition_time_rank": 1,
+          "exhibition_st_rank": 6,
+          "finish": 5
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "23",
+          "race_number": "11",
+          "lane": 3,
+          "course": 3,
+          "exhibition_time_rank": 2,
+          "exhibition_st_rank": 5,
+          "finish": 5
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "23",
+          "race_number": "12",
+          "lane": 6,
+          "course": 6,
+          "exhibition_time_rank": 1,
+          "exhibition_st_rank": 1,
+          "finish": 5
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "24",
+          "race_number": "5",
+          "lane": 4,
+          "course": 4,
+          "exhibition_time_rank": 2,
+          "exhibition_st_rank": 2,
+          "finish": 4
+        }
+      ]
+    },
+    "lower_exhibition_time_rank_but_finish_top3": {
+      "count": 58,
+      "examples": [
+        {
+          "date": "2026-12-04",
+          "stadium_number": "2",
+          "race_number": "5",
+          "lane": 4,
+          "course": 4,
+          "exhibition_time_rank": 6,
+          "exhibition_st_rank": 1,
+          "finish": 1
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "2",
+          "race_number": "5",
+          "lane": 5,
+          "course": 5,
+          "exhibition_time_rank": 4,
+          "exhibition_st_rank": 1,
+          "finish": 3
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "2",
+          "race_number": "6",
+          "lane": 5,
+          "course": 5,
+          "exhibition_time_rank": 5,
+          "exhibition_st_rank": 3,
+          "finish": 3
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "2",
+          "race_number": "10",
+          "lane": 2,
+          "course": 2,
+          "exhibition_time_rank": 4,
+          "exhibition_st_rank": 4,
+          "finish": 2
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "5",
+          "race_number": "11",
+          "lane": 1,
+          "course": 1,
+          "exhibition_time_rank": 4,
+          "exhibition_st_rank": 2,
+          "finish": 1
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "5",
+          "race_number": "11",
+          "lane": 2,
+          "course": 3,
+          "exhibition_time_rank": 5,
+          "exhibition_st_rank": 5,
+          "finish": 2
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "8",
+          "race_number": "6",
+          "lane": 2,
+          "course": 2,
+          "exhibition_time_rank": 4,
+          "exhibition_st_rank": 2,
+          "finish": 3
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "8",
+          "race_number": "7",
+          "lane": 1,
+          "course": 1,
+          "exhibition_time_rank": 5,
+          "exhibition_st_rank": 2,
+          "finish": 1
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "12",
+          "race_number": "8",
+          "lane": 1,
+          "course": 1,
+          "exhibition_time_rank": 5,
+          "exhibition_st_rank": 1,
+          "finish": 1
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "12",
+          "race_number": "8",
+          "lane": 3,
+          "course": 3,
+          "exhibition_time_rank": 5,
+          "exhibition_st_rank": 2,
+          "finish": 2
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "12",
+          "race_number": "10",
+          "lane": 3,
+          "course": 3,
+          "exhibition_time_rank": 5,
+          "exhibition_st_rank": 3,
+          "finish": 2
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "12",
+          "race_number": "10",
+          "lane": 5,
+          "course": 5,
+          "exhibition_time_rank": 6,
+          "exhibition_st_rank": 1,
+          "finish": 3
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "17",
+          "race_number": "9",
+          "lane": 1,
+          "course": 1,
+          "exhibition_time_rank": 5,
+          "exhibition_st_rank": 4,
+          "finish": 1
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "17",
+          "race_number": "10",
+          "lane": 1,
+          "course": 1,
+          "exhibition_time_rank": 4,
+          "exhibition_st_rank": 4,
+          "finish": 1
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "19",
+          "race_number": "1",
+          "lane": 5,
+          "course": 5,
+          "exhibition_time_rank": 5,
+          "exhibition_st_rank": 1,
+          "finish": 1
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "19",
+          "race_number": "2",
+          "lane": 2,
+          "course": 2,
+          "exhibition_time_rank": 4,
+          "exhibition_st_rank": 5,
+          "finish": 2
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "19",
+          "race_number": "2",
+          "lane": 3,
+          "course": 3,
+          "exhibition_time_rank": 6,
+          "exhibition_st_rank": 2,
+          "finish": 3
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "19",
+          "race_number": "6",
+          "lane": 1,
+          "course": 1,
+          "exhibition_time_rank": 5,
+          "exhibition_st_rank": 3,
+          "finish": 1
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "19",
+          "race_number": "6",
+          "lane": 3,
+          "course": 2,
+          "exhibition_time_rank": 6,
+          "exhibition_st_rank": 6,
+          "finish": 3
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "20",
+          "race_number": "8",
+          "lane": 1,
+          "course": 1,
+          "exhibition_time_rank": 4,
+          "exhibition_st_rank": 5,
+          "finish": 2
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "20",
+          "race_number": "8",
+          "lane": 3,
+          "course": 3,
+          "exhibition_time_rank": 6,
+          "exhibition_st_rank": 4,
+          "finish": 1
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "20",
+          "race_number": "9",
+          "lane": 5,
+          "course": 5,
+          "exhibition_time_rank": 5,
+          "exhibition_st_rank": 2,
+          "finish": 2
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "20",
+          "race_number": "11",
+          "lane": 5,
+          "course": 5,
+          "exhibition_time_rank": 5,
+          "exhibition_st_rank": 4,
+          "finish": 2
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "21",
+          "race_number": "4",
+          "lane": 2,
+          "course": 2,
+          "exhibition_time_rank": 4,
+          "exhibition_st_rank": 2,
+          "finish": 2
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "21",
+          "race_number": "4",
+          "lane": 3,
+          "course": 3,
+          "exhibition_time_rank": 4,
+          "exhibition_st_rank": 1,
+          "finish": 3
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "21",
+          "race_number": "10",
+          "lane": 1,
+          "course": 1,
+          "exhibition_time_rank": 4,
+          "exhibition_st_rank": 2,
+          "finish": 1
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "21",
+          "race_number": "10",
+          "lane": 2,
+          "course": 2,
+          "exhibition_time_rank": 4,
+          "exhibition_st_rank": 4,
+          "finish": 2
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "21",
+          "race_number": "12",
+          "lane": 3,
+          "course": 3,
+          "exhibition_time_rank": 4,
+          "exhibition_st_rank": 4,
+          "finish": 3
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "22",
+          "race_number": "4",
+          "lane": 1,
+          "course": 1,
+          "exhibition_time_rank": 4,
+          "exhibition_st_rank": 5,
+          "finish": 2
+        },
+        {
+          "date": "2026-12-04",
+          "stadium_number": "22",
+          "race_number": "5",
+          "lane": 2,
+          "course": 2,
+          "exhibition_time_rank": 4,
+          "exhibition_st_rank": 3,
+          "finish": 3
+        }
+      ]
+    },
+    "definition": "Descriptive outlier groups: exhibition time rank 1-2 with finish 4-6, and exhibition time rank 4-6 with finish 1-3. These are investigation targets, not causal labels."
   },
   "combined_exhibition_signals_top2": {
     "both_top": {
