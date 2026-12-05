@@ -18,6 +18,7 @@ on:
       - 'direct_boatcast_preview_capture.py'
       - 'official_beforeinfo_snapshot.py'
       - 'official_beforeinfo_st_audit.py'
+      - 'official_beforeinfo_asof_audit.py'
       - 'test_official_beforeinfo_snapshot.py'
 
 permissions:
@@ -59,9 +60,11 @@ jobs:
         run: python official_beforeinfo_snapshot.py
       - name: Audit exhibition and actual start timing
         run: python official_beforeinfo_st_audit.py
+      - name: Audit official exhibition data as of prediction time
+        run: python official_beforeinfo_asof_audit.py
       - name: Commit research snapshots
         run: |
-          for file in data/race_snapshots_fast.jsonl data/race_snapshot_capture_diagnostics.json data/boatcast_preview_snapshots.jsonl data/boatcast_preview_capture_diagnostics.json data/official_beforeinfo_snapshots.jsonl data/official_beforeinfo_capture_diagnostics.json data/official_beforeinfo_st_audit.json; do
+          for file in data/race_snapshots_fast.jsonl data/race_snapshot_capture_diagnostics.json data/boatcast_preview_snapshots.jsonl data/boatcast_preview_capture_diagnostics.json data/official_beforeinfo_snapshots.jsonl data/official_beforeinfo_capture_diagnostics.json data/official_beforeinfo_st_audit.json data/official_beforeinfo_asof_audit.json; do
             if [ -f "$file" ]; then git add "$file"; fi
           done
           if ! git diff --cached --quiet; then
