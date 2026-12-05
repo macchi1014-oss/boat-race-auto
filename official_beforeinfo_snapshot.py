@@ -143,14 +143,21 @@ def fetch_preview(session, date8, stadium, race_no, now):
             cells[4].get_text(" ", strip=True).strip().upper()
             if len(cells) > 4 else ""
         ) or None
-        boat["exhibition_time"] = number(cells[5].get_text(" ", strip=True)) if len(cells) > 5 else (
-            number(cells[4].get_text(" ", strip=True)) if len(cells) > 4 else None
+        current_layout = len(cells) >= 10
+        exhibition_index = 5 if current_layout else 4
+        tilt_index = 6 if current_layout else 5
+        propeller_index = 7 if current_layout else 6
+        boat["exhibition_time"] = (
+            number(cells[exhibition_index].get_text(" ", strip=True))
+            if len(cells) > exhibition_index else None
         )
-        boat["tilt_adjustment"] = number(cells[6].get_text(" ", strip=True)) if len(cells) > 6 else (
-            number(cells[5].get_text(" ", strip=True)) if len(cells) > 5 else None
+        boat["tilt_adjustment"] = (
+            number(cells[tilt_index].get_text(" ", strip=True))
+            if len(cells) > tilt_index else None
         )
-        boat["propeller"] = cells[7].get_text(" ", strip=True) if len(cells) > 7 else (
-            cells[6].get_text(" ", strip=True) if len(cells) > 6 else None
+        boat["propeller"] = (
+            cells[propeller_index].get_text(" ", strip=True)
+            if len(cells) > propeller_index else None
         )
         # Course assignment is rendered in the final cell of the racer row
         # (e.g. the cell following the "R" label); it is not the boat number.
