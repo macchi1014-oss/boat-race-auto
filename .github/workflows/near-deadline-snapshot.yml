@@ -18,6 +18,7 @@ on:
       - 'direct_boatcast_preview_capture.py'
       - 'official_beforeinfo_snapshot.py'
       - 'official_beforeinfo_st_audit.py'
+      - 'official_beforeinfo_late_shadow.py'
       - 'test_official_beforeinfo_snapshot.py'
 
 permissions:
@@ -59,9 +60,45 @@ jobs:
         run: python official_beforeinfo_snapshot.py
       - name: Audit exhibition and actual start timing
         run: python official_beforeinfo_st_audit.py
+      - name: Build prediction-time-safe late official preview shadow
+        run: |
+          python -m py_compile official_beforeinfo_late_shadow.py
+          python official_beforeinfo_late_shadow.py
+      - name: Validate late official preview shadow safeguards
+        run: |
+          python - <<'PY'
+          import csv
+          import json
+          from pathlib import Path
+          jp = Path("data/official_beforeinfo_late_shadow.json")
+          cp = Path("data/official_beforeinfo_late_shadow_history.csv")
+          if not jp.exists() or not cp.exists() or cp.stat().st_size == 0:
+              raise SystemExit("Late official preview shadow outputs are missing")
+          d = json.loads(jp.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions",
+                       "prediction_time_safe", "outcomes_used_only_after_shadow_prediction"):
+              if d.get(flag) is not True:
+                  raise SystemExit(f"Late shadow safeguard missing: {flag}")
+          if d.get("official_exhibition_st_used_as_model_feature") is not False:
+              raise SystemExit("Exhibition ST must not silently enter the current scorer")
+          summary = d.get("latest_shadow_per_race", {})
+          baseline, shadow = summary.get("baseline", {}), summary.get("late_snapshot_refresh", {})
+          if baseline.get("races") != shadow.get("races") or summary.get("paired") is not True:
+              raise SystemExit("Late shadow comparison is not paired on identical races")
+          with cp.open(newline="", encoding="utf-8-sig") as handle:
+              rows = list(csv.DictReader(handle))
+          if len(rows) != d.get("counts", {}).get("historical_shadow_events"):
+              raise SystemExit("Late shadow history row count does not reconcile")
+          for row in rows:
+              main = [x for x in row.get("shadow_main_candidates", "").split(";") if x]
+              backup = [x for x in row.get("shadow_backup_candidates", "").split(";") if x]
+              if len(main) != 3 or len(backup) != 3 or len(set(main + backup)) != 6:
+                  raise SystemExit("Late shadow must contain six distinct tickets")
+          print("Validated late official preview shadow:", json.dumps(d.get("counts", {}), ensure_ascii=False))
+          PY
       - name: Commit research snapshots
         run: |
-          for file in data/race_snapshots_fast.jsonl data/race_snapshot_capture_diagnostics.json data/boatcast_preview_snapshots.jsonl data/boatcast_preview_capture_diagnostics.json data/official_beforeinfo_snapshots.jsonl data/official_beforeinfo_capture_diagnostics.json data/official_beforeinfo_st_audit.json; do
+          for file in data/race_snapshots_fast.jsonl data/race_snapshot_capture_diagnostics.json data/boatcast_preview_snapshots.jsonl data/boatcast_preview_capture_diagnostics.json data/official_beforeinfo_snapshots.jsonl data/official_beforeinfo_capture_diagnostics.json data/official_beforeinfo_st_audit.json data/official_beforeinfo_late_shadow_history.csv data/official_beforeinfo_late_shadow.json; do
             if [ -f "$file" ]; then git add "$file"; fi
           done
           if ! git diff --cached --quiet; then
