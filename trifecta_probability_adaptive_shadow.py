@@ -281,6 +281,8 @@ def select_adaptive(probabilities, utilities, second_marginal):
 def main():
     days = [(TRAIN_START + timedelta(days=i)).isoformat()
             for i in range((TRAIN_END - TRAIN_START).days + 1)]
+    days += [(CAL_START + timedelta(days=i)).isoformat()
+             for i in range((CAL_END - CAL_START).days + 1)]
     days += [(TEST_START + timedelta(days=i)).isoformat()
              for i in range((TEST_END - TEST_START).days + 1)]
     downloaded, errors = {}, {}
