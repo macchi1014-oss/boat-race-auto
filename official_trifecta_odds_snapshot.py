@@ -122,6 +122,7 @@ def mark_legacy_snapshot_records():
         return 0
     rewritten = []
     marked = 0
+    verified_metadata_added = 0
     with OUT.open(encoding="utf-8") as handle:
         for line in handle:
             try:
@@ -134,12 +135,15 @@ def mark_legacy_snapshot_records():
                         "retain for audit only, exclude from combination-level analysis."
                     )
                     marked += 1
+                elif item.get("odds_mapping_version") == "official_dom_grid_v1" and "mapping_verified" not in item:
+                    item["mapping_verified"] = True
+                    verified_metadata_added += 1
                 rewritten.append(json.dumps(item, ensure_ascii=False, separators=(",", ":")))
             except (ValueError, TypeError):
                 rewritten.append(line.rstrip("\n"))
-    if marked:
+    if marked or verified_metadata_added:
         OUT.write_text("\n".join(rewritten) + "\n", encoding="utf-8")
-    return marked
+    return {"legacy_marked": marked, "verified_metadata_added": verified_metadata_added}
 
 
 def load_latest():
@@ -192,7 +196,7 @@ def prune_old_records(now):
 def main():
     now = datetime.now(JST)
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    legacy_marked = mark_legacy_snapshot_records()
+    migration = mark_legacy_snapshot_records()
     latest = load_latest()
     session = requests.Session()
     session.headers.update({
@@ -205,7 +209,8 @@ def main():
         "research_only": True,
         "does_not_change_live_predictions": True,
         "captured_at": now.isoformat(timespec="seconds"),
-        "legacy_records_marked_unverified": legacy_marked,
+        "legacy_records_marked_unverified": migration["legacy_marked"],
+        "verified_metadata_added": migration["verified_metadata_added"],
         "attempted": 0,
         "saved": 0,
         "skipped_cooldown": 0,
