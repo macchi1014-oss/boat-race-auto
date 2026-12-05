@@ -22,6 +22,8 @@ def main():
     if len(cells) != 120:
         raise SystemExit(f"Expected 120 oddsPoint cells, got {len(cells)}")
     rows = {}
+    target_table = cells[0].find_parent("table")
+    table_headers = [th.get_text(" ", strip=True) for th in target_table.select("thead th")] if target_table else []
     for index, cell in enumerate(cells):
         tr = cell.find_parent("tr")
         table = cell.find_parent("table")
@@ -40,15 +42,24 @@ def main():
         "title": soup.title.get_text(" ", strip=True) if soup.title else "",
         "cell_count": len(cells),
         "rows_with_odds": len(rows),
+        "table_headers": table_headers,
+        "first_3_rows_all_cells": [
+            {"row": i, "cells": [
+                {"tag": td.name, "class": td.get("class", []), "text": td.get_text(" ", strip=True),
+                 "rowspan": td.get("rowspan"), "colspan": td.get("colspan")}
+                for td in (target_table.find_all("tr")[i].find_all(["th", "td"], recursive=False))
+            ]}
+            for i in range(min(4, len(target_table.find_all("tr"))))
+        ] if target_table else [],
         "first_36_flat": [
             {"index": i, "value": cells[i].get_text(" ", strip=True),
              "row": next((r for r, entries in rows.items()
                           if any(e["flat_index"] == i for e in entries)), None)}
             for i in range(36)
         ],
-        "first_12_rows": [
+        "all_rows": [
             {"row": row, "cells": entries}
-            for row, entries in list(rows.items())[:12]
+            for row, entries in list(rows.items())
         ],
     }
     print(json.dumps(report, ensure_ascii=False, indent=2))
