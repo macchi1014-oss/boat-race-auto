@@ -54,6 +54,32 @@ class StartTimingParsingTests(unittest.TestCase):
         self.assertEqual(boats["1"]["start_timing_value"], 0.12)
         self.assertEqual(result["http_status"], 200)
 
+    def test_current_long_dom_uses_six_to_eight_second_exhibition_cell(self):
+        exhibition_rows = []
+        for lane in range(1, 7):
+            cells = [
+                f"<td>{lane}</td>", "<td>photo</td>", "<td>racer</td>",
+                "<td>52.0</td>", f"<td>6.{lane}0</td>", "<td>0.0</td>",
+                "<td>-0.5</td>", "<td></td>", "<td>R</td>", "<td>1</td>",
+            ]
+            exhibition_rows.append("<tbody><tr>" + "".join(cells) + "</tr></tbody>")
+        html = (
+            "<table class='is-w748'>" + "".join(exhibition_rows) + "</table>"
+            "<table class='is-w238'><tbody></tbody></table>"
+        )
+        response = SimpleNamespace(
+            text=html, apparent_encoding="utf-8", encoding="utf-8",
+            status_code=200, headers={}, elapsed=SimpleNamespace(total_seconds=lambda: 0.1),
+            raise_for_status=lambda: None,
+        )
+        session = SimpleNamespace(
+            cookies=SimpleNamespace(clear=lambda: None),
+            get=lambda *args, **kwargs: response,
+        )
+        result = fetch_preview(session, "20261205", 23, 1, None)
+        self.assertEqual(result["boats"]["1"]["exhibition_time"], 6.1)
+        self.assertEqual(result["boats"]["6"]["exhibition_time"], 6.6)
+
     def test_normal_st(self):
         self.assertEqual(parse_st_fields(".12"), (0.12, 0.12, "NORMAL", ".12"))
 
