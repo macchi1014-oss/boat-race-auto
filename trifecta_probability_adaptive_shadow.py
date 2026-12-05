@@ -25,7 +25,8 @@ OUT = Path("data/trifecta_probability_start_shadow")
 OUT.mkdir(parents=True, exist_ok=True)
 API = "https://boatraceopenapi.github.io"
 HEADERS = {"User-Agent": "boat-race-auto-trifecta-probability-research/1.0"}
-TRAIN_START, TRAIN_END = date(2025, 1, 1), date(2025, 12, 31)
+TRAIN_START, TRAIN_END = date(2025, 1, 1), date(2025, 6, 30)
+CAL_START, CAL_END = date(2025, 7, 1), date(2025, 12, 31)
 TEST_START, TEST_END = date(2026, 1, 1), date(2026, 12, 4)
 STAKE = 600
 PERMUTATIONS = list(itertools.permutations("123456", 3))
@@ -292,7 +293,7 @@ def main():
                 errors[day] = day_errors
 
     train_x, train_y = [], []
-    test_races = []
+    calibration_races, test_races = [], []
     diagnostics = {"train_days_complete": 0, "test_days_complete": 0,
                    "train_races": 0, "test_races": 0, "skipped": defaultdict(int)}
     for day in days:
@@ -301,6 +302,7 @@ def main():
             diagnostics["skipped"]["incomplete_day"] += 1
             continue
         is_train = day <= TRAIN_END.isoformat()
+        is_calibration = CAL_START.isoformat() <= day <= CAL_END.isoformat()
         diagnostics["train_days_complete" if is_train else "test_days_complete"] += 1
         programs, previews, results = (indexed(payload[k]) for k in ("programs", "previews", "results"))
         for key in sorted(set(programs) & set(previews) & set(results)):
@@ -326,14 +328,17 @@ def main():
                         train_x.append(feature_diff(boats[a]["vector"], boats[b]["vector"]))
                         train_y.append(int(finish[a] < finish[b]))
                 diagnostics["train_races"] += 1
+            elif is_calibration:
+                calibration_races.append({"date": day, "stadium": key[1], "race": key[2],
+                                           "boats": boats, "finish": finish})
             else:
                 # Store only pre-race features and outcome labels for later evaluation.
                 test_races.append({"date": day, "stadium": key[1], "race": key[2],
                                    "boats": boats, "finish": finish, "payouts": payouts})
                 diagnostics["test_races"] += 1
 
-    if diagnostics["train_races"] < 5000 or diagnostics["test_races"] < 1000:
-        raise SystemExit(f"Insufficient sample: {dict(diagnostics)}")
+    if diagnostics["train_races"] < 2500 or len(calibration_races) < 1000 or diagnostics["test_races"] < 1000:
+        raise SystemExit("Insufficient train/calibration/test sample")
     model = make_pipeline(StandardScaler(), LogisticRegression(C=0.25, max_iter=1000, solver="lbfgs"))
     model.fit(train_x, train_y)
 
