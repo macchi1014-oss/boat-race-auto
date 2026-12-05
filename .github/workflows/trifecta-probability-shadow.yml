@@ -54,6 +54,29 @@ jobs:
               raise SystemExit("120-way probabilities do not sum to one")
           if len(r["actual_trifecta_probability"]) == 0:
               raise SystemExit("Missing probability quality metrics")
+          venue_axis = r.get("venue_axis_breakdown") or {}
+          if len(venue_axis) != 24:
+              raise SystemExit("Expected venue x axis breakdown for all 24 venues")
+          venue_races = 0
+          for venue, lanes in venue_axis.items():
+              if set(lanes) != set("123456"):
+                  raise SystemExit(f"Venue {venue} is missing lane breakdown")
+              races = lanes["1"]["races"]
+              if any(lanes[str(lane)]["races"] != races for lane in range(1, 7)):
+                  raise SystemExit(f"Venue {venue} has inconsistent race totals")
+              if sum(lanes[str(lane)]["selected_count"] for lane in range(1, 7)) != races:
+                  raise SystemExit(f"Venue {venue} axis counts do not sum to races")
+              venue_races += races
+          if venue_races != d["paired_test_rows"]:
+              raise SystemExit("Venue breakdown total does not match paired test rows")
+          segments = r.get("race_segment_breakdown") or {}
+          if set(segments) != {"R1-4", "R5-8", "R9-12"}:
+              raise SystemExit("Race segment breakdown is incomplete")
+          if sum(x["races"] for x in segments.values()) != d["paired_test_rows"]:
+              raise SystemExit("Race segment totals do not match paired test rows")
+          print("Validated venue-axis counts:", venue_races, "across", len(venue_axis), "venues")
+          print("Validated race segments:", {k: v["races"] for k, v in segments.items()})
+          
           print("Validated", d["train_races"], "train races and", d["paired_test_rows"], "paired 2026 test races")
           print("ML ROI:", r["ml_six_ticket_results"]["roi_percent"])
           print("Baseline ROI:", r["baseline_six_ticket_results"]["roi_percent"])
