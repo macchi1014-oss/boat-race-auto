@@ -46,7 +46,7 @@ jobs:
           python - <<'PY'
           import glob
           import py_compile
-          scripts = sorted(glob.glob("second_gen_*.py") + glob.glob("first_axis_*.py"))
+          scripts = sorted(glob.glob("second_gen_*.py") + glob.glob("first_axis_*.py") + ["trifecta_probability_shadow.py"])
           if not scripts:
               raise SystemExit("No research scripts found for syntax validation")
           for path in scripts:
@@ -1203,6 +1203,48 @@ jobs:
         run: python second_gen_score_gap_calibration.py
       - name: Evaluate full trifecta probability calibration on chronological holdout
         run: python trifecta_probability_shadow.py
+
+      - name: Validate trifecta probability calibration safeguards
+        run: |
+          python - <<'PY'
+          import csv
+          import json
+          from pathlib import Path
+
+          root = Path("data/trifecta_probability_shadow")
+          jp = root / "trifecta_probability_shadow.json"
+          cp = root / "trifecta_probability_shadow.csv"
+          mp = root / "trifecta_probability_model.json"
+          if any(not p.exists() for p in (jp, cp, mp)) or cp.stat().st_size == 0:
+              raise SystemExit("Trifecta probability outputs are missing")
+          d = json.loads(jp.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions"):
+              if d.get(flag) is not True:
+                  raise SystemExit(f"Trifecta probability safeguard missing: {flag}")
+          if d.get("train_period") != ["2025-01-01", "2025-12-31"] or d.get("test_period") != ["2026-01-01", "2026-12-04"]:
+              raise SystemExit("Trifecta probability chronological periods changed unexpectedly")
+          if d.get("stake_assumption") != "600 yen per race; six tickets x 100 yen; hypothetical only":
+              raise SystemExit("Trifecta probability stake assumption is missing")
+          if d.get("diagnostics", {}).get("paired_test_rows", 0) < 1000:
+              raise SystemExit("Insufficient paired test races")
+          actual = d.get("actual_trifecta_probability", {})
+          if actual.get("maximum_probability_mass_error", 1) > 1e-9:
+              raise SystemExit("Trifecta probabilities do not sum to one")
+          if not all(k in actual for k in ("mean_log_loss", "mean_multiclass_brier_score", "top1_winner_accuracy_percent")):
+              raise SystemExit("Trifecta probability quality metrics are incomplete")
+          if set(d.get("finishing_position_probability", {}).get("positions", {})) != {"1", "2", "3"}:
+              raise SystemExit("Finishing-position probability metrics are incomplete")
+          with cp.open(newline="", encoding="utf-8-sig") as handle:
+              rows = list(csv.DictReader(handle))
+          if len(rows) != d["diagnostics"]["paired_test_rows"]:
+              raise SystemExit("Trifecta probability CSV/JSON race counts do not match")
+          if len({(r.get("date"), r.get("stadium_number"), r.get("race_number")) for r in rows}) != len(rows):
+              raise SystemExit("Duplicate trifecta probability race rows")
+          model = json.loads(mp.read_text(encoding="utf-8"))
+          if model.get("model_version") != "pairwise_plackett_luce_2025_v1" or model.get("training_races", 0) < 5000:
+              raise SystemExit("Frozen research model parameters are invalid")
+          print(f"Validated 120-way probability model on {len(rows)} paired holdout races; live predictions unchanged.")
+          PY
 
       - name: Validate score-gap calibration safeguards
         run: |
