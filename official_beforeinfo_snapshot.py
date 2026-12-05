@@ -161,10 +161,13 @@ def fetch_preview(session, date8, stadium, race_no, now):
         )
         # Course assignment is rendered in the final cell of the racer row
         # (e.g. the cell following the "R" label); it is not the boat number.
+        course_value = None
         if len(cells) >= 10:
-            boat["course_number"] = number(cells[9].get_text(" ", strip=True))
+            course_value = number(cells[9].get_text(" ", strip=True))
         elif len(cells) >= 8:
-            boat["course_number"] = number(cells[-1].get_text(" ", strip=True))
+            course_value = number(cells[-1].get_text(" ", strip=True))
+        if course_value is not None and int(course_value) in range(1, 7):
+            boat["course_number"] = int(course_value)
 
     start_body = start_table.find("tbody")
     start_rows = start_body.find_all("tr", recursive=False) if start_body else []
