@@ -58,6 +58,13 @@ jobs:
               raise SystemExit("120-way probabilities do not sum to one")
           if len(r["actual_trifecta_probability"]) == 0:
               raise SystemExit("Missing probability quality metrics")
+          coverage = r.get("preview_st_coverage") or {}
+          if coverage.get("paired_test_races") != d["paired_test_rows"]:
+              raise SystemExit("Preview ST coverage race count mismatch")
+          if not 0 <= coverage.get("available_value_percent", -1) <= 100:
+              raise SystemExit("Invalid preview ST coverage percentage")
+          if coverage.get("total_boat_slots") != d["paired_test_rows"] * 6:
+              raise SystemExit("Preview ST coverage slot count mismatch")
           venue_axis = r.get("venue_axis_breakdown") or {}
           if len(venue_axis) != 24:
               raise SystemExit("Expected venue x axis breakdown for all 24 venues")
