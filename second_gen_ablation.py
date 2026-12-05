@@ -77,8 +77,19 @@ def make_variant_picks(boats, additions):
     if len(main) != 3:
         return None
     axis = main[0][1]
-    backup = [item for item in combos if item[1] != axis][:3]
-    if len(backup) != 3:
+    main_set = {"-".join(item[1:]) for item in main}
+    backup = []
+    for item in combos:
+        combo = "-".join(item[1:])
+        if item[1] == axis or combo in main_set:
+            continue
+        backup.append(item)
+        if len(backup) == 3:
+            break
+    tickets = ["-".join(item[1:]) for item in main] + [
+        "-".join(item[1:]) for item in backup
+    ]
+    if len(backup) != 3 or len(set(tickets)) != 6:
         return None
     return {
         "main": ";".join("-".join(item[1:]) for item in main),
