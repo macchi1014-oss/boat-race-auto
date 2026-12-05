@@ -31,6 +31,8 @@ def main():
         "captured_at": now.isoformat(timespec="seconds"),
         "target_window_minutes": {"lower_exclusive": 1, "upper_inclusive": 3},
         "max_trial_races": MAX_TRIAL_RACES,
+        "scheduled_races_seen": 0,
+        "nearest_upcoming_races": [],
         "eligible_races": 0,
         "attempted": 0,
         "saved": 0,
@@ -53,6 +55,7 @@ def main():
         return
 
     candidates = []
+    upcoming = []
     stadiums = (payload.get("programs") or {}).get("stadiums") or {}
     for stadium_key, stadium_data in stadiums.items():
         for race_key, race in ((stadium_data or {}).get("races") or {}).items():
@@ -60,11 +63,27 @@ def main():
             if deadline is None:
                 continue
             left = (deadline - now).total_seconds() / 60
+            if left > 0:
+                upcoming.append((deadline, str(race.get("date") or now.strftime("%Y-%m-%d")),
+                                 int(race.get("stadium_number") or stadium_key),
+                                 int(race.get("race_number") or race_key), left))
             if 1 < left <= 3:
                 candidates.append((deadline, str(race.get("date") or now.strftime("%Y-%m-%d")),
                                   int(race.get("stadium_number") or stadium_key),
                                   int(race.get("race_number") or race_key)))
     candidates.sort(key=lambda item: item[0])
+    upcoming.sort(key=lambda item: item[0])
+    diag["scheduled_races_seen"] = len(upcoming)
+    diag["nearest_upcoming_races"] = [
+        {
+            "date": date_value,
+            "stadium_number": stadium,
+            "race_number": race_no,
+            "closed_at": deadline.isoformat(timespec="seconds"),
+            "minutes_to_deadline": round(left, 3),
+        }
+        for deadline, date_value, stadium, race_no, left in upcoming[:5]
+    ]
     diag["eligible_races"] = len(candidates)
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
