@@ -1,0 +1,58 @@
+name: Official Trifecta Odds Snapshot
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/official-trifecta-odds-snapshot.yml'
+      - 'official_trifecta_odds_snapshot.py'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: official-trifecta-odds-snapshot-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        run: python -m pip install requests==2.32.5 beautifulsoup4==4.14.2
+      - name: Compile odds snapshot collector
+        run: python -m py_compile official_trifecta_odds_snapshot.py
+      - name: Capture official 3T odds
+        run: python official_trifecta_odds_snapshot.py
+      - name: Commit research snapshots
+        run: |
+          for file in data/official_trifecta_odds_snapshots.jsonl data/official_trifecta_odds_capture_diagnostics.json; do
+            if [ -f "$file" ]; then git add "$file"; fi
+          done
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Capture official trifecta odds snapshots"
+            git fetch origin main
+            if ! git rebase origin/main; then
+              git rebase --abort || true
+              echo "Could not rebase generated odds data onto the latest main."
+              exit 1
+            fi
+            git push
+          else
+            echo "No new official odds snapshots."
+          fi
