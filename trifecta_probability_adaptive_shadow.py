@@ -318,8 +318,15 @@ def main():
                 if lane in LANES and place is not None:
                     finish[lane] = int(place)
             payouts = payout_map(result)
-            if len(finish) != 6 or len(set(finish.values())) != 6 or not payouts:
-                diagnostics["skipped"]["invalid_finish_or_payout"] += 1
+            if len(finish) != 6 or len(set(finish.values())) != 6:
+                diagnostics["skipped"]["invalid_finish"] += 1
+                continue
+            if is_calibration:
+                calibration_races.append({"date": day, "stadium": key[1], "race": key[2],
+                                           "boats": boats, "finish": finish})
+                continue
+            if not payouts:
+                diagnostics["skipped"]["missing_payout"] += 1
                 continue
             if is_train:
                 # Each unordered pair contributes one comparison; tied places are excluded above.
@@ -328,9 +335,6 @@ def main():
                         train_x.append(feature_diff(boats[a]["vector"], boats[b]["vector"]))
                         train_y.append(int(finish[a] < finish[b]))
                 diagnostics["train_races"] += 1
-            elif is_calibration:
-                calibration_races.append({"date": day, "stadium": key[1], "race": key[2],
-                                           "boats": boats, "finish": finish})
             else:
                 # Store only pre-race features and outcome labels for later evaluation.
                 test_races.append({"date": day, "stadium": key[1], "race": key[2],
