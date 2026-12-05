@@ -120,6 +120,10 @@ def predict_probability_race(race, model=None, model_path="data/trifecta_probabi
         "top1_lane": axis,
         "top1_probability": round(weights[axis] / sum(weights.values()), 8),
         "six_ticket_probability": round(sum(probabilities[x] for x in main + backup), 8),
+        "ticket_probabilities": json.dumps(
+            {combo: round(probabilities[combo], 12) for combo in main + backup},
+            separators=(",", ":"),
+        ),
         "probability_mass": round(sum(probabilities.values()), 12),
         "course_known_count": sum(
             1 for lane in LANES
