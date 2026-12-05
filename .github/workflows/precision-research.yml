@@ -1925,6 +1925,9 @@ jobs:
             # Rebase generated data onto any commit that landed after checkout.
             # This avoids losing a valid research/prediction run to a stale push.
             git fetch origin main
-            git rebase origin/main
+            # Research runs can overlap with the production workflow, which may
+            # update shared history files. Keep the newest main version for
+            # conflicting shared files while retaining non-conflicting research outputs.
+            git rebase -X ours origin/main
             git push
           fi
