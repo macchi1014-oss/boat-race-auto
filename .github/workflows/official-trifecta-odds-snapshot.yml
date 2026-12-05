@@ -2,15 +2,13 @@ name: Official Trifecta Odds Snapshot
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
-    paths:
-      - '.github/workflows/official-trifecta-odds-snapshot.yml'
-      - 'official_trifecta_odds_snapshot.py'
 
 permissions:
   contents: write
+
+concurrency:
+  group: near-deadline-snapshot-${{ github.ref }}
+  cancel-in-progress: false
 
 concurrency:
   group: official-trifecta-odds-snapshot-${{ github.ref }}
