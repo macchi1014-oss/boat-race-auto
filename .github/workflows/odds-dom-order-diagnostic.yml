@@ -1,0 +1,33 @@
+name: Official Odds DOM Order Diagnostic
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'odds_dom_order_diagnostic.py'
+      - '.github/workflows/odds-dom-order-diagnostic.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install parser dependencies
+        run: python -m pip install requests==2.32.5 beautifulsoup4==4.14.2
+      - name: Compile diagnostic
+        run: python -m py_compile odds_dom_order_diagnostic.py
+      - name: Inspect official odds DOM order
+        run: python odds_dom_order_diagnostic.py
