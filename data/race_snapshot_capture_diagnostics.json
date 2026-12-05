@@ -307,20 +307,11 @@
         "workflow_file": "near-deadline-snapshot.yml",
         "runs_checked": 100,
         "event_counts": {
-          "workflow_run": 76,
-          "schedule": 10,
+          "schedule": 11,
+          "workflow_run": 75,
           "push": 14
         },
         "latest_runs": [
-          {
-            "run_id": 47513046355,
-            "event": "workflow_run",
-            "created_at": "2026-12-05T11:09:56+00:00",
-            "run_started_at": "2026-12-05T11:09:56+00:00",
-            "queue_delay_seconds": 0.0,
-            "status": "completed",
-            "conclusion": "cancelled"
-          },
           {
             "run_id": 47513054236,
             "event": "push",
@@ -489,12 +480,21 @@
             "created_at": "2026-12-05T13:46:18+00:00",
             "run_started_at": "2026-12-05T13:46:18+00:00",
             "queue_delay_seconds": 0.0,
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "run_id": 47527330252,
+            "event": "schedule",
+            "created_at": "2026-12-05T13:52:09+00:00",
+            "run_started_at": "2026-12-05T13:52:09+00:00",
+            "queue_delay_seconds": 0.0,
             "status": "in_progress",
             "conclusion": null
           }
         ],
-        "schedule_run_count": 10,
-        "latest_schedule_run": "2026-12-05T12:38:54+00:00",
+        "schedule_run_count": 11,
+        "latest_schedule_run": "2026-12-05T13:52:09+00:00",
         "max_schedule_gap_minutes": 80.77,
         "schedule_gaps_over_7_minutes": [
           {
@@ -559,6 +559,13 @@
             "gap_minutes": 60.67,
             "previous_run_id": 47515475531,
             "current_run_id": 47520772596
+          },
+          {
+            "from": "2026-12-05T12:38:54+00:00",
+            "to": "2026-12-05T13:52:09+00:00",
+            "gap_minutes": 73.25,
+            "previous_run_id": 47520772596,
+            "current_run_id": 47527330252
           }
         ],
         "queue_delay_seconds": {
