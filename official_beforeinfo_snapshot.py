@@ -143,7 +143,9 @@ def fetch_preview(session, date8, stadium, race_no, now):
             cells[4].get_text(" ", strip=True).strip().upper()
             if len(cells) > 4 else ""
         ) or None
-        current_layout = len(cells) >= 10
+        cell4_value = number(cells[4].get_text(" ", strip=True)) if len(cells) > 4 else None
+        legacy_exhibition_cell = cell4_value is not None and 6.0 <= cell4_value <= 8.0
+        current_layout = len(cells) >= 10 and not legacy_exhibition_cell
         exhibition_index = 5 if current_layout else 4
         tilt_index = 6 if current_layout else 5
         propeller_index = 7 if current_layout else 6
