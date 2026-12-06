@@ -66,7 +66,9 @@ def build_frozen_forecasts(pred, snaps):
     for k,(g,p) in sorted(pred.items(),key=lambda x:x[1][0]):
         if k in known or k[0] <= "2026-12-06":
             continue
-        eligible=[(t,s) for t,s in snaps.get(k,[]) if t<=g]
+        deadline=dt(p.get("closed_at"))
+        # Prediction must predate the official snapshot, which must predate the deadline.
+        eligible=[(t,s) for t,s in snaps.get(k,[]) if deadline and g<=t<deadline]
         if not eligible:
             continue
         captured,snap=eligible[-1]
@@ -173,7 +175,7 @@ def main():
             candidate={lane:base[lane]+(weight if sr[lane]<=2 and er[lane]<=2 else 0.0) for lane in base}
             ct=combos(candidate);bh=int(winner in bt);ch=int(winner in ct)
             audits[weight].append({"date":k[0],"stadium":k[1],"race":k[2],"winner":winner,"payout":payout,"baseline_hit":bh,"candidate_hit":ch,"baseline_return":payout if bh else 0,"candidate_return":payout if ch else 0,"changed":int(set(bt)!=set(ct)),"baseline_tickets":";".join(bt),"candidate_tickets":";".join(ct)})
-    report={"research_only":True,"production_model_changed":False,"policy":"Additive interaction bonus only when official exhibition ST rank and exhibition-time rank are both top two; weights 0.5, 1.0, 2.0; six NORMAL ST and six valid times; snapshot no later than prediction timestamp.","strict_asof_only":True,"skip_counts":dict(skips),"variants":{}}
+    report={"research_only":True,"production_model_changed":False,"policy":"Additive interaction bonus only when official exhibition ST rank and exhibition-time rank are both top two; weights 0.5, 1.0, 2.0; six NORMAL ST and six valid times; prediction timestamp <= official snapshot timestamp < race deadline.","strict_asof_only":True,"skip_counts":dict(skips),"variants":{}}
     for weight,items in audits.items():
         report["variants"][str(weight)]={"baseline":summary(items,"baseline"),"candidate":summary(items,"candidate"),"changed_ticket_races":sum(x["changed"] for x in items),"hit_gains":sum(x["candidate_hit"]>x["baseline_hit"] for x in items),"hit_losses":sum(x["candidate_hit"]<x["baseline_hit"] for x in items)}
         path=f"{DATA}/exhibition_time_st_interaction_{str(weight).replace('.','_')}.csv"
