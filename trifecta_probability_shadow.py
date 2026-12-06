@@ -127,6 +127,16 @@ def feature_diff(a, b):
     return [x - y for x, y in zip(a, b)]
 
 
+def position_choice_features(boats, candidate, first=None, second=None):
+    features = list(boats[candidate]["vector"])
+    for previous in (first, second):
+        if previous is None:
+            continue
+        features.extend(float(candidate == lane) for lane in LANES)
+        features.extend(float(boats[previous]["course"] == course) for course in range(1, 7))
+    return features
+
+
 def payout_map(result):
     out = {}
     for item in ((result.get("payouts") or {}).get("trifecta") or []):
@@ -187,25 +197,37 @@ def softmax_scores(scores):
 
 
 def sequential_position_probs(boats, models):
-    logits = {}
-    for pos in (1, 2, 3):
-        lanes = list(LANES)
-        features = [boats[lane]["vector"] for lane in lanes]
-        model = models[pos]
+    def score(model, feature_rows):
         scaler = model.named_steps["standardscaler"]
         clf = model.named_steps["logisticregression"]
-        matrix = np.asarray(features, dtype=float)
-        logits[pos] = dict(zip(lanes, ((matrix - scaler.mean_) / scaler.scale_) @ clf.coef_[0] + clf.intercept_[0]))
-    p1 = dict(zip(LANES, softmax_scores([logits[1][x] for x in LANES])))
+        matrix = np.asarray(feature_rows, dtype=float)
+        return ((matrix - scaler.mean_) / scaler.scale_) @ clf.coef_[0] + clf.intercept_[0]
+
+    p1_scores = score(models[1], [position_choice_features(boats, lane) for lane in LANES])
+    p1 = dict(zip(LANES, softmax_scores(p1_scores)))
+    p2 = {}
+    for first in LANES:
+        candidates = [lane for lane in LANES if lane != first]
+        rows = [position_choice_features(boats, lane, first=first) for lane in candidates]
+        p2[first] = dict(zip(candidates, softmax_scores(score(models[2], rows))))
+    p3 = {}
+    for first in LANES:
+        for second in LANES:
+            if second == first:
+                continue
+            candidates = [lane for lane in LANES if lane not in (first, second)]
+            rows = [position_choice_features(boats, lane, first=first, second=second)
+                    for lane in candidates]
+            p3[(first, second)] = dict(zip(candidates, softmax_scores(score(models[3], rows))))
     probs = {}
-    for a in LANES:
-        rem2 = [x for x in LANES if x != a]
-        p2 = dict(zip(rem2, softmax_scores([logits[2][x] for x in rem2])))
-        for b in rem2:
-            rem3 = [x for x in LANES if x not in (a, b)]
-            p3 = dict(zip(rem3, softmax_scores([logits[3][x] for x in rem3])))
-            for c in rem3:
-                probs[f"{a}-{b}-{c}"] = p1[a] * p2[b] * p3[c]
+    for first in LANES:
+        for second in LANES:
+            if second == first:
+                continue
+            for third in LANES:
+                if third not in (first, second):
+                    probs[f"{first}-{second}-{third}"] = (
+                        p1[first] * p2[first][second] * p3[(first, second)][third])
     return probs
 
 
@@ -327,7 +349,11 @@ def main():
                     target = order[pos - 1]
                     for lane in LANES:
                         if pos == 1 or lane not in order[:pos - 1]:
-                            position_x[pos].append(boats[lane]["vector"])
+                            position_x[pos].append(position_choice_features(
+                                boats, lane,
+                                first=order[0] if pos >= 2 else None,
+                                second=order[1] if pos >= 3 else None
+                            ))
                             position_y[pos].append(int(lane == target))
                 diagnostics["train_races"] += 1
             else:
@@ -696,7 +722,7 @@ def main():
         "ml_six_ticket_results": ml_summary, "baseline_six_ticket_results": base_summary,
         "six_ticket_allocation_strategies": strategy_summaries,
         "position_specific_model": {
-            "design": "Three separate 1st, 2nd, and 3rd place choice models with independent coefficients; each position is normalized among boats not already placed.",
+            "design": "Three separate choice models: 1st place from all boats, 2nd conditional on the actual/predicted 1st boat's lane and course, and 3rd conditional on the 1st and 2nd boats' lanes and courses. Each position is normalized among remaining boats.",
             "training_candidate_rows": {str(pos): len(position_y[pos]) for pos in (1, 2, 3)},
             "test_mean_exact_trifecta_log_loss": round(sum(position_actual_logloss) / len(position_actual_logloss), 5),
             "maximum_probability_mass_error": round(max(position_probability_mass_errors), 12),
