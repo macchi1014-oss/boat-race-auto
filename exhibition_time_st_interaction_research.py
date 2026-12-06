@@ -110,6 +110,13 @@ def main():
         fields=list(items[0]) if items else ["date","stadium","race"]
         with open(path,"w",encoding="utf-8-sig",newline="") as f:
             w=csv.DictWriter(f,fieldnames=fields);w.writeheader();w.writerows(items)
-    with open(DATA+"/exhibition_time_st_interaction_audit.json","w",encoding="utf-8") as f:json.dump(report,f,ensure_ascii=False,indent=2);f.write("\\n")
+    # Freeze the 2.0-point interaction prospectively after the retrospective discovery window.
+    forward=[x for x in audits[2.0] if x["date"]>"2026-12-06"]
+    report["frozen_forward_policy"]={"cutoff_date":"2026-12-06","weight":2.0,"baseline":summary(forward,"baseline"),"candidate":summary(forward,"candidate"),"changed_ticket_races":sum(x["changed"] for x in forward),"hit_gains":sum(x["candidate_hit"]>x["baseline_hit"] for x in forward),"hit_losses":sum(x["candidate_hit"]<x["baseline_hit"] for x in forward)}
+    with open(DATA+"/exhibition_time_st_interaction_forward.csv","w",encoding="utf-8-sig",newline="") as f:
+        fields=list(forward[0]) if forward else ["date","stadium","race","winner","payout","baseline_hit","candidate_hit"]
+        w=csv.DictWriter(f,fieldnames=fields);w.writeheader();w.writerows(forward)
+    with open(DATA+"/exhibition_time_st_interaction_audit.json","w",encoding="utf-8") as f:
+        json.dump(report,f,ensure_ascii=False,indent=2);f.write("\\n")
     print(json.dumps(report,ensure_ascii=False,indent=2))
 if __name__=="__main__":main()
