@@ -87,7 +87,7 @@ def main():
             skip["baseline_mismatch"]+=1; continue
         alt_axis=backup[0][1]
         two=[r for r in rows if r[1]==alt_axis][:2]
-        next_axis=next((r[1] for r in backup if r[1]!=alt_axis),None)
+        next_axis=next((r[1] for r in rows if r[1]!=alt_axis),None)
         third=next((r for r in rows if r[1]==next_axis),None) if next_axis else None
         candidate=main+two+([third] if third else [])
         if len(candidate)!=6 or len(set(ticket_text(candidate)))!=6: continue
