@@ -10,7 +10,7 @@
   "variant": "base_only",
   "payout_threshold_yen": 10000,
   "top_fraction_target": 0.25,
-  "paired_races": 1400,
+  "paired_races": 1401,
   "train_dates": [
     "2026-11-25",
     "2026-11-26",
@@ -18,44 +18,45 @@
     "2026-11-28",
     "2026-11-29",
     "2026-11-30",
-    "2026-12-01"
+    "2026-12-01",
+    "2026-12-02"
   ],
   "test_dates": [
-    "2026-12-02",
     "2026-12-03",
     "2026-12-04",
-    "2026-12-05"
+    "2026-12-05",
+    "2026-12-06"
   ],
-  "train_races": 1073,
-  "test_races": 327,
+  "train_races": 1204,
+  "test_races": 197,
   "selected_signal": {
-    "feature": "pre_race_start_timing_field_mean",
+    "feature": "local_win_rate_axis",
     "direction": "higher",
-    "train_auc": 0.5568127106403467,
-    "train_valid_n": 165,
-    "threshold": 0.124
+    "train_auc": 0.5339628146301355,
+    "train_valid_n": 1204,
+    "threshold": 7.04
   },
   "train": {
-    "races": 1073,
-    "high_payout_races": 172,
-    "high_payout_rate_percent": 16.03,
-    "selected_races": 42,
-    "selected_high_payout_races": 9,
-    "selected_high_payout_rate_percent": 21.43,
-    "selected_coverage_percent": 3.91,
-    "high_payout_recall_percent": 5.23,
-    "lift_vs_base": 1.337
+    "races": 1204,
+    "high_payout_races": 185,
+    "high_payout_rate_percent": 15.37,
+    "selected_races": 314,
+    "selected_high_payout_races": 52,
+    "selected_high_payout_rate_percent": 16.56,
+    "selected_coverage_percent": 26.08,
+    "high_payout_recall_percent": 28.11,
+    "lift_vs_base": 1.078
   },
   "test": {
-    "races": 327,
-    "high_payout_races": 55,
-    "high_payout_rate_percent": 16.82,
-    "selected_races": 26,
+    "races": 197,
+    "high_payout_races": 42,
+    "high_payout_rate_percent": 21.32,
+    "selected_races": 32,
     "selected_high_payout_races": 5,
-    "selected_high_payout_rate_percent": 19.23,
-    "selected_coverage_percent": 7.95,
-    "high_payout_recall_percent": 9.09,
-    "lift_vs_base": 1.143
+    "selected_high_payout_rate_percent": 15.62,
+    "selected_coverage_percent": 16.24,
+    "high_payout_recall_percent": 11.9,
+    "lift_vs_base": 0.733
   },
   "candidate_count": 34,
   "caveats": [
