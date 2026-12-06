@@ -1,0 +1,111 @@
+{
+  "research_only": true,
+  "locked_policy": "replace exactly 2 backup tickets with the two lowest-odds combinations not in original six",
+  "eligibility": {
+    "strict_temporal_order": "prediction_generated_at <= odds_captured_at < closed_at",
+    "max_minutes_to_deadline": 15.0,
+    "verified_mapping_only": true,
+    "required_odds_combinations": 120,
+    "eligible_races": 43,
+    "exclusions": {
+      "odds_before_prediction": 127,
+      "missing_prediction_or_result": 18
+    },
+    "capture_minutes_median": 6.59
+  },
+  "overall": {
+    "baseline": {
+      "races": 43,
+      "hits": 9,
+      "hit_rate_pct": 20.93,
+      "return_yen": 22930,
+      "stake_yen": 25800,
+      "roi_pct": 88.88,
+      "profit_yen": -2870
+    },
+    "locked_replace_2": {
+      "races": 43,
+      "hits": 15,
+      "hit_rate_pct": 34.88,
+      "return_yen": 27440,
+      "stake_yen": 25800,
+      "roi_pct": 106.36,
+      "profit_yen": 1640
+    },
+    "paired_bootstrap_replace_2_vs_baseline": {
+      "iterations": 20000,
+      "mean_roi_delta_pp": 17.48,
+      "ci95_pp": [
+        -36.28,
+        66.36
+      ],
+      "positive_races": 9,
+      "negative_races": 3,
+      "unchanged_races": 31
+    }
+  },
+  "by_date": {
+    "2026-12-05": {
+      "baseline": {
+        "races": 4,
+        "hits": 2,
+        "hit_rate_pct": 50.0,
+        "return_yen": 860,
+        "stake_yen": 2400,
+        "roi_pct": 35.83,
+        "profit_yen": -1540
+      },
+      "locked_replace_2": {
+        "races": 4,
+        "hits": 1,
+        "hit_rate_pct": 25.0,
+        "return_yen": 490,
+        "stake_yen": 2400,
+        "roi_pct": 20.42,
+        "profit_yen": -1910
+      },
+      "paired_bootstrap_replace_2_vs_baseline": {
+        "iterations": 20000,
+        "mean_roi_delta_pp": -15.42,
+        "ci95_pp": [
+          -46.25,
+          0.0
+        ],
+        "positive_races": 0,
+        "negative_races": 1,
+        "unchanged_races": 3
+      }
+    },
+    "2026-12-06": {
+      "baseline": {
+        "races": 39,
+        "hits": 7,
+        "hit_rate_pct": 17.95,
+        "return_yen": 22070,
+        "stake_yen": 23400,
+        "roi_pct": 94.32,
+        "profit_yen": -1330
+      },
+      "locked_replace_2": {
+        "races": 39,
+        "hits": 14,
+        "hit_rate_pct": 35.9,
+        "return_yen": 26950,
+        "stake_yen": 23400,
+        "roi_pct": 115.17,
+        "profit_yen": 3550
+      },
+      "paired_bootstrap_replace_2_vs_baseline": {
+        "iterations": 20000,
+        "mean_roi_delta_pp": 20.85,
+        "ci95_pp": [
+          -38.38,
+          75.26
+        ],
+        "positive_races": 9,
+        "negative_races": 2,
+        "unchanged_races": 28
+      }
+    }
+  }
+}
