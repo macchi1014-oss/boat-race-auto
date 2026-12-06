@@ -68,7 +68,7 @@ def build_frozen_forecasts(pred, snaps):
         if "frozen_at" not in header:
             with open(path,"w",encoding="utf-8-sig",newline="") as f:
                 csv.DictWriter(f,fieldnames=fields).writeheader()
-    known={key(x) for x in existing}
+    known={(str(x.get("date","")),str(x.get("stadium","")),str(x.get("race",""))) for x in existing}
     added=[]
     now=datetime.now(JST)
     for k,(g,p) in sorted(pred.items(),key=lambda x:x[1][0]):
