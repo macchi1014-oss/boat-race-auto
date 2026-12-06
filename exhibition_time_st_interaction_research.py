@@ -61,12 +61,15 @@ def build_frozen_forecasts(pred, snaps):
     path=DATA+"/exhibition_time_st_frozen_forecasts.csv"
     existing=rows(path)
     known={key(x) for x in existing}
-    fields=["date","stadium","race","prediction_at","snapshot_at","weight","baseline_tickets","candidate_tickets"]
+    fields=["date","stadium","race","prediction_at","snapshot_at","frozen_at","weight","baseline_tickets","candidate_tickets"]
     added=[]
+    now=datetime.now(JST)
     for k,(g,p) in sorted(pred.items(),key=lambda x:x[1][0]):
         if k in known or k[0] <= "2026-12-06":
             continue
         deadline=dt(p.get("closed_at"))
+        if not deadline or now>=deadline:
+            continue
         # Prediction must predate the official snapshot, which must predate the deadline.
         eligible=[(t,s) for t,s in snaps.get(k,[]) if deadline and g<=t<deadline]
         if not eligible:
@@ -99,7 +102,7 @@ def build_frozen_forecasts(pred, snaps):
         sr=ranks(st);er=ranks(et)
         adjusted={lane:base[lane]+(2.0 if sr[lane]<=2 and er[lane]<=2 else 0.0) for lane in base}
         candidate=combos(adjusted)
-        added.append({"date":k[0],"stadium":k[1],"race":k[2],"prediction_at":g.isoformat(),"snapshot_at":captured.isoformat(),"weight":"2.0","baseline_tickets":";".join(baseline),"candidate_tickets":";".join(candidate)})
+        added.append({"date":k[0],"stadium":k[1],"race":k[2],"prediction_at":g.isoformat(),"snapshot_at":captured.isoformat(),"frozen_at":now.isoformat(),"weight":"2.0","baseline_tickets":";".join(baseline),"candidate_tickets":";".join(candidate)})
         known.add(k)
     if added or not os.path.exists(path) or os.path.getsize(path)==0:
         write_header=not os.path.exists(path) or os.path.getsize(path)==0
