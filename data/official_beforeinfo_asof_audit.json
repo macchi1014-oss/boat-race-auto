@@ -3,27 +3,28 @@
   "live_prediction_model_changed": false,
   "timestamp_policy": "Use only the latest official snapshot captured at or before prediction.generated_at; all naive timestamps are interpreted as JST.",
   "capture_quality": {
-    "snapshot_rows": 646,
-    "unique_races": 352,
+    "snapshot_rows": 669,
+    "unique_races": 362,
     "captures_per_race": {
-      "1": 172,
-      "2": 118,
-      "3": 33,
+      "1": 180,
+      "2": 117,
+      "3": 35,
       "4": 13,
       "5": 9,
-      "6": 7
+      "6": 3,
+      "7": 5
     },
     "repeat_interval_minutes": {
-      "count": 294,
-      "mean": 9.75,
-      "median": 8.8,
+      "count": 307,
+      "mean": 10.1,
+      "median": 9.02,
       "min": 4.0,
       "max": 18.52
     },
     "first_complete_capture_minutes_before_deadline": {
-      "count": 329,
-      "mean": 11.15,
-      "median": 11.0,
+      "count": 335,
+      "mean": 11.1,
+      "median": 10.97,
       "min": 0.15,
       "max": 30.58
     },
@@ -39,16 +40,16 @@
         "complete_snapshots": 243
       },
       "2026-12-06": {
-        "snapshot_rows": 90,
-        "unique_races": 38,
-        "complete_snapshots": 29
+        "snapshot_rows": 113,
+        "unique_races": 48,
+        "complete_snapshots": 35
       }
     },
     "by_stadium": {
       "2": {
-        "snapshot_rows": 35,
-        "unique_races": 25,
-        "complete_snapshots": 35
+        "snapshot_rows": 37,
+        "unique_races": 27,
+        "complete_snapshots": 36
       },
       "3": {
         "snapshot_rows": 17,
@@ -61,18 +62,18 @@
         "complete_snapshots": 16
       },
       "8": {
-        "snapshot_rows": 41,
-        "unique_races": 26,
-        "complete_snapshots": 39
+        "snapshot_rows": 44,
+        "unique_races": 28,
+        "complete_snapshots": 40
       },
       "10": {
-        "snapshot_rows": 23,
+        "snapshot_rows": 27,
         "unique_races": 9,
-        "complete_snapshots": 7
+        "complete_snapshots": 8
       },
       "11": {
-        "snapshot_rows": 40,
-        "unique_races": 26,
+        "snapshot_rows": 41,
+        "unique_races": 27,
         "complete_snapshots": 39
       },
       "12": {
@@ -81,8 +82,8 @@
         "complete_snapshots": 32
       },
       "14": {
-        "snapshot_rows": 25,
-        "unique_races": 9,
+        "snapshot_rows": 29,
+        "unique_races": 10,
         "complete_snapshots": 7
       },
       "15": {
@@ -91,14 +92,14 @@
         "complete_snapshots": 18
       },
       "17": {
-        "snapshot_rows": 37,
-        "unique_races": 26,
-        "complete_snapshots": 36
+        "snapshot_rows": 40,
+        "unique_races": 28,
+        "complete_snapshots": 37
       },
       "18": {
-        "snapshot_rows": 36,
-        "unique_races": 25,
-        "complete_snapshots": 31
+        "snapshot_rows": 37,
+        "unique_races": 26,
+        "complete_snapshots": 32
       },
       "19": {
         "snapshot_rows": 49,
@@ -121,9 +122,9 @@
         "complete_snapshots": 40
       },
       "23": {
-        "snapshot_rows": 63,
-        "unique_races": 31,
-        "complete_snapshots": 40
+        "snapshot_rows": 68,
+        "unique_races": 32,
+        "complete_snapshots": 41
       },
       "24": {
         "snapshot_rows": 58,
@@ -133,26 +134,26 @@
     }
   },
   "prediction_snapshot_alignment": {
-    "matched_prediction_races": 352,
-    "races_with_snapshot_asof_prediction": 211,
-    "races_with_only_post_prediction_snapshots": 141,
+    "matched_prediction_races": 362,
+    "races_with_snapshot_asof_prediction": 218,
+    "races_with_only_post_prediction_snapshots": 144,
     "latest_asof_snapshot_age_minutes": {
-      "count": 211,
-      "mean": 7.75,
-      "median": 7.47,
+      "count": 218,
+      "mean": 7.72,
+      "median": 7.66,
       "min": 0.0,
       "max": 17.85
     },
     "first_post_prediction_snapshot_delay_minutes": {
-      "count": 141,
-      "mean": 1.2,
+      "count": 144,
+      "mean": 1.23,
       "median": 0.98,
       "min": 0.07,
       "max": 13.77
     },
     "first_post_prediction_snapshot_delay_bands": {
       "0_to_1_min": 77,
-      "1_to_3_min": 61,
+      "1_to_3_min": 64,
       "3_to_5_min": 0,
       "5_to_10_min": 0,
       "10_min_or_more": 3
@@ -176,162 +177,162 @@
   },
   "counts": {
     "prediction_races": 2010,
-    "races_with_any_snapshot": 352,
-    "races_with_snapshot_asof_prediction": 211,
-    "races_with_only_post_prediction_snapshots": 141,
-    "complete_six_boat_normal_st_races": 59,
-    "settled_complete_races": 59,
+    "races_with_any_snapshot": 362,
+    "races_with_snapshot_asof_prediction": 218,
+    "races_with_only_post_prediction_snapshots": 144,
+    "complete_six_boat_normal_st_races": 60,
+    "settled_complete_races": 60,
     "excluded_after_asof_snapshot": {
-      "flagged_or_missing_exhibition_metric": 146,
-      "nonstandard_finish_code": 6
+      "flagged_or_missing_exhibition_metric": 153,
+      "nonstandard_finish_code": 5
     },
     "exhibition_metric_exclusion_detail": {
-      "exhibition_st_flag_f_boat_observations": 236,
-      "exhibition_st_flag_unknown_boat_observations": 157,
-      "missing_exhibition_time_boat_observations": 193,
-      "missing_numeric_exhibition_st_boat_observations": 157,
-      "races_with_flagged_exhibition_st": 144,
-      "races_with_missing_exhibition_time": 33,
-      "races_with_missing_numeric_exhibition_st": 27
+      "exhibition_st_flag_f_boat_observations": 239,
+      "exhibition_st_flag_unknown_boat_observations": 181,
+      "missing_exhibition_time_boat_observations": 223,
+      "missing_numeric_exhibition_st_boat_observations": 181,
+      "races_with_flagged_exhibition_st": 150,
+      "races_with_missing_exhibition_time": 38,
+      "races_with_missing_numeric_exhibition_st": 31
     }
   },
   "exhibition_start_timing_rank": {
     "1": {
-      "boats": 67,
+      "boats": 68,
       "wins": 14,
-      "win_rate": 0.20896,
+      "win_rate": 0.20588,
       "win_rate_wilson_95": [
-        0.12876,
-        0.32072
+        0.12679,
+        0.31643
       ],
-      "top3_rate": 0.62687,
+      "top3_rate": 0.61765,
       "top3_rate_wilson_95": [
-        0.50715,
-        0.73282
+        0.4988,
+        0.72391
       ],
-      "mean_finish": 3.0746
+      "mean_finish": 3.0882
     },
     "2": {
-      "boats": 54,
-      "wins": 10,
-      "win_rate": 0.18519,
+      "boats": 55,
+      "wins": 11,
+      "win_rate": 0.2,
       "win_rate_wilson_95": [
-        0.10383,
-        0.30836
+        0.11552,
+        0.32365
       ],
-      "top3_rate": 0.57407,
+      "top3_rate": 0.58182,
       "top3_rate_wilson_95": [
-        0.44162,
-        0.69668
+        0.45033,
+        0.70262
       ],
-      "mean_finish": 3.3148
+      "mean_finish": 3.2727
     },
     "3": {
-      "boats": 64,
+      "boats": 65,
       "wins": 11,
-      "win_rate": 0.17188,
+      "win_rate": 0.16923,
       "win_rate_wilson_95": [
-        0.09878,
-        0.28213
+        0.09721,
+        0.27817
       ],
-      "top3_rate": 0.48438,
+      "top3_rate": 0.49231,
       "top3_rate_wilson_95": [
-        0.36633,
-        0.60419
+        0.37464,
+        0.61084
       ],
-      "mean_finish": 3.4375
+      "mean_finish": 3.4154
     },
     "4": {
-      "boats": 57,
+      "boats": 58,
       "wins": 12,
-      "win_rate": 0.21053,
+      "win_rate": 0.2069,
       "win_rate_wilson_95": [
-        0.12474,
-        0.33286
+        0.12251,
+        0.32769
       ],
-      "top3_rate": 0.38596,
+      "top3_rate": 0.37931,
       "top3_rate_wilson_95": [
-        0.27063,
-        0.51571
+        0.26564,
+        0.50797
       ],
-      "mean_finish": 3.8947
+      "mean_finish": 3.931
     },
     "5": {
-      "boats": 57,
+      "boats": 58,
       "wins": 4,
-      "win_rate": 0.07018,
+      "win_rate": 0.06897,
       "win_rate_wilson_95": [
-        0.02763,
-        0.167
+        0.02714,
+        0.16434
       ],
-      "top3_rate": 0.49123,
+      "top3_rate": 0.48276,
       "top3_rate_wilson_95": [
-        0.36616,
-        0.6174
+        0.35928,
+        0.60838
       ],
-      "mean_finish": 3.614
+      "mean_finish": 3.6379
     },
     "6": {
-      "boats": 55,
+      "boats": 56,
       "wins": 8,
-      "win_rate": 0.14545,
+      "win_rate": 0.14286,
       "win_rate_wilson_95": [
-        0.07559,
-        0.26161
+        0.07421,
+        0.25736
       ],
-      "top3_rate": 0.41818,
+      "top3_rate": 0.42857,
       "top3_rate_wilson_95": [
-        0.29738,
-        0.54967
+        0.30769,
+        0.55863
       ],
-      "mean_finish": 3.7455
+      "mean_finish": 3.7321
     }
   },
   "exhibition_time_rank": {
     "1": {
-      "boats": 72,
+      "boats": 73,
       "wins": 29,
-      "win_rate": 0.40278,
+      "win_rate": 0.39726,
       "win_rate_wilson_95": [
-        0.29721,
-        0.5182
+        0.29287,
+        0.51193
       ],
-      "top3_rate": 0.68056,
+      "top3_rate": 0.67123,
       "top3_rate_wilson_95": [
-        0.56607,
-        0.77675
+        0.55729,
+        0.76806
       ],
-      "mean_finish": 2.6944
+      "mean_finish": 2.7397
     },
     "2": {
-      "boats": 60,
-      "wins": 10,
-      "win_rate": 0.16667,
+      "boats": 61,
+      "wins": 11,
+      "win_rate": 0.18033,
       "win_rate_wilson_95": [
-        0.09313,
-        0.28032
+        0.10379,
+        0.29474
       ],
-      "top3_rate": 0.55,
+      "top3_rate": 0.55738,
       "top3_rate_wilson_95": [
-        0.42492,
-        0.66907
+        0.43303,
+        0.67492
       ],
-      "mean_finish": 3.4
+      "mean_finish": 3.3607
     },
     "3": {
-      "boats": 58,
+      "boats": 60,
       "wins": 7,
-      "win_rate": 0.12069,
+      "win_rate": 0.11667,
       "win_rate_wilson_95": [
-        0.05971,
-        0.2288
+        0.05768,
+        0.22179
       ],
-      "top3_rate": 0.51724,
+      "top3_rate": 0.51667,
       "top3_rate_wilson_95": [
-        0.39162,
-        0.64072
+        0.39308,
+        0.63825
       ],
-      "mean_finish": 3.431
+      "mean_finish": 3.4333
     },
     "4": {
       "boats": 56,
@@ -349,34 +350,34 @@
       "mean_finish": 3.3929
     },
     "5": {
-      "boats": 60,
+      "boats": 61,
       "wins": 7,
-      "win_rate": 0.11667,
+      "win_rate": 0.11475,
       "win_rate_wilson_95": [
-        0.05768,
-        0.22179
+        0.05671,
+        0.21845
       ],
-      "top3_rate": 0.46667,
+      "top3_rate": 0.47541,
       "top3_rate_wilson_95": [
-        0.34628,
-        0.59107
+        0.3553,
+        0.59843
       ],
-      "mean_finish": 3.7167
+      "mean_finish": 3.7049
     },
     "6": {
-      "boats": 48,
+      "boats": 49,
       "wins": 2,
-      "win_rate": 0.04167,
+      "win_rate": 0.04082,
       "win_rate_wilson_95": [
-        0.0115,
-        0.13976
+        0.01127,
+        0.13713
       ],
-      "top3_rate": 0.16667,
+      "top3_rate": 0.16327,
       "top3_rate_wilson_95": [
-        0.08695,
-        0.29578
+        0.08513,
+        0.29037
       ],
-      "mean_finish": 4.7708
+      "mean_finish": 4.7551
     }
   },
   "exhibition_start_timing_rank_by_course": {
@@ -412,19 +413,19 @@
         "mean_finish": 1.3571
       },
       "3": {
-        "boats": 11,
+        "boats": 12,
         "wins": 7,
-        "win_rate": 0.63636,
+        "win_rate": 0.58333,
         "win_rate_wilson_95": [
-          0.3538,
-          0.84834
+          0.31951,
+          0.80674
         ],
-        "top3_rate": 0.90909,
+        "top3_rate": 0.91667,
         "top3_rate_wilson_95": [
-          0.62264,
-          0.98377
+          0.64611,
+          0.98514
         ],
-        "mean_finish": 1.7273
+        "mean_finish": 1.75
       },
       "4": {
         "boats": 8,
@@ -474,19 +475,19 @@
     },
     "2": {
       "1": {
-        "boats": 4,
+        "boats": 5,
         "wins": 0,
         "win_rate": 0.0,
         "win_rate_wilson_95": [
           0.0,
-          0.4899
+          0.43449
         ],
-        "top3_rate": 0.25,
+        "top3_rate": 0.2,
         "top3_rate_wilson_95": [
-          0.04559,
-          0.69936
+          0.03622,
+          0.62447
         ],
-        "mean_finish": 4.25
+        "mean_finish": 4.2
       },
       "2": {
         "boats": 10,
@@ -581,19 +582,19 @@
         "mean_finish": 3.1538
       },
       "2": {
-        "boats": 7,
-        "wins": 0,
-        "win_rate": 0.0,
+        "boats": 8,
+        "wins": 1,
+        "win_rate": 0.125,
         "win_rate_wilson_95": [
-          0.0,
-          0.35434
+          0.02242,
+          0.47089
         ],
-        "top3_rate": 0.42857,
+        "top3_rate": 0.5,
         "top3_rate_wilson_95": [
-          0.15822,
-          0.74955
+          0.21521,
+          0.78479
         ],
-        "mean_finish": 4.0
+        "mean_finish": 3.625
       },
       "3": {
         "boats": 15,
@@ -733,19 +734,19 @@
         "mean_finish": 4.6
       },
       "6": {
-        "boats": 11,
+        "boats": 12,
         "wins": 1,
-        "win_rate": 0.09091,
+        "win_rate": 0.08333,
         "win_rate_wilson_95": [
-          0.01623,
-          0.37736
+          0.01486,
+          0.35389
         ],
-        "top3_rate": 0.45455,
+        "top3_rate": 0.5,
         "top3_rate_wilson_95": [
-          0.21271,
-          0.71991
+          0.25378,
+          0.74622
         ],
-        "mean_finish": 3.3636
+        "mean_finish": 3.3333
       }
     },
     "5": {
@@ -795,19 +796,19 @@
         "mean_finish": 4.0
       },
       "4": {
-        "boats": 11,
+        "boats": 12,
         "wins": 1,
-        "win_rate": 0.09091,
+        "win_rate": 0.08333,
         "win_rate_wilson_95": [
-          0.01623,
-          0.37736
+          0.01486,
+          0.35389
         ],
-        "top3_rate": 0.27273,
+        "top3_rate": 0.25,
         "top3_rate_wilson_95": [
-          0.09746,
-          0.56565
+          0.08894,
+          0.53231
         ],
-        "mean_finish": 4.4545
+        "mean_finish": 4.5833
       },
       "5": {
         "boats": 9,
@@ -902,19 +903,19 @@
         "mean_finish": 5.3636
       },
       "5": {
-        "boats": 13,
+        "boats": 14,
         "wins": 0,
         "win_rate": 0.0,
         "win_rate_wilson_95": [
           0.0,
-          0.2281
+          0.21532
         ],
-        "top3_rate": 0.30769,
+        "top3_rate": 0.28571,
         "top3_rate_wilson_95": [
-          0.1268,
-          0.57631
+          0.11721,
+          0.5465
         ],
-        "mean_finish": 4.3846
+        "mean_finish": 4.4286
       },
       "6": {
         "boats": 14,
@@ -966,19 +967,19 @@
         "mean_finish": 1.2
       },
       "3": {
-        "boats": 9,
+        "boats": 10,
         "wins": 4,
-        "win_rate": 0.44444,
+        "win_rate": 0.4,
         "win_rate_wilson_95": [
-          0.18878,
-          0.73335
+          0.16818,
+          0.68733
         ],
-        "top3_rate": 0.77778,
+        "top3_rate": 0.8,
         "top3_rate_wilson_95": [
-          0.45258,
-          0.93678
+          0.49016,
+          0.94332
         ],
-        "mean_finish": 2.2222
+        "mean_finish": 2.2
       },
       "4": {
         "boats": 9,
@@ -1103,19 +1104,19 @@
         "mean_finish": 3.6667
       },
       "6": {
-        "boats": 8,
+        "boats": 9,
         "wins": 0,
         "win_rate": 0.0,
         "win_rate_wilson_95": [
           0.0,
-          0.32442
+          0.29915
         ],
-        "top3_rate": 0.125,
+        "top3_rate": 0.11111,
         "top3_rate_wilson_95": [
-          0.02242,
-          0.47089
+          0.01989,
+          0.43501
         ],
-        "mean_finish": 5.125
+        "mean_finish": 5.0
       }
     },
     "3": {
@@ -1135,19 +1136,19 @@
         "mean_finish": 3.3636
       },
       "2": {
-        "boats": 13,
-        "wins": 1,
-        "win_rate": 0.07692,
+        "boats": 14,
+        "wins": 2,
+        "win_rate": 0.14286,
         "win_rate_wilson_95": [
-          0.01371,
-          0.33315
+          0.04009,
+          0.39942
         ],
-        "top3_rate": 0.46154,
+        "top3_rate": 0.5,
         "top3_rate_wilson_95": [
-          0.23206,
-          0.70857
+          0.26799,
+          0.73201
         ],
-        "mean_finish": 4.0
+        "mean_finish": 3.7857
       },
       "3": {
         "boats": 8,
@@ -1272,19 +1273,19 @@
         "mean_finish": 3.8
       },
       "5": {
-        "boats": 9,
+        "boats": 10,
         "wins": 0,
         "win_rate": 0.0,
         "win_rate_wilson_95": [
           0.0,
-          0.29915
+          0.27754
         ],
-        "top3_rate": 0.33333,
+        "top3_rate": 0.4,
         "top3_rate_wilson_95": [
-          0.12058,
-          0.6458
+          0.16818,
+          0.68733
         ],
-        "mean_finish": 4.3333
+        "mean_finish": 4.2
       },
       "6": {
         "boats": 11,
@@ -1304,19 +1305,19 @@
     },
     "5": {
       "1": {
-        "boats": 7,
+        "boats": 8,
         "wins": 1,
-        "win_rate": 0.14286,
+        "win_rate": 0.125,
         "win_rate_wilson_95": [
-          0.02568,
-          0.51313
+          0.02242,
+          0.47089
         ],
-        "top3_rate": 0.42857,
+        "top3_rate": 0.375,
         "top3_rate_wilson_95": [
-          0.15822,
-          0.74955
+          0.13684,
+          0.69426
         ],
-        "mean_finish": 4.0
+        "mean_finish": 4.25
       },
       "2": {
         "boats": 8,
@@ -1426,19 +1427,19 @@
         "mean_finish": 4.6
       },
       "3": {
-        "boats": 6,
+        "boats": 7,
         "wins": 1,
-        "win_rate": 0.16667,
+        "win_rate": 0.14286,
         "win_rate_wilson_95": [
-          0.03005,
-          0.56351
+          0.02568,
+          0.51313
         ],
-        "top3_rate": 0.5,
+        "top3_rate": 0.42857,
         "top3_rate_wilson_95": [
-          0.18761,
-          0.81239
+          0.15822,
+          0.74955
         ],
-        "mean_finish": 3.3333
+        "mean_finish": 3.5714
       },
       "4": {
         "boats": 11,
@@ -1489,27 +1490,27 @@
   },
   "exhibition_time_outlier_analysis": {
     "fast_exhibition_time_but_finish_4_to_6": {
-      "count": 50,
+      "count": 51,
       "by_course": {
         "1": 1,
         "2": 7,
         "3": 12,
         "4": 8,
-        "5": 7,
+        "5": 8,
         "6": 15
       },
       "by_exhibition_st_rank": {
         "1": 8,
         "2": 11,
         "3": 5,
-        "4": 7,
+        "4": 8,
         "5": 7,
         "6": 12
       },
       "by_finish": {
         "4": 17,
         "5": 17,
-        "6": 16
+        "6": 17
       },
       "by_course_and_exhibition_st_rank": {
         "1-6": 1,
@@ -1530,7 +1531,7 @@
         "4-4": 1,
         "4-6": 1,
         "5-2": 3,
-        "5-4": 2,
+        "5-4": 3,
         "5-5": 1,
         "5-6": 1,
         "6-1": 4,
@@ -1843,12 +1844,12 @@
       ]
     },
     "lower_exhibition_time_rank_but_finish_top3": {
-      "count": 65,
+      "count": 66,
       "by_course": {
         "1": 15,
         "2": 14,
         "3": 14,
-        "4": 5,
+        "4": 6,
         "5": 13,
         "6": 4
       },
@@ -1858,12 +1859,12 @@
         "3": 10,
         "4": 10,
         "5": 15,
-        "6": 7
+        "6": 8
       },
       "by_finish": {
         "1": 13,
         "2": 29,
-        "3": 23
+        "3": 24
       },
       "by_course_and_exhibition_st_rank": {
         "1-1": 1,
@@ -1884,7 +1885,7 @@
         "4-1": 2,
         "4-4": 1,
         "4-5": 1,
-        "4-6": 1,
+        "4-6": 2,
         "5-1": 5,
         "5-2": 1,
         "5-3": 3,
@@ -2266,20 +2267,20 @@
         "mean_finish": 1.75
       },
       "time_middle2__st_middle2": {
-        "boats": 5,
+        "boats": 6,
         "wins": 2,
-        "top3": 5,
-        "win_rate": 0.4,
+        "top3": 6,
+        "win_rate": 0.3333,
         "win_rate_wilson_95": [
-          0.11762,
-          0.76928
+          0.09677,
+          0.70001
         ],
         "top3_rate": 1.0,
         "top3_rate_wilson_95": [
-          0.56551,
+          0.60966,
           1.0
         ],
-        "mean_finish": 1.8
+        "mean_finish": 1.833
       },
       "time_middle2__st_bottom2": {
         "boats": 5,
@@ -2428,20 +2429,20 @@
         "mean_finish": 3.143
       },
       "time_bottom2__st_top2": {
-        "boats": 1,
+        "boats": 2,
         "wins": 0,
         "top3": 0,
         "win_rate": 0.0,
         "win_rate_wilson_95": [
           0.0,
-          0.79346
+          0.65763
         ],
         "top3_rate": 0.0,
         "top3_rate_wilson_95": [
           0.0,
-          0.79346
+          0.65763
         ],
-        "mean_finish": 6.0
+        "mean_finish": 5.0
       },
       "time_bottom2__st_middle2": {
         "boats": 9,
@@ -2478,20 +2479,20 @@
     },
     "3": {
       "time_top2__st_top2": {
-        "boats": 8,
-        "wins": 1,
-        "top3": 4,
-        "win_rate": 0.125,
+        "boats": 9,
+        "wins": 2,
+        "top3": 5,
+        "win_rate": 0.2222,
         "win_rate_wilson_95": [
-          0.02242,
-          0.47089
+          0.06322,
+          0.54742
         ],
-        "top3_rate": 0.5,
+        "top3_rate": 0.5556,
         "top3_rate_wilson_95": [
-          0.21521,
-          0.78479
+          0.26665,
+          0.81122
         ],
-        "mean_finish": 3.625
+        "mean_finish": 3.333
       },
       "time_top2__st_middle2": {
         "boats": 8,
@@ -2752,20 +2753,20 @@
         "mean_finish": 4.75
       },
       "time_bottom2__st_bottom2": {
-        "boats": 11,
+        "boats": 12,
         "wins": 0,
-        "top3": 2,
+        "top3": 3,
         "win_rate": 0.0,
         "win_rate_wilson_95": [
           0.0,
-          0.25884
+          0.2425
         ],
-        "top3_rate": 0.1818,
+        "top3_rate": 0.25,
         "top3_rate_wilson_95": [
-          0.05137,
-          0.47699
+          0.08894,
+          0.53231
         ],
-        "mean_finish": 4.545
+        "mean_finish": 4.417
       }
     },
     "5": {
@@ -2786,20 +2787,20 @@
         "mean_finish": 3.857
       },
       "time_top2__st_middle2": {
-        "boats": 3,
+        "boats": 4,
         "wins": 1,
         "top3": 1,
-        "win_rate": 0.3333,
+        "win_rate": 0.25,
         "win_rate_wilson_95": [
-          0.06149,
-          0.79235
+          0.04559,
+          0.69936
         ],
-        "top3_rate": 0.3333,
+        "top3_rate": 0.25,
         "top3_rate_wilson_95": [
-          0.06149,
-          0.79235
+          0.04559,
+          0.69936
         ],
-        "mean_finish": 3.667
+        "mean_finish": 4.25
       },
       "time_top2__st_bottom2": {
         "boats": 5,
@@ -2996,20 +2997,20 @@
         "mean_finish": 5.333
       },
       "time_middle2__st_bottom2": {
-        "boats": 8,
+        "boats": 9,
         "wins": 0,
         "top3": 4,
         "win_rate": 0.0,
         "win_rate_wilson_95": [
           0.0,
-          0.32442
+          0.29915
         ],
-        "top3_rate": 0.5,
+        "top3_rate": 0.4444,
         "top3_rate_wilson_95": [
-          0.21521,
-          0.78479
+          0.18878,
+          0.73335
         ],
-        "mean_finish": 3.5
+        "mean_finish": 3.667
       },
       "time_bottom2__st_top2": {
         "boats": 5,
@@ -4942,7 +4943,7 @@
       }
     },
     "17": {
-      "races": 5,
+      "races": 6,
       "course_cross": {
         "1": {
           "time_top2__st_top2": {
@@ -4994,20 +4995,20 @@
             "mean_finish": 1.0
           },
           "time_middle2__st_middle2": {
-            "boats": 1,
+            "boats": 2,
             "wins": 1,
-            "top3": 1,
-            "win_rate": 1.0,
+            "top3": 2,
+            "win_rate": 0.5,
             "win_rate_wilson_95": [
-              0.20654,
-              1.0
+              0.09453,
+              0.90547
             ],
             "top3_rate": 1.0,
             "top3_rate_wilson_95": [
-              0.20654,
+              0.34237,
               1.0
             ],
-            "mean_finish": 1.0
+            "mean_finish": 1.5
           },
           "time_bottom2__st_middle2": {
             "boats": 1,
@@ -5075,6 +5076,22 @@
             ],
             "mean_finish": 5.0
           },
+          "time_bottom2__st_top2": {
+            "boats": 1,
+            "wins": 0,
+            "top3": 0,
+            "win_rate": 0.0,
+            "win_rate_wilson_95": [
+              0.0,
+              0.79346
+            ],
+            "top3_rate": 0.0,
+            "top3_rate_wilson_95": [
+              0.0,
+              0.79346
+            ],
+            "mean_finish": 4.0
+          },
           "time_bottom2__st_bottom2": {
             "boats": 1,
             "wins": 0,
@@ -5093,6 +5110,22 @@
           }
         },
         "3": {
+          "time_top2__st_top2": {
+            "boats": 1,
+            "wins": 1,
+            "top3": 1,
+            "win_rate": 1.0,
+            "win_rate_wilson_95": [
+              0.20654,
+              1.0
+            ],
+            "top3_rate": 1.0,
+            "top3_rate_wilson_95": [
+              0.20654,
+              1.0
+            ],
+            "mean_finish": 1.0
+          },
           "time_top2__st_middle2": {
             "boats": 1,
             "wins": 0,
@@ -5192,20 +5225,20 @@
             "mean_finish": 4.0
           },
           "time_bottom2__st_bottom2": {
-            "boats": 3,
+            "boats": 4,
             "wins": 0,
-            "top3": 1,
+            "top3": 2,
             "win_rate": 0.0,
             "win_rate_wilson_95": [
               0.0,
-              0.56151
+              0.4899
             ],
-            "top3_rate": 0.3333,
+            "top3_rate": 0.5,
             "top3_rate_wilson_95": [
-              0.06149,
-              0.79235
+              0.15004,
+              0.84996
             ],
-            "mean_finish": 3.667
+            "mean_finish": 3.5
           }
         },
         "5": {
@@ -5224,6 +5257,22 @@
               1.0
             ],
             "mean_finish": 3.0
+          },
+          "time_top2__st_middle2": {
+            "boats": 1,
+            "wins": 0,
+            "top3": 0,
+            "win_rate": 0.0,
+            "win_rate_wilson_95": [
+              0.0,
+              0.79346
+            ],
+            "top3_rate": 0.0,
+            "top3_rate_wilson_95": [
+              0.0,
+              0.79346
+            ],
+            "mean_finish": 6.0
           },
           "time_top2__st_bottom2": {
             "boats": 2,
@@ -5276,6 +5325,22 @@
             "mean_finish": 6.0
           },
           "time_middle2__st_top2": {
+            "boats": 1,
+            "wins": 0,
+            "top3": 0,
+            "win_rate": 0.0,
+            "win_rate_wilson_95": [
+              0.0,
+              0.79346
+            ],
+            "top3_rate": 0.0,
+            "top3_rate_wilson_95": [
+              0.0,
+              0.79346
+            ],
+            "mean_finish": 5.0
+          },
+          "time_middle2__st_bottom2": {
             "boats": 1,
             "wins": 0,
             "top3": 0,
@@ -7783,64 +7848,64 @@
   },
   "combined_exhibition_signals_top2": {
     "both_top": {
-      "boats": 57,
-      "wins": 14,
-      "win_rate": 0.24561,
+      "boats": 58,
+      "wins": 15,
+      "win_rate": 0.25862,
       "win_rate_wilson_95": [
-        0.15233,
-        0.37103
+        0.16345,
+        0.38378
       ],
-      "top3_rate": 0.66667,
+      "top3_rate": 0.67241,
       "top3_rate_wilson_95": [
-        0.53722,
-        0.77506
+        0.54424,
+        0.77917
       ],
-      "mean_finish": 2.9474
+      "mean_finish": 2.9138
     },
     "time_only": {
-      "boats": 75,
+      "boats": 76,
       "wins": 25,
-      "win_rate": 0.33333,
+      "win_rate": 0.32895,
       "win_rate_wilson_95": [
-        0.23708,
-        0.44583
+        0.23379,
+        0.44056
       ],
-      "top3_rate": 0.58667,
+      "top3_rate": 0.57895,
       "top3_rate_wilson_95": [
-        0.47366,
-        0.69122
+        0.46678,
+        0.68352
       ],
-      "mean_finish": 3.0667
+      "mean_finish": 3.1053
     },
     "st_only": {
-      "boats": 64,
+      "boats": 65,
       "wins": 10,
-      "win_rate": 0.15625,
+      "win_rate": 0.15385,
       "win_rate_wilson_95": [
-        0.08715,
-        0.26428
+        0.08577,
+        0.26056
       ],
-      "top3_rate": 0.54688,
+      "top3_rate": 0.53846,
       "top3_rate_wilson_95": [
-        0.42573,
-        0.66271
+        0.41853,
+        0.6541
       ],
-      "mean_finish": 3.3906
+      "mean_finish": 3.4
     },
     "neither_top": {
-      "boats": 158,
+      "boats": 161,
       "wins": 10,
-      "win_rate": 0.06329,
+      "win_rate": 0.06211,
       "win_rate_wilson_95": [
-        0.03474,
-        0.11258
+        0.03408,
+        0.11055
       ],
-      "top3_rate": 0.37975,
+      "top3_rate": 0.38509,
       "top3_rate_wilson_95": [
-        0.30777,
-        0.45743
+        0.31344,
+        0.46211
       ],
-      "mean_finish": 3.9494
+      "mean_finish": 3.9379
     }
   },
   "combined_exhibition_signals_top2_by_course": {
@@ -7891,19 +7956,19 @@
         "mean_finish": 1.5455
       },
       "neither_top": {
-        "boats": 14,
+        "boats": 15,
         "wins": 5,
-        "win_rate": 0.35714,
+        "win_rate": 0.33333,
         "win_rate_wilson_95": [
-          0.16344,
-          0.61236
+          0.15176,
+          0.58287
         ],
-        "top3_rate": 0.85714,
+        "top3_rate": 0.86667,
         "top3_rate_wilson_95": [
-          0.60058,
-          0.95991
+          0.62118,
+          0.96264
         ],
-        "mean_finish": 2.1429
+        "mean_finish": 2.1333
       }
     },
     "2": {
@@ -7938,19 +8003,19 @@
         "mean_finish": 2.4615
       },
       "st_only": {
-        "boats": 7,
+        "boats": 8,
         "wins": 0,
         "win_rate": 0.0,
         "win_rate_wilson_95": [
           0.0,
-          0.35434
+          0.32442
         ],
-        "top3_rate": 0.57143,
+        "top3_rate": 0.5,
         "top3_rate_wilson_95": [
-          0.25045,
-          0.84178
+          0.21521,
+          0.78479
         ],
-        "mean_finish": 3.7143
+        "mean_finish": 3.75
       },
       "neither_top": {
         "boats": 32,
@@ -7970,19 +8035,19 @@
     },
     "3": {
       "both_top": {
-        "boats": 8,
-        "wins": 1,
-        "win_rate": 0.125,
+        "boats": 9,
+        "wins": 2,
+        "win_rate": 0.22222,
         "win_rate_wilson_95": [
-          0.02242,
-          0.47089
+          0.06322,
+          0.54742
         ],
-        "top3_rate": 0.5,
+        "top3_rate": 0.55556,
         "top3_rate_wilson_95": [
-          0.21521,
-          0.78479
+          0.26665,
+          0.81122
         ],
-        "mean_finish": 3.625
+        "mean_finish": 3.3333
       },
       "time_only": {
         "boats": 16,
@@ -8077,19 +8142,19 @@
         "mean_finish": 3.4286
       },
       "neither_top": {
-        "boats": 32,
+        "boats": 33,
         "wins": 0,
         "win_rate": 0.0,
         "win_rate_wilson_95": [
           0.0,
-          0.10718
+          0.10427
         ],
-        "top3_rate": 0.1875,
+        "top3_rate": 0.21212,
         "top3_rate_wilson_95": [
-          0.08889,
-          0.35309
+          0.10676,
+          0.37752
         ],
-        "mean_finish": 4.4375
+        "mean_finish": 4.3939
       }
     },
     "5": {
@@ -8109,19 +8174,19 @@
         "mean_finish": 3.8571
       },
       "time_only": {
-        "boats": 8,
+        "boats": 9,
         "wins": 1,
-        "win_rate": 0.125,
+        "win_rate": 0.11111,
         "win_rate_wilson_95": [
-          0.02242,
-          0.47089
+          0.01989,
+          0.43501
         ],
-        "top3_rate": 0.5,
+        "top3_rate": 0.44444,
         "top3_rate_wilson_95": [
-          0.21521,
-          0.78479
+          0.18878,
+          0.73335
         ],
-        "mean_finish": 3.875
+        "mean_finish": 4.1111
       },
       "st_only": {
         "boats": 16,
@@ -8201,34 +8266,34 @@
         "mean_finish": 4.4545
       },
       "neither_top": {
-        "boats": 29,
+        "boats": 30,
         "wins": 0,
         "win_rate": 0.0,
         "win_rate_wilson_95": [
           0.0,
-          0.11697
+          0.11352
         ],
-        "top3_rate": 0.17241,
+        "top3_rate": 0.16667,
         "top3_rate_wilson_95": [
-          0.07598,
-          0.34549
+          0.07336,
+          0.33565
         ],
-        "mean_finish": 4.7931
+        "mean_finish": 4.8
       }
     }
   },
   "existing_prediction_performance_on_settled_complete_subset": {
-    "races": 59,
-    "main_hits": 4,
+    "races": 60,
+    "main_hits": 5,
     "backup_hits": 7,
-    "any_hits": 11,
-    "hit_rate_percent": 18.64,
-    "assumed_stake_yen": 35400,
-    "main_return_yen": 8690.0,
+    "any_hits": 12,
+    "hit_rate_percent": 20.0,
+    "assumed_stake_yen": 36000,
+    "main_return_yen": 12720.0,
     "backup_return_yen": 12230.0,
-    "total_return_yen": 20920.0,
-    "profit_yen": -14480.0,
-    "roi_percent": 59.1,
+    "total_return_yen": 24950.0,
+    "profit_yen": -11050.0,
+    "roi_percent": 69.31,
     "assumption": "race_results.csv payout_yen is the return for a 100-yen unit; the winning combination is counted once at that recorded amount. The assumed stake is 600 yen per race for six picks at 100 yen each. Historical simulation, not a purchase record."
   },
   "race_details": [
@@ -9680,6 +9745,31 @@
         "4": 5,
         "5": 6,
         "6": 4
+      }
+    },
+    {
+      "date": "2026-12-06",
+      "stadium_number": "17",
+      "race_number": "2",
+      "generated_at": "2026-12-06T10:42:28+09:00",
+      "snapshot_at": "2026-12-06T10:33:12+09:00",
+      "winning_combination": "4-1-3",
+      "payout_yen": "4030",
+      "st_rank_by_lane": {
+        "1": 3,
+        "2": 1,
+        "3": 6,
+        "4": 2,
+        "5": 4,
+        "6": 5
+      },
+      "time_rank_by_lane": {
+        "1": 3,
+        "2": 6,
+        "3": 5,
+        "4": 2,
+        "5": 1,
+        "6": 3
       }
     },
     {
