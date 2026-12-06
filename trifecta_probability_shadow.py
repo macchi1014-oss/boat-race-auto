@@ -132,7 +132,7 @@ def position_choice_features(boats, candidate, first=None, second=None):
     for previous in (first, second):
         if previous is None:
             continue
-        features.extend(float(candidate == lane) for lane in LANES)
+        features.extend(float(previous == lane) for lane in LANES)
         features.extend(float(boats[previous]["course"] == course) for course in range(1, 7))
     return features
 
