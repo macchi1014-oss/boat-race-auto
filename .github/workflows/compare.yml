@@ -14,6 +14,7 @@ on:
       - 'third_position_forward_test.py'
       - 'official_exhibition_course_st_forward_shadow.py'
       - 'official_exhibition_st_retrospective.py'
+      - 'exhibition_time_st_interaction_research.py'
   schedule:
     - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
@@ -76,11 +77,16 @@ jobs:
           python -m py_compile official_exhibition_st_retrospective.py
           python official_exhibition_st_retrospective.py
 
+      - name: Run exhibition time x ST interaction audit
+        run: |
+          python -m py_compile exhibition_time_st_interaction_research.py
+          python exhibition_time_st_interaction_research.py
+
       - name: Save research audit
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/strategy_candidate_audit.csv data/third_position_diversification_audit.csv data/first_axis_reliability_audit.csv data/first_axis_switch_backtest.csv data/first_axis_switch_forward_audit.csv data/third_position_forward_audit.csv data/official_exhibition_st_forward_audit.csv data/official_exhibition_st_forward_audit.json data/official_exhibition_st_retrospective_audit.csv data/official_exhibition_st_retrospective_audit.json data/official_exhibition_course_st_forward_audit.csv data/official_exhibition_course_st_forward_audit.json
+          git add data/strategy_candidate_audit.csv data/third_position_diversification_audit.csv data/first_axis_reliability_audit.csv data/first_axis_switch_backtest.csv data/first_axis_switch_forward_audit.csv data/third_position_forward_audit.csv data/official_exhibition_st_forward_audit.csv data/official_exhibition_st_forward_audit.json data/official_exhibition_st_retrospective_audit.csv data/official_exhibition_st_retrospective_audit.json data/official_exhibition_course_st_forward_audit.csv data/official_exhibition_course_st_forward_audit.json data/exhibition_time_st_interaction_audit.json data/exhibition_time_st_interaction_0_5.csv data/exhibition_time_st_interaction_1_0.csv data/exhibition_time_st_interaction_2_0.csv
           git rm --ignore-unmatch data/compare_results.csv
           if ! git diff --cached --quiet; then
             git commit -m "Replace invalid equal-weight trifecta comparison"
