@@ -60,8 +60,15 @@ def build_frozen_forecasts(pred, snaps):
     """Append immutable forecasts using only pre-result prediction/snapshot inputs."""
     path=DATA+"/exhibition_time_st_frozen_forecasts.csv"
     existing=rows(path)
-    known={key(x) for x in existing}
     fields=["date","stadium","race","prediction_at","snapshot_at","frozen_at","weight","baseline_tickets","candidate_tickets"]
+    # Upgrade a previously created header-only file; never rewrite any frozen data rows.
+    if not existing and os.path.exists(path) and os.path.getsize(path)>0:
+        with open(path,encoding="utf-8-sig") as f:
+            header=f.readline()
+        if "frozen_at" not in header:
+            with open(path,"w",encoding="utf-8-sig",newline="") as f:
+                csv.DictWriter(f,fieldnames=fields).writeheader()
+    known={key(x) for x in existing}
     added=[]
     now=datetime.now(JST)
     for k,(g,p) in sorted(pred.items(),key=lambda x:x[1][0]):
