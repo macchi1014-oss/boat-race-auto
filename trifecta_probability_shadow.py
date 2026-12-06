@@ -11,6 +11,8 @@ import itertools
 import json
 import math
 import random
+
+import numpy as np
 import time
 from collections import defaultdict
 from datetime import date, timedelta
