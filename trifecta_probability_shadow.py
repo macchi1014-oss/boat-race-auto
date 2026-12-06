@@ -178,6 +178,35 @@ def baseline_tickets(boats):
     return main + backup if len(main) == 3 and len(backup) == 3 else None
 
 
+def softmax_scores(scores):
+    values = np.asarray(scores, dtype=float)
+    values = np.exp(values - np.max(values))
+    return values / values.sum()
+
+
+def sequential_position_probs(boats, models):
+    logits = {}
+    for pos in (1, 2, 3):
+        lanes = list(LANES)
+        features = [boats[lane]["vector"] for lane in lanes]
+        model = models[pos]
+        scaler = model.named_steps["standardscaler"]
+        clf = model.named_steps["logisticregression"]
+        matrix = np.asarray(features, dtype=float)
+        logits[pos] = dict(zip(lanes, ((matrix - scaler.mean_) / scaler.scale_) @ clf.coef_[0] + clf.intercept_[0]))
+    p1 = dict(zip(LANES, softmax_scores([logits[1][x] for x in LANES])))
+    probs = {}
+    for a in LANES:
+        rem2 = [x for x in LANES if x != a]
+        p2 = dict(zip(rem2, softmax_scores([logits[2][x] for x in rem2])))
+        for b in rem2:
+            rem3 = [x for x in LANES if x not in (a, b)]
+            p3 = dict(zip(rem3, softmax_scores([logits[3][x] for x in rem3])))
+            for c in rem3:
+                probs[f"{a}-{b}-{c}"] = p1[a] * p2[b] * p3[c]
+    return probs
+
+
 def pl_probabilities(utilities):
     weights = {lane: math.exp(max(-30.0, min(30.0, utilities[lane]))) for lane in LANES}
     probs = {}
@@ -256,6 +285,8 @@ def main():
                 errors[day] = day_errors
 
     train_x, train_y = [], []
+    position_x = {1: [], 2: [], 3: []}
+    position_y = {1: [], 2: [], 3: []}
     test_races = []
     diagnostics = {"train_days_complete": 0, "test_days_complete": 0,
                    "train_races": 0, "test_races": 0, "skipped": defaultdict(int)}
@@ -289,6 +320,13 @@ def main():
                     for b in LANES[i + 1:]:
                         train_x.append(feature_diff(boats[a]["vector"], boats[b]["vector"]))
                         train_y.append(int(finish[a] < finish[b]))
+                order = sorted(LANES, key=lambda lane: finish[lane])
+                for pos in (1, 2, 3):
+                    target = order[pos - 1]
+                    for lane in LANES:
+                        if pos == 1 or lane not in order[:pos - 1]:
+                            position_x[pos].append(boats[lane]["vector"])
+                            position_y[pos].append(int(lane == target))
                 diagnostics["train_races"] += 1
             else:
                 # Store only pre-race features and outcome labels for later evaluation.
@@ -300,6 +338,11 @@ def main():
         raise SystemExit(f"Insufficient sample: {dict(diagnostics)}")
     model = make_pipeline(StandardScaler(), LogisticRegression(C=0.25, max_iter=1000, solver="lbfgs"))
     model.fit(train_x, train_y)
+    position_models = {}
+    for pos in (1, 2, 3):
+        pm = make_pipeline(StandardScaler(), LogisticRegression(C=0.25, max_iter=1000, solver="lbfgs"))
+        pm.fit(position_x[pos], position_y[pos])
+        position_models[pos] = pm
 
     # Export the frozen 2025-trained inference parameters for a separately
     # validated live integration. No outcome data is required at inference.
@@ -329,6 +372,10 @@ def main():
                       "axis3_2_1", "axis4_1_1", "axis3_1_1_1", "axis6")
     strategy_daily_deltas = {name: defaultdict(list) for name in strategy_names}
     actual_logloss, actual_top1, probability_mass_errors = [], [], []
+    position_actual_logloss, position_probability_mass_errors = [], []
+    position_strategy_names = tuple("pos_" + name for name in ("top6", "axis4_backup2", "axis5_backup1", "axis2x3", "axis3_2_1", "axis4_1_1", "axis3_1_1_1", "axis6"))
+    position_strategy_daily = {name: defaultdict(list) for name in position_strategy_names}
+    position_strategy_totals = {name: {"hits": 0, "returned": 0} for name in position_strategy_names}
     position_logloss = {str(pos): [] for pos in (1, 2, 3)}
     position_accuracy = {str(pos): [] for pos in (1, 2, 3)}
     position_brier = {str(pos): [] for pos in (1, 2, 3)}
@@ -357,8 +404,14 @@ def main():
             utilities[a] = sum(values) / len(values)
         probabilities = pl_probabilities(utilities)
         probability_mass_errors.append(abs(sum(probabilities.values()) - 1.0))
+        position_probabilities = sequential_position_probs(boats, position_models)
+        position_mass_error = abs(sum(position_probabilities.values()) - 1.0)
         ml_tickets = select_six(probabilities, utilities)
         strategy_tickets = select_ticket_strategies(probabilities, utilities)
+        position_strategy_tickets = select_ticket_strategies(
+            position_probabilities,
+            {lane: math.log(max(sum(p for combo, p in position_probabilities.items() if combo.startswith(lane + "-")), 1e-15)) for lane in LANES}
+        )
         base_tickets = baseline_tickets(boats)
         if base_tickets is None:
             diagnostics["skipped"]["baseline_unavailable_test"] += 1
@@ -368,6 +421,7 @@ def main():
         actual = "-".join(ordered_finish[:3])
         p_actual = max(probabilities.get(actual, 0.0), 1e-15)
         actual_logloss.append(-math.log(p_actual))
+        position_actual_logloss.append(-math.log(max(position_probabilities.get(actual, 0.0), 1e-15)))
         trifecta_brier.append(sum(
             (probabilities[combo] - float(combo == actual)) ** 2
             for combo in probabilities
@@ -394,6 +448,7 @@ def main():
             position_calibration[pos_key].extend(
                 (marginal[lane], int(lane == actual_lane)) for lane in LANES
             )
+        position_probability_mass_errors.append(position_mass_error)
         ml_return = sum(race["payouts"].get(t, 0) for t in ml_tickets)
         base_return = sum(race["payouts"].get(t, 0) for t in base_tickets)
         ml_hit, base_hit = int(ml_return > 0), int(base_return > 0)
@@ -412,6 +467,18 @@ def main():
             row[f"strategy_{name}_hit"] = hit
             row[f"strategy_{name}_return"] = returned
             strategy_daily_deltas[name][race["date"]].append((returned - base_return, hit - base_hit))
+        for name in position_strategy_names:
+            key = name[4:]
+            tickets = position_strategy_tickets[key]
+            returned = sum(race["payouts"].get(t, 0) for t in tickets)
+            hit = int(returned > 0)
+            row[f"strategy_{name}_tickets"] = ";".join(tickets)
+            row[f"strategy_{name}_hit"] = hit
+            row[f"strategy_{name}_return"] = returned
+            position_strategy_totals[name]["hits"] += hit
+            position_strategy_totals[name]["returned"] += returned
+            position_strategy_daily[name][race["date"]].append((returned - base_return, hit - base_hit))
+        row["position_probability"] = round(position_probabilities.get(actual, 0.0), 10)
         output.append(row)
         daily_deltas[race["date"]].append((ml_return - base_return, ml_hit - base_hit))
 
@@ -419,6 +486,33 @@ def main():
         raise SystemExit("Too few paired test races after baseline alignment")
     ml_summary, base_summary = summarize(output, "ml"), summarize(output, "baseline")
 
+    position_strategy_summaries = {}
+    position_strategy_intervals = {}
+    for idx, name in enumerate(position_strategy_names):
+        totals = position_strategy_totals[name]
+        n = len(output)
+        stake = n * STAKE
+        position_strategy_summaries[name] = {
+            "races": n, "hits": totals["hits"],
+            "hit_rate_percent": round(100 * totals["hits"] / n, 3),
+            "stake_yen": stake, "return_yen": totals["returned"],
+            "profit_yen": totals["returned"] - stake,
+            "roi_percent": round(100 * totals["returned"] / stake, 3)
+        }
+        days_for_strategy = sorted(position_strategy_daily[name])
+        rng_pos = random.Random(20261220 + idx)
+        samples = []
+        for _ in range(2000):
+            sampled = [rng_pos.choice(days_for_strategy) for _ in days_for_strategy]
+            values = [x[0] for day in sampled for x in position_strategy_daily[name][day]]
+            count = sum(len(position_strategy_daily[name][day]) for day in sampled)
+            if count:
+                samples.append(sum(values) / (count * STAKE) * 100)
+        samples.sort()
+        position_strategy_intervals[name] = [
+            round(samples[int((len(samples)-1)*0.025)], 3),
+            round(samples[int((len(samples)-1)*0.975)], 3)
+        ] if samples else [None, None]
     strategy_summaries = {}
     strategy_delta_intervals = {}
     for strategy_index, name in enumerate(strategy_names):
@@ -599,6 +693,14 @@ def main():
                        "test_days_with_deltas": len(dates)},
         "ml_six_ticket_results": ml_summary, "baseline_six_ticket_results": base_summary,
         "six_ticket_allocation_strategies": strategy_summaries,
+        "position_specific_model": {
+            "design": "Three separate 1st, 2nd, and 3rd place choice models with independent coefficients; each position is normalized among boats not already placed.",
+            "training_candidate_rows": {str(pos): len(position_y[pos]) for pos in (1, 2, 3)},
+            "test_mean_exact_trifecta_log_loss": round(sum(position_actual_logloss) / len(position_actual_logloss), 5),
+            "maximum_probability_mass_error": round(max(position_probability_mass_errors), 12),
+            "six_ticket_allocation_strategies": position_strategy_summaries,
+            "strategy_roi_delta_vs_baseline_date_cluster_bootstrap_95pct_ci": position_strategy_intervals
+        },
         "strategy_roi_delta_vs_baseline_date_cluster_bootstrap_95pct_ci": strategy_delta_intervals,
         "venue_breakdown": venue_breakdown,
         "venue_axis_breakdown": venue_axis_breakdown,
