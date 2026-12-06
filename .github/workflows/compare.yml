@@ -59,11 +59,16 @@ jobs:
       - name: Run frozen prospective third-position test
         run: python third_position_forward_test.py
 
+      - name: Run frozen prospective official exhibition ST shadow
+        run: |
+          python -m py_compile official_exhibition_st_forward_shadow.py
+          python official_exhibition_st_forward_shadow.py
+
       - name: Save research audit
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/strategy_candidate_audit.csv data/third_position_diversification_audit.csv data/first_axis_reliability_audit.csv data/first_axis_switch_backtest.csv data/first_axis_switch_forward_audit.csv data/third_position_forward_audit.csv
+          git add data/strategy_candidate_audit.csv data/third_position_diversification_audit.csv data/first_axis_reliability_audit.csv data/first_axis_switch_backtest.csv data/first_axis_switch_forward_audit.csv data/third_position_forward_audit.csv data/official_exhibition_st_forward_audit.csv data/official_exhibition_st_forward_audit.json
           git rm --ignore-unmatch data/compare_results.csv
           if ! git diff --cached --quiet; then
             git commit -m "Replace invalid equal-weight trifecta comparison"
