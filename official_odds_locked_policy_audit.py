@@ -1,0 +1,173 @@
+#!/usr/bin/env python3
+"""Strict forward audit for the locked official-odds backup replacement policy.
+
+Research only. Never changes production predictions.
+Policy locked from the prior exploratory split: preserve all 3 main tickets,
+replace exactly 2 backup tickets with the two shortest-odds combinations
+not already present in the original six tickets.
+"""
+from __future__ import annotations
+
+import csv
+import json
+from collections import defaultdict
+from datetime import datetime
+from pathlib import Path
+from statistics import median
+
+ROOT = Path(__file__).resolve().parent
+DATA = ROOT / "data"
+SNAPSHOTS = DATA / "official_trifecta_odds_snapshots.jsonl"
+PREDICTIONS = DATA / "predictions.csv"
+RESULTS = DATA / "race_results.csv"
+STAKE_PER_RACE = 600
+MAX_MINUTES_TO_DEADLINE = 15.0
+REPLACED_BACKUPS = 2
+
+
+def parse_jst(value: str) -> datetime:
+    value = value.strip().replace("Z", "+00:00")
+    if "T" not in value and " " in value:
+        value = value.replace(" ", "T", 1) + "+09:00"
+    dt = datetime.fromisoformat(value)
+    if dt.tzinfo is None:
+        from datetime import timezone, timedelta
+        dt = dt.replace(tzinfo=timezone(timedelta(hours=9)))
+    return dt
+
+
+def read_csv(path: Path) -> dict[tuple[str, str, str], dict[str, str]]:
+    with path.open(encoding="utf-8-sig", newline="") as f:
+        rows = csv.DictReader(f)
+        return {
+            (r["date"], r["stadium_number"], r["race_number"]): r
+            for r in rows
+        }
+
+
+def candidates(row: dict[str, str]) -> list[str]:
+    return [
+        x.strip()
+        for x in (row.get("main_candidates", "") + ";" + row.get("backup_candidates", "")).split(";")
+        if x.strip()
+    ]
+
+
+def evaluate(rows: list[dict], replacement_count: int) -> dict:
+    hits = 0
+    returned = 0
+    for item in rows:
+        tickets = item["tickets"][:]
+        if replacement_count:
+            favorites = sorted(item["odds"].items(), key=lambda pair: pair[1])
+            additions = [combo for combo, _ in favorites if combo not in tickets][:replacement_count]
+            tickets = tickets[:3] + tickets[3:6-replacement_count] + additions
+        if item["winner"] in tickets:
+            hits += 1
+            returned += item["payout"]
+    n = len(rows)
+    stake = n * STAKE_PER_RACE
+    return {
+        "races": n,
+        "hits": hits,
+        "hit_rate_pct": round(hits / n * 100, 2) if n else None,
+        "return_yen": returned,
+        "stake_yen": stake,
+        "roi_pct": round(returned / stake * 100, 2) if stake else None,
+        "profit_yen": returned - stake,
+    }
+
+
+def main() -> None:
+    predictions = read_csv(PREDICTIONS)
+    results = read_csv(RESULTS)
+    latest: dict[tuple[str, str, str], dict] = {}
+    with SNAPSHOTS.open(encoding="utf-8") as f:
+        for line in f:
+            if not line.strip():
+                continue
+            snap = json.loads(line)
+            if snap.get("mapping_verified") is not True:
+                continue
+            key = (str(snap["date"]), str(snap["stadium_number"]), str(snap["race_number"]))
+            if key not in latest or snap["captured_at"] > latest[key]["captured_at"]:
+                latest[key] = snap
+
+    eligible = []
+    exclusions = defaultdict(int)
+    for key, snap in latest.items():
+        pred, result = predictions.get(key), results.get(key)
+        if not pred or not result:
+            exclusions["missing_prediction_or_result"] += 1
+            continue
+        if not snap.get("odds") or len(snap["odds"]) != 120:
+            exclusions["incomplete_odds"] += 1
+            continue
+        captured = parse_jst(snap["captured_at"])
+        generated = parse_jst(pred["generated_at"])
+        closed = parse_jst(snap["closed_at"])
+        try:
+            minutes = float(snap["minutes_to_deadline"])
+        except (TypeError, ValueError):
+            exclusions["invalid_deadline_minutes"] += 1
+            continue
+        if captured < generated:
+            exclusions["odds_before_prediction"] += 1
+            continue
+        if captured >= closed:
+            exclusions["snapshot_after_close"] += 1
+            continue
+        if minutes < 0 or minutes > MAX_MINUTES_TO_DEADLINE:
+            exclusions["outside_15_minute_window"] += 1
+            continue
+        ticket_list = candidates(pred)
+        if len(ticket_list) != 6:
+            exclusions["invalid_six_ticket_prediction"] += 1
+            continue
+        eligible.append({
+            "key": key,
+            "date": key[0],
+            "tickets": ticket_list,
+            "odds": {str(k): float(v) for k, v in snap["odds"].items()},
+            "winner": result["winning_combination"],
+            "payout": int(float(result.get("payout_yen") or 0)),
+            "minutes": minutes,
+        })
+
+    eligible.sort(key=lambda x: x["key"])
+    daily = defaultdict(list)
+    for item in eligible:
+        daily[item["date"]].append(item)
+
+    report = {
+        "research_only": True,
+        "locked_policy": "replace exactly 2 backup tickets with the two lowest-odds combinations not in original six",
+        "eligibility": {
+            "strict_temporal_order": "prediction_generated_at <= odds_captured_at < closed_at",
+            "max_minutes_to_deadline": MAX_MINUTES_TO_DEADLINE,
+            "verified_mapping_only": True,
+            "required_odds_combinations": 120,
+            "eligible_races": len(eligible),
+            "exclusions": dict(exclusions),
+            "capture_minutes_median": round(median(x["minutes"] for x in eligible), 2) if eligible else None,
+        },
+        "overall": {
+            "baseline": evaluate(eligible, 0),
+            "locked_replace_2": evaluate(eligible, REPLACED_BACKUPS),
+        },
+        "by_date": {},
+    }
+    for date, items in sorted(daily.items()):
+        report["by_date"][date] = {
+            "baseline": evaluate(items, 0),
+            "locked_replace_2": evaluate(items, REPLACED_BACKUPS),
+        }
+
+    output = DATA / "official_odds_locked_policy_audit.json"
+    output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    print(f"Saved: {output}")
+
+
+if __name__ == "__main__":
+    main()
