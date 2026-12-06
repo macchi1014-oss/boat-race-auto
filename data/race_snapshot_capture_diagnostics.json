@@ -341,20 +341,11 @@
         "workflow_file": "near-deadline-snapshot.yml",
         "runs_checked": 100,
         "event_counts": {
-          "workflow_run": 79,
-          "schedule": 16,
+          "schedule": 17,
+          "workflow_run": 78,
           "push": 5
         },
         "latest_runs": [
-          {
-            "run_id": 47632209926,
-            "event": "workflow_run",
-            "created_at": "2026-12-06T09:16:16+00:00",
-            "run_started_at": "2026-12-06T09:16:16+00:00",
-            "queue_delay_seconds": 0.0,
-            "status": "completed",
-            "conclusion": "success"
-          },
           {
             "run_id": 47633568382,
             "event": "workflow_run",
@@ -523,12 +514,21 @@
             "created_at": "2026-12-06T12:31:23+00:00",
             "run_started_at": "2026-12-06T12:31:23+00:00",
             "queue_delay_seconds": 0.0,
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "run_id": 47649853093,
+            "event": "schedule",
+            "created_at": "2026-12-06T12:32:33+00:00",
+            "run_started_at": "2026-12-06T12:32:33+00:00",
+            "queue_delay_seconds": 0.0,
             "status": "in_progress",
             "conclusion": null
           }
         ],
-        "schedule_run_count": 16,
-        "latest_schedule_run": "2026-12-06T11:35:33+00:00",
+        "schedule_run_count": 17,
+        "latest_schedule_run": "2026-12-06T12:32:33+00:00",
         "max_schedule_gap_minutes": 78.78,
         "schedule_gaps_over_7_minutes": [
           {
@@ -635,6 +635,13 @@
             "gap_minutes": 55.1,
             "previous_run_id": 47639699223,
             "current_run_id": 47644633691
+          },
+          {
+            "from": "2026-12-06T11:35:33+00:00",
+            "to": "2026-12-06T12:32:33+00:00",
+            "gap_minutes": 57.0,
+            "previous_run_id": 47644633691,
+            "current_run_id": 47649853093
           }
         ],
         "queue_delay_seconds": {
