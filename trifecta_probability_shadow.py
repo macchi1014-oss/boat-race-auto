@@ -205,20 +205,30 @@ def sequential_position_probs(boats, models):
 
     p1_scores = score(models[1], [position_choice_features(boats, lane) for lane in LANES])
     p1 = dict(zip(LANES, softmax_scores(p1_scores)))
-    p2 = {}
+    p2_features, p2_groups = [], {}
     for first in LANES:
         candidates = [lane for lane in LANES if lane != first]
-        rows = [position_choice_features(boats, lane, first=first) for lane in candidates]
-        p2[first] = dict(zip(candidates, softmax_scores(score(models[2], rows))))
-    p3 = {}
+        start = len(p2_features)
+        p2_features.extend(position_choice_features(boats, lane, first=first) for lane in candidates)
+        p2_groups[first] = (candidates, start, len(p2_features))
+    p2_scores = score(models[2], p2_features)
+    p2 = {}
+    for first, (candidates, start, end) in p2_groups.items():
+        p2[first] = dict(zip(candidates, softmax_scores(p2_scores[start:end])))
+    p3_features, p3_groups = [], {}
     for first in LANES:
         for second in LANES:
             if second == first:
                 continue
             candidates = [lane for lane in LANES if lane not in (first, second)]
-            rows = [position_choice_features(boats, lane, first=first, second=second)
-                    for lane in candidates]
-            p3[(first, second)] = dict(zip(candidates, softmax_scores(score(models[3], rows))))
+            start = len(p3_features)
+            p3_features.extend(position_choice_features(
+                boats, lane, first=first, second=second) for lane in candidates)
+            p3_groups[(first, second)] = (candidates, start, len(p3_features))
+    p3_scores = score(models[3], p3_features)
+    p3 = {}
+    for pair, (candidates, start, end) in p3_groups.items():
+        p3[pair] = dict(zip(candidates, softmax_scores(p3_scores[start:end])))
     probs = {}
     for first in LANES:
         for second in LANES:
