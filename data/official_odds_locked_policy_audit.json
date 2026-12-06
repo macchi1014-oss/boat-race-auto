@@ -9,7 +9,7 @@
     "eligible_races": 46,
     "exclusions": {
       "odds_before_prediction": 136,
-      "missing_prediction_or_result": 11
+      "missing_prediction_or_result": 12
     },
     "capture_minutes_median": 6.77
   },
@@ -34,10 +34,12 @@
     },
     "paired_bootstrap_replace_2_vs_baseline": {
       "iterations": 20000,
+      "bootstrap_unit": "date_cluster",
+      "cluster_count": 2,
       "mean_roi_delta_pp": 16.34,
       "ci95_pp": [
-        -33.7,
-        62.75
+        -15.42,
+        19.37
       ],
       "positive_races": 9,
       "negative_races": 3,
@@ -57,6 +59,8 @@
       },
       "paired_bootstrap_vs_baseline": {
         "iterations": 20000,
+        "bootstrap_unit": "date_cluster",
+        "cluster_count": 2,
         "mean_roi_delta_pp": 0.0,
         "ci95_pp": [
           0.0,
@@ -79,10 +83,12 @@
       },
       "paired_bootstrap_vs_baseline": {
         "iterations": 20000,
+        "bootstrap_unit": "date_cluster",
+        "cluster_count": 2,
         "mean_roi_delta_pp": 14.38,
         "ci95_pp": [
-          1.63,
-          29.78
+          -15.42,
+          17.22
         ],
         "positive_races": 5,
         "negative_races": 1,
@@ -101,10 +107,12 @@
       },
       "paired_bootstrap_vs_baseline": {
         "iterations": 20000,
+        "bootstrap_unit": "date_cluster",
+        "cluster_count": 2,
         "mean_roi_delta_pp": 16.34,
         "ci95_pp": [
-          -33.7,
-          62.75
+          -15.42,
+          19.37
         ],
         "positive_races": 9,
         "negative_races": 3,
@@ -123,10 +131,12 @@
       },
       "paired_bootstrap_vs_baseline": {
         "iterations": 20000,
+        "bootstrap_unit": "date_cluster",
+        "cluster_count": 2,
         "mean_roi_delta_pp": 23.08,
         "ci95_pp": [
-          -29.67,
-          72.61
+          -15.42,
+          26.75
         ],
         "positive_races": 11,
         "negative_races": 4,
@@ -155,15 +165,15 @@
         "profit_yen": -1910
       },
       "paired_bootstrap_replace_2_vs_baseline": {
-        "iterations": 20000,
+        "iterations": 0,
+        "bootstrap_unit": "date_cluster",
+        "cluster_count": 1,
         "mean_roi_delta_pp": -15.42,
-        "ci95_pp": [
-          -46.25,
-          0.0
-        ],
+        "ci95_pp": null,
         "positive_races": 0,
         "negative_races": 1,
-        "unchanged_races": 3
+        "unchanged_races": 3,
+        "ci_note": "Insufficient independent date clusters for a confidence interval."
       },
       "replacement_count_sensitivity": {
         "0": {
@@ -177,15 +187,11 @@
             "profit_yen": -1540
           },
           "paired_bootstrap_vs_baseline": {
-            "iterations": 5000,
+            "iterations": 0,
+            "bootstrap_unit": "not_applicable_within_single_date",
+            "cluster_count": 1,
             "mean_roi_delta_pp": 0.0,
-            "ci95_pp": [
-              0.0,
-              0.0
-            ],
-            "positive_races": 0,
-            "negative_races": 0,
-            "unchanged_races": 4
+            "ci95_pp": null
           }
         },
         "1": {
@@ -199,15 +205,11 @@
             "profit_yen": -1910
           },
           "paired_bootstrap_vs_baseline": {
-            "iterations": 5000,
+            "iterations": 0,
+            "bootstrap_unit": "not_applicable_within_single_date",
+            "cluster_count": 1,
             "mean_roi_delta_pp": -15.42,
-            "ci95_pp": [
-              -46.25,
-              0.0
-            ],
-            "positive_races": 0,
-            "negative_races": 1,
-            "unchanged_races": 3
+            "ci95_pp": null
           }
         },
         "2": {
@@ -221,15 +223,11 @@
             "profit_yen": -1910
           },
           "paired_bootstrap_vs_baseline": {
-            "iterations": 5000,
+            "iterations": 0,
+            "bootstrap_unit": "not_applicable_within_single_date",
+            "cluster_count": 1,
             "mean_roi_delta_pp": -15.42,
-            "ci95_pp": [
-              -46.25,
-              0.0
-            ],
-            "positive_races": 0,
-            "negative_races": 1,
-            "unchanged_races": 3
+            "ci95_pp": null
           }
         },
         "3": {
@@ -243,15 +241,11 @@
             "profit_yen": -1910
           },
           "paired_bootstrap_vs_baseline": {
-            "iterations": 5000,
+            "iterations": 0,
+            "bootstrap_unit": "not_applicable_within_single_date",
+            "cluster_count": 1,
             "mean_roi_delta_pp": -15.42,
-            "ci95_pp": [
-              -46.25,
-              0.0
-            ],
-            "positive_races": 0,
-            "negative_races": 1,
-            "unchanged_races": 3
+            "ci95_pp": null
           }
         }
       }
@@ -276,15 +270,15 @@
         "profit_yen": 1750
       },
       "paired_bootstrap_replace_2_vs_baseline": {
-        "iterations": 20000,
+        "iterations": 0,
+        "bootstrap_unit": "date_cluster",
+        "cluster_count": 1,
         "mean_roi_delta_pp": 19.37,
-        "ci95_pp": [
-          -35.67,
-          70.36
-        ],
+        "ci95_pp": null,
         "positive_races": 9,
         "negative_races": 2,
-        "unchanged_races": 31
+        "unchanged_races": 31,
+        "ci_note": "Insufficient independent date clusters for a confidence interval."
       },
       "replacement_count_sensitivity": {
         "0": {
@@ -298,15 +292,11 @@
             "profit_yen": -3130
           },
           "paired_bootstrap_vs_baseline": {
-            "iterations": 5000,
+            "iterations": 0,
+            "bootstrap_unit": "not_applicable_within_single_date",
+            "cluster_count": 1,
             "mean_roi_delta_pp": 0.0,
-            "ci95_pp": [
-              0.0,
-              0.0
-            ],
-            "positive_races": 0,
-            "negative_races": 0,
-            "unchanged_races": 42
+            "ci95_pp": null
           }
         },
         "1": {
@@ -320,15 +310,11 @@
             "profit_yen": 1210
           },
           "paired_bootstrap_vs_baseline": {
-            "iterations": 5000,
+            "iterations": 0,
+            "bootstrap_unit": "not_applicable_within_single_date",
+            "cluster_count": 1,
             "mean_roi_delta_pp": 17.22,
-            "ci95_pp": [
-              5.08,
-              34.25
-            ],
-            "positive_races": 5,
-            "negative_races": 0,
-            "unchanged_races": 37
+            "ci95_pp": null
           }
         },
         "2": {
@@ -342,15 +328,11 @@
             "profit_yen": 1750
           },
           "paired_bootstrap_vs_baseline": {
-            "iterations": 5000,
+            "iterations": 0,
+            "bootstrap_unit": "not_applicable_within_single_date",
+            "cluster_count": 1,
             "mean_roi_delta_pp": 19.37,
-            "ci95_pp": [
-              -36.03,
-              70.44
-            ],
-            "positive_races": 9,
-            "negative_races": 2,
-            "unchanged_races": 31
+            "ci95_pp": null
           }
         },
         "3": {
@@ -364,15 +346,11 @@
             "profit_yen": 3610
           },
           "paired_bootstrap_vs_baseline": {
-            "iterations": 5000,
+            "iterations": 0,
+            "bootstrap_unit": "not_applicable_within_single_date",
+            "cluster_count": 1,
             "mean_roi_delta_pp": 26.75,
-            "ci95_pp": [
-              -31.11,
-              80.79
-            ],
-            "positive_races": 11,
-            "negative_races": 3,
-            "unchanged_races": 28
+            "ci95_pp": null
           }
         }
       }
