@@ -79,12 +79,12 @@ def evaluate(rows: list[dict], replacement_count: int) -> dict:
 
 
 def paired_bootstrap(rows: list[dict], replacement_count: int, iterations: int = 20000) -> dict:
-    """Paired per-race ROI delta; deterministic bootstrap for reproducibility."""
+    """Paired date-cluster ROI bootstrap; avoids treating same-day races as independent."""
     import random
 
     if not rows:
-        return {"iterations": 0, "mean_roi_delta_pp": None, "ci95_pp": None}
-    deltas = []
+        return {"iterations": 0, "mean_roi_delta_pp": None, "ci95_pp": None, "cluster_count": 0}
+    deltas_by_date = defaultdict(list)
     for item in rows:
         baseline_return = item["payout"] if item["winner"] in item["tickets"] else 0
         tickets = item["tickets"][:]
@@ -92,24 +92,41 @@ def paired_bootstrap(rows: list[dict], replacement_count: int, iterations: int =
         additions = [combo for combo, _ in favorites if combo not in tickets][:replacement_count]
         changed = tickets[:3] + tickets[3:6-replacement_count] + additions
         changed_return = item["payout"] if item["winner"] in changed else 0
-        deltas.append((changed_return - baseline_return) / STAKE_PER_RACE * 100)
+        deltas_by_date[item["date"]].append(
+            (changed_return - baseline_return) / STAKE_PER_RACE * 100
+        )
 
-    rng = random.Random(20261206)
-    n = len(deltas)
-    means = sorted(
-        sum(deltas[rng.randrange(n)] for _ in range(n)) / n
-        for _ in range(iterations)
-    )
+    dates = sorted(deltas_by_date)
+    all_deltas = [value for values in deltas_by_date.values() for value in values]
+    mean_delta = sum(all_deltas) / len(all_deltas)
+    result = {
+        "iterations": iterations if len(dates) >= 2 else 0,
+        "bootstrap_unit": "date_cluster",
+        "cluster_count": len(dates),
+        "mean_roi_delta_pp": round(mean_delta, 2),
+        "ci95_pp": None,
+        "positive_races": sum(x > 0 for x in all_deltas),
+        "negative_races": sum(x < 0 for x in all_deltas),
+        "unchanged_races": sum(x == 0 for x in all_deltas),
+    }
+    # A single date cannot estimate between-date variation. Keep its result
+    # descriptive rather than presenting a misleadingly narrow confidence interval.
+    if len(dates) < 2:
+        result["ci_note"] = "Insufficient independent date clusters for a confidence interval."
+        return result
+
+    rng = random.Random(20261206 + replacement_count + len(rows))
+    cluster_count = len(dates)
+    means = []
+    for _ in range(iterations):
+        sampled_dates = [dates[rng.randrange(cluster_count)] for _ in range(cluster_count)]
+        sampled_values = [value for date in sampled_dates for value in deltas_by_date[date]]
+        means.append(sum(sampled_values) / len(sampled_values))
+    means.sort()
     low = means[int(iterations * 0.025)]
     high = means[min(iterations - 1, int(iterations * 0.975))]
-    return {
-        "iterations": iterations,
-        "mean_roi_delta_pp": round(sum(deltas) / n, 2),
-        "ci95_pp": [round(low, 2), round(high, 2)],
-        "positive_races": sum(x > 0 for x in deltas),
-        "negative_races": sum(x < 0 for x in deltas),
-        "unchanged_races": sum(x == 0 for x in deltas),
-    }
+    result["ci95_pp"] = [round(low, 2), round(high, 2)]
+    return result
 
 
 def main() -> None:
@@ -207,7 +224,7 @@ def main() -> None:
             "replacement_count_sensitivity": {
                 str(count): {
                     "results": evaluate(items, count),
-                    "paired_bootstrap_vs_baseline": paired_bootstrap(items, count, iterations=5000),
+                    "paired_bootstrap_vs_baseline": {"iterations": 0, "bootstrap_unit": "not_applicable_within_single_date", "cluster_count": 1, "mean_roi_delta_pp": paired_bootstrap(items, count, iterations=0)["mean_roi_delta_pp"], "ci95_pp": None},
                 }
                 for count in (0, 1, 2, 3)
             },
