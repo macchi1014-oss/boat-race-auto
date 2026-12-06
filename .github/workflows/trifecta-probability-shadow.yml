@@ -81,6 +81,10 @@ jobs:
           print("ML ROI:", r["ml_six_ticket_results"]["roi_percent"])
           print("Baseline ROI:", r["baseline_six_ticket_results"]["roi_percent"])
           print("ROI delta CI:", r["paired_delta_ml_minus_baseline"]["date_cluster_bootstrap_95pct_ci_roi"])
+          odds_csv = Path("data/trifecta_probability_shadow/official_odds_value_research.csv")
+          if not odds_csv.exists():
+              raise SystemExit("Official odds value research CSV missing")
+          print("Official odds eligible races:", r.get("official_odds_value_research", {}).get("eligible_races", 0))
           PY
       - name: Upload probability model report
         uses: actions/upload-artifact@v4
