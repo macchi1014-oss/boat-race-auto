@@ -55,6 +55,72 @@ def summary(items,prefix):
     n=len(items);ret=sum(x[prefix+"_return"] for x in items);hits=sum(x[prefix+"_hit"] for x in items);stake=n*STAKE
     return {"races":n,"hits":hits,"hit_rate_pct":round(hits/n*100,2) if n else None,"return_yen":ret,"stake_yen":stake,"roi_pct":round(ret/stake*100,2) if stake else None,"profit_yen":ret-stake}
 
+
+def build_frozen_forecasts(pred, snaps):
+    """Append immutable forecasts using only pre-result prediction/snapshot inputs."""
+    path=DATA+"/exhibition_time_st_frozen_forecasts.csv"
+    existing=rows(path)
+    known={key(x) for x in existing}
+    fields=["date","stadium","race","prediction_at","snapshot_at","weight","baseline_tickets","candidate_tickets"]
+    added=[]
+    for k,(g,p) in sorted(pred.items(),key=lambda x:x[1][0]):
+        if k in known or k[0] <= "2026-12-06":
+            continue
+        eligible=[(t,s) for t,s in snaps.get(k,[]) if t<=g]
+        if not eligible:
+            continue
+        captured,snap=eligible[-1]
+        boats=snap.get("boats") or {}
+        if set(boats)!={str(i) for i in range(1,7)}:
+            continue
+        if any(str(boats[str(i)].get("start_timing_flag") or "").upper()!="NORMAL" for i in range(1,7)):
+            continue
+        try:
+            st={str(i):float(boats[str(i)]["start_timing_value"]) for i in range(1,7)}
+            et={str(i):float(boats[str(i)]["exhibition_time"]) for i in range(1,7)}
+            details=json.loads(p.get("evaluation_details") or "{}")
+        except (KeyError,TypeError,ValueError):
+            continue
+        if len(st)!=6 or len(et)!=6:
+            continue
+        base={str(i):0.0 for i in range(1,7)}
+        for metric in details.values():
+            if isinstance(metric,dict):
+                for lane,val in (metric.get("points") or {}).items():
+                    if str(lane) in base:
+                        try: base[str(lane)]+=float(val or 0)
+                        except (TypeError,ValueError): pass
+        baseline=combos(base)
+        saved=[x.strip() for x in ((p.get("main_candidates") or "")+";"+(p.get("backup_candidates") or "")).split(";") if x.strip()]
+        if len(baseline)!=6 or len(saved)!=6 or set(baseline)!=set(saved):
+            continue
+        sr=ranks(st);er=ranks(et)
+        adjusted={lane:base[lane]+(2.0 if sr[lane]<=2 and er[lane]<=2 else 0.0) for lane in base}
+        candidate=combos(adjusted)
+        added.append({"date":k[0],"stadium":k[1],"race":k[2],"prediction_at":g.isoformat(),"snapshot_at":captured.isoformat(),"weight":"2.0","baseline_tickets":";".join(baseline),"candidate_tickets":";".join(candidate)})
+        known.add(k)
+    if added:
+        write_header=not os.path.exists(path) or os.path.getsize(path)==0
+        with open(path,"a",encoding="utf-8-sig",newline="") as f:
+            w=csv.DictWriter(f,fieldnames=fields)
+            if write_header:w.writeheader()
+            w.writerows(added)
+    return rows(path)
+
+def score_frozen_forecasts(ledger, results):
+    scored=[]
+    for frozen in ledger:
+        result=results.get((frozen.get("date",""),frozen.get("stadium",""),frozen.get("race","")))
+        if not result:continue
+        winner=str(result.get("winning_combination") or "")
+        if len(winner.split("-"))!=3:continue
+        payout=int(float(result.get("payout_yen") or 0))
+        base=[x for x in frozen.get("baseline_tickets","").split(";") if x]
+        cand=[x for x in frozen.get("candidate_tickets","").split(";") if x]
+        bh=int(winner in base);ch=int(winner in cand)
+        scored.append({"date":frozen["date"],"stadium":frozen["stadium"],"race":frozen["race"],"prediction_at":frozen["prediction_at"],"snapshot_at":frozen["snapshot_at"],"winner":winner,"payout":payout,"baseline_hit":bh,"candidate_hit":ch,"baseline_return":payout if bh else 0,"candidate_return":payout if ch else 0,"changed":int(set(base)!=set(cand)),"baseline_tickets":";".join(base),"candidate_tickets":";".join(cand)})
+    return scored
+
 def main():
     pred={}
     for p in rows(DATA+"/predictions.csv"):
@@ -70,6 +136,9 @@ def main():
                     if t:snaps[key(s)].append((t,s))
                 except (ValueError,TypeError,json.JSONDecodeError):pass
     for v in snaps.values():v.sort(key=lambda x:x[0])
+    # Freeze prospective tickets before consulting settled outcomes.
+    frozen_ledger=build_frozen_forecasts(pred,snaps)
+    frozen_scored=score_frozen_forecasts(frozen_ledger,results)
     audits={w:[] for w in (0.5,1.0,2.0)};skips=defaultdict(int)
     for k,(g,p) in sorted(pred.items()):
         result=results.get(k)
@@ -122,12 +191,12 @@ def main():
             "hit_gains":sum(x["candidate_hit"]>x["baseline_hit"] for x in items),
             "hit_losses":sum(x["candidate_hit"]<x["baseline_hit"] for x in items)
         }
-    # Freeze the 2.0-point interaction prospectively after the retrospective discovery window.
-    forward=[x for x in audits[2.0] if x["date"]>"2026-12-06"]
-    report["frozen_forward_policy"]={"cutoff_date":"2026-12-06","weight":2.0,"baseline":summary(forward,"baseline"),"candidate":summary(forward,"candidate"),"changed_ticket_races":sum(x["changed"] for x in forward),"hit_gains":sum(x["candidate_hit"]>x["baseline_hit"] for x in forward),"hit_losses":sum(x["candidate_hit"]<x["baseline_hit"] for x in forward)}
+    # Forward scorecard comes only from the immutable pre-result ledger.
+    pending=max(0,len(frozen_ledger)-len(frozen_scored))
+    report["frozen_forward_policy"]={"cutoff_date":"2026-12-06","weight":2.0,"forecast_rows_frozen":len(frozen_ledger),"settled_rows":len(frozen_scored),"pending_rows":pending,"baseline":summary(frozen_scored,"baseline"),"candidate":summary(frozen_scored,"candidate"),"changed_ticket_races":sum(x["changed"] for x in frozen_scored),"hit_gains":sum(x["candidate_hit"]>x["baseline_hit"] for x in frozen_scored),"hit_losses":sum(x["candidate_hit"]<x["baseline_hit"] for x in frozen_scored)}
     with open(DATA+"/exhibition_time_st_interaction_forward.csv","w",encoding="utf-8-sig",newline="") as f:
-        fields=list(forward[0]) if forward else ["date","stadium","race","winner","payout","baseline_hit","candidate_hit"]
-        w=csv.DictWriter(f,fieldnames=fields);w.writeheader();w.writerows(forward)
+        fields=list(frozen_scored[0]) if frozen_scored else ["date","stadium","race","prediction_at","snapshot_at","winner","payout","baseline_hit","candidate_hit"]
+        w=csv.DictWriter(f,fieldnames=fields);w.writeheader();w.writerows(frozen_scored)
     with open(DATA+"/exhibition_time_st_interaction_audit.json","w",encoding="utf-8") as f:
         json.dump(report,f,ensure_ascii=False,indent=2);f.write(chr(10))
     print(json.dumps(report,ensure_ascii=False,indent=2))
