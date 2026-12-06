@@ -11,6 +11,7 @@ on:
       - 'first_axis_reliability_research.py'
       - 'first_axis_switch_backtest.py'
       - 'first_axis_switch_forward_test.py'
+      - 'third_position_forward_test.py'
   schedule:
     - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
@@ -55,11 +56,14 @@ jobs:
       - name: Run frozen prospective first-axis test
         run: python first_axis_switch_forward_test.py
 
+      - name: Run frozen prospective third-position test
+        run: python third_position_forward_test.py
+
       - name: Save research audit
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/strategy_candidate_audit.csv data/third_position_diversification_audit.csv data/first_axis_reliability_audit.csv data/first_axis_switch_backtest.csv data/first_axis_switch_forward_audit.csv
+          git add data/strategy_candidate_audit.csv data/third_position_diversification_audit.csv data/first_axis_reliability_audit.csv data/first_axis_switch_backtest.csv data/first_axis_switch_forward_audit.csv data/third_position_forward_audit.csv
           git rm --ignore-unmatch data/compare_results.csv
           if ! git diff --cached --quiet; then
             git commit -m "Replace invalid equal-weight trifecta comparison"
