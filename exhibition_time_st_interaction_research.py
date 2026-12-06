@@ -110,6 +110,18 @@ def main():
         fields=list(items[0]) if items else ["date","stadium","race"]
         with open(path,"w",encoding="utf-8-sig",newline="") as f:
             w=csv.DictWriter(f,fieldnames=fields);w.writeheader();w.writerows(items)
+    # Keep date-level results visible so a pooled gain cannot hide instability.
+    daily=defaultdict(list)
+    for item in audits[2.0]: daily[item["date"]].append(item)
+    report["weight_2_0_daily"]={}
+    for day,items in sorted(daily.items()):
+        report["weight_2_0_daily"][day]={
+            "baseline":summary(items,"baseline"),
+            "candidate":summary(items,"candidate"),
+            "changed_ticket_races":sum(x["changed"] for x in items),
+            "hit_gains":sum(x["candidate_hit"]>x["baseline_hit"] for x in items),
+            "hit_losses":sum(x["candidate_hit"]<x["baseline_hit"] for x in items)
+        }
     # Freeze the 2.0-point interaction prospectively after the retrospective discovery window.
     forward=[x for x in audits[2.0] if x["date"]>"2026-12-06"]
     report["frozen_forward_policy"]={"cutoff_date":"2026-12-06","weight":2.0,"baseline":summary(forward,"baseline"),"candidate":summary(forward,"candidate"),"changed_ticket_races":sum(x["changed"] for x in forward),"hit_gains":sum(x["candidate_hit"]>x["baseline_hit"] for x in forward),"hit_losses":sum(x["candidate_hit"]<x["baseline_hit"] for x in forward)}
