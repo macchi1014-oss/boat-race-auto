@@ -130,7 +130,7 @@ def score_frozen_forecasts(ledger, results):
         base=[x for x in frozen.get("baseline_tickets","").split(";") if x]
         cand=[x for x in frozen.get("candidate_tickets","").split(";") if x]
         bh=int(winner in base);ch=int(winner in cand)
-        scored.append({"date":frozen["date"],"stadium":frozen["stadium"],"race":frozen["race"],"prediction_at":frozen["prediction_at"],"snapshot_at":frozen["snapshot_at"],"winner":winner,"payout":payout,"baseline_hit":bh,"candidate_hit":ch,"baseline_return":payout if bh else 0,"candidate_return":payout if ch else 0,"changed":int(set(base)!=set(cand)),"baseline_tickets":";".join(base),"candidate_tickets":";".join(cand)})
+        scored.append({"date":frozen["date"],"stadium":frozen["stadium"],"race":frozen["race"],"prediction_at":frozen["prediction_at"],"snapshot_at":frozen["snapshot_at"],"frozen_at":frozen.get("frozen_at",""),"winner":winner,"payout":payout,"baseline_hit":bh,"candidate_hit":ch,"baseline_return":payout if bh else 0,"candidate_return":payout if ch else 0,"changed":int(set(base)!=set(cand)),"baseline_tickets":";".join(base),"candidate_tickets":";".join(cand)})
     return scored
 
 def main():
