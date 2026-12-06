@@ -93,6 +93,42 @@ def report(rows, label, hit_key, return_key):
           f"投資{stake:,}円 / 損益{returned-stake:+,}円 / 仮想回収率{roi:.1f}%")
 
 
+def paired_date_cluster_bootstrap(rows, iterations=20000):
+    """Paired ROI-delta bootstrap resampling whole race dates, not individual races."""
+    import random
+
+    by_date = {}
+    for row in rows:
+        delta = (int(row["policy_return_yen"]) - int(row["current_return_yen"])) / (TICKETS * STAKE_PER_TICKET) * 100
+        by_date.setdefault(row["date"], []).append(delta)
+    dates = sorted(by_date)
+    values = [value for day in dates for value in by_date[day]]
+    mean_delta = sum(values) / len(values) if values else 0.0
+    result = {
+        "bootstrap_unit": "date_cluster",
+        "cluster_count": len(dates),
+        "mean_roi_delta_pp": round(mean_delta, 2),
+        "ci95_pp": None,
+        "iterations": iterations if len(dates) >= 2 else 0,
+    }
+    if len(dates) < 2:
+        result["ci_note"] = "At least two independent dates are required."
+        return result
+    rng = random.Random(20261206)
+    n_dates = len(dates)
+    estimates = []
+    for _ in range(iterations):
+        sampled_dates = [dates[rng.randrange(n_dates)] for _ in range(n_dates)]
+        sampled = [value for day in sampled_dates for value in by_date[day]]
+        estimates.append(sum(sampled) / len(sampled))
+    estimates.sort()
+    result["ci95_pp"] = [
+        round(estimates[int(iterations * 0.025)], 2),
+        round(estimates[min(iterations - 1, int(iterations * 0.975))], 2),
+    ]
+    return result
+
+
 def main():
     predictions = read_csv(PREDICTION_FILE)
     results = read_csv(RESULT_FILE)
@@ -189,6 +225,9 @@ def main():
           f"現行買い目再現不可: {skipped['baseline']}R / 結果不正: {skipped['invalid']}R")
     report(audit, "現行方式", "current_hit", "current_return_yen")
     report(audit, "固定切替方式", "policy_hit", "policy_return_yen")
+    print("日付クラスター・ペアブートストラップ:", json.dumps(
+        paired_date_cluster_bootstrap(audit), ensure_ascii=False
+    ))
     triggered = [r for r in audit if int(r["switch_trigger"])]
     report(triggered, "切替対象・現行", "current_hit", "current_return_yen")
     report(triggered, "切替対象・固定切替", "policy_hit", "policy_return_yen")
