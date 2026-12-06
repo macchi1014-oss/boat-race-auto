@@ -20,7 +20,7 @@ on:
 permissions:
   contents: write
 
-# Share the same repository-wide write queue as Boat Race Auto.
+# Share the same repository-wide write queue with every data-writing workflow.
 concurrency:
   group: boat-race-auto-${{ github.ref }}
   cancel-in-progress: false
