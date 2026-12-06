@@ -1,0 +1,85 @@
+name: Probability Shadow Validation
+
+on:
+  pull_request:
+    paths:
+      - "main.py"
+      - "trifecta_live_model.py"
+      - ".github/workflows/probability-shadow-validation.yml"
+  push:
+    branches:
+      - "research/ticket-probability-shadow-logging"
+    paths:
+      - "main.py"
+      - "trifecta_live_model.py"
+      - ".github/workflows/probability-shadow-validation.yml"
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile changed Python modules
+        run: python -m py_compile main.py trifecta_live_model.py
+      - name: Validate six-ticket probability output
+        run: |
+          python - <<'PY'
+          import ast
+          import json
+          from pathlib import Path
+          from trifecta_live_model import predict_probability_race
+
+          source = Path("main.py").read_text(encoding="utf-8")
+          tree = ast.parse(source)
+          fields = None
+          for node in tree.body:
+              if isinstance(node, ast.Assign):
+                  for target in node.targets:
+                      if isinstance(target, ast.Name) and target.id == "PROBABILITY_SHADOW_FIELDS":
+                          fields = ast.literal_eval(node.value)
+          assert fields is not None
+          assert "ticket_probabilities" in fields
+
+          race = {
+              "racers": {
+                  str(lane): {
+                      "national_win_rate": 5.5,
+                      "local_win_rate": 5.5,
+                      "motor_top_2_percent": 35.0,
+                      "average_start_timing": 0.17,
+                      "age": 40,
+                  }
+                  for lane in range(1, 7)
+              },
+              "preview": {
+                  "racers": {
+                      str(lane): {
+                          "exhibition_time": 6.8,
+                          "course_number": lane,
+                      }
+                      for lane in range(1, 7)
+                  }
+              },
+          }
+          model = {
+              "model_version": "unit-test",
+              "feature_count": 26,
+              "scaler_mean": [0.0] * 26,
+              "scaler_scale": [1.0] * 26,
+              "coefficient": [0.0] * 26,
+              "intercept": 0.0,
+          }
+          result = predict_probability_race(race, model=model)
+          assert result is not None
+          ticket_probs = json.loads(result["ticket_probabilities"])
+          selected = result["main_candidates"].split(";") + result["backup_candidates"].split(";")
+          assert len(ticket_probs) == 6
+          assert set(ticket_probs) == set(selected)
+          assert all(0.0 < p < 1.0 for p in ticket_probs.values())
+          assert abs(sum(ticket_probs.values()) - result["six_ticket_probability"]) < 1e-7
+          assert abs(result["probability_mass"] - 1.0) < 1e-8
+          print("PASS: six per-ticket probabilities, selected-ticket sum, and total probability mass")
+          PY
