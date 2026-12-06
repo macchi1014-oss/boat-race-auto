@@ -78,6 +78,40 @@ def evaluate(rows: list[dict], replacement_count: int) -> dict:
     }
 
 
+def paired_bootstrap(rows: list[dict], replacement_count: int, iterations: int = 20000) -> dict:
+    """Paired per-race ROI delta; deterministic bootstrap for reproducibility."""
+    import random
+
+    if not rows:
+        return {"iterations": 0, "mean_roi_delta_pp": None, "ci95_pp": None}
+    deltas = []
+    for item in rows:
+        baseline_return = item["payout"] if item["winner"] in item["tickets"] else 0
+        tickets = item["tickets"][:]
+        favorites = sorted(item["odds"].items(), key=lambda pair: pair[1])
+        additions = [combo for combo, _ in favorites if combo not in tickets][:replacement_count]
+        changed = tickets[:3] + tickets[3:6-replacement_count] + additions
+        changed_return = item["payout"] if item["winner"] in changed else 0
+        deltas.append((changed_return - baseline_return) / STAKE_PER_RACE * 100)
+
+    rng = random.Random(20261206)
+    n = len(deltas)
+    means = sorted(
+        sum(deltas[rng.randrange(n)] for _ in range(n)) / n
+        for _ in range(iterations)
+    )
+    low = means[int(iterations * 0.025)]
+    high = means[min(iterations - 1, int(iterations * 0.975))]
+    return {
+        "iterations": iterations,
+        "mean_roi_delta_pp": round(sum(deltas) / n, 2),
+        "ci95_pp": [round(low, 2), round(high, 2)],
+        "positive_races": sum(x > 0 for x in deltas),
+        "negative_races": sum(x < 0 for x in deltas),
+        "unchanged_races": sum(x == 0 for x in deltas),
+    }
+
+
 def main() -> None:
     predictions = read_csv(PREDICTIONS)
     results = read_csv(RESULTS)
@@ -154,6 +188,7 @@ def main() -> None:
         "overall": {
             "baseline": evaluate(eligible, 0),
             "locked_replace_2": evaluate(eligible, REPLACED_BACKUPS),
+            "paired_bootstrap_replace_2_vs_baseline": paired_bootstrap(eligible, REPLACED_BACKUPS),
         },
         "by_date": {},
     }
@@ -161,6 +196,7 @@ def main() -> None:
         report["by_date"][date] = {
             "baseline": evaluate(items, 0),
             "locked_replace_2": evaluate(items, REPLACED_BACKUPS),
+            "paired_bootstrap_replace_2_vs_baseline": paired_bootstrap(items, REPLACED_BACKUPS),
         }
 
     output = DATA / "official_odds_locked_policy_audit.json"
