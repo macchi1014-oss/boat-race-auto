@@ -117,6 +117,6 @@ def main():
         fields=list(forward[0]) if forward else ["date","stadium","race","winner","payout","baseline_hit","candidate_hit"]
         w=csv.DictWriter(f,fieldnames=fields);w.writeheader();w.writerows(forward)
     with open(DATA+"/exhibition_time_st_interaction_audit.json","w",encoding="utf-8") as f:
-        json.dump(report,f,ensure_ascii=False,indent=2);f.write("\\n")
+        json.dump(report,f,ensure_ascii=False,indent=2);f.write(chr(10))
     print(json.dumps(report,ensure_ascii=False,indent=2))
 if __name__=="__main__":main()
