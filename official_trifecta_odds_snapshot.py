@@ -16,7 +16,7 @@ API_URL = "https://boatraceopenapi.github.io/api/v1/today.json"
 ODDS_URL = "https://www.boatrace.jp/owpc/pc/race/odds3t"
 OUT = Path("data/official_trifecta_odds_snapshots.jsonl")
 DIAG = Path("data/official_trifecta_odds_capture_diagnostics.json")
-LOOKAHEAD_MINUTES = 90
+LOOKAHEAD_MINUTES = 45
 MINUTES_AFTER_START = 3
 COOLDOWN_MINUTES = 8
 MAX_RACES_PER_RUN = 8
@@ -249,12 +249,11 @@ def main():
                 continue
             candidates.append((deadline, date_value, stadium, race_number, key))
 
-    # Spread limited capture capacity across all eligible races before repeating a race.
-    # Uncaptured races go first; then revisit the stalest snapshot, with deadline as tie-breaker.
+    # Prioritize races nearest to closing so the retained snapshot reflects late market odds.
+    # For equal deadlines, revisit the race with the stalest prior snapshot first.
     candidates.sort(key=lambda item: (
-        latest.get(item[4]) is not None,
-        latest.get(item[4]) or datetime.min.replace(tzinfo=JST),
         item[0],
+        latest.get(item[4]) or datetime.min.replace(tzinfo=JST),
     ))
     selected = candidates[:MAX_RACES_PER_RUN]
     diagnostics["eligible_races"] = len(candidates)
