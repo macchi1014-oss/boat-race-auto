@@ -27,9 +27,11 @@ permissions:
   contents: write
   actions: read
 
+# Serialize every workflow that writes generated data back to main.
 concurrency:
-  group: near-deadline-snapshot-${{ github.ref }}
+  group: boat-race-auto-${{ github.ref }}
   cancel-in-progress: false
+  queue: max
 
 jobs:
   capture:
