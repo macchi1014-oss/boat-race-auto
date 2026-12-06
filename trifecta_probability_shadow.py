@@ -15,7 +15,7 @@ import random
 import numpy as np
 import time
 from collections import defaultdict
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import requests
@@ -135,6 +135,62 @@ def position_choice_features(boats, candidate, first=None, second=None):
         features.extend(float(previous == lane) for lane in LANES)
         features.extend(float(boats[previous]["course"] == course) for course in range(1, 7))
     return features
+
+
+def load_eligible_official_odds():
+    predictions_path = Path("data/predictions.csv")
+    snapshots_path = Path("data/official_trifecta_odds_snapshots.jsonl")
+    if not predictions_path.exists() or not snapshots_path.exists():
+        return {}
+
+    def parse_time(value):
+        dt = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone(timedelta(hours=9)))
+        return dt
+
+    predictions = {}
+    with predictions_path.open(encoding="utf-8-sig", newline="") as handle:
+        for row in csv.DictReader(handle):
+            key = (str(row.get("date", "")), str(row.get("stadium_number", "")),
+                   str(row.get("race_number", "")))
+            predictions[key] = row
+
+    latest = {}
+    with snapshots_path.open(encoding="utf-8") as handle:
+        for line in handle:
+            if not line.strip():
+                continue
+            try:
+                snap = json.loads(line)
+                if snap.get("mapping_verified") is not True or len(snap.get("odds") or {}) != 120:
+                    continue
+                key = (str(snap.get("date", "")), str(snap.get("stadium_number", "")),
+                       str(snap.get("race_number", "")))
+                if key not in latest or snap.get("captured_at", "") > latest[key].get("captured_at", ""):
+                    latest[key] = snap
+            except (ValueError, TypeError):
+                continue
+
+    eligible = {}
+    for key, snap in latest.items():
+        pred = predictions.get(key)
+        if not pred or not pred.get("generated_at"):
+            continue
+        try:
+            captured = parse_time(snap["captured_at"])
+            generated = parse_time(pred["generated_at"])
+            closed = parse_time(snap["closed_at"])
+            minutes = float(snap["minutes_to_deadline"])
+            odds = {str(k): float(v) for k, v in snap["odds"].items()}
+            if (captured < generated or captured >= closed or
+                    not 0 <= minutes <= 15 or len(odds) != 120 or
+                    any(not math.isfinite(v) or v <= 0 for v in odds.values())):
+                continue
+        except (KeyError, TypeError, ValueError, OverflowError):
+            continue
+        eligible[key] = {"odds": odds, "minutes": minutes}
+    return eligible
 
 
 def payout_map(result):
@@ -419,6 +475,9 @@ def main():
     position_brier = {str(pos): [] for pos in (1, 2, 3)}
     position_calibration = {str(pos): [] for pos in (1, 2, 3)}
     trifecta_brier = []
+    official_odds_by_key = load_eligible_official_odds()
+    official_odds_rows = []
+    official_odds_daily = defaultdict(lambda: defaultdict(list))
     for race in test_races:
         boats = race["boats"]
         pair_logits = {}
@@ -517,12 +576,80 @@ def main():
             position_strategy_totals[name]["returned"] += returned
             position_strategy_daily[name][race["date"]].append((returned - base_return, hit - base_hit))
         row["position_probability"] = round(position_probabilities.get(actual, 0.0), 10)
+        odds_key = (str(race["date"]), str(race["stadium"]), str(race["race"]))
+        odds_info = official_odds_by_key.get(odds_key)
+        if odds_info:
+            odds = odds_info["odds"]
+            market_raw = {combo: 1.0 / value for combo, value in odds.items()}
+            market_total = sum(market_raw.values())
+            market_prob = {combo: value / market_total for combo, value in market_raw.items()}
+            blended_prob = {combo: 0.5 * position_probabilities[combo] + 0.5 * market_prob[combo]
+                            for combo in position_probabilities}
+            odds_strategies = {
+                "model_probability_top6": sorted(position_probabilities,
+                    key=lambda combo: (-position_probabilities[combo], combo))[:6],
+                "market_favorite_top6": sorted(odds, key=lambda combo: (odds[combo], combo))[:6],
+                "model_value_top6": sorted(position_probabilities,
+                    key=lambda combo: (-(position_probabilities[combo] * odds[combo]), combo))[:6],
+                "model_market_blend_top6": sorted(blended_prob,
+                    key=lambda combo: (-blended_prob[combo], combo))[:6],
+            }
+            odds_row = {"date": race["date"], "stadium_number": race["stadium"],
+                        "race_number": race["race"], "minutes_to_deadline": odds_info["minutes"]}
+            for strategy, tickets in odds_strategies.items():
+                returned = sum(race["payouts"].get(ticket, 0) for ticket in tickets)
+                hit = int(returned > 0)
+                odds_row[strategy + "_tickets"] = ";".join(tickets)
+                odds_row[strategy + "_hit"] = hit
+                odds_row[strategy + "_return"] = returned
+                official_odds_daily[strategy][race["date"]].append((returned, hit))
+            live_pred = next((p for p in []), None)
+            odds_row["actual_trifecta"] = actual
+            official_odds_rows.append(odds_row)
+            row["official_odds_eligible"] = 1
+            row["official_odds_minutes_to_deadline"] = odds_info["minutes"]
+            for strategy in odds_strategies:
+                row["official_" + strategy + "_hit"] = odds_row[strategy + "_hit"]
+                row["official_" + strategy + "_return"] = odds_row[strategy + "_return"]
+        else:
+            row["official_odds_eligible"] = 0
         output.append(row)
         daily_deltas[race["date"]].append((ml_return - base_return, ml_hit - base_hit))
 
     if len(output) < 1000:
         raise SystemExit("Too few paired test races after baseline alignment")
     ml_summary, base_summary = summarize(output, "ml"), summarize(output, "baseline")
+
+    official_odds_summaries = {}
+    official_odds_intervals = {}
+    for strategy_index, strategy in enumerate(("model_probability_top6", "market_favorite_top6",
+                                                "model_value_top6", "model_market_blend_top6")):
+        daily = official_odds_daily[strategy]
+        races = sum(len(rows) for rows in daily.values())
+        hits = sum(hit for rows in daily.values() for _, hit in rows)
+        returned = sum(value for rows in daily.values() for value, _ in rows)
+        stake = races * STAKE
+        official_odds_summaries[strategy] = {
+            "races": races, "hits": hits,
+            "hit_rate_percent": round(100 * hits / races, 3) if races else None,
+            "stake_yen": stake, "return_yen": returned,
+            "profit_yen": returned - stake,
+            "roi_percent": round(100 * returned / stake, 3) if stake else None
+        }
+        days = sorted(daily)
+        rng_odds = random.Random(20261230 + strategy_index)
+        samples = []
+        for _ in range(5000):
+            sampled = [rng_odds.choice(days) for _ in days] if days else []
+            values = [value for day in sampled for value, _ in daily[day]]
+            count = sum(len(daily[day]) for day in sampled)
+            if count:
+                samples.append(sum(values) / (count * STAKE) * 100)
+        samples.sort()
+        official_odds_intervals[strategy] = [
+            round(samples[int((len(samples)-1)*0.025)], 3),
+            round(samples[int((len(samples)-1)*0.975)], 3)
+        ] if samples else [None, None]
 
     position_strategy_summaries = {}
     position_strategy_intervals = {}
@@ -731,6 +858,13 @@ def main():
                        "test_days_with_deltas": len(dates)},
         "ml_six_ticket_results": ml_summary, "baseline_six_ticket_results": base_summary,
         "six_ticket_allocation_strategies": strategy_summaries,
+        "official_odds_value_research": {
+            "eligibility": "Verified 120-combination official odds; prediction timestamp <= capture < close; capture within 15 minutes of deadline.",
+            "eligible_races": len(official_odds_rows),
+            "strategies": official_odds_summaries,
+            "date_cluster_bootstrap_95pct_ci_roi": official_odds_intervals,
+            "note": "Small live-snapshot sample; exploratory only. Market probabilities are normalized inverse odds."
+        },
         "position_specific_model": {
             "design": "Three separate choice models: 1st place from all boats, 2nd conditional on the actual/predicted 1st boat's lane and course, and 3rd conditional on the 1st and 2nd boats' lanes and courses. Each position is normalized among remaining boats.",
             "training_candidate_rows": {str(pos): len(position_y[pos]) for pos in (1, 2, 3)},
@@ -776,6 +910,17 @@ def main():
         writer = csv.DictWriter(f, fieldnames=list(output[0]))
         writer.writeheader()
         writer.writerows(output)
+    (OUT / "official_odds_value_research.csv").write_text(
+        "date,stadium_number,race_number,minutes_to_deadline," +
+        ",".join(f"{name}_{suffix}" for name in
+                 ("model_probability_top6", "market_favorite_top6", "model_value_top6", "model_market_blend_top6")
+                 for suffix in ("tickets", "hit", "return")) + "\n" +
+        "".join(",".join(str(row.get(key, "")) for key in
+            ("date", "stadium_number", "race_number", "minutes_to_deadline") +
+            tuple(f"{name}_{suffix}" for name in
+                  ("model_probability_top6", "market_favorite_top6", "model_value_top6", "model_market_blend_top6")
+                  for suffix in ("tickets", "hit", "return"))) + "\n"
+            for row in official_odds_rows), encoding="utf-8")
     (OUT / "trifecta_probability_shadow.json").write_text(
         json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(report, ensure_ascii=False, indent=2))
