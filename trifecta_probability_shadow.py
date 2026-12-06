@@ -578,6 +578,12 @@ def main():
         row["position_probability"] = round(position_probabilities.get(actual, 0.0), 10)
         odds_key = (str(race["date"]), str(race["stadium"]), str(race["race"]))
         odds_info = official_odds_by_key.get(odds_key)
+        row["official_odds_eligible"] = 0
+        row["official_odds_minutes_to_deadline"] = None
+        for strategy in ("model_probability_top6", "market_favorite_top6",
+                         "model_value_top6", "model_market_blend_top6"):
+            row["official_" + strategy + "_hit"] = None
+            row["official_" + strategy + "_return"] = None
         if odds_info:
             odds = odds_info["odds"]
             market_raw = {combo: 1.0 / value for combo, value in odds.items()}
@@ -603,7 +609,6 @@ def main():
                 odds_row[strategy + "_hit"] = hit
                 odds_row[strategy + "_return"] = returned
                 official_odds_daily[strategy][race["date"]].append((returned, hit))
-            live_pred = next((p for p in []), None)
             odds_row["actual_trifecta"] = actual
             official_odds_rows.append(odds_row)
             row["official_odds_eligible"] = 1
