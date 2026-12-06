@@ -126,7 +126,6 @@ def main():
     for p in rows(DATA+"/predictions.csv"):
         k=key(p);g=dt(p.get("generated_at"));deadline=dt(p.get("closed_at"))
         if g and deadline and g<deadline and (k not in pred or g>pred[k][0]):pred[k]=(g,p)
-    results={key(r):r for r in rows(DATA+"/race_results.csv")}
     snaps=defaultdict(list);path=DATA+"/official_beforeinfo_snapshots.jsonl"
     if os.path.exists(path):
         with open(path,encoding="utf-8") as f:
@@ -138,6 +137,8 @@ def main():
     for v in snaps.values():v.sort(key=lambda x:x[0])
     # Freeze prospective tickets before consulting settled outcomes.
     frozen_ledger=build_frozen_forecasts(pred,snaps)
+    # Only after the append-only forecast ledger is frozen do we read settlements.
+    results={key(r):r for r in rows(DATA+"/race_results.csv")}
     frozen_scored=score_frozen_forecasts(frozen_ledger,results)
     audits={w:[] for w in (0.5,1.0,2.0)};skips=defaultdict(int)
     for k,(g,p) in sorted(pred.items()):
