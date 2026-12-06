@@ -190,6 +190,13 @@ def main() -> None:
             "locked_replace_2": evaluate(eligible, REPLACED_BACKUPS),
             "paired_bootstrap_replace_2_vs_baseline": paired_bootstrap(eligible, REPLACED_BACKUPS),
         },
+        "replacement_count_sensitivity": {
+            str(count): {
+                "results": evaluate(eligible, count),
+                "paired_bootstrap_vs_baseline": paired_bootstrap(eligible, count),
+            }
+            for count in (0, 1, 2, 3)
+        },
         "by_date": {},
     }
     for date, items in sorted(daily.items()):
@@ -197,6 +204,13 @@ def main() -> None:
             "baseline": evaluate(items, 0),
             "locked_replace_2": evaluate(items, REPLACED_BACKUPS),
             "paired_bootstrap_replace_2_vs_baseline": paired_bootstrap(items, REPLACED_BACKUPS),
+            "replacement_count_sensitivity": {
+                str(count): {
+                    "results": evaluate(items, count),
+                    "paired_bootstrap_vs_baseline": paired_bootstrap(items, count, iterations=5000),
+                }
+                for count in (0, 1, 2, 3)
+            },
         }
 
     output = DATA / "official_odds_locked_policy_audit.json"
