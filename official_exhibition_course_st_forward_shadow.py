@@ -106,11 +106,11 @@ def base_scores(pred):
 
 
 def fit_course_effects(history):
-    # history entries: {course, st_rank, finish}; all from strictly earlier dates
+    # history entries: {course, st_rank, win}; all from strictly earlier dates
     by_course=defaultdict(list); by_cell=defaultdict(list)
     for x in history:
-        by_course[x["course"]].append(x["finish"])
-        by_cell[(x["course"],x["st_rank"])].append(x["finish"])
+        by_course[x["course"]].append(x["win"])
+        by_cell[(x["course"],x["st_rank"])].append(x["win"])
     effects={}
     for course,finishes in by_course.items():
         if len(finishes)<MIN_COURSE_HISTORY: continue
@@ -119,8 +119,8 @@ def fit_course_effects(history):
             cell=by_cell.get((course,rank),[])
             if not cell: continue
             # Shrink rank-specific mean toward the course-wide mean.
-            mean=(sum(cell)+SHRINK_PRIOR*course_mean)/(len(cell)+SHRINK_PRIOR)
-            bonus=max(-BONUS_CAP,min(BONUS_CAP,(course_mean-mean)*BONUS_SCALE))
+            rate=(sum(cell)+SHRINK_PRIOR*course_mean)/(len(cell)+SHRINK_PRIOR)
+            bonus=max(-BONUS_CAP,min(BONUS_CAP,(rate-course_mean)*5.0*BONUS_SCALE))
             effects[(course,rank)]=bonus
     return effects,dict((c,len(v)) for c,v in by_course.items())
 
@@ -142,12 +142,10 @@ def main():
         asof=get_asof_st(snapshots,k,g)
         if not asof: continue
         _,ranks=asof
-        try: finishes={str(i):int(result.get("finish_"+str(i)) or 0) for i in range(1,7)}
-        except (ValueError,TypeError): continue
-        # Race result files may encode finish positions by lane; verify all six.
-        if set(finishes.values())!={1,2,3,4,5,6}: continue
+        winner=str(result.get("winning_combination") or "").split("-")
+        if len(winner)!=3 or len(set(winner))!=3: continue
         for lane in map(str,range(1,7)):
-            historical.append({"date":k[0],"course":lane,"st_rank":ranks[lane],"finish":finishes[lane]})
+            historical.append({"date":k[0],"course":lane,"st_rank":ranks[lane],"win":int(lane==winner[0])})
 
     audit=[]; skips=defaultdict(int)
     for k,(generated,pred) in sorted(predictions.items()):
@@ -184,7 +182,7 @@ def main():
     bydate=defaultdict(list)
     for x in audit: bydate[x["date"]].append(x)
     report={"research_only":True,"production_model_changed":False,
-            "policy":"Walk-forward course x official exhibition-ST-rank bonus; train only on settled prior calendar dates; shrink rank means toward course mean with 20 pseudo-observations; scale 0.5; cap +/-1 score point.",
+            "policy":"Walk-forward course x official exhibition-ST-rank win-rate bonus; train only on settled prior calendar dates; shrink rank win rates toward course win rate with 20 pseudo-observations; scale 2.5 score points per 100pp rate gap; cap +/-1 score point.",
             "training_excludes_same_day":True,"baseline":summary(audit,"baseline"),
             "candidate":summary(audit,"candidate"),
             "changed_ticket_races":sum(x["changed"] for x in audit),
