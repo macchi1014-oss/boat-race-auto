@@ -145,7 +145,7 @@ def main():
         winner=str(result.get("winning_combination") or "").split("-")
         if len(winner)!=3 or len(set(winner))!=3: continue
         for lane in map(str,range(1,7)):
-            historical.append({"date":k[0],"course":lane,"st_rank":ranks[lane],"win":int(lane==winner[0])})
+            historical.append({"date":k[0],"course":k[1],"st_rank":ranks[lane],"win":int(lane==winner[0])})
 
     audit=[]; skips=defaultdict(int)
     for k,(generated,pred) in sorted(predictions.items()):
@@ -162,7 +162,7 @@ def main():
         # Strictly earlier calendar dates only: no same-day outcome leakage.
         history=[x for x in historical if x["date"]<k[0]]
         effects,course_counts=fit_course_effects(history)
-        candidate={lane:scores[lane]+effects.get((lane,ranks[lane]),0.0) for lane in scores}
+        candidate={lane:scores[lane]+effects.get((k[1],ranks[lane]),0.0) for lane in scores}
         ct=combos(candidate)
         winner=str(result.get("winning_combination") or "")
         if len(winner.split("-"))!=3: skips["bad_result"]+=1; continue
