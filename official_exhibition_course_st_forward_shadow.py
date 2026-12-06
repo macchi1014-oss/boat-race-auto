@@ -1,0 +1,201 @@
+#!/usr/bin/env python3
+"""Walk-forward course-conditioned official exhibition ST shadow.
+
+Research only. Each test race is scored using official six-boat NORMAL ST
+captured no later than its prediction timestamp. The course x ST-rank effect is
+estimated only from settled races on strictly earlier dates. No production
+files are changed.
+"""
+import csv, json, os
+from collections import defaultdict
+from datetime import datetime, timezone, timedelta
+from itertools import permutations
+
+DATA="data"
+JST=timezone(timedelta(hours=9))
+STAKE=600
+MIN_COURSE_HISTORY=10
+SHRINK_PRIOR=20.0
+BONUS_SCALE=0.5
+BONUS_CAP=1.0
+
+
+def parse_dt(v):
+    if not v: return None
+    try:
+        x=datetime.fromisoformat(str(v).strip().replace("Z","+00:00"))
+        return x.replace(tzinfo=JST) if x.tzinfo is None else x
+    except (ValueError,TypeError): return None
+
+
+def read_csv(path):
+    if not os.path.exists(path): return []
+    with open(path,encoding="utf-8-sig",newline="") as f: return list(csv.DictReader(f))
+
+
+def key(r): return (str(r.get("date","")),str(r.get("stadium_number","")),str(r.get("race_number","")))
+
+
+def rank_st(values):
+    ordered=sorted(values.items(),key=lambda x:(x[1],int(x[0])))
+    out={}; i=0; n=len(ordered)
+    while i<n:
+        j=i+1
+        while j<n and ordered[j][1]==ordered[i][1]: j+=1
+        rank=1+i
+        for lane,_ in ordered[i:j]: out[lane]=rank
+        i=j
+    return out
+
+
+def combos(scores):
+    pool=sorted(scores,key=lambda x:(-scores[x],int(x)))[:4]
+    ranked=sorted([(scores[a]*3+scores[b]*2+scores[c],a,b,c)
+                   for a,b,c in permutations(pool,3)],
+                  key=lambda x:(-x[0],int(x[1]),int(x[2]),int(x[3])))
+    main=ranked[:3]; axis=main[0][1]
+    backup=[x for x in ranked if x[1]!=axis][:3]
+    return [f"{a}-{b}-{c}" for _,a,b,c in main+backup]
+
+
+def summary(items,prefix):
+    n=len(items); hits=sum(x[prefix+"_hit"] for x in items)
+    returned=sum(x[prefix+"_return"] for x in items); stake=n*STAKE
+    return {"races":n,"hits":hits,"hit_rate_pct":round(hits/n*100,2) if n else None,
+            "return_yen":returned,"stake_yen":stake,
+            "roi_pct":round(returned/stake*100,2) if stake else None,
+            "profit_yen":returned-stake}
+
+
+def load_snapshots():
+    out=defaultdict(list); path=DATA+"/official_beforeinfo_snapshots.jsonl"
+    if os.path.exists(path):
+        with open(path,encoding="utf-8") as f:
+            for line in f:
+                try:
+                    s=json.loads(line); t=parse_dt(s.get("captured_at"))
+                    if t: out[key(s)].append((t,s))
+                except (ValueError,TypeError,json.JSONDecodeError): pass
+    for v in out.values(): v.sort(key=lambda x:x[0])
+    return out
+
+
+def get_asof_st(snapshots,k,generated):
+    eligible=[(t,s) for t,s in snapshots.get(k,[]) if t<=generated]
+    if not eligible: return None
+    captured,s=eligible[-1]
+    boats=s.get("boats") or {}
+    if set(boats)!={str(i) for i in range(1,7)}: return None
+    if any(str(boats[str(i)].get("start_timing_flag") or "").upper()!="NORMAL" for i in range(1,7)): return None
+    try: values={str(i):float(boats[str(i)]["start_timing_value"]) for i in range(1,7)}
+    except (KeyError,TypeError,ValueError): return None
+    return captured,rank_st(values)
+
+
+def base_scores(pred):
+    try: details=json.loads(pred.get("evaluation_details") or "{}")
+    except (ValueError,TypeError): return None
+    scores={str(i):0.0 for i in range(1,7)}
+    for metric in details.values():
+        if not isinstance(metric,dict): continue
+        for lane,value in (metric.get("points") or {}).items():
+            if str(lane) in scores:
+                try: scores[str(lane)]+=float(value or 0)
+                except (TypeError,ValueError): pass
+    return scores
+
+
+def fit_course_effects(history):
+    # history entries: {course, st_rank, finish}; all from strictly earlier dates
+    by_course=defaultdict(list); by_cell=defaultdict(list)
+    for x in history:
+        by_course[x["course"]].append(x["finish"])
+        by_cell[(x["course"],x["st_rank"])].append(x["finish"])
+    effects={}
+    for course,finishes in by_course.items():
+        if len(finishes)<MIN_COURSE_HISTORY: continue
+        course_mean=sum(finishes)/len(finishes)
+        for rank in range(1,7):
+            cell=by_cell.get((course,rank),[])
+            if not cell: continue
+            # Shrink rank-specific mean toward the course-wide mean.
+            mean=(sum(cell)+SHRINK_PRIOR*course_mean)/(len(cell)+SHRINK_PRIOR)
+            bonus=max(-BONUS_CAP,min(BONUS_CAP,(course_mean-mean)*BONUS_SCALE))
+            effects[(course,rank)]=bonus
+    return effects,dict((c,len(v)) for c,v in by_course.items())
+
+
+def main():
+    predictions={}
+    for p in read_csv(DATA+"/predictions.csv"):
+        k=key(p); g=parse_dt(p.get("generated_at")); deadline=parse_dt(p.get("closed_at"))
+        if not g or not deadline or g>=deadline: continue
+        if k not in predictions or g>predictions[k][0]: predictions[k]=(g,p)
+    results={key(r):r for r in read_csv(DATA+"/race_results.csv")}
+    snapshots=load_snapshots()
+
+    # Build settled historical feature rows using each race's own prediction-time snapshot.
+    historical=[]
+    for k,(g,p) in predictions.items():
+        result=results.get(k)
+        if not result: continue
+        asof=get_asof_st(snapshots,k,g)
+        if not asof: continue
+        _,ranks=asof
+        try: finishes={str(i):int(result.get("finish_"+str(i)) or 0) for i in range(1,7)}
+        except (ValueError,TypeError): continue
+        # Race result files may encode finish positions by lane; verify all six.
+        if set(finishes.values())!={1,2,3,4,5,6}: continue
+        for lane in map(str,range(1,7)):
+            historical.append({"date":k[0],"course":lane,"st_rank":ranks[lane],"finish":finishes[lane]})
+
+    audit=[]; skips=defaultdict(int)
+    for k,(generated,pred) in sorted(predictions.items()):
+        result=results.get(k)
+        if not result: skips["unsettled"]+=1; continue
+        asof=get_asof_st(snapshots,k,generated)
+        if not asof: skips["no_complete_normal_asof_st"]+=1; continue
+        captured,ranks=asof
+        scores=base_scores(pred)
+        if not scores: skips["bad_evaluation_details"]+=1; continue
+        bt=combos(scores)
+        saved=[x.strip() for x in ((pred.get("main_candidates") or "")+";"+(pred.get("backup_candidates") or "")).split(";") if x.strip()]
+        if len(bt)!=6 or set(bt)!=set(saved): skips["baseline_reconstruction_mismatch"]+=1; continue
+        # Strictly earlier calendar dates only: no same-day outcome leakage.
+        history=[x for x in historical if x["date"]<k[0]]
+        effects,course_counts=fit_course_effects(history)
+        candidate={lane:scores[lane]+effects.get((lane,ranks[lane]),0.0) for lane in scores}
+        ct=combos(candidate)
+        winner=str(result.get("winning_combination") or "")
+        if len(winner.split("-"))!=3: skips["bad_result"]+=1; continue
+        payout=int(float(result.get("payout_yen") or 0))
+        bh=int(winner in bt); ch=int(winner in ct)
+        audit.append({"date":k[0],"stadium":k[1],"race":k[2],"generated_at":generated.isoformat(),
+                      "snapshot_at":captured.isoformat(),"winner":winner,"payout":payout,
+                      "baseline_tickets":";".join(bt),"candidate_tickets":";".join(ct),
+                      "baseline_hit":bh,"candidate_hit":ch,
+                      "baseline_return":payout if bh else 0,"candidate_return":payout if ch else 0,
+                      "changed":int(set(bt)!=set(ct)),
+                      "training_history_boats":len(history),
+                      "course_training_counts":json.dumps(course_counts,sort_keys=True)})
+    fields=list(audit[0]) if audit else ["date","stadium","race","generated_at","snapshot_at","winner","payout","baseline_tickets","candidate_tickets","baseline_hit","candidate_hit","baseline_return","candidate_return","changed","training_history_boats","course_training_counts"]
+    with open(DATA+"/official_exhibition_course_st_forward_audit.csv","w",encoding="utf-8-sig",newline="") as f:
+        w=csv.DictWriter(f,fieldnames=fields); w.writeheader(); w.writerows(audit)
+    bydate=defaultdict(list)
+    for x in audit: bydate[x["date"]].append(x)
+    report={"research_only":True,"production_model_changed":False,
+            "policy":"Walk-forward course x official exhibition-ST-rank bonus; train only on settled prior calendar dates; shrink rank means toward course mean with 20 pseudo-observations; scale 0.5; cap +/-1 score point.",
+            "training_excludes_same_day":True,"baseline":summary(audit,"baseline"),
+            "candidate":summary(audit,"candidate"),
+            "changed_ticket_races":sum(x["changed"] for x in audit),
+            "hit_status_gains":sum(x["candidate_hit"]>x["baseline_hit"] for x in audit),
+            "hit_status_losses":sum(x["candidate_hit"]<x["baseline_hit"] for x in audit),
+            "skip_counts":dict(skips),"daily":{}}
+    for date,items in sorted(bydate.items()):
+        report["daily"][date]={"baseline":summary(items,"baseline"),"candidate":summary(items,"candidate")}
+    with open(DATA+"/official_exhibition_course_st_forward_audit.json","w",encoding="utf-8") as f:
+        json.dump(report,f,ensure_ascii=False,indent=2); f.write("\n")
+    print(json.dumps(report,ensure_ascii=False,indent=2))
+
+
+if __name__=="__main__": main()
