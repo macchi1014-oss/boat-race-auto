@@ -447,7 +447,11 @@ def main():
             count = sum(len(day_map[day]) for day in sampled_days)
             if count:
                 samples.append(sum(deltas) / (count * STAKE) * 100)
-        strategy_delta_intervals[name] = ci(samples)
+        samples.sort()
+        strategy_delta_intervals[name] = [
+            round(samples[int((len(samples) - 1) * 0.025)], 3),
+            round(samples[int((len(samples) - 1) * 0.975)], 3),
+        ] if samples else [None, None]
 
     def grouped_ticket_metrics(key_name):
         groups = defaultdict(list)
