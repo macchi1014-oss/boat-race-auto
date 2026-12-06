@@ -213,6 +213,33 @@ def select_six(probabilities, utilities):
     backup = [x for x in ranked if x[0] != axis][:3]
     return main + backup
 
+def select_ticket_strategies(probabilities, utilities):
+    """Research-only six-ticket allocations; every strategy uses pre-race probabilities."""
+    axes = sorted(LANES, key=lambda lane: (-utilities[lane], int(lane)))
+    ranked = sorted(probabilities, key=lambda combo: (-probabilities[combo], combo))
+    by_axis = {
+        lane: sorted((combo for combo in probabilities if combo[0] == lane),
+                     key=lambda combo: (-probabilities[combo], combo))
+        for lane in LANES
+    }
+    primary, secondary, tertiary = axes[:3]
+    return {
+        "top6": ranked[:6],
+        "axis4_backup2": by_axis[primary][:4] + [
+            combo for combo in ranked if combo[0] != primary
+        ][:2],
+        "axis5_backup1": by_axis[primary][:5] + [
+            combo for combo in ranked if combo[0] != primary
+        ][:1],
+        "axis2x3": by_axis[primary][:2] + by_axis[secondary][:2] + by_axis[tertiary][:2],
+        "axis3_2_1": by_axis[primary][:3] + by_axis[secondary][:2] + by_axis[tertiary][:1],
+        "axis4_1_1": by_axis[primary][:4] + by_axis[secondary][:1] + by_axis[tertiary][:1],
+        "axis3_1_1_1": by_axis[primary][:3] + by_axis[secondary][:1] +
+                      by_axis[tertiary][:1] + by_axis[axes[3]][:1],
+        "axis6": by_axis[primary][:6],
+    }
+
+
 
 def main():
     days = [(TRAIN_START + timedelta(days=i)).isoformat()
@@ -298,6 +325,9 @@ def main():
 
     output = []
     daily_deltas = defaultdict(list)
+    strategy_names = ("top6", "axis4_backup2", "axis5_backup1", "axis2x3",
+                      "axis3_2_1", "axis4_1_1", "axis3_1_1_1", "axis6")
+    strategy_daily_deltas = {name: defaultdict(list) for name in strategy_names}
     actual_logloss, actual_top1, probability_mass_errors = [], [], []
     position_logloss = {str(pos): [] for pos in (1, 2, 3)}
     position_accuracy = {str(pos): [] for pos in (1, 2, 3)}
@@ -328,6 +358,7 @@ def main():
         probabilities = pl_probabilities(utilities)
         probability_mass_errors.append(abs(sum(probabilities.values()) - 1.0))
         ml_tickets = select_six(probabilities, utilities)
+        strategy_tickets = select_ticket_strategies(probabilities, utilities)
         base_tickets = baseline_tickets(boats)
         if base_tickets is None:
             diagnostics["skipped"]["baseline_unavailable_test"] += 1
@@ -366,18 +397,57 @@ def main():
         ml_return = sum(race["payouts"].get(t, 0) for t in ml_tickets)
         base_return = sum(race["payouts"].get(t, 0) for t in base_tickets)
         ml_hit, base_hit = int(ml_return > 0), int(base_return > 0)
-        output.append({"date": race["date"], "stadium_number": race["stadium"],
-                       "race_number": race["race"], "predicted_axis": ml_tickets[0][0],
-                       "actual_winner": ordered_finish[0], "actual_trifecta": actual,
-                       "actual_probability": round(p_actual, 10),
-                       "ml_tickets": ";".join(ml_tickets), "baseline_tickets": ";".join(base_tickets),
-                       "ml_hit": ml_hit, "baseline_hit": base_hit,
-                       "ml_return": ml_return, "baseline_return": base_return})
+        row = {"date": race["date"], "stadium_number": race["stadium"],
+               "race_number": race["race"], "predicted_axis": ml_tickets[0][0],
+               "actual_winner": ordered_finish[0], "actual_trifecta": actual,
+               "actual_probability": round(p_actual, 10),
+               "ml_tickets": ";".join(ml_tickets), "baseline_tickets": ";".join(base_tickets),
+               "ml_hit": ml_hit, "baseline_hit": base_hit,
+               "ml_return": ml_return, "baseline_return": base_return}
+        for name in strategy_names:
+            tickets = strategy_tickets[name]
+            returned = sum(race["payouts"].get(t, 0) for t in tickets)
+            hit = int(returned > 0)
+            row[f"strategy_{name}_tickets"] = ";".join(tickets)
+            row[f"strategy_{name}_hit"] = hit
+            row[f"strategy_{name}_return"] = returned
+            strategy_daily_deltas[name][race["date"]].append((returned - base_return, hit - base_hit))
+        output.append(row)
         daily_deltas[race["date"]].append((ml_return - base_return, ml_hit - base_hit))
 
     if len(output) < 1000:
         raise SystemExit("Too few paired test races after baseline alignment")
     ml_summary, base_summary = summarize(output, "ml"), summarize(output, "baseline")
+
+    strategy_summaries = {}
+    strategy_delta_intervals = {}
+    for strategy_index, name in enumerate(strategy_names):
+        hits = sum(int(row[f"strategy_{name}_hit"]) for row in output)
+        returned = sum(int(row[f"strategy_{name}_return"]) for row in output)
+        n = len(output)
+        stake = n * STAKE
+        strategy_summaries[name] = {
+            "races": n, "hits": hits,
+            "hit_rate_percent": round(100 * hits / n, 3),
+            "stake_yen": stake, "return_yen": returned,
+            "profit_yen": returned - stake,
+            "roi_percent": round(100 * returned / stake, 3),
+            "roi_delta_vs_baseline_percentage_points": round(
+                100 * (returned - sum(int(row["baseline_return"]) for row in output)) / stake, 3),
+            "roi_delta_vs_current_ml_percentage_points": round(
+                100 * (returned - sum(int(row["ml_return"]) for row in output)) / stake, 3),
+        }
+        day_map = strategy_daily_deltas[name]
+        strategy_dates = sorted(day_map)
+        strategy_rng = random.Random(20261206 + strategy_index)
+        samples = []
+        for _ in range(2000):
+            sampled_days = [strategy_rng.choice(strategy_dates) for _ in strategy_dates]
+            deltas = [item[0] for day in sampled_days for item in day_map[day]]
+            count = sum(len(day_map[day]) for day in sampled_days)
+            if count:
+                samples.append(sum(deltas) / (count * STAKE) * 100)
+        strategy_delta_intervals[name] = ci(samples)
 
     def grouped_ticket_metrics(key_name):
         groups = defaultdict(list)
@@ -524,6 +594,8 @@ def main():
                        "pairwise_training_rows": len(train_y), "paired_test_rows": len(output),
                        "test_days_with_deltas": len(dates)},
         "ml_six_ticket_results": ml_summary, "baseline_six_ticket_results": base_summary,
+        "six_ticket_allocation_strategies": strategy_summaries,
+        "strategy_roi_delta_vs_baseline_date_cluster_bootstrap_95pct_ci": strategy_delta_intervals,
         "venue_breakdown": venue_breakdown,
         "venue_axis_breakdown": venue_axis_breakdown,
         "race_segment_breakdown": race_segment_breakdown,
