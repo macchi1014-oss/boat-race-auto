@@ -28,7 +28,7 @@ OUT.mkdir(parents=True, exist_ok=True)
 API = "https://boatraceopenapi.github.io"
 HEADERS = {"User-Agent": "boat-race-auto-trifecta-probability-research/1.0"}
 TRAIN_START, TRAIN_END = date(2025, 1, 1), date(2025, 12, 31)
-TEST_START, TEST_END = date(2026, 1, 1), date(2026, 12, 4)
+TEST_START, TEST_END = date(2026, 1, 1), date(2026, 12, 6)
 STAKE = 600
 PERMUTATIONS = list(itertools.permutations("123456", 3))
 LANES = tuple("123456")
