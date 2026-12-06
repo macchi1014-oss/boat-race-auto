@@ -49,7 +49,16 @@ def combos(scores):
                for a,b,c in permutations(pool,3)],
               key=lambda x:(-x[0],int(x[1]),int(x[2]),int(x[3])))
     main=cs[:3]; axis=main[0][1]
-    backup=[x for x in cs if x[1]!=axis][:3]
+    main_set={f"{a}-{b}-{c}" for _,a,b,c in main}
+    backup=[]
+    for item in cs:
+        _,first,second,third=item
+        combo=f"{first}-{second}-{third}"
+        if first==axis or combo in main_set:
+            continue
+        backup.append(item)
+        if len(backup)==3:
+            break
     return [f"{a}-{b}-{c}" for _,a,b,c in main+backup]
 
 
