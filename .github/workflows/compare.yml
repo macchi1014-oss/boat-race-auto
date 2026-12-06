@@ -18,6 +18,11 @@ on:
   schedule:
     - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
+  workflow_run:
+    workflows:
+      - Near Deadline Snapshot Capture
+    types:
+      - completed
 
 permissions:
   contents: write
@@ -30,6 +35,7 @@ concurrency:
 
 jobs:
   compare:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'workflow_run')
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
