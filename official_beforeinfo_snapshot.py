@@ -10,6 +10,11 @@ from zoneinfo import ZoneInfo
 import requests
 from bs4 import BeautifulSoup
 
+from exhibition_time_st_interaction_research import (
+    DATA as AUDIT_DATA, build_frozen_forecasts, dt as audit_dt,
+    key as audit_key, rows as audit_rows,
+)
+
 JST = ZoneInfo("Asia/Tokyo")
 API_URL = "https://boatraceopenapi.github.io/api/v1/today.json"
 BASE_URL = "https://www.boatrace.jp/owpc/pc/race/beforeinfo"
@@ -414,6 +419,30 @@ def main():
         with OUT.open("a", encoding="utf-8") as handle:
             for record in records:
                 handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+
+    # Freeze the exhibition-time x official-ST shadow at capture time,
+    # while the race is still ahead. The ledger is append-only and research-only.
+    if records:
+        prediction_rows = audit_rows(AUDIT_DATA + "/predictions.csv")
+        predictions = {}
+        for prediction in prediction_rows:
+            generated = audit_dt(prediction.get("generated_at"))
+            deadline = audit_dt(prediction.get("closed_at"))
+            if not generated or not deadline or generated >= deadline:
+                continue
+            race_key = audit_key(prediction)
+            if race_key not in predictions or generated > predictions[race_key][0]:
+                predictions[race_key] = (generated, prediction)
+        snapshots = {}
+        for record in records:
+            captured = audit_dt(record.get("captured_at"))
+            if captured:
+                snapshots.setdefault(audit_key(record), []).append((captured, record))
+        frozen = build_frozen_forecasts(predictions, snapshots)
+        print(json.dumps({
+            "frozen_forecast_ledger_rows": len(frozen),
+            "frozen_forecast_ledger_path": AUDIT_DATA + "/exhibition_time_st_frozen_forecasts.csv",
+        }, ensure_ascii=False))
 
     diagnostics = {
         "research_only": True, "does_not_change_live_predictions": True,
