@@ -99,12 +99,12 @@ def build_frozen_forecasts(pred, snaps):
         candidate=combos(adjusted)
         added.append({"date":k[0],"stadium":k[1],"race":k[2],"prediction_at":g.isoformat(),"snapshot_at":captured.isoformat(),"weight":"2.0","baseline_tickets":";".join(baseline),"candidate_tickets":";".join(candidate)})
         known.add(k)
-    if added:
+    if added or not os.path.exists(path) or os.path.getsize(path)==0:
         write_header=not os.path.exists(path) or os.path.getsize(path)==0
         with open(path,"a",encoding="utf-8-sig",newline="") as f:
             w=csv.DictWriter(f,fieldnames=fields)
             if write_header:w.writeheader()
-            w.writerows(added)
+            if added:w.writerows(added)
     return rows(path)
 
 def score_frozen_forecasts(ledger, results):
