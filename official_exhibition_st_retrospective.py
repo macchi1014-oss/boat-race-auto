@@ -80,7 +80,7 @@ def main():
                 except (ValueError,TypeError,json.JSONDecodeError): pass
     for v in snapshots.values(): v.sort(key=lambda x:x[0])
 
-    audit=[]; skips=defaultdict(int)
+    audit=[]; skips=defaultdict(int); mismatch_examples=[]
     for k,(generated,p) in sorted(pred.items()):
         r=result.get(k)
         if not r: skips["unsettled"]+=1; continue
@@ -104,7 +104,19 @@ def main():
                     except (ValueError,TypeError): pass
         bt=combos(base)
         saved=[x.strip() for x in ((p.get("main_candidates") or "")+";"+(p.get("backup_candidates") or "")).split(";") if x.strip()]
-        if set(bt)!=set(saved) or len(bt)!=6: skips["baseline_reconstruction_mismatch"]+=1; continue
+        if set(bt)!=set(saved) or len(bt)!=6:
+            skips["baseline_reconstruction_mismatch"]+=1
+            if len(mismatch_examples)<12:
+                mismatch_examples.append({
+                    "date":k[0],"stadium":k[1],"race":k[2],
+                    "saved_main":p.get("main_candidates",""),
+                    "saved_backup":p.get("backup_candidates",""),
+                    "reconstructed":bt,
+                    "scores":base,
+                    "detail_keys":list(details.keys()),
+                    "metric_point_keys":{name:list((metric.get("points") or {}).keys()) for name,metric in details.items() if isinstance(metric,dict)}
+                })
+            continue
         cp={lane:base[lane]+rank_points(st)[lane] for lane in base}
         ct=combos(cp)
         winner=str(r.get("winning_combination") or "")
@@ -129,7 +141,7 @@ def main():
             "changed_ticket_races":sum(x["changed"] for x in audit),
             "hit_status_gains":sum(x["candidate_hit"]>x["baseline_hit"] for x in audit),
             "hit_status_losses":sum(x["candidate_hit"]<x["baseline_hit"] for x in audit),
-            "skip_counts":dict(skips),"daily":{}}
+            "skip_counts":dict(skips),"mismatch_examples":mismatch_examples,"daily":{}}
     for date,items in sorted(bydate.items()):
         report["daily"][date]={"baseline":summary(items,"baseline"),"candidate":summary(items,"candidate")}
     with open(DATA+"/official_exhibition_st_retrospective_audit.json","w",encoding="utf-8") as f:
