@@ -111,6 +111,7 @@ def complete_normal_snapshot(item):
         str(boat.get("start_timing_flag") or "").upper() == "NORMAL"
         and engine.number(boat.get("start_timing_value")) is not None
         and engine.number(boat.get("exhibition_time")) is not None
+        and engine.number(boat.get("course_number")) is not None
         for boat in boats.values()
     )
 
