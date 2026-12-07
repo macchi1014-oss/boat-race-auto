@@ -1,0 +1,106 @@
+name: Historical Course ST Shadow
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'historical_course_st_shadow.py'
+      - 'historical_racer_profile_shadow.py'
+      - 'historical_archive_shadow.py'
+      - '.github/workflows/historical-course-st-shadow.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: historical-course-st-shadow-main
+  cancel-in-progress: true
+
+jobs:
+  course-st-shadow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install requests
+      - name: Compile research script
+        run: python -m py_compile historical_course_st_shadow.py historical_archive_shadow.py
+      - name: Run chronological course-ST comparison
+        run: python historical_course_st_shadow.py
+      - name: Validate chronology, paired samples, and feature coverage
+        run: |
+          python - <<'PY'
+          import csv
+          import json
+          from pathlib import Path
+
+          root = Path("data/historical_course_st_shadow")
+          jp = root / "historical_racer_profile_shadow.json"
+          cp = root / "historical_racer_profile_shadow.csv"
+          if not jp.exists() or not cp.exists() or cp.stat().st_size == 0:
+              raise SystemExit("Course-ST research outputs are missing")
+          report = json.loads(jp.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions",
+                       "strict_prior_calendar_dates_only",
+                       "same_race_sample_for_all_variants",
+                       "course_specific_actual_st_feature",
+                       "unknown_preview_course_remains_missing"):
+              if report.get(flag) is not True:
+                  raise SystemExit(f"Missing safeguard: {flag}")
+          if report.get("history_dates_with_results", 0) < 300:
+              raise SystemExit("Insufficient 2024 historical result coverage")
+          if report.get("target_dates_with_complete_sources", 0) < 300:
+              raise SystemExit("Insufficient target archive coverage")
+          if report.get("paired_races", 0) < 40000:
+              raise SystemExit("Insufficient paired target races")
+          with cp.open(newline="", encoding="utf-8-sig") as f:
+              rows = list(csv.DictReader(f))
+          expected = {"baseline", "recent90", "recent180", "course", "recent90_course",
+                      "w025", "w050", "w075", "w100",
+                      "sec025", "sec050", "sec075", "sec100",
+                      "st1", "st2", "stp1", "stp2",
+                      "course_st_min1", "course_st_min3", "course_st_min5",
+                      "course_st_min3_plus_preview_st1"}
+          if {r["variant"] for r in rows} != expected:
+              raise SystemExit("Missing or unexpected course-ST variants")
+          for variant in expected:
+              subset = [r for r in rows if r["variant"] == variant]
+              if len(subset) != report["paired_races"]:
+                  raise SystemExit(f"Unequal sample for {variant}")
+              for row in subset:
+                  tickets = (row["main_candidates"] + ";" + row["backup_candidates"]).split(";")
+                  if len(tickets) != 6 or len(set(tickets)) != 6 or row["six_unique"] != "1":
+                      raise SystemExit(f"Invalid six-ticket set for {variant}")
+                  for field in ("course_st_coverage_min1", "course_st_coverage_min3",
+                                "course_st_coverage_min5"):
+                      if not 0 <= int(row[field]) <= 6:
+                          raise SystemExit(f"Invalid course-ST coverage: {field}")
+          holdout = report["chronological_holdout"]
+          if holdout["train_races"] + holdout["test_races"] != report["paired_races"]:
+              raise SystemExit("Chronological split does not sum to paired races")
+          if holdout["test_date_range"][0] < "2026-01-01":
+              raise SystemExit("Holdout must be entirely in 2026")
+          print("Validated", report["paired_races"], "paired races")
+          print("History dates:", report["history_dates_with_results"])
+          print("Target dates:", report["target_dates_with_complete_sources"])
+          for name in ("baseline", "course_st_min1", "course_st_min3",
+                       "course_st_min5", "course_st_min3_plus_preview_st1",
+                       "st1", "st2"):
+              print(name, holdout["test_results"][name])
+          PY
+      - name: Upload course-ST research report
+        uses: actions/upload-artifact@v4
+        with:
+          name: historical-course-st-shadow-report
+          path: |
+            data/historical_course_st_shadow/historical_racer_profile_shadow.csv
+            data/historical_course_st_shadow/historical_racer_profile_shadow.json
