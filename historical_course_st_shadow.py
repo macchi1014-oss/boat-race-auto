@@ -462,7 +462,6 @@ def main():
                 for lane in map(str, range(1, 7))
             }
             secondary_sources = {
-                "profile": p_scores,
                 "profile_course_st": {
                     lane: 0.5 * p_scores[lane] + 0.5 * course_st_points[lane]
                     for lane in map(str, range(1, 7))
@@ -531,7 +530,7 @@ def main():
                  "course_st_min1", "course_st_min3", "course_st_min5",
                  "course_st_min3_plus_preview_st1"] +
                 [f"sec_{source}_{int(w * 100):03d}"
-                 for source in ("profile", "profile_course_st",
+                 for source in ("profile_course_st",
                                 "profile_preview_st", "profile_course_preview_st")
                  for w in WEIGHTS])
     by_variant = {}
@@ -579,7 +578,7 @@ def main():
     # and its strength using 2025 ROI only, then evaluate once on 2026.
     secondary_only_report = {}
     secondary_sources_for_selection = (
-        "profile", "profile_course_st", "profile_preview_st",
+        "profile_course_st", "profile_preview_st",
         "profile_course_preview_st",
     )
     for source_index, source_name in enumerate(secondary_sources_for_selection):
