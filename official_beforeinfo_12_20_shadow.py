@@ -22,6 +22,7 @@ SNAPSHOTS = DATA / "official_beforeinfo_snapshots.jsonl"
 HISTORY = DATA / "official_beforeinfo_12_20_shadow_history.csv"
 REPORT = DATA / "official_beforeinfo_12_20_shadow.json"
 MINUTES_LEFT = 12.0
+START_DATE = "2026-12-08"  # Freeze the forward test from the first day after the historical exploration.
 JST = timezone(timedelta(hours=9))
 
 FIELDS = [
@@ -154,6 +155,8 @@ def main():
     for row in predictions:
         generated = parse_time(row.get("generated_at"))
         key = race_key(row)
+        if key[0] < START_DATE:
+            continue
         if generated and row.get("main_candidates") and row.get("backup_candidates"):
             if key not in prediction_map or generated > prediction_map[key][0]:
                 prediction_map[key] = (generated, row)
@@ -302,6 +305,7 @@ def main():
         "does_not_change_live_predictions": True,
         "live_prediction_model_changed": False,
         "prediction_time_safe": True,
+        "forward_test_start_date": START_DATE,
         "minimum_minutes_before_deadline": MINUTES_LEFT,
         "maximum_minutes_before_deadline": 20.0,
         "selection_policy": "First complete six-boat NORMAL exhibition-ST/time snapshot captured after the saved prediction, with 12 to 20 minutes remaining before deadline.",
