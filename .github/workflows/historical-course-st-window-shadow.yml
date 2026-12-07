@@ -71,7 +71,9 @@ jobs:
                       "st1", "st2", "stp1", "stp2",
                       "course_st_min1", "course_st_min3", "course_st_min5",
                       "course_st_min3_plus_preview_st1",
-                      "course_st_90d_min3", "course_st_180d_min3"}
+                      "course_st_90d_min3", "course_st_180d_min3",
+                      "course_st_min3_secondary_only",
+                      "course_st_min3_plus_preview_st1_secondary_only"}
           if {r["variant"] for r in rows} != expected:
               raise SystemExit("Missing or unexpected course-ST-window variants")
           for variant in expected:
