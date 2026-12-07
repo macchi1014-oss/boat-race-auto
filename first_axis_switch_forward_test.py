@@ -8,8 +8,8 @@ DATA_DIR = "data"
 PREDICTION_FILE = os.path.join(DATA_DIR, "predictions.csv")
 RESULT_FILE = os.path.join(DATA_DIR, "race_results.csv")
 AUDIT_FILE = os.path.join(DATA_DIR, "first_axis_switch_forward_audit.csv")
-START_DATE = "2026-12-02"
-POLICY_NAME = "non_lane1_gap_1_exact_runner_up_v1"
+START_DATE = "2026-12-08"
+POLICY_NAME = "non_lane1_gap_1_exact_runner_up_v2_frozen_20261208"
 STAKE_PER_TICKET = 100
 TICKETS = 6
 
