@@ -219,7 +219,9 @@ def feature_rank_points(profiles, fields, minimum_starts=3):
             if not p:
                 values[lane] = None
                 continue
-            key = ("course_st_count" if field.startswith("course_st") else
+            key = ("course_st_90_count" if field.startswith("course_st_90") else
+                   "course_st_180_count" if field.startswith("course_st_180") else
+                   "course_st_count" if field.startswith("course_st") else
                    "recent90_starts" if field.startswith("recent90") else
                    "recent180_starts" if field.startswith("recent180") else "course_starts")
             values[lane] = p.get(field) if p.get(key, 0) >= minimum_starts else None
