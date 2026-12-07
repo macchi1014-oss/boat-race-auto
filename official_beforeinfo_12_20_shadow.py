@@ -2,7 +2,7 @@
 """Research-only late official-preview refresh shadow.
 
 For each saved prediction, use the first subsequent complete official snapshot
-captured before the deadline with at least two minutes remaining. Re-run the
+captured with 12 to 20 minutes remaining before the deadline. Re-run the
 existing scorer on a minimal pre-race input (program racers + preview only),
 then compare it with the saved prediction. Results are evaluation labels only.
 """
