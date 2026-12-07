@@ -20,6 +20,7 @@ on:
       - 'official_beforeinfo_snapshot.py'
       - 'official_beforeinfo_st_audit.py'
       - 'official_beforeinfo_late_shadow.py'
+      - 'official_beforeinfo_12_20_shadow.py'
       - 'test_official_beforeinfo_snapshot.py'
       - 'official_odds_locked_policy_audit.py'
 
@@ -105,6 +106,44 @@ jobs:
                   raise SystemExit("Late shadow must contain six distinct tickets")
           print("Validated late official preview shadow:", json.dumps(d.get("counts", {}), ensure_ascii=False))
           PY
+      - name: Build fixed 12-to-20-minute official preview shadow test
+        run: |
+          python -m py_compile official_beforeinfo_12_20_shadow.py
+          python official_beforeinfo_12_20_shadow.py
+      - name: Validate fixed 12-to-20-minute shadow test
+        run: |
+          python - <<'PY'
+          import csv, json
+          from pathlib import Path
+          jp = Path("data/official_beforeinfo_12_20_shadow.json")
+          cp = Path("data/official_beforeinfo_12_20_shadow_history.csv")
+          if not jp.exists() or not cp.exists() or cp.stat().st_size == 0:
+              raise SystemExit("Fixed 12-to-20-minute shadow outputs are missing")
+          d = json.loads(jp.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions",
+                       "prediction_time_safe", "outcomes_used_only_after_shadow_prediction"):
+              if d.get(flag) is not True:
+                  raise SystemExit(f"12-to-20 shadow safeguard missing: {flag}")
+          if d.get("minimum_minutes_before_deadline") != 12.0 or d.get("maximum_minutes_before_deadline") != 20.0:
+              raise SystemExit("The prospective test window must remain fixed at 12-20 minutes")
+          if d.get("official_exhibition_st_used_as_model_feature") is not False:
+              raise SystemExit("Official exhibition ST must remain a quality gate only")
+          with cp.open(newline="", encoding="utf-8-sig") as f:
+              rows = list(csv.DictReader(f))
+          if len(rows) != d.get("counts", {}).get("historical_shadow_events"):
+              raise SystemExit("12-to-20 shadow history count does not reconcile")
+          keys = [(r["date"], r["stadium_number"], r["race_number"]) for r in rows]
+          if len(keys) != len(set(keys)):
+              raise SystemExit("Duplicate race keys in fixed-window shadow history")
+          for row in rows:
+              left = float(row["minutes_left"])
+              if not 12.0 <= left <= 20.0:
+                  raise SystemExit("Out-of-window snapshot entered fixed-window shadow history")
+              tickets = [x for x in (row["shadow_main_candidates"] + ";" + row["shadow_backup_candidates"]).split(";") if x]
+              if len(tickets) != 6 or len(set(tickets)) != 6:
+                  raise SystemExit("Fixed-window shadow must contain six distinct tickets")
+          print("Validated fixed 12-to-20-minute shadow:", json.dumps(d.get("counts", {}), ensure_ascii=False))
+          PY
       - name: Run strict forward audit of locked official-odds policy
         run: |
           python -m py_compile official_odds_locked_policy_audit.py
@@ -128,7 +167,7 @@ jobs:
           PY
       - name: Commit research snapshots
         run: |
-          for file in data/race_snapshots_fast.jsonl data/race_snapshot_capture_diagnostics.json data/boatcast_preview_snapshots.jsonl data/boatcast_preview_capture_diagnostics.json data/official_beforeinfo_snapshots.jsonl data/official_beforeinfo_capture_diagnostics.json data/exhibition_time_st_frozen_forecasts.csv data/official_beforeinfo_st_audit.json data/official_beforeinfo_late_shadow_history.csv data/official_beforeinfo_late_shadow.json data/official_trifecta_odds_snapshots.jsonl data/official_trifecta_odds_capture_diagnostics.json data/official_odds_locked_policy_audit.json; do
+          for file in data/race_snapshots_fast.jsonl data/race_snapshot_capture_diagnostics.json data/boatcast_preview_snapshots.jsonl data/boatcast_preview_capture_diagnostics.json data/official_beforeinfo_snapshots.jsonl data/official_beforeinfo_capture_diagnostics.json data/exhibition_time_st_frozen_forecasts.csv data/official_beforeinfo_st_audit.json data/official_beforeinfo_late_shadow_history.csv data/official_beforeinfo_late_shadow.json data/official_beforeinfo_12_20_shadow_history.csv data/official_beforeinfo_12_20_shadow.json data/official_trifecta_odds_snapshots.jsonl data/official_trifecta_odds_capture_diagnostics.json data/official_odds_locked_policy_audit.json; do
             if [ -f "$file" ]; then git add "$file"; fi
           done
           if ! git diff --cached --quiet; then
