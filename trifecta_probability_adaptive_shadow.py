@@ -270,7 +270,7 @@ def select_second_longshot_calibrated(raw_probabilities, calibrated_probabilitie
     return selected[:6]
 
 
-def select_adaptive(probabilities, utilities, second_marginal):
+def select_adaptive(probabilities, utilities, second_marginal, low_threshold=0.75, high_threshold=1.50):
     """
     Experimental rule: use 0, 1, or 2 longshot second-place slots according
     to P(second=4/5/6) relative to P(second=1). Thresholds are fixed ex ante.
@@ -278,7 +278,7 @@ def select_adaptive(probabilities, utilities, second_marginal):
     longshot_mass = sum(second_marginal[lane] for lane in "456")
     inside_mass = second_marginal["1"]
     ratio = longshot_mass / max(inside_mass, 1e-12)
-    k = 0 if ratio < 0.75 else (1 if ratio < 1.50 else 2)
+    k = 0 if ratio < low_threshold else (1 if ratio < high_threshold else 2)
     base = select_six(probabilities, utilities)
     selected = list(base[:6-k])
     ranked = sorted(probabilities, key=lambda combo: (-probabilities[combo], combo))
@@ -455,6 +455,18 @@ def main():
         adaptive_calibrated_tickets, adaptive_calibrated_k, adaptive_calibrated_ratio = select_adaptive(
             calibrated_probabilities, utilities, calibrated_second
         )
+        threshold_grid = [(low, high) for low in (0.75, 1.00, 1.25)
+                          for high in (1.50, 1.75, 2.00, 2.25) if high > low]
+        grid_outputs = {}
+        for low, high in threshold_grid:
+            tickets, slots, ratio = select_adaptive(
+                calibrated_probabilities, utilities, calibrated_second,
+                low_threshold=low, high_threshold=high
+            )
+            label = f"l{low:.2f}_h{high:.2f}".replace(".", "_")
+            returned = sum(race["payouts"].get(t, 0) for t in tickets)
+            grid_outputs[label] = {"tickets": tickets, "slots": slots, "ratio": ratio,
+                                   "return": returned, "hit": int(returned > 0)}
         ml_tickets = select_six(probabilities, utilities)
         position_tickets = select_second_longshot(probabilities, utilities)
         base_tickets = baseline_tickets(boats)
@@ -521,6 +533,9 @@ def main():
                        "adaptive_k": adaptive_k, "adaptive_longshot_to_inside_second_ratio": round(adaptive_ratio, 6),
                        "adaptive_calibrated_k": adaptive_calibrated_k,
                        "adaptive_calibrated_longshot_to_inside_second_ratio": round(adaptive_calibrated_ratio, 6),
+                       **{f"grid_{label}_k": item["slots"] for label, item in grid_outputs.items()},
+                       **{f"grid_{label}_hit": item["hit"] for label, item in grid_outputs.items()},
+                       **{f"grid_{label}_return": item["return"] for label, item in grid_outputs.items()},
                        "p2_lane1": round(second_marginal["1"], 8),
                        "p2_lane2": round(second_marginal["2"], 8),
                        "p2_lane3": round(second_marginal["3"], 8),
@@ -553,6 +568,23 @@ def main():
     calibrated_summary = summarize(output, "calibrated")
     calibrated_position_summary = summarize(output, "calibrated_position")
     calibrated_extra_summary = summarize(output, "calibrated_extra")
+    threshold_grid_summary = {}
+    for low, high in threshold_grid:
+        label = f"l{low:.2f}_h{high:.2f}".replace(".", "_")
+        hit_field, return_field, slot_field = f"grid_{label}_hit", f"grid_{label}_return", f"grid_{label}_k"
+        n = len(output)
+        returned = sum(int(row[return_field]) for row in output)
+        hits = sum(int(row[hit_field]) for row in output)
+        threshold_grid_summary[label] = {
+            "low_threshold": low, "high_threshold": high, "races": n,
+            "hits": hits, "hit_rate_percent": round(100 * hits / n, 3),
+            "stake_yen": n * STAKE, "return_yen": returned,
+            "profit_yen": returned - n * STAKE,
+            "roi_percent": round(100 * returned / (n * STAKE), 3),
+            "slot_count_distribution": {
+                str(k): sum(int(row[slot_field]) == k for row in output) for k in (0, 1, 2)
+            },
+        }
 
     # Position-specific capture diagnostics for the current and second-slot challenger.
     actual_orders = [row["actual_trifecta"].split("-") if "actual_trifecta" in row else None
@@ -785,6 +817,7 @@ def main():
         "baseline_six_ticket_results": base_summary,
         "adaptive_second_slot_six_ticket_results": adaptive_summary,
         "calibrated_adaptive_second_slot_six_ticket_results": adaptive_calibrated_summary,
+        "calibrated_adaptive_threshold_grid": threshold_grid_summary,
         "calibrated_second_slot_six_ticket_results": calibrated_summary,
         "calibrated_second_slot_challenger_results": calibrated_position_summary,
         "raw_core_calibrated_longshot_slots_results": calibrated_extra_summary,
