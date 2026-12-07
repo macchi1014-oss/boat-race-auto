@@ -216,6 +216,46 @@ def main() -> None:
         },
         "by_date": {},
     }
+
+    # Descriptive timing slices: evaluate the same frozen two-backup replacement
+    # policy by how close to closing the official odds were captured. These slices
+    # are diagnostics only; they do not tune or change the locked policy.
+    timing_groups = defaultdict(list)
+    daily_timing_groups = defaultdict(lambda: defaultdict(list))
+    for item in eligible:
+        minutes = item["minutes"]
+        bucket = "0-5" if minutes <= 5 else "5-10" if minutes <= 10 else "10-15"
+        timing_groups[bucket].append(item)
+        daily_timing_groups[item["date"]][bucket].append(item)
+
+    def timing_summary(items: list[dict]) -> dict:
+        baseline = evaluate(items, 0)
+        replacement = evaluate(items, REPLACED_BACKUPS)
+        return {
+            "races": len(items),
+            "baseline": baseline,
+            "locked_replace_2": replacement,
+            "profit_delta_yen": replacement["profit_yen"] - baseline["profit_yen"],
+            "roi_delta_pp": round(replacement["roi_pct"] - baseline["roi_pct"], 2)
+                if baseline["roi_pct"] is not None and replacement["roi_pct"] is not None else None,
+        }
+
+    report["by_minutes_to_deadline"] = {
+        bucket: timing_summary(items)
+        for bucket, items in sorted(timing_groups.items())
+    }
+    report["by_date_and_minutes_to_deadline"] = {
+        date: {
+            bucket: timing_summary(items)
+            for bucket, items in sorted(groups.items())
+        }
+        for date, groups in sorted(daily_timing_groups.items())
+    }
+    report["timing_analysis_note"] = (
+        "Descriptive only. Minute buckets are not independent holdouts and must not "
+        "be used to select a new policy without a separate prospective test."
+    )
+
     for date, items in sorted(daily.items()):
         report["by_date"][date] = {
             "baseline": evaluate(items, 0),
