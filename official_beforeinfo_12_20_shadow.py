@@ -165,6 +165,9 @@ def main():
     snapshots = read_snapshots()
     history = {}
     for row in read_csv(HISTORY):
+        # Discard any exploratory/backfilled rows from before the frozen forward-test start.
+        if race_key(row)[0] < START_DATE:
+            continue
         key = (
             race_key(row),
             str(row.get("baseline_generated_at", "")),
