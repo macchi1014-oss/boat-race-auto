@@ -83,6 +83,13 @@ jobs:
                              "pool6_profile_course_preview_st")
               for weight in ("025", "050", "075", "100")
           }
+          expected |= {
+              f"sec_pool5_{source}_{mode}_{weight}"
+              for source in ("profile_course_st", "profile_preview_st",
+                             "profile_course_preview_st")
+              for mode in ("diverse_second", "diverse_backup_axis", "diverse_both")
+              for weight in ("025", "050", "075", "100")
+          }
           if {r["variant"] for r in rows} != expected:
               raise SystemExit("Missing or unexpected course-ST variants")
           for variant in expected:
@@ -104,7 +111,16 @@ jobs:
                                 "pool5_profile_course_st", "pool5_profile_preview_st",
                                 "pool5_profile_course_preview_st",
                                 "pool6_profile_course_st", "pool6_profile_preview_st",
-                                "pool6_profile_course_preview_st"}
+                                "pool6_profile_course_preview_st",
+                                "pool5_profile_course_st_diverse_second",
+                                "pool5_profile_course_st_diverse_backup_axis",
+                                "pool5_profile_course_st_diverse_both",
+                                "pool5_profile_preview_st_diverse_second",
+                                "pool5_profile_preview_st_diverse_backup_axis",
+                                "pool5_profile_preview_st_diverse_both",
+                                "pool5_profile_course_preview_st_diverse_second",
+                                "pool5_profile_course_preview_st_diverse_backup_axis",
+                                "pool5_profile_course_preview_st_diverse_both"}
           if set(secondary) != expected_secondary:
               raise SystemExit("Missing 2025-selected secondary-only holdout analyses")
           for source, result in secondary.items():
