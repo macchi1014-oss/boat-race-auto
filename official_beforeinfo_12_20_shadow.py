@@ -151,15 +151,19 @@ def summarize(rows, prefix):
 def main():
     predictions = read_csv(PREDICTIONS)
     results = {race_key(row): row for row in read_csv(RESULTS)}
-    prediction_map = {}
+    # Keep every prediction version. The latest version at the time of the
+    # qualifying snapshot is the valid baseline; a later prediction must not
+    # erase an earlier prediction/snapshot pair when this job runs late.
+    prediction_map = defaultdict(list)
     for row in predictions:
         generated = parse_time(row.get("generated_at"))
         key = race_key(row)
         if key[0] < START_DATE:
             continue
         if generated and row.get("main_candidates") and row.get("backup_candidates"):
-            if key not in prediction_map or generated > prediction_map[key][0]:
-                prediction_map[key] = (generated, row)
+            prediction_map[key].append((generated, row))
+    for values in prediction_map.values():
+        values.sort(key=lambda pair: pair[0])
 
     race_map = read_races()
     snapshots = read_snapshots()
@@ -174,36 +178,47 @@ def main():
         )
         history[key] = row
 
+    # One frozen event per race: first complete qualifying snapshot after a
+    # saved prediction, paired with the newest prediction available at capture time.
+    already_recorded_races = {event_key[0] for event_key in history}
     new_events = 0
     missing_race_data = 0
     invalid_baseline = 0
     scorer_unavailable = 0
-    for key, (generated, prediction) in prediction_map.items():
-        event_key = (key, generated.isoformat())
-        if event_key in history:
+    for key, race_predictions in prediction_map.items():
+        if key in already_recorded_races:
             continue
-        baseline_tickets = tickets(
-            prediction.get("main_candidates"), prediction.get("backup_candidates")
+        deadline = next(
+            (parse_time(row.get("closed_at")) for _, row in reversed(race_predictions)
+             if parse_time(row.get("closed_at")) is not None),
+            None,
         )
-        if baseline_tickets is None:
-            invalid_baseline += 1
-            continue
-        deadline = parse_time(prediction.get("closed_at"))
         if deadline is None:
             continue
-        candidates = snapshots.get(key, [])
-        selected = None
-        for captured, item in candidates:
-            if captured <= generated or captured >= deadline:
+        selected_pair = None
+        for captured, item in snapshots.get(key, []):
+            if captured >= deadline:
                 continue
             minutes_left = engine.number(item.get("minutes_left"))
             if minutes_left is None or not (12.0 <= minutes_left <= 20.0):
                 continue
-            if complete_normal_snapshot(item):
-                selected = (captured, item, minutes_left)
-                break
-        if selected is None:
+            if not complete_normal_snapshot(item):
+                continue
+            prior_predictions = [(generated, row) for generated, row in race_predictions if generated < captured]
+            if not prior_predictions:
+                continue
+            generated, prediction = prior_predictions[-1]
+            baseline_tickets = tickets(
+                prediction.get("main_candidates"), prediction.get("backup_candidates")
+            )
+            if baseline_tickets is None:
+                invalid_baseline += 1
+                continue
+            selected_pair = (generated, prediction, captured, item, minutes_left, baseline_tickets)
+            break
+        if selected_pair is None:
             continue
+        generated, prediction, captured, snapshot, minutes_left, baseline_tickets = selected_pair
         race = race_map.get(key)
         if not race or len(race.get("racers") or {}) != 6:
             missing_race_data += 1
@@ -214,7 +229,7 @@ def main():
             "racers": race.get("racers") or {},
             "preview": race.get("preview") or {},
         }
-        model_race = engine.race_with_official_beforeinfo(model_race, selected[1])
+        model_race = engine.race_with_official_beforeinfo(model_race, snapshot)
         shadow = engine.predict_race(model_race)
         if shadow is None:
             scorer_unavailable += 1
@@ -224,15 +239,16 @@ def main():
         if shadow_tickets is None:
             raise SystemExit(f"Shadow scorer returned invalid six-ticket set for {key}")
 
+        event_key = (key, generated.isoformat())
         changed = len(set(baseline_tickets) ^ set(shadow_tickets))
         history[event_key] = {
             "date": key[0],
             "stadium_number": key[1],
             "race_number": key[2],
             "baseline_generated_at": generated.isoformat(),
-            "snapshot_at": selected[0].isoformat(),
-            "minutes_left": round(selected[2], 2),
-            "snapshot_delay_minutes": round((selected[0] - generated).total_seconds() / 60, 3),
+            "snapshot_at": captured.isoformat(),
+            "minutes_left": round(minutes_left, 2),
+            "snapshot_delay_minutes": round((captured - generated).total_seconds() / 60, 3),
             "baseline_main_candidates": prediction.get("main_candidates", ""),
             "baseline_backup_candidates": prediction.get("backup_candidates", ""),
             "shadow_main_candidates": shadow_main,
@@ -250,6 +266,7 @@ def main():
             "shadow_return_yen": "",
             "settled_at": "",
         }
+        already_recorded_races.add(key)
         new_events += 1
 
     # Settle only after predictions are frozen; result fields are never passed to the scorer.
