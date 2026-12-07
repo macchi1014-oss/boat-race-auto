@@ -237,6 +237,34 @@ def feature_rank_points(profiles, fields, minimum_starts=3):
     return {lane: 0.0 for lane in lanes}
 
 
+def make_secondary_feature_tickets(scores, feature_points, profiles):
+    """Keep the baseline first-place axis; apply a feature only to 2nd/3rd ranking."""
+    top4 = sorted(scores, key=lambda lane: (-scores[lane], int(lane)))[:4]
+    if len(top4) != 4:
+        return None
+    combos = []
+    for first, second, third in __import__("itertools").permutations(top4, 3):
+        second_profile = profiles[second]
+        third_profile = profiles[third]
+        second_reliability = (second_profile["starts"] / (second_profile["starts"] + 2.0)
+                              if second_profile else 0.0)
+        third_reliability = (third_profile["starts"] / (third_profile["starts"] + 2.0)
+                             if third_profile else 0.0)
+        total = (
+            scores[first] * 3
+            + (scores[second] + feature_points[second] * second_reliability) * 2
+            + scores[third] + feature_points[third] * third_reliability
+        )
+        combos.append((total, first, second, third))
+    combos.sort(key=lambda x: (-x[0], int(x[1]), int(x[2]), int(x[3])))
+    baseline_axis = top4[0]
+    main = ["-".join(x[1:]) for x in combos if x[1] == baseline_axis][:3]
+    backup = ["-".join(x[1:]) for x in combos if x[1] != baseline_axis][:3]
+    if len(main) != 3 or len(backup) != 3 or len(set(main + backup)) != 6:
+        return None
+    return {"main": main, "backup": backup}
+
+
 def build_race_boats(program, preview):
     pboats = {str(b.get("racer_boat_number")): b for b in (program.get("boats") or [])
               if b.get("racer_boat_number") is not None}
@@ -482,6 +510,17 @@ def main():
                 for lane in map(str, range(1, 7))
             }
             variants["course_st_min3_plus_preview_st1"] = base.make_tickets(adjusted_both_st)
+            # Isolate secondary-place ordering: keep the baseline first-place axis fixed.
+            variants["course_st_min3_secondary_only"] = make_secondary_feature_tickets(
+                scores, course_st_points, profiles
+            )
+            combined_secondary_points = {
+                lane: course_st_points[lane] + preview_points.get(lane, 0.0)
+                for lane in map(str, range(1, 7))
+            }
+            variants["course_st_min3_plus_preview_st1_secondary_only"] = (
+                make_secondary_feature_tickets(scores, combined_secondary_points, profiles)
+            )
 
             payouts = base.get_payouts(results[race_key])
             if not payouts:
@@ -529,7 +568,9 @@ def main():
                 ["st1", "st2", "stp1", "stp2",
                  "course_st_min1", "course_st_min3", "course_st_min5",
                  "course_st_min3_plus_preview_st1",
-                 "course_st_90d_min3", "course_st_180d_min3"])
+                 "course_st_90d_min3", "course_st_180d_min3",
+                 "course_st_min3_secondary_only",
+                 "course_st_min3_plus_preview_st1_secondary_only"])
     by_variant = {}
     for variant in variants:
         subset = [r for r in output if r["variant"] == variant]
