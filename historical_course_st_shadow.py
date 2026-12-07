@@ -647,7 +647,7 @@ def main():
         "pool5_profile_course_st_diverse_backup_axis",
         "pool5_profile_course_st_diverse_both",
         "pool5_profile_preview_st_diverse_second",
-        "pool5_profile_preview_st_diverse_axis",
+        "pool5_profile_preview_st_diverse_backup_axis",
         "pool5_profile_preview_st_diverse_both",
         "pool5_profile_course_preview_st_diverse_second",
         "pool5_profile_course_preview_st_diverse_backup_axis",
