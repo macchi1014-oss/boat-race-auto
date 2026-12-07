@@ -479,12 +479,15 @@ def main():
             # Expand the 2nd/3rd-place candidate pool to five or six boats.
             # The baseline first-place axis and six-ticket budget stay fixed.
             secondary_pool_sources = {
-                f"pool{pool_size}_{source_name}": source_scores
-                for pool_size in (5, 6)
-                for source_name, source_scores in secondary_sources.items()
+                **secondary_sources,
+                **{
+                    f"pool{pool_size}_{source_name}": source_scores
+                    for pool_size in (5, 6)
+                    for source_name, source_scores in secondary_sources.items()
+                },
             }
             for source_name, source_scores in secondary_pool_sources.items():
-                pool_size = int(source_name[4])
+                pool_size = int(source_name[4]) if source_name.startswith("pool") else 4
                 for weight in WEIGHTS:
                     suffix = f"{int(weight * 100):03d}"
                     variants[f"sec_{source_name}_{suffix}"] = make_secondary_tickets(
