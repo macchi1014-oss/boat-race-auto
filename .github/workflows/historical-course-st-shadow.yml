@@ -55,6 +55,7 @@ jobs:
                        "same_race_sample_for_all_variants",
                        "course_specific_actual_st_feature",
                        "secondary_only_course_st_preview_st_combinations_tested",
+                       "secondary_pool5_pool6_tested",
                        "unknown_preview_course_remains_missing"):
               if report.get(flag) is not True:
                   raise SystemExit(f"Missing safeguard: {flag}")
@@ -75,7 +76,11 @@ jobs:
           expected |= {
               f"sec_{source}_{weight}"
               for source in ("profile_course_st",
-                             "profile_preview_st", "profile_course_preview_st")
+                             "profile_preview_st", "profile_course_preview_st",
+                             "pool5_profile_course_st", "pool5_profile_preview_st",
+                             "pool5_profile_course_preview_st",
+                             "pool6_profile_course_st", "pool6_profile_preview_st",
+                             "pool6_profile_course_preview_st")
               for weight in ("025", "050", "075", "100")
           }
           if {r["variant"] for r in rows} != expected:
@@ -95,7 +100,11 @@ jobs:
           holdout = report["chronological_holdout"]
           secondary = holdout.get("secondary_only_chronological_selection", {})
           expected_secondary = {"profile_course_st",
-                                "profile_preview_st", "profile_course_preview_st"}
+                                "profile_preview_st", "profile_course_preview_st",
+                                "pool5_profile_course_st", "pool5_profile_preview_st",
+                                "pool5_profile_course_preview_st",
+                                "pool6_profile_course_st", "pool6_profile_preview_st",
+                                "pool6_profile_course_preview_st"}
           if set(secondary) != expected_secondary:
               raise SystemExit("Missing 2025-selected secondary-only holdout analyses")
           for source, result in secondary.items():
