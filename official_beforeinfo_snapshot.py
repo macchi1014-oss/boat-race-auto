@@ -406,6 +406,9 @@ def main():
                     not_ready.append({
                         "date": date_str, "stadium_number": stadium, "race_number": race_no,
                         "reason": "preview_fields_not_yet_available_or_unrecognized",
+                        # Keep a bounded DOM diagnostic so an empty official preview
+                        # can be distinguished from a parser/selector regression.
+                        "detail": message[:2200],
                     })
                 else:
                     errors.append({
