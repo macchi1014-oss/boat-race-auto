@@ -44,8 +44,8 @@ jobs:
           from pathlib import Path
 
           root = Path("data/historical_course_st_window_shadow")
-          jp = root / "historical_course_st_window_shadow.json"
-          cp = root / "historical_course_st_window_shadow.csv"
+          jp = root / "historical_course_st_shadow.json"
+          cp = root / "historical_course_st_shadow.csv"
           if not jp.exists() or not cp.exists() or cp.stat().st_size == 0:
               raise SystemExit("Course-ST research outputs are missing")
           report = json.loads(jp.read_text(encoding="utf-8"))
@@ -105,5 +105,5 @@ jobs:
         with:
           name: historical-course-st-window-shadow-report
           path: |
-            data/historical_course_st_window_shadow/historical_course_st_window_shadow.csv
-            data/historical_course_st_window_shadow/historical_course_st_window_shadow.json
+            data/historical_course_st_window_shadow/historical_course_st_shadow.csv
+            data/historical_course_st_window_shadow/historical_course_st_shadow.json
