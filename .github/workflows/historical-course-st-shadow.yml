@@ -116,10 +116,7 @@ jobs:
                     result["paired_delta_vs_baseline"])
           for name in ("baseline", "course_st_min1", "course_st_min3",
                        "course_st_min5", "course_st_min3_plus_preview_st1",
-                       "st1", "st2", "sec_profile_075",
-                       "sec_profile_course_st_075",
-                       "sec_profile_preview_st_075",
-                       "sec_profile_course_preview_st_075"):
+                       "st1", "st2", "sec025", "sec050", "sec075", "sec100"):
               print(name, holdout["test_results"][name])
           PY
       - name: Upload course-ST research report
