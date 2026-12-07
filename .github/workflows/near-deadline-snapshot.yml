@@ -126,15 +126,17 @@ jobs:
                   raise SystemExit(f"12-to-20 shadow safeguard missing: {flag}")
           if d.get("minimum_minutes_before_deadline") != 12.0 or d.get("maximum_minutes_before_deadline") != 20.0:
               raise SystemExit("The prospective test window must remain fixed at 12-20 minutes")
+          if d.get("forward_test_start_date") != "2026-12-08":
+              raise SystemExit("The fixed-window test must remain forward-only from 2026-12-08")
           if d.get("official_exhibition_st_used_as_model_feature") is not False:
               raise SystemExit("Official exhibition ST must remain a quality gate only")
           with cp.open(newline="", encoding="utf-8-sig") as f:
               rows = list(csv.DictReader(f))
           if len(rows) != d.get("counts", {}).get("historical_shadow_events"):
               raise SystemExit("12-to-20 shadow history count does not reconcile")
-          keys = [(r["date"], r["stadium_number"], r["race_number"]) for r in rows]
+          keys = [(r["date"], r["stadium_number"], r["race_number"], r["baseline_generated_at"]) for r in rows]
           if len(keys) != len(set(keys)):
-              raise SystemExit("Duplicate race keys in fixed-window shadow history")
+              raise SystemExit("Duplicate prediction-event keys in fixed-window shadow history")
           for row in rows:
               left = float(row["minutes_left"])
               if not 12.0 <= left <= 20.0:
