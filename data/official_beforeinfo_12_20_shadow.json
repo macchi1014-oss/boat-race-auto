@@ -1,0 +1,58 @@
+{
+  "research_only": true,
+  "does_not_change_live_predictions": true,
+  "live_prediction_model_changed": false,
+  "prediction_time_safe": true,
+  "minimum_minutes_before_deadline": 12.0,
+  "maximum_minutes_before_deadline": 20.0,
+  "selection_policy": "First complete six-boat NORMAL exhibition-ST/time snapshot captured after the saved prediction, with 12 to 20 minutes remaining before deadline.",
+  "inference_input_policy": "Only racer program fields and preview fields are passed to the existing scorer; the official snapshot overrides course and exhibition time.",
+  "official_exhibition_st_used_as_model_feature": false,
+  "official_exhibition_st_used_as_snapshot_quality_gate": true,
+  "outcomes_used_only_after_shadow_prediction": true,
+  "hypothetical_stake": "600 yen per race; six unique tickets x 100 yen; not actual purchases.",
+  "counts": {
+    "saved_predictions": 2274,
+    "snapshot_matched_predictions": 599,
+    "historical_shadow_events": 21,
+    "new_shadow_events_this_run": 21,
+    "unique_races_with_shadow": 21,
+    "settled_unique_races": 21,
+    "invalid_baseline_ticket_sets": 0,
+    "missing_daily_race_data": 0,
+    "shadow_scorer_unavailable": 0
+  },
+  "latest_shadow_per_race": {
+    "baseline": {
+      "races": 21,
+      "hits": 5,
+      "hit_rate_percent": 23.81,
+      "stake_yen": 12600,
+      "return_yen": 13250,
+      "profit_yen": 650,
+      "roi_percent": 105.159
+    },
+    "late_snapshot_refresh": {
+      "races": 21,
+      "hits": 9,
+      "hit_rate_percent": 42.857,
+      "stake_yen": 12600,
+      "return_yen": 24420,
+      "profit_yen": 11820,
+      "roi_percent": 193.81
+    },
+    "paired": true,
+    "roi_delta_percentage_points": 88.651,
+    "hit_rate_delta_percentage_points": 19.047,
+    "profit_delta_yen": 11170,
+    "tickets_changed_races": 18,
+    "main_axis_changed_races": 5
+  },
+  "limitations": [
+    "This is a frozen shadow refresh evaluated only when the first complete official snapshot arrives 12 to 20 minutes before deadline.",
+    "This is not a record of a real-time wager.",
+    "The current scorer uses official exhibition time and course; exhibition ST is only a completeness gate, not a model feature.",
+    "Latest shadow event per race is used in the headline comparison to avoid counting repeated snapshots as separate races.",
+    "Small and changing samples are descriptive only; no deployment or profitability claim is made."
+  ]
+}
