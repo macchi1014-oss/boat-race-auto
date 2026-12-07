@@ -519,6 +519,17 @@ def main():
                     variants[f"sec_{source_name}_{suffix}"] = make_secondary_tickets(
                         scores, source_scores, profiles, weight, pool_size=pool_size
                     )
+            # On the five-boat pool, compare diversity policies while keeping
+            # the 3-main + 3-backup budget fixed.
+            for source_name, source_scores in secondary_sources.items():
+                for mode in ("diverse_second", "diverse_backup_axis", "diverse_both"):
+                    for weight in WEIGHTS:
+                        suffix = f"{int(weight * 100):03d}"
+                        family = f"pool5_{source_name}_{mode}"
+                        variants[f"sec_{family}_{suffix}"] = make_secondary_tickets(
+                            scores, source_scores, profiles, weight,
+                            pool_size=5, selection_mode=mode
+                        )
 
             payouts = base.get_payouts(results[race_key])
             if not payouts:
@@ -576,6 +587,12 @@ def main():
                                 "pool6_profile_course_st", "pool6_profile_preview_st",
                                 "pool6_profile_course_preview_st")
                  for w in WEIGHTS])
+    variants += [
+        f"sec_pool5_{source}_{mode}_{int(w * 100):03d}"
+        for source in ("profile_course_st", "profile_preview_st", "profile_course_preview_st")
+        for mode in ("diverse_second", "diverse_backup_axis", "diverse_both")
+        for w in WEIGHTS
+    ]
     by_variant = {}
     for variant in variants:
         subset = [r for r in output if r["variant"] == variant]
@@ -626,6 +643,15 @@ def main():
         "pool5_profile_course_preview_st",
         "pool6_profile_course_st", "pool6_profile_preview_st",
         "pool6_profile_course_preview_st",
+        "pool5_profile_course_st_diverse_second",
+        "pool5_profile_course_st_diverse_backup_axis",
+        "pool5_profile_course_st_diverse_both",
+        "pool5_profile_preview_st_diverse_second",
+        "pool5_profile_preview_st_diverse_axis",
+        "pool5_profile_preview_st_diverse_both",
+        "pool5_profile_course_preview_st_diverse_second",
+        "pool5_profile_course_preview_st_diverse_backup_axis",
+        "pool5_profile_course_preview_st_diverse_both",
     )
     for source_index, source_name in enumerate(secondary_sources_for_selection):
         candidate_names = [
