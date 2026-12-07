@@ -686,7 +686,7 @@ def main():
             "Course-specific historical ST uses actual prior-race course and ST from results; the target course is the archived preview course, which may differ from the exact deadline value.",
             "Course ST mean is shrunk toward the racer's overall prior ST mean with prior strength 5; only earlier calendar dates are used.",
             "Course ST thresholds 1, 3, and 5 are exploratory; 2026 is the later holdout and must not be used to tune further.",
-            "Racer history is limited to the 2024 result archive plus earlier calendar dates in 2025; it is not a complete career-history database.",
+            "Racer history is limited to the 2024 result archive plus earlier calendar dates in the 2025-2026 target period; it is not a complete career-history database.",
             "Six tickets x 100 yen is a hypothetical accounting assumption, not a purchase record.",
             "Profile weight is selected using 2025 only and evaluated on later 2026 dates; 2026 source coverage and archive preview snapshot limitations still apply.",
         ],
