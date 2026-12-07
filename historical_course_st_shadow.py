@@ -120,7 +120,8 @@ def profile_for(history, racer, course, as_of_date):
     valid_overall_st = [x["st"] for x in record["records"]
                         if x["st"] is not None and 0 < x["st"] <= 1]
     course_st_values = [x["st"] for x in record["records"]
-                        if x["course"] == course and x["st"] is not None
+                        if course in {"1", "2", "3", "4", "5", "6"}
+                        and x["course"] == course and x["st"] is not None
                         and 0 < x["st"] <= 1]
     course_st_count = len(course_st_values)
     overall_st_prior = (sum(valid_overall_st) / len(valid_overall_st)
