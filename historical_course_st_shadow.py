@@ -574,6 +574,113 @@ def main():
         variant: summarize([r for r in test if r["variant"] == variant])
         for variant in variants
     }
+
+    # Fair chronological selection: choose each secondary-only feature blend
+    # and its strength using 2025 ROI only, then evaluate once on 2026.
+    secondary_only_report = {}
+    secondary_sources_for_selection = (
+        "profile", "profile_course_st", "profile_preview_st",
+        "profile_course_preview_st",
+    )
+    for source_index, source_name in enumerate(secondary_sources_for_selection):
+        candidate_names = [
+            f"sec_{source_name}_{int(w * 100):03d}" for w in WEIGHTS
+        ]
+        train_scores_for_source = {
+            name: summarize([r for r in train if r["variant"] == name])
+            for name in candidate_names
+        }
+        chosen_name = max(
+            candidate_names,
+            key=lambda name: (
+                train_scores_for_source[name]["roi_percent"],
+                -int(name[-3:]),
+            ),
+        )
+        base_rows = [r for r in test if r["variant"] == "baseline"]
+        chosen_rows = [r for r in test if r["variant"] == chosen_name]
+        key_fields = ("date", "stadium_number", "race_number")
+        if [tuple(r[k] for k in key_fields) for r in base_rows] != [
+            tuple(r[k] for k in key_fields) for r in chosen_rows
+        ]:
+            raise SystemExit(f"Secondary paired sample mismatch: {chosen_name}")
+
+        daily_delta = defaultdict(lambda: [0, 0, 0, 0, 0])
+        for base_row, chosen_row in zip(base_rows, chosen_rows):
+            bucket = daily_delta[base_row["date"]]
+            bucket[0] += int(chosen_row["return_yen"]) - int(base_row["return_yen"])
+            bucket[1] += int(chosen_row["hit"]) - int(base_row["hit"])
+            bucket[2] += int(chosen_row["main_hit"]) - int(base_row["main_hit"])
+            bucket[3] += int(chosen_row["backup_hit"]) - int(base_row["backup_hit"])
+            bucket[4] += 1
+        day_values = [daily_delta[d] for d in sorted(daily_delta)]
+        rng_secondary = random.Random(20261207 + source_index)
+        boot = [[], [], [], []]
+        n_days = len(day_values)
+        for _ in range(2000):
+            totals = [0, 0, 0, 0, 0]
+            for _ in range(n_days):
+                sample = day_values[rng_secondary.randrange(n_days)]
+                for j in range(5):
+                    totals[j] += sample[j]
+            if totals[4]:
+                boot[0].append(totals[0] / (totals[4] * STAKE) * 100)
+                boot[1].append(totals[1] / totals[4] * 100)
+                boot[2].append(totals[2] / totals[4] * 100)
+                boot[3].append(totals[3] / totals[4] * 100)
+
+        def secondary_percentile(values, probability):
+            ordered = sorted(values)
+            position = (len(ordered) - 1) * probability
+            lower = int(position)
+            upper = min(lower + 1, len(ordered) - 1)
+            fraction = position - lower
+            return round(ordered[lower] * (1 - fraction) +
+                         ordered[upper] * fraction, 2)
+
+        secondary_only_report[source_name] = {
+            "selected_variant_on_2025_only": chosen_name,
+            "train_results_by_strength": train_scores_for_source,
+            "test_results_2026": summarize(chosen_rows),
+            "paired_delta_vs_baseline": {
+                "roi_percentage_points": round(
+                    sum(x[0] for x in day_values) /
+                    (sum(x[4] for x in day_values) * STAKE) * 100, 2
+                ),
+                "hit_rate_percentage_points": round(
+                    sum(x[1] for x in day_values) /
+                    sum(x[4] for x in day_values) * 100, 2
+                ),
+                "main_hit_rate_percentage_points": round(
+                    sum(x[2] for x in day_values) /
+                    sum(x[4] for x in day_values) * 100, 2
+                ),
+                "backup_hit_rate_percentage_points": round(
+                    sum(x[3] for x in day_values) /
+                    sum(x[4] for x in day_values) * 100, 2
+                ),
+                "bootstrap_95pct_ci_roi": [
+                    secondary_percentile(boot[0], 0.025),
+                    secondary_percentile(boot[0], 0.975),
+                ],
+                "bootstrap_95pct_ci_hit_rate": [
+                    secondary_percentile(boot[1], 0.025),
+                    secondary_percentile(boot[1], 0.975),
+                ],
+                "bootstrap_95pct_ci_main_hit_rate": [
+                    secondary_percentile(boot[2], 0.025),
+                    secondary_percentile(boot[2], 0.975),
+                ],
+                "bootstrap_95pct_ci_backup_hit_rate": [
+                    secondary_percentile(boot[3], 0.025),
+                    secondary_percentile(boot[3], 0.975),
+                ],
+                "bootstrap_replicates": 2000,
+                "bootstrap_unit": "calendar_date_cluster",
+                "bootstrap_cluster_count": n_days,
+            },
+        }
+
     baseline_test = [r for r in test if r["variant"] == "baseline"]
     selected_test = [r for r in test if r["variant"] == selected]
     paired = {
@@ -712,6 +819,7 @@ def main():
             "train_weight_results": train_scores,
             "selected_weight": selected,
             "test_results": test_summary,
+            "secondary_only_chronological_selection": secondary_only_report,
             "paired_outcomes": paired,
             "paired_bootstrap_unit": "calendar date cluster; baseline and selected variant resampled together",
         },
