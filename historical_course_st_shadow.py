@@ -314,7 +314,7 @@ def make_secondary_tickets(scores, profile_scores, profiles, weight, pool_size=4
         )
         combos.append((total, first, second, third))
     combos.sort(key=lambda x: (-x[0], int(x[1]), int(x[2]), int(x[3])))
-    baseline_axis = top4[0]
+    baseline_axis = pool[0]
     main = ["-".join(x[1:]) for x in combos if x[1] == baseline_axis][:3]
     backup = ["-".join(x[1:]) for x in combos if x[1] != baseline_axis][:3]
     if len(main) != 3 or len(backup) != 3 or len(set(main + backup)) != 6:
