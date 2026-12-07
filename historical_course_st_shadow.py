@@ -294,13 +294,13 @@ def partial_preview_st_points(boats, weight, minimum_coverage=4):
     return points
 
 
-def make_secondary_tickets(scores, profile_scores, profiles, weight):
-    """Keep the baseline first-place axis; adjust only 2nd/3rd ordering."""
-    top4 = sorted(scores, key=lambda lane: (-scores[lane], int(lane)))[:4]
-    if len(top4) != 4:
+def make_secondary_tickets(scores, profile_scores, profiles, weight, pool_size=4):
+    """Keep the baseline first-place axis; widen the 2nd/3rd candidate pool."""
+    pool = sorted(scores, key=lambda lane: (-scores[lane], int(lane)))[:pool_size]
+    if len(pool) != pool_size or pool_size < 4:
         return None
     combos = []
-    for first, second, third in __import__("itertools").permutations(top4, 3):
+    for first, second, third in __import__("itertools").permutations(pool, 3):
         second_profile = profiles[second]
         third_profile = profiles[third]
         second_reliability = (second_profile["starts"] / (second_profile["starts"] + 2.0)
@@ -476,11 +476,19 @@ def main():
                     for lane in map(str, range(1, 7))
                 },
             }
-            for source_name, source_scores in secondary_sources.items():
+            # Expand the 2nd/3rd-place candidate pool to five or six boats.
+            # The baseline first-place axis and six-ticket budget stay fixed.
+            secondary_pool_sources = {
+                f"pool{pool_size}_{source_name}": source_scores
+                for pool_size in (5, 6)
+                for source_name, source_scores in secondary_sources.items()
+            }
+            for source_name, source_scores in secondary_pool_sources.items():
+                pool_size = int(source_name[4])
                 for weight in WEIGHTS:
                     suffix = f"{int(weight * 100):03d}"
                     variants[f"sec_{source_name}_{suffix}"] = make_secondary_tickets(
-                        scores, source_scores, profiles, weight
+                        scores, source_scores, profiles, weight, pool_size=pool_size
                     )
 
             payouts = base.get_payouts(results[race_key])
@@ -532,6 +540,12 @@ def main():
                 [f"sec_{source}_{int(w * 100):03d}"
                  for source in ("profile_course_st",
                                 "profile_preview_st", "profile_course_preview_st")
+                 for w in WEIGHTS] +
+                [f"sec_{source}_{int(w * 100):03d}"
+                 for source in ("pool5_profile_course_st", "pool5_profile_preview_st",
+                                "pool5_profile_course_preview_st",
+                                "pool6_profile_course_st", "pool6_profile_preview_st",
+                                "pool6_profile_course_preview_st")
                  for w in WEIGHTS])
     by_variant = {}
     for variant in variants:
@@ -578,8 +592,11 @@ def main():
     # and its strength using 2025 ROI only, then evaluate once on 2026.
     secondary_only_report = {}
     secondary_sources_for_selection = (
-        "profile_course_st", "profile_preview_st",
-        "profile_course_preview_st",
+        "profile_course_st", "profile_preview_st", "profile_course_preview_st",
+        "pool5_profile_course_st", "pool5_profile_preview_st",
+        "pool5_profile_course_preview_st",
+        "pool6_profile_course_st", "pool6_profile_preview_st",
+        "pool6_profile_course_preview_st",
     )
     for source_index, source_name in enumerate(secondary_sources_for_selection):
         candidate_names = [
@@ -789,6 +806,7 @@ def main():
         "same_race_sample_for_all_variants": True,
         "secondary_only_variants_keep_baseline_first_place_axis": True,
         "secondary_only_course_st_preview_st_combinations_tested": True,
+        "secondary_pool5_pool6_tested": True,
         "preview_start_timing_used_as_pre_race_feature": True,
         "partial_preview_st_ranking_minimum_four_boats": True,
         "recent_form_90_and_180_day_features": True,
@@ -833,6 +851,7 @@ def main():
             "Course ST thresholds 1, 3, and 5 are exploratory; 2026 is the later holdout and must not be used to tune further.",
             "Racer history is limited to the 2024 result archive plus earlier calendar dates in the 2025-2026 target period; it is not a complete career-history database.",
             "Six tickets x 100 yen is a hypothetical accounting assumption, not a purchase record.",
+            "Pool-size challengers widen only secondary candidates; baseline first-place axis and six tickets are retained.",
             "Profile weight is selected using 2025 only and evaluated on later 2026 dates; 2026 source coverage and archive preview snapshot limitations still apply.",
         ],
     }
