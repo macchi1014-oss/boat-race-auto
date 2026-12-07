@@ -53,6 +53,7 @@ jobs:
                        "strict_prior_calendar_dates_only",
                        "same_race_sample_for_all_variants",
                        "course_specific_actual_st_feature",
+                       "secondary_only_course_st_preview_st_combinations_tested",
                        "unknown_preview_course_remains_missing"):
               if report.get(flag) is not True:
                   raise SystemExit(f"Missing safeguard: {flag}")
@@ -70,6 +71,12 @@ jobs:
                       "st1", "st2", "stp1", "stp2",
                       "course_st_min1", "course_st_min3", "course_st_min5",
                       "course_st_min3_plus_preview_st1"}
+          expected |= {
+              f"sec_{source}_{weight}"
+              for source in ("profile", "profile_course_st",
+                             "profile_preview_st", "profile_course_preview_st")
+              for weight in ("025", "050", "075", "100")
+          }
           if {r["variant"] for r in rows} != expected:
               raise SystemExit("Missing or unexpected course-ST variants")
           for variant in expected:
@@ -94,7 +101,10 @@ jobs:
           print("Target dates:", report["target_dates_with_complete_sources"])
           for name in ("baseline", "course_st_min1", "course_st_min3",
                        "course_st_min5", "course_st_min3_plus_preview_st1",
-                       "st1", "st2"):
+                       "st1", "st2", "sec_profile_075",
+                       "sec_profile_course_st_075",
+                       "sec_profile_preview_st_075",
+                       "sec_profile_course_preview_st_075"):
               print(name, holdout["test_results"][name])
           PY
       - name: Upload course-ST research report
