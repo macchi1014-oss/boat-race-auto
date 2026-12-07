@@ -294,8 +294,9 @@ def partial_preview_st_points(boats, weight, minimum_coverage=4):
     return points
 
 
-def make_secondary_tickets(scores, profile_scores, profiles, weight, pool_size=4):
-    """Keep the baseline first-place axis; widen the 2nd/3rd candidate pool."""
+def make_secondary_tickets(scores, profile_scores, profiles, weight, pool_size=4,
+                            selection_mode="top"):
+    """Keep the baseline first-place axis; optionally diversify the six tickets."""
     pool = sorted(scores, key=lambda lane: (-scores[lane], int(lane)))[:pool_size]
     if len(pool) != pool_size or pool_size < 4:
         return None
@@ -315,8 +316,33 @@ def make_secondary_tickets(scores, profile_scores, profiles, weight, pool_size=4
         combos.append((total, first, second, third))
     combos.sort(key=lambda x: (-x[0], int(x[1]), int(x[2]), int(x[3])))
     baseline_axis = pool[0]
-    main = ["-".join(x[1:]) for x in combos if x[1] == baseline_axis][:3]
-    backup = ["-".join(x[1:]) for x in combos if x[1] != baseline_axis][:3]
+
+    def choose(items, diversity_key=None):
+        if diversity_key is None:
+            return items[:3]
+        chosen, seen = [], set()
+        for item in items:
+            key = diversity_key(item)
+            if key not in seen:
+                chosen.append(item)
+                seen.add(key)
+                if len(chosen) == 3:
+                    return chosen
+        for item in items:
+            if item not in chosen:
+                chosen.append(item)
+                if len(chosen) == 3:
+                    break
+        return chosen
+
+    main_items = [x for x in combos if x[1] == baseline_axis]
+    backup_items = [x for x in combos if x[1] != baseline_axis]
+    main_key = (lambda x: x[2]) if selection_mode in {"diverse_second", "diverse_both"} else None
+    backup_key = (lambda x: x[1]) if selection_mode in {"diverse_backup_axis", "diverse_both"} else None
+    if selection_mode not in {"top", "diverse_second", "diverse_backup_axis", "diverse_both"}:
+        raise ValueError(f"Unknown secondary ticket selection mode: {selection_mode}")
+    main = ["-".join(x[1:]) for x in choose(main_items, main_key)]
+    backup = ["-".join(x[1:]) for x in choose(backup_items, backup_key)]
     if len(main) != 3 or len(backup) != 3 or len(set(main + backup)) != 6:
         return None
     return {"main": main, "backup": backup}
