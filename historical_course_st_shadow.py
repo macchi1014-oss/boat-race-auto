@@ -451,6 +451,39 @@ def main():
             }
             variants["course_st_min3_plus_preview_st1"] = base.make_tickets(adjusted_both_st)
 
+            # Secondary-only challenger: preserve the baseline 1st-place axis,
+            # then blend historical profile with course ST and/or preview ST
+            # exclusively for 2nd/3rd ordering.
+            preview_secondary = partial_preview_st_points(boats, 1, minimum_coverage=4)
+            preview_mean = (sum(preview_secondary.values()) / 6.0
+                            if preview_secondary else 0.0)
+            preview_secondary = {
+                lane: preview_secondary.get(lane, preview_mean) - preview_mean
+                for lane in map(str, range(1, 7))
+            }
+            secondary_sources = {
+                "profile": p_scores,
+                "profile_course_st": {
+                    lane: 0.5 * p_scores[lane] + 0.5 * course_st_points[lane]
+                    for lane in map(str, range(1, 7))
+                },
+                "profile_preview_st": {
+                    lane: 0.5 * p_scores[lane] + 0.5 * preview_secondary[lane]
+                    for lane in map(str, range(1, 7))
+                },
+                "profile_course_preview_st": {
+                    lane: (p_scores[lane] + course_st_points[lane] +
+                           preview_secondary[lane]) / 3.0
+                    for lane in map(str, range(1, 7))
+                },
+            }
+            for source_name, source_scores in secondary_sources.items():
+                for weight in WEIGHTS:
+                    suffix = f"{int(weight * 100):03d}"
+                    variants[f"sec_{source_name}_{suffix}"] = make_secondary_tickets(
+                        scores, source_scores, profiles, weight
+                    )
+
             payouts = base.get_payouts(results[race_key])
             if not payouts:
                 skipped["missing_or_void_trifecta_payout"] += 1
@@ -496,7 +529,11 @@ def main():
                 [name for w in WEIGHTS for name in (f"w{int(w * 100):03d}", f"sec{int(w * 100):03d}")] +
                 ["st1", "st2", "stp1", "stp2",
                  "course_st_min1", "course_st_min3", "course_st_min5",
-                 "course_st_min3_plus_preview_st1"])
+                 "course_st_min3_plus_preview_st1"] +
+                [f"sec_{source}_{int(w * 100):03d}"
+                 for source in ("profile", "profile_course_st",
+                                "profile_preview_st", "profile_course_preview_st")
+                 for w in WEIGHTS])
     by_variant = {}
     for variant in variants:
         subset = [r for r in output if r["variant"] == variant]
@@ -645,6 +682,7 @@ def main():
         "strict_prior_calendar_dates_only": True,
         "same_race_sample_for_all_variants": True,
         "secondary_only_variants_keep_baseline_first_place_axis": True,
+        "secondary_only_course_st_preview_st_combinations_tested": True,
         "preview_start_timing_used_as_pre_race_feature": True,
         "partial_preview_st_ranking_minimum_four_boats": True,
         "recent_form_90_and_180_day_features": True,
