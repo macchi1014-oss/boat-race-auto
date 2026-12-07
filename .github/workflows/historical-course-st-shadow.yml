@@ -73,7 +73,7 @@ jobs:
                       "course_st_min3_plus_preview_st1"}
           expected |= {
               f"sec_{source}_{weight}"
-              for source in ("profile", "profile_course_st",
+              for source in ("profile_course_st",
                              "profile_preview_st", "profile_course_preview_st")
               for weight in ("025", "050", "075", "100")
           }
@@ -93,7 +93,7 @@ jobs:
                           raise SystemExit(f"Invalid course-ST coverage: {field}")
           holdout = report["chronological_holdout"]
           secondary = holdout.get("secondary_only_chronological_selection", {})
-          expected_secondary = {"profile", "profile_course_st",
+          expected_secondary = {"profile_course_st",
                                 "profile_preview_st", "profile_course_preview_st"}
           if set(secondary) != expected_secondary:
               raise SystemExit("Missing 2025-selected secondary-only holdout analyses")
