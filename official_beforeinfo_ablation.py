@@ -19,6 +19,7 @@ from official_beforeinfo_12_20_shadow import (
 )
 
 DATA = Path("data")
+PREDICTION_SNAPSHOTS = DATA / "race_snapshots.jsonl"
 HISTORY = DATA / "official_beforeinfo_ablation_history.csv"
 REPORT = DATA / "official_beforeinfo_ablation.json"
 JST = timezone(timedelta(hours=9))
@@ -72,13 +73,45 @@ def main():
     predictions = read_csv(PREDICTIONS)
     results = {race_key(r): r for r in read_csv(RESULTS)}
     prediction_map = defaultdict(list)
+
+    # predictions.csv is overwritten by each live run, so it cannot preserve
+    # the prediction that existed before a later official snapshot. Rebuild
+    # the timeline from the append-only race_snapshots.jsonl first.
+    if PREDICTION_SNAPSHOTS.exists():
+        with PREDICTION_SNAPSHOTS.open(encoding="utf-8") as stream:
+            for line in stream:
+                try:
+                    item = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                key = race_key(item)
+                captured = parse_time(item.get("captured_at"))
+                saved = item.get("prediction") or {}
+                if (key[0] >= START_DATE and captured
+                        and saved.get("main_candidates") and saved.get("backup_candidates")):
+                    version = {
+                        "closed_at": item.get("closed_at", ""),
+                        "main_candidates": saved.get("main_candidates", ""),
+                        "backup_candidates": saved.get("backup_candidates", ""),
+                    }
+                    prediction_map[key].append((captured, version))
+
+    # Keep the current CSV row as a fallback for races without an archived
+    # prediction snapshot. Its own generated_at is the availability time.
     for row in predictions:
         key = race_key(row)
         generated = parse_time(row.get("generated_at"))
-        if key[0] >= START_DATE and generated and row.get("main_candidates") and row.get("backup_candidates"):
+        if (key[0] >= START_DATE and generated
+                and row.get("main_candidates") and row.get("backup_candidates")):
             prediction_map[key].append((generated, row))
-    for values in prediction_map.values():
-        values.sort(key=lambda x: x[0])
+
+    for key, values in prediction_map.items():
+        # De-duplicate repeated snapshots without discarding distinct versions.
+        unique = {}
+        for captured, row in values:
+            signature = (captured.isoformat(), row.get("main_candidates"), row.get("backup_candidates"))
+            unique[signature] = (captured, row)
+        prediction_map[key] = sorted(unique.values(), key=lambda x: x[0])
 
     race_map = read_races()
     snapshots = read_snapshots()
