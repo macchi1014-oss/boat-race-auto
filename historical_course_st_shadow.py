@@ -17,7 +17,7 @@ from pathlib import Path
 import requests
 import historical_archive_shadow as base
 
-OUT = Path("data/historical_racer_profile_shadow")
+OUT = Path("data/historical_course_st_shadow")
 OUT.mkdir(parents=True, exist_ok=True)
 API = "https://boatraceopenapi.github.io"
 HEADERS = {"User-Agent": "boat-race-auto-racer-profile-research/1.0"}
@@ -633,7 +633,7 @@ def main():
 
     output.sort(key=lambda r: (r["date"], int(r["stadium_number"]),
                                int(r["race_number"]), r["variant"]))
-    csv_path = OUT / "historical_racer_profile_shadow.csv"
+    csv_path = OUT / "historical_course_st_shadow.csv"
     with csv_path.open("w", newline="", encoding="utf-8-sig") as handle:
         writer = csv.DictWriter(handle, fieldnames=list(output[0]))
         writer.writeheader()
@@ -691,7 +691,7 @@ def main():
             "Profile weight is selected using 2025 only and evaluated on later 2026 dates; 2026 source coverage and archive preview snapshot limitations still apply.",
         ],
     }
-    (OUT / "historical_racer_profile_shadow.json").write_text(
+    (OUT / "historical_course_st_shadow.json").write_text(
         json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps({
         "history_diagnostics": diagnostics,
