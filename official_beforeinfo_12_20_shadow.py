@@ -156,15 +156,49 @@ def main():
     # qualifying snapshot is the valid baseline; a later prediction must not
     # erase an earlier prediction/snapshot pair when this job runs late.
     prediction_map = defaultdict(list)
+
+    # predictions.csv is overwritten by each live run. Rebuild the full
+    # prediction timeline from the append-only race_snapshots.jsonl so a
+    # later live run cannot erase the baseline that existed at snapshot time.
+    prediction_snapshots = DATA / "race_snapshots.jsonl"
+    if prediction_snapshots.exists():
+        with prediction_snapshots.open(encoding="utf-8") as stream:
+            for line in stream:
+                try:
+                    item = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                key = race_key(item)
+                captured = parse_time(item.get("captured_at"))
+                saved = item.get("prediction") or {}
+                if (key[0] >= START_DATE and captured
+                        and saved.get("main_candidates") and saved.get("backup_candidates")):
+                    version = {
+                        "closed_at": item.get("closed_at", ""),
+                        "main_candidates": saved.get("main_candidates", ""),
+                        "backup_candidates": saved.get("backup_candidates", ""),
+                    }
+                    prediction_map[key].append((captured, version))
+
+    # Keep predictions.csv as a fallback for races without archived snapshots.
     for row in predictions:
         generated = parse_time(row.get("generated_at"))
         key = race_key(row)
-        if key[0] < START_DATE:
-            continue
-        if generated and row.get("main_candidates") and row.get("backup_candidates"):
+        if (key[0] >= START_DATE and generated
+                and row.get("main_candidates") and row.get("backup_candidates")):
             prediction_map[key].append((generated, row))
-    for values in prediction_map.values():
-        values.sort(key=lambda pair: pair[0])
+
+    for key, values in prediction_map.items():
+        # De-duplicate identical snapshots but retain distinct prediction versions.
+        unique = {}
+        for captured, row in values:
+            signature = (
+                captured.isoformat(),
+                row.get("main_candidates"),
+                row.get("backup_candidates"),
+            )
+            unique[signature] = (captured, row)
+        prediction_map[key] = sorted(unique.values(), key=lambda pair: pair[0])
 
     race_map = read_races()
     snapshots = read_snapshots()
