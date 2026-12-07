@@ -452,6 +452,9 @@ def main():
         adaptive_tickets, adaptive_k, adaptive_ratio = select_adaptive(
             probabilities, utilities, second_marginal
         )
+        adaptive_calibrated_tickets, adaptive_calibrated_k, adaptive_calibrated_ratio = select_adaptive(
+            calibrated_probabilities, utilities, calibrated_second
+        )
         ml_tickets = select_six(probabilities, utilities)
         position_tickets = select_second_longshot(probabilities, utilities)
         base_tickets = baseline_tickets(boats)
@@ -493,6 +496,7 @@ def main():
         position_return = sum(race["payouts"].get(t, 0) for t in position_tickets)
         base_return = sum(race["payouts"].get(t, 0) for t in base_tickets)
         adaptive_return = sum(race["payouts"].get(t, 0) for t in adaptive_tickets)
+        adaptive_calibrated_return = sum(race["payouts"].get(t, 0) for t in adaptive_calibrated_tickets)
         calibrated_return = sum(race["payouts"].get(t, 0) for t in calibrated_tickets)
         calibrated_position_return = sum(race["payouts"].get(t, 0) for t in calibrated_position_tickets)
         calibrated_extra_return = sum(race["payouts"].get(t, 0) for t in calibrated_extra_tickets)
@@ -510,10 +514,13 @@ def main():
                        "position_tickets": ";".join(position_tickets),
                        "baseline_tickets": ";".join(base_tickets),
                        "adaptive_tickets": ";".join(adaptive_tickets),
+                       "adaptive_calibrated_tickets": ";".join(adaptive_calibrated_tickets),
                        "calibrated_tickets": ";".join(calibrated_tickets),
                        "calibrated_position_tickets": ";".join(calibrated_position_tickets),
                        "calibrated_extra_tickets": ";".join(calibrated_extra_tickets),
                        "adaptive_k": adaptive_k, "adaptive_longshot_to_inside_second_ratio": round(adaptive_ratio, 6),
+                       "adaptive_calibrated_k": adaptive_calibrated_k,
+                       "adaptive_calibrated_longshot_to_inside_second_ratio": round(adaptive_calibrated_ratio, 6),
                        "p2_lane1": round(second_marginal["1"], 8),
                        "p2_lane2": round(second_marginal["2"], 8),
                        "p2_lane3": round(second_marginal["3"], 8),
@@ -524,11 +531,13 @@ def main():
                        **{f"cal_p2_lane{lane}": round(calibrated_second[lane], 8) for lane in LANES},
                        "ml_hit": ml_hit, "position_hit": position_hit, "baseline_hit": base_hit,
                        "adaptive_hit": int(adaptive_return > 0),
+                       "adaptive_calibrated_hit": int(adaptive_calibrated_return > 0),
                        "calibrated_hit": int(calibrated_return > 0),
                        "calibrated_position_hit": int(calibrated_position_return > 0),
                        "calibrated_extra_hit": int(calibrated_extra_return > 0),
                        "ml_return": ml_return, "position_return": position_return,
                        "baseline_return": base_return, "adaptive_return": adaptive_return,
+                       "adaptive_calibrated_return": adaptive_calibrated_return,
                        "calibrated_return": calibrated_return,
                        "calibrated_position_return": calibrated_position_return,
                        "calibrated_extra_return": calibrated_extra_return})
@@ -540,6 +549,7 @@ def main():
         summarize(output, "ml"), summarize(output, "position"), summarize(output, "baseline")
     )
     adaptive_summary = summarize(output, "adaptive")
+    adaptive_calibrated_summary = summarize(output, "adaptive_calibrated")
     calibrated_summary = summarize(output, "calibrated")
     calibrated_position_summary = summarize(output, "calibrated_position")
     calibrated_extra_summary = summarize(output, "calibrated_extra")
@@ -774,6 +784,7 @@ def main():
         "second_slot_challenger_six_ticket_results": position_summary,
         "baseline_six_ticket_results": base_summary,
         "adaptive_second_slot_six_ticket_results": adaptive_summary,
+        "calibrated_adaptive_second_slot_six_ticket_results": adaptive_calibrated_summary,
         "calibrated_second_slot_six_ticket_results": calibrated_summary,
         "calibrated_second_slot_challenger_results": calibrated_position_summary,
         "raw_core_calibrated_longshot_slots_results": calibrated_extra_summary,
@@ -784,7 +795,9 @@ def main():
             "test_metrics": calibrated_lane_metrics,
         },
         "adaptive_slot_count_distribution": {str(k): sum(int(row["adaptive_k"]) == k for row in output) for k in (0, 1, 2)},
-        "adaptive_rule": "k=0 if P2(4-6)/P2(1)<0.75; k=1 if ratio<1.50; otherwise k=2. Keep first 6-k current ML tickets and replace remaining slots with highest-probability unused tickets whose second-place lane is 4,5,6.",
+        "calibrated_adaptive_slot_count_distribution": {str(k): sum(int(row["adaptive_calibrated_k"]) == k for row in output) for k in (0, 1, 2)},
+        "adaptive_rule": "k=0 if raw P2(4-6)/P2(1)<0.75; k=1 if ratio<1.50; otherwise k=2. Keep first 6-k raw-ML tickets and replace remaining slots with highest-probability unused tickets whose second-place lane is 4,5,6.",
+        "calibrated_adaptive_rule": "Same fixed thresholds and slot replacement rule, but both slot-count ratio and ticket ranking use second-place-calibrated joint probabilities. Research challenger only.",
         "second_position_capture_comparison": position_capture,
         "second_place_lane_probability_calibration": second_lane_calibration,
         "venue_breakdown": venue_breakdown,
