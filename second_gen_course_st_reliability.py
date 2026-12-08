@@ -48,8 +48,11 @@ def picks(boats, field=None):
     if len(main) != 3:
         return None
     axis = main[0][1]
-    backup = [x for x in combos if x[1] != axis][:3]
-    if len(backup) != 3:
+    main_set = {tuple(x[1:]) for x in main}
+    backup = [x for x in combos
+              if x[1] != axis and tuple(x[1:]) not in main_set][:3]
+    tickets = [tuple(x[1:]) for x in main + backup]
+    if len(backup) != 3 or len(set(tickets)) != 6:
         return None
     return {"main": ";".join("-".join(x[1:]) for x in main),
             "backup": ";".join("-".join(x[1:]) for x in backup),
