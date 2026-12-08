@@ -87,6 +87,23 @@ def main():
     existing, fields, known = read_history()
     snapshots = read_snapshots()
     added = []
+    repaired = 0
+    existing_by_key = {
+        (row.get("date", ""), str(row.get("stadium_number", "")),
+         str(row.get("race_number", "")), str(row.get("racer_number", ""))): row
+        for row in existing
+    }
+    # These values are available in the archived race entry list and describe
+    # pre-race registration/performance data. Never backfill result or
+    # deadline-sensitive exhibition fields from the final archive.
+    BASE_FIELDS = (
+        "name", "rank_number", "branch_number", "age",
+        "national_win_rate", "national_top_2_percent", "national_top_3_percent",
+        "local_win_rate", "local_top_2_percent", "local_top_3_percent",
+        "motor_number", "motor_top_2_percent", "motor_top_3_percent",
+        "boat_number", "boat_top_2_percent", "boat_top_3_percent",
+        "average_start_timing",
+    )
     scanned = 0
 
     for path in sorted(DATA.glob("????????.json")):
@@ -125,6 +142,16 @@ def main():
                         continue
                     key = (date, str(venue), str(race_no), racer_id)
                     if key in known:
+                        # Repair only empty pre-race fields from the archived
+                        # entry list. Keep all existing non-empty values and
+                        # never overwrite snapshot/result-derived columns.
+                        prior = existing_by_key.get(key)
+                        if prior is not None:
+                            for field in BASE_FIELDS:
+                                value = base.get(field)
+                                if prior.get(field) in (None, "") and value not in (None, ""):
+                                    prior[field] = value
+                                    repaired += 1
                         continue
                     place = result_boat.get("place_number")
                     if place in (None, ""):
@@ -179,7 +206,7 @@ def main():
                     added.append(row)
                     known.add(key)
 
-    if added:
+    if added or repaired:
         with HISTORY.open("w", newline="", encoding="utf-8-sig") as f:
             writer = csv.DictWriter(f, fieldnames=fields)
             writer.writeheader()
@@ -188,6 +215,7 @@ def main():
     print(json.dumps({
         "races_scanned": scanned,
         "history_rows_added": len(added),
+        "history_rows_repaired_fields": repaired,
         "history_rows_total": len(existing) + len(added),
         "unique_racer_race_keys": len(known),
         "source_snapshots": len(snapshots),
