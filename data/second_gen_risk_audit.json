@@ -16,21 +16,21 @@
   "models": {
     "baseline": {
       "model": "baseline",
-      "races": 1468,
-      "dates": 13,
+      "races": 1470,
+      "dates": 14,
       "assumed_stake_per_race_yen": 600,
-      "assumed_stake_yen": 880800,
+      "assumed_stake_yen": 882000,
       "assumed_return_yen": 741780,
-      "assumed_profit_yen": -139020,
-      "assumed_roi_percent": 84.22,
+      "assumed_profit_yen": -140220,
+      "assumed_roi_percent": 84.1,
       "hit_races": 273,
-      "hit_rate_percent": 18.6,
-      "mean_profit_per_race_yen": -94.7,
+      "hit_rate_percent": 18.57,
+      "mean_profit_per_race_yen": -95.39,
       "median_profit_per_race_yen": -600.0,
-      "max_drawdown_yen": 236930,
+      "max_drawdown_yen": 237530,
       "max_consecutive_miss_races": 29,
       "positive_days": 4,
-      "positive_day_rate_percent": 30.77,
+      "positive_day_rate_percent": 28.57,
       "largest_single_return_yen": 91110,
       "top_1_return_share_percent": 12.28,
       "top_3_return_share_percent": 19.62,
@@ -38,127 +38,133 @@
         "replicates": 5000,
         "seed": 20261202,
         "roi_percentile_95_percent": [
-          62.84,
-          112.59
+          63.06,
+          112.32
         ],
         "mean_profit_per_race_yen_percentile_95": [
-          -222.95,
-          75.52
+          -221.66,
+          73.94
         ],
         "warning": "IID race-level bootstrap; does not model dependence by date, venue, weather, or race meeting."
       },
       "date_cluster_bootstrap": {
         "replicates": 5000,
         "seed": 20261203,
-        "clusters": 13,
+        "clusters": 14,
         "roi_percentile_95_percent": [
-          63.17,
-          110.72
+          63.15,
+          109.18
         ],
         "warning": "Whole-date cluster bootstrap preserves within-day dependence but has few date clusters; interval is exploratory."
       },
       "leave_one_date_out": [
         {
           "omitted_date": "2026-11-25",
-          "races": 1312,
-          "profit_yen": -205810,
-          "roi_percent": 73.86
+          "races": 1314,
+          "profit_yen": -207010,
+          "roi_percent": 73.74
         },
         {
           "omitted_date": "2026-11-26",
-          "races": 1324,
-          "profit_yen": -149330,
-          "roi_percent": 81.2
+          "races": 1326,
+          "profit_yen": -150530,
+          "roi_percent": 81.08
         },
         {
           "omitted_date": "2026-11-27",
-          "races": 1300,
-          "profit_yen": -148040,
-          "roi_percent": 81.02
+          "races": 1302,
+          "profit_yen": -149240,
+          "roi_percent": 80.9
         },
         {
           "omitted_date": "2026-11-28",
-          "races": 1342,
-          "profit_yen": -108090,
-          "roi_percent": 86.58
+          "races": 1344,
+          "profit_yen": -109290,
+          "roi_percent": 86.45
         },
         {
           "omitted_date": "2026-11-29",
-          "races": 1276,
-          "profit_yen": -99210,
-          "roi_percent": 87.04
+          "races": 1278,
+          "profit_yen": -100410,
+          "roi_percent": 86.91
         },
         {
           "omitted_date": "2026-11-30",
-          "races": 1325,
-          "profit_yen": -106280,
-          "roi_percent": 86.63
+          "races": 1327,
+          "profit_yen": -107480,
+          "roi_percent": 86.5
         },
         {
           "omitted_date": "2026-12-01",
-          "races": 1324,
-          "profit_yen": -102490,
-          "roi_percent": 87.1
+          "races": 1326,
+          "profit_yen": -103690,
+          "roi_percent": 86.97
         },
         {
           "omitted_date": "2026-12-02",
-          "races": 1337,
-          "profit_yen": -112840,
-          "roi_percent": 85.93
+          "races": 1339,
+          "profit_yen": -114040,
+          "roi_percent": 85.81
         },
         {
           "omitted_date": "2026-12-03",
-          "races": 1327,
-          "profit_yen": -94440,
-          "roi_percent": 88.14
+          "races": 1329,
+          "profit_yen": -95640,
+          "roi_percent": 88.01
         },
         {
           "omitted_date": "2026-12-04",
-          "races": 1438,
-          "profit_yen": -138070,
-          "roi_percent": 84.0
+          "races": 1440,
+          "profit_yen": -139270,
+          "roi_percent": 83.88
         },
         {
           "omitted_date": "2026-12-05",
-          "races": 1443,
-          "profit_yen": -133380,
-          "roi_percent": 84.59
+          "races": 1445,
+          "profit_yen": -134580,
+          "roi_percent": 84.48
         },
         {
           "omitted_date": "2026-12-06",
-          "races": 1429,
-          "profit_yen": -141520,
-          "roi_percent": 83.49
+          "races": 1431,
+          "profit_yen": -142720,
+          "roi_percent": 83.38
         },
         {
           "omitted_date": "2026-12-07",
-          "races": 1439,
-          "profit_yen": -128740,
-          "roi_percent": 85.09
+          "races": 1441,
+          "profit_yen": -129940,
+          "roi_percent": 84.97
+        },
+        {
+          "omitted_date": "2026-12-08",
+          "races": 1468,
+          "profit_yen": -139020,
+          "roi_percent": 84.22
         }
       ],
       "leave_one_date_out_roi_range_percent": [
-        73.86,
-        88.14
+        73.74,
+        88.01
       ]
     },
     "second_gen": {
       "model": "second_gen",
-      "races": 1468,
-      "dates": 13,
+      "races": 1470,
+      "dates": 14,
       "assumed_stake_per_race_yen": 600,
-      "assumed_stake_yen": 880800,
+      "assumed_stake_yen": 882000,
       "assumed_return_yen": 632970,
-      "assumed_profit_yen": -247830,
-      "assumed_roi_percent": 71.86,
+      "assumed_profit_yen": -249030,
+      "assumed_roi_percent": 71.77,
       "hit_races": 285,
-      "hit_rate_percent": 19.41,
-      "mean_profit_per_race_yen": -168.82,
+      "hit_rate_percent": 19.39,
+      "mean_profit_per_race_yen": -169.41,
       "median_profit_per_race_yen": -600.0,
-      "max_drawdown_yen": 250580,
+      "max_drawdown_yen": 251780,
       "max_consecutive_miss_races": 32,
       "positive_days": 3,
-      "positive_day_rate_percent": 23.08,
+      "positive_day_rate_percent": 21.43,
       "largest_single_return_yen": 29030,
       "top_1_return_share_percent": 4.59,
       "top_3_return_share_percent": 11.03,
@@ -166,108 +172,114 @@
         "replicates": 5000,
         "seed": 20261202,
         "roi_percentile_95_percent": [
-          58.49,
-          86.89
+          58.44,
+          86.78
         ],
         "mean_profit_per_race_yen_percentile_95": [
-          -249.06,
-          -78.65
+          -249.35,
+          -79.35
         ],
         "warning": "IID race-level bootstrap; does not model dependence by date, venue, weather, or race meeting."
       },
       "date_cluster_bootstrap": {
         "replicates": 5000,
         "seed": 20261203,
-        "clusters": 13,
+        "clusters": 14,
         "roi_percentile_95_percent": [
-          57.3,
-          86.66
+          57.57,
+          86.88
         ],
         "warning": "Whole-date cluster bootstrap preserves within-day dependence but has few date clusters; interval is exploratory."
       },
       "leave_one_date_out": [
         {
           "omitted_date": "2026-11-25",
-          "races": 1312,
-          "profit_yen": -223510,
-          "roi_percent": 71.61
+          "races": 1314,
+          "profit_yen": -224710,
+          "roi_percent": 71.5
         },
         {
           "omitted_date": "2026-11-26",
-          "races": 1324,
-          "profit_yen": -249910,
-          "roi_percent": 68.54
+          "races": 1326,
+          "profit_yen": -251110,
+          "roi_percent": 68.44
         },
         {
           "omitted_date": "2026-11-27",
-          "races": 1300,
-          "profit_yen": -261170,
-          "roi_percent": 66.52
+          "races": 1302,
+          "profit_yen": -262370,
+          "roi_percent": 66.41
         },
         {
           "omitted_date": "2026-11-28",
-          "races": 1342,
-          "profit_yen": -207350,
-          "roi_percent": 74.25
+          "races": 1344,
+          "profit_yen": -208550,
+          "roi_percent": 74.14
         },
         {
           "omitted_date": "2026-11-29",
-          "races": 1276,
-          "profit_yen": -229430,
-          "roi_percent": 70.03
+          "races": 1278,
+          "profit_yen": -230630,
+          "roi_percent": 69.92
         },
         {
           "omitted_date": "2026-11-30",
-          "races": 1325,
-          "profit_yen": -204990,
-          "roi_percent": 74.22
+          "races": 1327,
+          "profit_yen": -206190,
+          "roi_percent": 74.1
         },
         {
           "omitted_date": "2026-12-01",
-          "races": 1324,
-          "profit_yen": -214730,
-          "roi_percent": 72.97
+          "races": 1326,
+          "profit_yen": -215930,
+          "roi_percent": 72.86
         },
         {
           "omitted_date": "2026-12-02",
-          "races": 1337,
-          "profit_yen": -205570,
-          "roi_percent": 74.37
+          "races": 1339,
+          "profit_yen": -206770,
+          "roi_percent": 74.26
         },
         {
           "omitted_date": "2026-12-03",
-          "races": 1327,
-          "profit_yen": -204800,
-          "roi_percent": 74.28
+          "races": 1329,
+          "profit_yen": -206000,
+          "roi_percent": 74.17
         },
         {
           "omitted_date": "2026-12-04",
-          "races": 1438,
-          "profit_yen": -250530,
-          "roi_percent": 70.96
+          "races": 1440,
+          "profit_yen": -251730,
+          "roi_percent": 70.86
         },
         {
           "omitted_date": "2026-12-05",
-          "races": 1443,
-          "profit_yen": -241750,
-          "roi_percent": 72.08
+          "races": 1445,
+          "profit_yen": -242950,
+          "roi_percent": 71.98
         },
         {
           "omitted_date": "2026-12-06",
-          "races": 1429,
-          "profit_yen": -245660,
-          "roi_percent": 71.35
+          "races": 1431,
+          "profit_yen": -246860,
+          "roi_percent": 71.25
         },
         {
           "omitted_date": "2026-12-07",
-          "races": 1439,
-          "profit_yen": -234560,
-          "roi_percent": 72.83
+          "races": 1441,
+          "profit_yen": -235760,
+          "roi_percent": 72.73
+        },
+        {
+          "omitted_date": "2026-12-08",
+          "races": 1468,
+          "profit_yen": -247830,
+          "roi_percent": 71.86
         }
       ],
       "leave_one_date_out_roi_range_percent": [
-        66.52,
-        74.37
+        66.41,
+        74.26
       ]
     }
   }
