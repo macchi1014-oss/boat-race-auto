@@ -156,7 +156,7 @@ class RepairHistoryTests(unittest.TestCase):
                     "weight": 51.5, "tilt_adjustment": -0.5
                 }}
             }
-            official.write_text(json.dumps(official_record) + "\\n", encoding="utf-8")
+            official.write_text(json.dumps(official_record) + "\n", encoding="utf-8")
             later_null = {
                 "date": "2026-12-08", "stadium_number": "3", "race_number": "1",
                 "closed_at": "2026-12-08 11:07:00",
@@ -166,7 +166,7 @@ class RepairHistoryTests(unittest.TestCase):
                     "exhibition_time": None, "weight": None, "tilt_adjustment": None
                 }}}
             }
-            fast.write_text(json.dumps(later_null) + "\\n", encoding="utf-8")
+            fast.write_text(json.dumps(later_null) + "\n", encoding="utf-8")
             archive_race = {
                 "date": "2026-12-08", "closed_at": "2026-12-08 11:07:00",
                 "racers": {"1": {"number": 3303}},
