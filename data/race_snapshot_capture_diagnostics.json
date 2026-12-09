@@ -13,15 +13,6 @@
         },
         "latest_runs": [
           {
-            "run_id": 48381749002,
-            "event": "schedule",
-            "created_at": "2026-12-09T19:05:44+00:00",
-            "run_started_at": "2026-12-09T19:05:44+00:00",
-            "queue_delay_seconds": 0.0,
-            "status": "completed",
-            "conclusion": "success"
-          },
-          {
             "run_id": 48383662467,
             "event": "workflow_dispatch",
             "created_at": "2026-12-09T19:15:16+00:00",
@@ -191,6 +182,15 @@
             "queue_delay_seconds": 0.0,
             "status": "completed",
             "conclusion": "success"
+          },
+          {
+            "run_id": 48428639452,
+            "event": "workflow_dispatch",
+            "created_at": "2026-12-09T23:15:15+00:00",
+            "run_started_at": "2026-12-09T23:15:15+00:00",
+            "queue_delay_seconds": 0.0,
+            "status": "completed",
+            "conclusion": "success"
           }
         ],
         "schedule_run_count": 14,
@@ -303,15 +303,6 @@
           "schedule": 12
         },
         "latest_runs": [
-          {
-            "run_id": 48389877410,
-            "event": "workflow_run",
-            "created_at": "2026-12-09T19:46:36+00:00",
-            "run_started_at": "2026-12-09T19:46:36+00:00",
-            "queue_delay_seconds": 0.0,
-            "status": "completed",
-            "conclusion": "success"
-          },
           {
             "run_id": 48391772755,
             "event": "schedule",
@@ -480,6 +471,15 @@
             "created_at": "2026-12-09T23:01:54+00:00",
             "run_started_at": "2026-12-09T23:01:54+00:00",
             "queue_delay_seconds": 0.0,
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "run_id": 48428865061,
+            "event": "workflow_run",
+            "created_at": "2026-12-09T23:16:33+00:00",
+            "run_started_at": "2026-12-09T23:16:33+00:00",
+            "queue_delay_seconds": 0.0,
             "status": "in_progress",
             "conclusion": null
           }
@@ -579,7 +579,7 @@
   "stadium_count": 12,
   "race_count": 144,
   "valid_deadline_count": 144,
-  "races_in_window_count": 11,
+  "races_in_window_count": 12,
   "preview_race_count": 144,
   "preview_racer_count": 864,
   "preview_racer_rows_checked": 864,
@@ -593,76 +593,104 @@
     "start_timing": 0,
     "exhibition_time": 0
   },
-  "preview_racer_rows_in_window": 66,
-  "new_snapshot_records": 11,
-  "minutes_left_min": 32.2,
-  "minutes_left_max": 118.2,
+  "preview_racer_rows_in_window": 72,
+  "new_snapshot_records": 12,
+  "minutes_left_min": 17.66,
+  "minutes_left_max": 111.66,
   "sample_window_races": [
     {
       "date": "2026-12-10",
       "stadium_number": "10",
       "race_number": "1",
-      "minutes_left": 48.2
+      "minutes_left": 33.66
     },
     {
       "date": "2026-12-10",
       "stadium_number": "10",
       "race_number": "2",
-      "minutes_left": 74.2
+      "minutes_left": 59.66
     },
     {
       "date": "2026-12-10",
       "stadium_number": "10",
       "race_number": "3",
-      "minutes_left": 100.2
+      "minutes_left": 85.66
+    },
+    {
+      "date": "2026-12-10",
+      "stadium_number": "10",
+      "race_number": "4",
+      "minutes_left": 111.66
     },
     {
       "date": "2026-12-10",
       "stadium_number": "21",
       "race_number": "1",
-      "minutes_left": 40.2
+      "minutes_left": 25.66
     },
     {
       "date": "2026-12-10",
       "stadium_number": "21",
       "race_number": "2",
-      "minutes_left": 66.2
+      "minutes_left": 51.66
     },
     {
       "date": "2026-12-10",
       "stadium_number": "21",
       "race_number": "3",
-      "minutes_left": 92.2
+      "minutes_left": 77.66
     },
     {
       "date": "2026-12-10",
       "stadium_number": "21",
       "race_number": "4",
-      "minutes_left": 118.2
+      "minutes_left": 103.66
     },
     {
       "date": "2026-12-10",
       "stadium_number": "23",
       "race_number": "1",
-      "minutes_left": 32.2
+      "minutes_left": 17.66
     },
     {
       "date": "2026-12-10",
       "stadium_number": "23",
       "race_number": "2",
-      "minutes_left": 58.2
-    },
-    {
-      "date": "2026-12-10",
-      "stadium_number": "23",
-      "race_number": "3",
-      "minutes_left": 84.2
+      "minutes_left": 43.66
     }
   ],
   "preview_readiness_by_minutes_left": {
-    "40-49": {
+    "30-39": {
+      "races": 1,
+      "racer_rows": 6,
+      "course_number": 0,
+      "start_timing": 0,
+      "exhibition_time": 0
+    },
+    "50-59": {
       "races": 2,
       "racer_rows": 12,
+      "course_number": 0,
+      "start_timing": 0,
+      "exhibition_time": 0
+    },
+    "80-89": {
+      "races": 1,
+      "racer_rows": 6,
+      "course_number": 0,
+      "start_timing": 0,
+      "exhibition_time": 0
+    },
+    "110-119": {
+      "races": 1,
+      "racer_rows": 6,
+      "course_number": 0,
+      "start_timing": 0,
+      "exhibition_time": 0
+    },
+    "20-29": {
+      "races": 1,
+      "racer_rows": 6,
       "course_number": 0,
       "start_timing": 0,
       "exhibition_time": 0
@@ -681,6 +709,20 @@
       "start_timing": 0,
       "exhibition_time": 0
     },
+    "10-19": {
+      "races": 1,
+      "racer_rows": 6,
+      "course_number": 0,
+      "start_timing": 0,
+      "exhibition_time": 0
+    },
+    "40-49": {
+      "races": 1,
+      "racer_rows": 6,
+      "course_number": 0,
+      "start_timing": 0,
+      "exhibition_time": 0
+    },
     "60-69": {
       "races": 1,
       "racer_rows": 6,
@@ -689,34 +731,6 @@
       "exhibition_time": 0
     },
     "90-99": {
-      "races": 1,
-      "racer_rows": 6,
-      "course_number": 0,
-      "start_timing": 0,
-      "exhibition_time": 0
-    },
-    "110-119": {
-      "races": 2,
-      "racer_rows": 12,
-      "course_number": 0,
-      "start_timing": 0,
-      "exhibition_time": 0
-    },
-    "30-39": {
-      "races": 1,
-      "racer_rows": 6,
-      "course_number": 0,
-      "start_timing": 0,
-      "exhibition_time": 0
-    },
-    "50-59": {
-      "races": 1,
-      "racer_rows": 6,
-      "course_number": 0,
-      "start_timing": 0,
-      "exhibition_time": 0
-    },
-    "80-89": {
       "races": 1,
       "racer_rows": 6,
       "course_number": 0,
