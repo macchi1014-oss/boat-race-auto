@@ -20,6 +20,14 @@ base_fields = [
     "boat_number", "boat_top_2_percent", "boat_top_3_percent",
     "average_start_timing",
 ]
+snapshot_fields = [
+    "snapshot_captured_at", "snapshot_minutes_before_deadline",
+    "snapshot_course_number", "snapshot_start_timing",
+    "snapshot_start_timing_source", "snapshot_flying_flag",
+    "snapshot_exhibition_time", "snapshot_weight", "snapshot_tilt_adjustment",
+]
+repairable_fields = base_fields + snapshot_fields
+
 protected_fields = [
     "result_start_timing", "place_number", "technique_number", "wind_speed",
     "wind_direction_number", "wave_height", "weather_number",
@@ -60,7 +68,7 @@ filled = {field: sum(
     not str(old.get(field, "") or "").strip()
     and bool(str(after_by_key[k].get(field, "") or "").strip())
     for k, old in before_by_key.items() if k in after_by_key
-) for field in base_fields}
+) for field in repairable_fields}
 
 overwritten = []
 protected_changed = []
@@ -158,7 +166,7 @@ report = {
     "base_field_values_filled": filled,
     "historical_feature_coverage_before": feature_coverage(before),
     "historical_feature_coverage_after": feature_coverage(after),
-    "total_base_fields_filled": sum(filled.values()),
+    "total_repairable_fields_filled": sum(filled.values()),\n    "snapshot_fields_filled": {field: filled[field] for field in snapshot_fields},
     "preexisting_nonempty_values_overwritten": len(overwritten),
     "protected_result_snapshot_values_changed": len(protected_changed),
     "collector_summary": collector_summary,
