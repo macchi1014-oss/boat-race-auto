@@ -1,0 +1,98 @@
+import contextlib
+import csv
+import io
+import json
+from collections import Counter
+from pathlib import Path
+
+import racer_history_collector as collector
+
+history = Path("data/racer_history.csv")
+base_fields = [
+    "name", "rank_number", "branch_number", "age",
+    "national_win_rate", "national_top_2_percent", "national_top_3_percent",
+    "local_win_rate", "local_top_2_percent", "local_top_3_percent",
+    "motor_number", "motor_top_2_percent", "motor_top_3_percent",
+    "boat_number", "boat_top_2_percent", "boat_top_3_percent",
+    "average_start_timing",
+]
+protected_fields = [
+    "result_start_timing", "place_number", "technique_number", "wind_speed",
+    "wind_direction_number", "wave_height", "weather_number",
+    "snapshot_captured_at", "snapshot_minutes_before_deadline",
+    "snapshot_course_number", "snapshot_start_timing",
+    "snapshot_start_timing_source", "snapshot_flying_flag",
+    "snapshot_exhibition_time", "snapshot_weight", "snapshot_tilt_adjustment",
+    "race_preview_course_number", "race_preview_start_timing",
+    "race_preview_start_timing_source", "race_preview_flying_flag",
+    "race_preview_exhibition_time", "race_preview_weight",
+    "race_preview_tilt_adjustment",
+]
+
+def read_rows():
+    with history.open(newline="", encoding="utf-8-sig") as f:
+        reader = csv.DictReader(f)
+        return list(reader), list(reader.fieldnames or [])
+
+def key(row):
+    return (row.get("date", ""), str(row.get("stadium_number", "")),
+            str(row.get("race_number", "")), str(row.get("racer_number", "")))
+
+before, headers_before = read_rows()
+before_by_key = {key(row): row for row in before}
+missing_before = {field: sum(not str(row.get(field, "") or "").strip() for row in before)
+                  for field in base_fields}
+
+stdout = io.StringIO()
+with contextlib.redirect_stdout(stdout):
+    collector.main()
+collector_summary = json.loads(stdout.getvalue().strip().splitlines()[-1])
+
+after, headers_after = read_rows()
+after_by_key = {key(row): row for row in after}
+missing_after = {field: sum(not str(row.get(field, "") or "").strip() for row in after)
+                 for field in base_fields}
+filled = {field: sum(
+    not str(old.get(field, "") or "").strip()
+    and bool(str(after_by_key[k].get(field, "") or "").strip())
+    for k, old in before_by_key.items() if k in after_by_key
+) for field in base_fields}
+
+overwritten = []
+protected_changed = []
+for k, old in before_by_key.items():
+    new = after_by_key.get(k)
+    if new is None:
+        continue
+    for field, old_value in old.items():
+        if str(old_value or "").strip() and str(new.get(field, "") or "") != str(old_value):
+            overwritten.append({"key": k, "field": field})
+    for field in protected_fields:
+        if str(old.get(field, "") or "") != str(new.get(field, "") or ""):
+            protected_changed.append({"key": k, "field": field})
+
+keys_after = [key(row) for row in after]
+duplicate_count = len(keys_after) - len(set(keys_after))
+report = {
+    "research_only": True,
+    "live_prediction_model_changed": False,
+    "real_archive_repair_executed_in_ephemeral_runner": True,
+    "history_rows_before": len(before),
+    "history_rows_after": len(after),
+    "new_rows_added": len(after) - len(before),
+    "duplicate_keys_after": duplicate_count,
+    "base_field_missing_before": missing_before,
+    "base_field_missing_after": missing_after,
+    "base_field_values_filled": filled,
+    "total_base_fields_filled": sum(filled.values()),
+    "preexisting_nonempty_values_overwritten": len(overwritten),
+    "protected_result_snapshot_values_changed": len(protected_changed),
+    "collector_summary": collector_summary,
+}
+print(json.dumps(report, ensure_ascii=False, indent=2))
+if duplicate_count or overwritten or protected_changed:
+    raise SystemExit("Repair safety validation failed")
+if any(missing_after[f] > missing_before[f] for f in base_fields):
+    raise SystemExit("Missing base-field count increased")
+if len(after) < len(before):
+    raise SystemExit("History row count unexpectedly decreased")
