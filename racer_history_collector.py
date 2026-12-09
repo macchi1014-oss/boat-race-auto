@@ -14,6 +14,7 @@ DATA = Path("data")
 HISTORY = DATA / "racer_history.csv"
 SNAPSHOTS = DATA / "race_snapshots.jsonl"
 FAST_SNAPSHOTS = DATA / "race_snapshots_fast.jsonl"
+OFFICIAL_SNAPSHOTS = DATA / "official_beforeinfo_snapshots.jsonl"
 JST = ZoneInfo("Asia/Tokyo")
 
 FIELDS = [
@@ -63,9 +64,10 @@ def read_history():
 
 
 def read_snapshots():
-    """Load the newest verified pre-deadline capture from either snapshot stream."""
-    latest = {}
-    for source in (SNAPSHOTS, FAST_SNAPSHOTS):
+    """Merge the newest non-empty pre-deadline values across all capture streams."""
+    merged = {}
+    sources = (SNAPSHOTS, FAST_SNAPSHOTS, OFFICIAL_SNAPSHOTS)
+    for source in sources:
         if not source.exists():
             continue
         with source.open(encoding="utf-8") as f:
@@ -82,11 +84,45 @@ def read_snapshots():
                 # can enter prediction-time history.
                 if not captured or not deadline or captured >= deadline:
                     continue
-                previous = latest.get(key)
-                if previous is None or captured > previous[0]:
-                    latest[key] = (captured, item)
-    return latest
 
+                record = merged.setdefault(key, {
+                    "captured_at": captured,
+                    "closed_at": item.get("closed_at"),
+                    "preview": {"racers": {}},
+                    "_field_times": {},
+                })
+                if captured > record["captured_at"]:
+                    record["captured_at"] = captured
+                    record["closed_at"] = item.get("closed_at")
+
+                # The legacy/fast streams use preview.racers; the official
+                # BOAT RACE stream uses boats. Normalize both without allowing
+                # later null fields to erase an earlier valid observation.
+                racers = ((item.get("preview") or {}).get("racers") or {})
+                official_boats = item.get("boats") or {}
+                for lane, boat in {**racers, **official_boats}.items():
+                    target = record["preview"]["racers"].setdefault(str(lane), {})
+                    for field in (
+                        "course_number", "start_timing", "start_timing_source",
+                        "flying_flag", "start_timing_flag", "exhibition_time",
+                        "weight", "tilt_adjustment",
+                    ):
+                        value = boat.get(field)
+                        if value in (None, ""):
+                            continue
+                        field_key = (str(lane), field)
+                        previous_time = record["_field_times"].get(field_key)
+                        if previous_time is None or captured >= previous_time:
+                            target[field] = value
+                            record["_field_times"][field_key] = captured
+
+    return {
+        key: (record["captured_at"], {
+            "closed_at": record["closed_at"],
+            "preview": record["preview"],
+        })
+        for key, record in merged.items()
+    }
 
 def main():
     DATA.mkdir(exist_ok=True)
