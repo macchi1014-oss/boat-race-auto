@@ -31,10 +31,6 @@ repairable_fields = base_fields + snapshot_fields
 protected_fields = [
     "result_start_timing", "place_number", "technique_number", "wind_speed",
     "wind_direction_number", "wave_height", "weather_number",
-    "snapshot_captured_at", "snapshot_minutes_before_deadline",
-    "snapshot_course_number", "snapshot_start_timing",
-    "snapshot_start_timing_source", "snapshot_flying_flag",
-    "snapshot_exhibition_time", "snapshot_weight", "snapshot_tilt_adjustment",
     "race_preview_course_number", "race_preview_start_timing",
     "race_preview_start_timing_source", "race_preview_flying_flag",
     "race_preview_exhibition_time", "race_preview_weight",
@@ -53,7 +49,7 @@ def key(row):
 before, headers_before = read_rows()
 before_by_key = {key(row): row for row in before}
 missing_before = {field: sum(not str(row.get(field, "") or "").strip() for row in before)
-                  for field in base_fields}
+                  for field in repairable_fields}
 
 stdout = io.StringIO()
 with contextlib.redirect_stdout(stdout):
@@ -63,7 +59,7 @@ collector_summary = json.loads(stdout.getvalue().strip().splitlines()[-1])
 after, headers_after = read_rows()
 after_by_key = {key(row): row for row in after}
 missing_after = {field: sum(not str(row.get(field, "") or "").strip() for row in after)
-                 for field in base_fields}
+                 for field in repairable_fields}
 filled = {field: sum(
     not str(old.get(field, "") or "").strip()
     and bool(str(after_by_key[k].get(field, "") or "").strip())
@@ -161,12 +157,13 @@ report = {
     "history_rows_after": len(after),
     "new_rows_added": len(after) - len(before),
     "duplicate_keys_after": duplicate_count,
-    "base_field_missing_before": missing_before,
-    "base_field_missing_after": missing_after,
-    "base_field_values_filled": filled,
+    "repairable_field_missing_before": missing_before,
+    "repairable_field_missing_after": missing_after,
+    "repairable_field_values_filled": filled,
     "historical_feature_coverage_before": feature_coverage(before),
     "historical_feature_coverage_after": feature_coverage(after),
-    "total_repairable_fields_filled": sum(filled.values()),\n    "snapshot_fields_filled": {field: filled[field] for field in snapshot_fields},
+    "total_repairable_fields_filled": sum(filled.values()),
+    "snapshot_fields_filled": {field: filled[field] for field in snapshot_fields},
     "preexisting_nonempty_values_overwritten": len(overwritten),
     "protected_result_snapshot_values_changed": len(protected_changed),
     "collector_summary": collector_summary,
@@ -175,7 +172,7 @@ report = {
 print(json.dumps(report, ensure_ascii=False, indent=2))
 if duplicate_count or overwritten or protected_changed:
     raise SystemExit("Repair safety validation failed")
-if any(missing_after[f] > missing_before[f] for f in base_fields):
-    raise SystemExit("Missing base-field count increased")
+if any(missing_after[f] > missing_before[f] for f in repairable_fields):
+    raise SystemExit("Missing repairable-field count increased")
 if len(after) < len(before):
     raise SystemExit("History row count unexpectedly decreased")
