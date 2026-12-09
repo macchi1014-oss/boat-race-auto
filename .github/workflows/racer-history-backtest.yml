@@ -1,0 +1,31 @@
+name: Racer History Repair Backtest
+on:
+  push:
+    branches:
+      - research/repair-racer-history-gaps
+    paths:
+      - "tests/backtest_racer_history_repair.py"
+      - ".github/workflows/racer-history-backtest.yml"
+      - "racer_history_collector.py"
+      - "main.py"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: research/repair-racer-history-gaps
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: |
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+      - name: Compile research script
+        run: python -m py_compile main.py racer_history_collector.py tests/backtest_racer_history_repair.py
+      - name: Compare before and after repair using archived race-time inputs
+        run: python tests/backtest_racer_history_repair.py
