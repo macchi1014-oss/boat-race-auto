@@ -75,6 +75,44 @@ for k, old in before_by_key.items():
         if str(old.get(field, "") or "") != str(new.get(field, "") or ""):
             protected_changed.append({"key": k, "field": field})
 
+def snapshot_diagnostics():
+    snapshots = collector.read_snapshots()
+    lane_values = 0
+    lane_slots = 0
+    complete_races = 0
+    minute_offsets = []
+    for (date, venue, race_no), (captured, item) in snapshots.items():
+        racers = ((item.get("preview") or {}).get("racers") or {})
+        present = 0
+        for lane in map(str, range(1, 7)):
+            lane_slots += 1
+            boat = racers.get(lane) or {}
+            value = boat.get("exhibition_time")
+            if value not in (None, ""):
+                lane_values += 1
+                present += 1
+        if present == 6:
+            complete_races += 1
+        deadline = collector.parse_dt(item.get("closed_at"))
+        if deadline:
+            minute_offsets.append(round((deadline - captured).total_seconds() / 60, 2))
+    offsets = sorted(minute_offsets)
+    return {
+        "latest_pre_deadline_snapshot_races": len(snapshots),
+        "snapshot_lane_slots": lane_slots,
+        "snapshot_lanes_with_exhibition_time": lane_values,
+        "snapshot_lane_exhibition_coverage_percent": round(100 * lane_values / lane_slots, 2) if lane_slots else 0,
+        "races_with_six_snapshot_exhibition_times": complete_races,
+        "races_total_with_snapshot": len(snapshots),
+        "six_lane_snapshot_exhibition_coverage_percent": round(100 * complete_races / len(snapshots), 2) if snapshots else 0,
+        "capture_minutes_before_deadline": {
+            "min": offsets[0] if offsets else None,
+            "median": offsets[len(offsets) // 2] if offsets else None,
+            "max": offsets[-1] if offsets else None,
+        },
+    }
+
+
 def feature_coverage(rows):
     fields = [
         "national_win_rate", "local_win_rate", "motor_top_2_percent",
@@ -124,6 +162,7 @@ report = {
     "preexisting_nonempty_values_overwritten": len(overwritten),
     "protected_result_snapshot_values_changed": len(protected_changed),
     "collector_summary": collector_summary,
+    "snapshot_exhibition_diagnostics": snapshot_diagnostics(),
 }
 print(json.dumps(report, ensure_ascii=False, indent=2))
 if duplicate_count or overwritten or protected_changed:
