@@ -57,7 +57,8 @@ def read_history():
          str(r.get("race_number", "")), str(r.get("racer_number", "")))
         for r in rows
     }
-    return rows, set(fields) | set(FIELDS), keys
+    # Keep a deterministic CSV column order while preserving any legacy columns.
+    return rows, list(dict.fromkeys([*fields, *FIELDS])), keys
 
 
 def read_snapshots():
