@@ -9,8 +9,12 @@ import contextlib
 import csv
 import io
 import json
+import sys
 from collections import defaultdict
 from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 
 import main as live_model
 import racer_history_collector as collector
