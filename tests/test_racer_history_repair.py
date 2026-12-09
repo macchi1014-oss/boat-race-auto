@@ -49,6 +49,7 @@ class RepairHistoryTests(unittest.TestCase):
             }}}), encoding="utf-8")
             collector.DATA, collector.HISTORY, collector.SNAPSHOTS = data, history, snapshots
             collector.FAST_SNAPSHOTS = data / "race_snapshots_fast.jsonl"
+            collector.OFFICIAL_SNAPSHOTS = data / "official_beforeinfo_snapshots.jsonl"
             collector.main()
             with history.open(newline="", encoding="utf-8-sig") as f:
                 rows = list(csv.DictReader(f))
@@ -113,6 +114,7 @@ class RepairHistoryTests(unittest.TestCase):
             }}}), encoding="utf-8")
             collector.DATA, collector.HISTORY = data, history
             collector.SNAPSHOTS, collector.FAST_SNAPSHOTS = legacy, fast
+            collector.OFFICIAL_SNAPSHOTS = data / "official_beforeinfo_snapshots.jsonl"
             collector.main()
             with history.open(newline="", encoding="utf-8-sig") as f:
                 row = next(csv.DictReader(f))
@@ -125,6 +127,63 @@ class RepairHistoryTests(unittest.TestCase):
             first_content = history.read_bytes()
             collector.main()
             self.assertEqual(history.read_bytes(), first_content)
+
+    def test_merges_official_values_when_newer_snapshot_is_null(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = Path(tmp) / "data"
+            data.mkdir()
+            history = data / "racer_history.csv"
+            legacy = data / "race_snapshots.jsonl"
+            fast = data / "race_snapshots_fast.jsonl"
+            official = data / "official_beforeinfo_snapshots.jsonl"
+            fields = list(collector.FIELDS)
+            existing = {f: "" for f in fields}
+            existing.update({
+                "date": "2026-12-08", "stadium_number": "3", "race_number": "1",
+                "entry_number": "1", "racer_number": "3303", "place_number": "1"
+            })
+            with history.open("w", newline="", encoding="utf-8-sig") as f:
+                writer = csv.DictWriter(f, fieldnames=fields)
+                writer.writeheader()
+                writer.writerow(existing)
+            official_record = {
+                "date": "2026-12-08", "stadium_number": 3, "race_number": 1,
+                "closed_at": "2026-12-08T11:07:00+09:00",
+                "captured_at": "2026-12-08T10:52:00+09:00",
+                "boats": {"1": {
+                    "entry_number": 1, "course_number": 1,
+                    "start_timing": 0.16, "exhibition_time": 6.76,
+                    "weight": 51.5, "tilt_adjustment": -0.5
+                }}
+            }
+            official.write_text(json.dumps(official_record) + "\\n", encoding="utf-8")
+            later_null = {
+                "date": "2026-12-08", "stadium_number": "3", "race_number": "1",
+                "closed_at": "2026-12-08 11:07:00",
+                "captured_at": "2026-12-08T10:58:00+09:00",
+                "preview": {"racers": {"1": {
+                    "course_number": None, "start_timing": None,
+                    "exhibition_time": None, "weight": None, "tilt_adjustment": None
+                }}}
+            }
+            fast.write_text(json.dumps(later_null) + "\\n", encoding="utf-8")
+            archive_race = {
+                "date": "2026-12-08", "closed_at": "2026-12-08 11:07:00",
+                "racers": {"1": {"number": 3303}},
+                "result": {"racers": {"1": {"number": 3303, "place_number": 1}}}
+            }
+            (data / "20261208.json").write_text(json.dumps({"programs": {"stadiums": {
+                "3": {"races": {"1": archive_race}}
+            }}}), encoding="utf-8")
+            collector.DATA, collector.HISTORY = data, history
+            collector.SNAPSHOTS, collector.FAST_SNAPSHOTS = legacy, fast
+            collector.OFFICIAL_SNAPSHOTS = official
+            collector.main()
+            with history.open(newline="", encoding="utf-8-sig") as f:
+                row = next(csv.DictReader(f))
+            self.assertEqual(row["snapshot_exhibition_time"], "6.76")
+            self.assertEqual(row["snapshot_start_timing"], "0.16")
+            self.assertEqual(row["snapshot_captured_at"], "2026-12-08 10:58:00")
 
     def test_ignores_snapshot_at_or_after_deadline(self):
         with tempfile.TemporaryDirectory() as tmp:
