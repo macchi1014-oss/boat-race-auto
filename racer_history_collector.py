@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 DATA = Path("data")
 HISTORY = DATA / "racer_history.csv"
 SNAPSHOTS = DATA / "race_snapshots.jsonl"
+FAST_SNAPSHOTS = DATA / "race_snapshots_fast.jsonl"
 JST = ZoneInfo("Asia/Tokyo")
 
 FIELDS = [
@@ -62,24 +63,28 @@ def read_history():
 
 
 def read_snapshots():
+    """Load the newest verified pre-deadline capture from either snapshot stream."""
     latest = {}
-    if not SNAPSHOTS.exists():
-        return latest
-    with SNAPSHOTS.open(encoding="utf-8") as f:
-        for line in f:
-            try:
-                item = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            key = (str(item.get("date", "")), str(item.get("stadium_number", "")),
-                   str(item.get("race_number", "")))
-            captured = parse_dt(item.get("captured_at"))
-            deadline = parse_dt(item.get("closed_at"))
-            if not captured or (deadline and captured >= deadline):
-                continue
-            previous = latest.get(key)
-            if previous is None or captured > previous[0]:
-                latest[key] = (captured, item)
+    for source in (SNAPSHOTS, FAST_SNAPSHOTS):
+        if not source.exists():
+            continue
+        with source.open(encoding="utf-8") as f:
+            for line in f:
+                try:
+                    item = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                key = (str(item.get("date", "")), str(item.get("stadium_number", "")),
+                       str(item.get("race_number", "")))
+                captured = parse_dt(item.get("captured_at"))
+                deadline = parse_dt(item.get("closed_at"))
+                # Require both timestamps so only provably pre-deadline captures
+                # can enter prediction-time history.
+                if not captured or not deadline or captured >= deadline:
+                    continue
+                previous = latest.get(key)
+                if previous is None or captured > previous[0]:
+                    latest[key] = (captured, item)
     return latest
 
 
@@ -150,6 +155,23 @@ def main():
                         if prior is not None:
                             for field in BASE_FIELDS:
                                 value = base.get(field)
+                                if prior.get(field) in (None, "") and value not in (None, ""):
+                                    prior[field] = value
+                                    repaired += 1
+                            # Backfill only empty snapshot-derived fields from a
+                            # capture whose timestamp is verified before deadline.
+                            snapshot_values = {
+                                "snapshot_captured_at": captured.strftime("%Y-%m-%d %H:%M:%S") if captured else "",
+                                "snapshot_minutes_before_deadline": minutes_before,
+                                "snapshot_course_number": snap_boat.get("course_number"),
+                                "snapshot_start_timing": snap_boat.get("start_timing"),
+                                "snapshot_start_timing_source": snap_boat.get("start_timing_source"),
+                                "snapshot_flying_flag": snap_boat.get("flying_flag"),
+                                "snapshot_exhibition_time": snap_boat.get("exhibition_time"),
+                                "snapshot_weight": snap_boat.get("weight"),
+                                "snapshot_tilt_adjustment": snap_boat.get("tilt_adjustment"),
+                            }
+                            for field, value in snapshot_values.items():
                                 if prior.get(field) in (None, "") and value not in (None, ""):
                                     prior[field] = value
                                     repaired += 1
