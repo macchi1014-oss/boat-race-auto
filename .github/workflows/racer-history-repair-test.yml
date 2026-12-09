@@ -1,0 +1,27 @@
+name: Racer History Repair Test
+
+on:
+  push:
+    branches:
+      - research/repair-racer-history-gaps
+    paths:
+      - 'racer_history_collector.py'
+      - 'tests/test_racer_history_repair.py'
+      - '.github/workflows/racer-history-repair-test.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Compile and run isolated repair tests
+        run: |
+          python -m py_compile racer_history_collector.py tests/test_racer_history_repair.py
+          python -m unittest discover -s tests -p 'test_racer_history_repair.py' -v
