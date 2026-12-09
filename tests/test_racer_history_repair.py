@@ -100,7 +100,7 @@ class RepairHistoryTests(unittest.TestCase):
                     "tilt_adjustment": -0.5
                 }}}
             }
-            fast.write_text(json.dumps(snapshot) + "\\n", encoding="utf-8")
+            fast.write_text(json.dumps(snapshot) + "\n", encoding="utf-8")
             race = {
                 "date": "2026-12-08", "closed_at": "2026-12-08 11:07:00",
                 "racers": {"1": {"number": 3303, "national_win_rate": 4.68}},
@@ -138,7 +138,7 @@ class RepairHistoryTests(unittest.TestCase):
                 "captured_at": "2026-12-08T11:07:00+09:00",
                 "preview": {"racers": {"1": {"exhibition_time": 6.76}}}
             }
-            fast.write_text(json.dumps(item) + "\\n", encoding="utf-8")
+            fast.write_text(json.dumps(item) + "\n", encoding="utf-8")
             collector.DATA, collector.SNAPSHOTS, collector.FAST_SNAPSHOTS = data, legacy, fast
             self.assertEqual(collector.read_snapshots(), {})
 
