@@ -143,6 +143,24 @@ changed = sum(
     or before_predictions[key]["backup"] != after_predictions[key]["backup"]
     for key in common
 )
+def common_sample_stats(predictions):
+    count = len(predictions)
+    main_hits = sum(item["winning"] in item["main"].split(";") for item in predictions.values())
+    backup_hits = sum(item["winning"] in item["backup"].split(";") for item in predictions.values())
+    any_hits = sum(item["hit"] for item in predictions.values())
+    return {
+        "races": count,
+        "main_hits": main_hits,
+        "main_hit_rate_percent": round(100 * main_hits / count, 2) if count else 0,
+        "backup_hits": backup_hits,
+        "backup_hit_rate_percent": round(100 * backup_hits / count, 2) if count else 0,
+        "any_six_pick_hits": any_hits,
+        "six_pick_hit_rate_percent": round(100 * any_hits / count, 2) if count else 0,
+    }
+
+
+before_common = {key: before_predictions[key] for key in common}
+after_common = {key: after_predictions[key] for key in common}
 report = {
     "research_only": True,
     "live_model_source": "main.py:predict_race (unchanged)",
@@ -153,6 +171,8 @@ report = {
         "races_predicted_in_both": len(common),
         "pick_sets_changed": changed,
         "pick_change_rate_percent": round(100 * changed / len(common), 2) if common else 0,
+        "same_races_before": common_sample_stats(before_common),
+        "same_races_after": common_sample_stats(after_common),
     },
     "warning": (
         "Historical archived pre-race entry-list fields are treated as the "
