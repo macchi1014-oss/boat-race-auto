@@ -75,6 +75,36 @@ for k, old in before_by_key.items():
         if str(old.get(field, "") or "") != str(new.get(field, "") or ""):
             protected_changed.append({"key": k, "field": field})
 
+def feature_coverage(rows):
+    fields = [
+        "national_win_rate", "local_win_rate", "motor_top_2_percent",
+        "average_start_timing", "age", "snapshot_exhibition_time",
+    ]
+    row_counts = {
+        field: {
+            "available_rows": sum(bool(str(row.get(field, "") or "").strip()) for row in rows),
+            "missing_rows": sum(not str(row.get(field, "") or "").strip() for row in rows),
+        }
+        for field in fields
+    }
+    races = {}
+    for row in rows:
+        race_key = (row.get("date", ""), str(row.get("stadium_number", "")),
+                    str(row.get("race_number", "")))
+        races.setdefault(race_key, []).append(row)
+    race_counts = {}
+    for field in fields:
+        complete = sum(
+            len(items) == 6 and all(str(item.get(field, "") or "").strip() for item in items)
+            for items in races.values()
+        )
+        race_counts[field] = {
+            "races_with_six_values": complete,
+            "races_total": len(races),
+            "six_lane_complete_rate_percent": round(100 * complete / len(races), 2) if races else 0,
+        }
+    return {"row_level": row_counts, "race_level": race_counts}
+
 keys_after = [key(row) for row in after]
 duplicate_count = len(keys_after) - len(set(keys_after))
 report = {
@@ -88,6 +118,8 @@ report = {
     "base_field_missing_before": missing_before,
     "base_field_missing_after": missing_after,
     "base_field_values_filled": filled,
+    "historical_feature_coverage_before": feature_coverage(before),
+    "historical_feature_coverage_after": feature_coverage(after),
     "total_base_fields_filled": sum(filled.values()),
     "preexisting_nonempty_values_overwritten": len(overwritten),
     "protected_result_snapshot_values_changed": len(protected_changed),
