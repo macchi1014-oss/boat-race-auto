@@ -1,0 +1,28 @@
+name: Racer History Full Archive Repair Audit
+
+on:
+  push:
+    branches:
+      - research/repair-racer-history-gaps
+    paths:
+      - 'racer_history_collector.py'
+      - 'tests/audit_racer_history_repair.py'
+      - '.github/workflows/racer-history-full-audit.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Compile collector and audit
+        run: python -m py_compile racer_history_collector.py tests/audit_racer_history_repair.py
+      - name: Repair archived history in disposable runner and verify before/after
+        run: python tests/audit_racer_history_repair.py
