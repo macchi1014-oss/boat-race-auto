@@ -174,15 +174,10 @@ def fetch_preview(session, date8, stadium, race_no, now):
             cells[propeller_index].get_text(" ", strip=True)
             if len(cells) > propeller_index else None
         )
-        # Course assignment is rendered in the final cell of the racer row
-        # (e.g. the cell following the "R" label); it is not the boat number.
-        course_value = None
-        if len(cells) >= 10:
-            course_value = number(cells[9].get_text(" ", strip=True))
-        elif len(cells) >= 8:
-            course_value = number(cells[-1].get_text(" ", strip=True))
-        if course_value is not None and int(course_value) in range(1, 7):
-            boat["course_number"] = int(course_value)
+        # Do not infer the actual course from the exhibition row's final cell.
+        # Before the start table is populated that cell can contain a placeholder
+        # or stale value; it also leaves a false course behind for scratched boats.
+        # Actual course assignment is taken only from the start-table entry mapping.
 
     start_body = start_table.find("tbody")
     start_rows = start_body.find_all("tr", recursive=False) if start_body else []
