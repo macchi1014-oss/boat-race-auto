@@ -113,6 +113,14 @@ def predict_probability_race(race, model=None, model_path="data/trifecta_probabi
     backup = [combo for combo in ranked if combo[0] != axis][:3]
     if len(main) != 3 or len(backup) != 3 or len(set(main + backup)) != 6:
         return None
+    course_by_lane = {}
+    preview_racers = (race.get("preview") or {}).get("racers") or {}
+    for lane in LANES:
+        preview = preview_racers.get(lane) or preview_racers.get(int(lane)) or {}
+        course = _num(preview.get("course_number"))
+        course_by_lane[lane] = str(int(course)) if course is not None and 1 <= course <= 6 else ""
+    course_known_mask = "".join("1" if course_by_lane[lane] else "0" for lane in LANES)
+
     return {
         "model_version": model.get("model_version", "unknown"),
         "main_candidates": ";".join(main),
@@ -121,17 +129,7 @@ def predict_probability_race(race, model=None, model_path="data/trifecta_probabi
         "top1_probability": round(weights[axis] / sum(weights.values()), 8),
         "six_ticket_probability": round(sum(probabilities[x] for x in main + backup), 8),
         "probability_mass": round(sum(probabilities.values()), 12),
-        "course_known_count": sum(
-            1 for lane in LANES
-            if (
-                (course := _num(
-                    (
-                        ((race.get("preview") or {}).get("racers") or {}).get(lane)
-                        or ((race.get("preview") or {}).get("racers") or {}).get(int(lane))
-                        or {}
-                    ).get("course_number")
-                )) is not None
-                and 1 <= course <= 6
-            )
-        ),
+        "course_known_count": sum(bool(course_by_lane[lane]) for lane in LANES),
+        "course_known_mask": course_known_mask,
+        "course_by_lane": ";".join(f"{lane}:{course_by_lane[lane] or 'unknown'}" for lane in LANES),
     }
