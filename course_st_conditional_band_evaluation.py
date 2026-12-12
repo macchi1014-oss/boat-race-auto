@@ -1,28 +1,43 @@
 #!/usr/bin/env python3
-"""Evaluate the fixed 0.04-0.06 course-ST stability band as a research-only gate.
+"""Research-only evaluation of a fixed 0.04-0.06 course-ST variability gate.
 
-Uses frozen six-ticket shadow predictions. For races inside the predeclared
-band, it selects the already-frozen speed+stability tickets; outside the band,
-it keeps the baseline tickets. Production predictions are never modified.
+Replays the frozen course-ST shadow candidates. The feature is the mean of
+per-racer, same-course population standard deviations (pstdev), requiring at
+least two prior starts for a racer and at least three eligible racers.
+All history is restricted to earlier calendar dates than the target race.
+No production prediction or settlement logic is changed.
 """
 import csv
 import json
-import math
+import statistics
 from collections import defaultdict
 from pathlib import Path
 
 import adaptive_profile_shadow as model
 
 DATA = Path("data")
-SHADOW = DATA / "course_st_stability_live_shadow.csv"
-RESULTS = DATA / "race_results.csv"
+HISTORY = DATA / "racer_history.csv"
+EVALUATION = DATA / "course_st_live_shadow_evaluation.csv"
 OUT_CSV = DATA / "course_st_conditional_band_evaluation.csv"
 OUT_JSON = DATA / "course_st_conditional_band_evaluation.json"
 LOWER_SD = 0.04
 UPPER_SD = 0.06
-MIN_SD_BOATS = 3
-MIN_OWN_ST = 3
-PRIOR_DF = 5
+MIN_OWN_ST = 2
+MIN_ELIGIBLE_BOATS = 3
+
+VARIANTS = {
+    "baseline": "baseline_hit",
+    "course_st": "course_st_hit",
+    "profile_course_st": "profile_course_st_hit",
+    "course_st_shrunk": "course_st_shrunk_hit",
+    "profile_shrunk_course_st": "profile_shrunk_course_st_hit",
+}
+GATED_VARIANTS = {
+    "course_st": "course_st_conditional_hit",
+    "profile_course_st": "profile_course_st_conditional_hit",
+    "course_st_shrunk": "course_st_shrunk_conditional_hit",
+    "profile_shrunk_course_st": "profile_shrunk_course_st_conditional_hit",
+}
 
 
 def read_csv(path):
@@ -32,74 +47,32 @@ def read_csv(path):
         return list(csv.DictReader(f))
 
 
-def valid_st(row):
-    value = model.num(row.get("result_start_timing"))
-    return value if value is not None and 0 < value <= 1 else None
-
-
-def shrunk_sd(values, pooled_values):
-    if len(values) < MIN_OWN_ST:
-        return None
-    mean = sum(values) / len(values)
-    sample_var = sum((x - mean) ** 2 for x in values) / (len(values) - 1)
-    if len(pooled_values) < 2:
-        return math.sqrt(max(0.0, sample_var))
-    pooled_mean = sum(pooled_values) / len(pooled_values)
-    pooled_var = sum((x - pooled_mean) ** 2 for x in pooled_values) / (len(pooled_values) - 1)
-    posterior_var = (PRIOR_DF * pooled_var + (len(values) - 1) * sample_var) / (
-        PRIOR_DF + len(values) - 1
-    )
-    return math.sqrt(max(0.0, posterior_var))
-
-
-def get_course(race, lane):
-    racers = race.get("racers") or {}
-    preview = (race.get("preview") or {}).get("racers") or {}
-    boat = racers.get(str(lane)) or {}
-    preview_boat = preview.get(str(lane)) or {}
-    racer_id = str(boat.get("number", boat.get("racer_number", ""))).strip()
-    course = str(preview_boat.get("course_number", "")).strip()
-    if course not in {"1", "2", "3", "4", "5", "6"}:
-        course = str(lane)
-    return racer_id, course
-
-
-def race_average_sd(race, target_date, history_by_racer, history_by_course):
-    sds = {}
+def race_feature(race, target_date, history_by_racer):
+    sds = []
     counts = {}
     for lane in range(1, 7):
-        racer_id, course = get_course(race, lane)
-        if not racer_id:
+        boat = (race.get("racers") or {}).get(str(lane)) or {}
+        preview = ((race.get("preview") or {}).get("racers") or {}).get(str(lane)) or {}
+        racer = str(boat.get("number", boat.get("racer_number", ""))).strip()
+        course = str(preview.get("course_number", "")).strip()
+        if course not in {"1", "2", "3", "4", "5", "6"}:
+            course = str(lane)
+        if not racer:
+            counts[str(lane)] = 0
             continue
-        prior = [
-            row for row in history_by_racer.get(racer_id, [])
+        prior_st = [
+            model.num(row.get("result_start_timing"))
+            for row in history_by_racer.get(racer, [])
             if str(row.get("date", "")) < target_date
             and str(row.get("course_number", "")).strip() == course
         ]
-        own_st = [valid_st(row) for row in prior]
-        own_st = [value for value in own_st if value is not None]
-        pooled = [
-            valid_st(row) for row in history_by_course.get(course, [])
-            if str(row.get("date", "")) < target_date
-        ]
-        pooled = [value for value in pooled if value is not None]
-        counts[str(lane)] = len(own_st)
-        value = shrunk_sd(own_st, pooled)
-        if value is not None:
-            sds[str(lane)] = value
-    if len(sds) < MIN_SD_BOATS:
-        return None, len(sds), counts, sds
-    return sum(sds.values()) / len(sds), len(sds), counts, sds
-
-
-def split_tickets(row, prefix):
-    main = model.split(row.get(prefix + "_main"))
-    backup = model.split(row.get(prefix + "_backup"))
-    tickets = main + backup
-    if len(main) != 3 or len(backup) != 3 or len(set(tickets)) != 6:
-        raise ValueError(f"Invalid frozen six-ticket set for {prefix}: "
-                         f"{row.get('date')}/{row.get('stadium_number')}/{row.get('race_number')}")
-    return tickets
+        prior_st = [value for value in prior_st if value is not None and 0 < value <= 1]
+        counts[str(lane)] = len(prior_st)
+        if len(prior_st) >= MIN_OWN_ST:
+            sds.append(statistics.pstdev(prior_st))
+    if len(sds) < MIN_ELIGIBLE_BOATS:
+        return None, len(sds), counts
+    return sum(sds) / len(sds), len(sds), counts
 
 
 def summarize(rows, hit_field):
@@ -119,7 +92,6 @@ def summarize(rows, hit_field):
         "return_yen": returned,
         "profit_yen": returned - stake,
         "roi_percent": round(100 * returned / stake, 2) if n else 0,
-        "return_excluding_10000_yen_payouts": returned_without_10k,
         "roi_excluding_10000_yen_payouts_percent": (
             round(100 * returned_without_10k / stake, 2) if n else 0
         ),
@@ -127,144 +99,159 @@ def summarize(rows, hit_field):
 
 
 def main():
-    history = model.read_csv(model.HISTORY)
-    shadow = read_csv(SHADOW)
-    results = model.read_csv(RESULTS)
-    if not shadow:
-        raise SystemExit("Frozen course-ST stability shadow predictions are missing.")
+    history = model.read_csv(HISTORY)
+    evaluations = read_csv(EVALUATION)
+    if not history or not evaluations:
+        raise SystemExit("Required racer history or course-ST evaluation CSV is missing/empty.")
 
     history_by_racer = defaultdict(list)
-    history_by_course = defaultdict(list)
     for row in history:
-        date = str(row.get("date", ""))
         racer = str(row.get("racer_number", "")).strip()
-        course = str(row.get("course_number", "")).strip()
-        if date and racer:
+        if racer and row.get("date"):
             history_by_racer[racer].append(row)
-        if date and course in {"1", "2", "3", "4", "5", "6"}:
-            history_by_course[course].append(row)
 
-    result_map = {
-        model.key(row.get("date"), row.get("stadium_number"), row.get("race_number")): row
-        for row in results
-    }
     race_map = {}
     for path in sorted(DATA.glob("????????.json")):
         for date, venue, race_no, race in model.parse_races(path):
             race_map[model.key(date, venue, race_no)] = race
 
     output = []
-    for source in shadow:
-        race_key = model.key(source.get("date"), source.get("stadium_number"), source.get("race_number"))
-        result = result_map.get(race_key)
-        race = race_map.get(race_key)
-        if not result or not race:
+    for source in evaluations:
+        # Restrict the comparison to races where all five frozen candidates
+        # were evaluated, so every reported variant uses the identical sample.
+        if any(source.get(hit_field) in (None, "") for hit_field in VARIANTS.values()):
             continue
-        winning = str(result.get("winning_combination", "")).strip()
-        payout = model.num(result.get("payout_yen"))
-        if not winning or payout is None:
+        race_key = model.key(
+            source.get("date"), source.get("stadium_number"), source.get("race_number")
+        )
+        race = race_map.get(race_key)
+        payout = model.num(source.get("payout_yen"))
+        if not race or payout is None or not source.get("winning_combination"):
             continue
 
-        baseline = split_tickets(source, "baseline")
-        speed = split_tickets(source, "course_speed")
-        stability = split_tickets(source, "course_speed_stability")
-        avg_sd, sd_boats, counts, sds = race_average_sd(
-            race, race_key[0], history_by_racer, history_by_course
+        avg_sd, eligible_boats, counts = race_feature(
+            race, race_key[0], history_by_racer
         )
         in_band = avg_sd is not None and LOWER_SD <= avg_sd < UPPER_SD
-        baseline_hit = int(winning in set(baseline))
-        speed_hit = int(winning in set(speed))
-        stability_hit = int(winning in set(stability))
-        conditional_hit = stability_hit if in_band else baseline_hit
-        conditional_tickets = stability if in_band else baseline
-
-        output.append({
+        item = {
             "date": race_key[0],
             "stadium_number": race_key[1],
             "race_number": race_key[2],
             "closed_at": source.get("closed_at", ""),
             "generated_at": source.get("generated_at", ""),
-            "winning_combination": winning,
+            "winning_combination": source.get("winning_combination", ""),
             "payout_yen": int(payout),
-            "average_shrunk_course_st_sd": (
-                round(avg_sd, 6) if avg_sd is not None else ""
-            ),
-            "sd_eligible_boats": sd_boats,
-            "course_st_counts": ";".join(f"{lane}:{counts.get(lane, 0)}" for lane in map(str, range(1, 7))),
-            "sd_by_lane": ";".join(
-                f"{lane}:{sds[lane]:.6f}" for lane in sorted(sds, key=int)
+            "average_course_st_pstdev": round(avg_sd, 6) if avg_sd is not None else "",
+            "eligible_boats": eligible_boats,
+            "course_st_counts": ";".join(
+                f"{lane}:{counts.get(lane, 0)}" for lane in map(str, range(1, 7))
             ),
             "band_applied": int(in_band),
-            "baseline_hit": baseline_hit,
-            "course_speed_hit": speed_hit,
-            "course_speed_stability_hit": stability_hit,
-            "conditional_band_hit": conditional_hit,
-            "conditional_main": ";".join(conditional_tickets[:3]),
-            "conditional_backup": ";".join(conditional_tickets[3:]),
-        })
+            "baseline_main": source.get("baseline_main", ""),
+            "baseline_backup": source.get("baseline_backup", ""),
+            "course_st_shrunk_main": source.get("course_st_shrunk_main", ""),
+            "course_st_shrunk_backup": source.get("course_st_shrunk_backup", ""),
+            "profile_shrunk_course_st_main": source.get("profile_shrunk_course_st_main", ""),
+            "profile_shrunk_course_st_backup": source.get("profile_shrunk_course_st_backup", ""),
+        }
+        for variant, hit_field in VARIANTS.items():
+            item[hit_field] = int(source[hit_field])
+        baseline_hit = item[VARIANTS["baseline"]]
+        for variant, gate_field in GATED_VARIANTS.items():
+            item[gate_field] = (
+                item[VARIANTS[variant]] if in_band else baseline_hit
+            )
+        output.append(item)
 
     output.sort(key=lambda row: (
         row["date"], int(row["stadium_number"]), int(row["race_number"])
     ))
-    fields = [
-        "date", "stadium_number", "race_number", "closed_at", "generated_at",
-        "winning_combination", "payout_yen", "average_shrunk_course_st_sd",
-        "sd_eligible_boats", "course_st_counts", "sd_by_lane", "band_applied",
-        "baseline_hit", "course_speed_hit", "course_speed_stability_hit",
-        "conditional_band_hit", "conditional_main", "conditional_backup",
-    ]
-    with OUT_CSV.open("w", newline="", encoding="utf-8-sig") as f:
-        writer = csv.DictWriter(f, fieldnames=fields)
-        writer.writeheader()
-        writer.writerows(output)
+    if not output:
+        raise SystemExit("No complete paired course-ST shadow evaluations were available.")
 
-    in_band_rows = [row for row in output if int(row["band_applied"])]
+    eligible = [row for row in output if row["average_course_st_pstdev"] != ""]
+    band_rows = [row for row in eligible if int(row["band_applied"])]
     outside_rows = [row for row in output if not int(row["band_applied"])]
-    by_date = {}
-    for date in sorted({row["date"] for row in output}):
-        subset = [row for row in output if row["date"] == date]
-        by_date[date] = {
-            "baseline": summarize(subset, "baseline_hit"),
-            "conditional_band": summarize(subset, "conditional_band_hit"),
-            "band_races": sum(int(row["band_applied"]) for row in subset),
-        }
+    bins = {
+        "below_0.02": [row for row in eligible if float(row["average_course_st_pstdev"]) < 0.02],
+        "0.02_to_below_0.04": [
+            row for row in eligible
+            if 0.02 <= float(row["average_course_st_pstdev"]) < 0.04
+        ],
+        "0.04_to_below_0.06": band_rows,
+        "0.06_or_above": [
+            row for row in eligible if float(row["average_course_st_pstdev"]) >= 0.06
+        ],
+    }
 
     summary = {
         "research_only": True,
         "production_predictions_changed": False,
-        "source": "Frozen course_st_stability_live_shadow.csv predictions",
-        "same_settled_race_sample_for_all_variants": True,
-        "band_definition": "0.04 <= mean(shrunk racer-by-course ST standard deviation) < 0.06",
-        "minimum_valid_boats_for_band": MIN_SD_BOATS,
-        "minimum_historical_starts_per_boat": MIN_OWN_ST,
-        "variance_prior_degrees_of_freedom": PRIOR_DF,
+        "source": "Frozen data/course_st_live_shadow_evaluation.csv",
+        "same_complete_paired_race_sample_for_all_variants": True,
+        "band_definition": (
+            "0.04 <= mean(per-racer same-course population ST standard deviation) < 0.06"
+        ),
+        "standard_deviation": "statistics.pstdev",
+        "minimum_prior_same_course_starts_per_racer": MIN_OWN_ST,
+        "minimum_eligible_racers_per_race": MIN_ELIGIBLE_BOATS,
         "history_cutoff": "Strictly earlier calendar dates only; same-day history excluded",
-        "settled_paired_races": len(output),
-        "eligible_band_races": len(in_band_rows),
+        "complete_paired_races": len(output),
+        "feature_eligible_races": len(eligible),
+        "band_races": len(band_rows),
         "outside_band_or_insufficient_history_races": len(outside_rows),
-        "baseline_all": summarize(output, "baseline_hit"),
-        "course_speed_all": summarize(output, "course_speed_hit"),
-        "course_speed_stability_all": summarize(output, "course_speed_stability_hit"),
-        "conditional_band_all": summarize(output, "conditional_band_hit"),
-        "baseline_in_band": summarize(in_band_rows, "baseline_hit"),
-        "stability_in_band": summarize(in_band_rows, "course_speed_stability_hit"),
-        "baseline_outside_band": summarize(outside_rows, "baseline_hit"),
-        "conditional_outside_band": summarize(outside_rows, "conditional_band_hit"),
-        "by_date": by_date,
+        "band_distribution": {name: len(rows) for name, rows in bins.items()},
+        "all_sample": {
+            variant: summarize(output, hit_field)
+            for variant, hit_field in VARIANTS.items()
+        },
+        "band_only": {
+            variant: summarize(band_rows, hit_field)
+            for variant, hit_field in VARIANTS.items()
+        },
+        "conditional_gate_all_sample": {
+            variant: summarize(output, gate_field)
+            for variant, gate_field in GATED_VARIANTS.items()
+        },
+        "by_date": {},
         "caveat": (
-            "Historical replay using prior-calendar-day history, not an exact timestamp "
-            "reconstruction. The candidate tickets are frozen shadow predictions; this "
-            "evaluation does not alter production predictions or betting."
+            "Retrospective feature reconstruction using only earlier calendar dates; "
+            "not an exact timestamp-level reconstruction. All candidate tickets were "
+            "frozen in the source shadow evaluation. The gate affects only research "
+            "comparisons and does not change production predictions or betting."
         ),
     }
+
+    for date in sorted({row["date"] for row in output}):
+        subset = [row for row in output if row["date"] == date]
+        summary["by_date"][date] = {
+            "races": len(subset),
+            "band_races": sum(int(row["band_applied"]) for row in subset),
+            "baseline": summarize(subset, VARIANTS["baseline"]),
+            "course_st_shrunk_conditional": summarize(
+                subset, GATED_VARIANTS["course_st_shrunk"]
+            ),
+            "profile_shrunk_course_st_conditional": summarize(
+                subset, GATED_VARIANTS["profile_shrunk_course_st"]
+            ),
+        }
+
+    fields = list(output[0].keys())
+    with OUT_CSV.open("w", newline="", encoding="utf-8-sig") as f:
+        writer = csv.DictWriter(f, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(output)
     OUT_JSON.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps({
-        "settled_paired_races": len(output),
-        "eligible_band_races": len(in_band_rows),
-        "baseline_all": summary["baseline_all"],
-        "conditional_band_all": summary["conditional_band_all"],
-        "baseline_in_band": summary["baseline_in_band"],
-        "stability_in_band": summary["stability_in_band"],
+        "complete_paired_races": len(output),
+        "feature_eligible_races": len(eligible),
+        "band_races": len(band_rows),
+        "band_distribution": summary["band_distribution"],
+        "baseline_all": summary["all_sample"]["baseline"],
+        "course_st_shrunk_band": summary["band_only"]["course_st_shrunk"],
+        "baseline_band": summary["band_only"]["baseline"],
+        "course_st_shrunk_conditional_all": summary["conditional_gate_all_sample"]["course_st_shrunk"],
+        "profile_shrunk_conditional_all": summary["conditional_gate_all_sample"]["profile_shrunk_course_st"],
     }, ensure_ascii=False))
 
 
