@@ -90,6 +90,32 @@ def load_official_beforeinfo_map():
     return snapshots
 
 
+def official_course_by_lane(snapshot):
+    """Return only unique course assignments backed by the official start table."""
+    boats = (snapshot or {}).get("boats") or {}
+    candidates = {}
+    for lane in "123456":
+        boat = boats.get(lane) or {}
+        source = boat.get("course_source")
+        flag = boat.get("start_timing_flag")
+        # course_source is explicit on new captures. The flag fallback safely
+        # handles older snapshots: UNKNOWN values came from the exhibition-row
+        # fallback and must not be treated as actual course assignments.
+        if source != "start_table" and flag not in ("NORMAL", "F", "L"):
+            continue
+        course = number(boat.get("course_number"))
+        if course is None or not course.is_integer() or not 1 <= int(course) <= 6:
+            continue
+        candidates[lane] = int(course)
+    counts = {}
+    for course in candidates.values():
+        counts[course] = counts.get(course, 0) + 1
+    return {
+        lane: course for lane, course in candidates.items()
+        if counts[course] == 1
+    }
+
+
 def race_with_official_beforeinfo(race, snapshot):
     if not snapshot:
         return race
@@ -99,12 +125,16 @@ def race_with_official_beforeinfo(race, snapshot):
         str(lane): dict(boat or {})
         for lane, boat in (preview.get("racers") or {}).items()
     }
-    for lane, official_boat in (snapshot.get("boats") or {}).items():
-        target = preview_racers.setdefault(str(lane), {})
-        for field in ("course_number", "exhibition_time"):
-            official_value = (official_boat or {}).get(field)
-            if official_value is not None:
-                target[field] = official_value
+    official_boats = snapshot.get("boats") or {}
+    trusted_courses = official_course_by_lane(snapshot)
+    for lane in "123456":
+        official_boat = official_boats.get(lane) or {}
+        target = preview_racers.setdefault(lane, {})
+        if lane in trusted_courses:
+            target["course_number"] = trusted_courses[lane]
+        exhibition = number(official_boat.get("exhibition_time"))
+        if exhibition is not None and 6.0 <= exhibition <= 8.0:
+            target["exhibition_time"] = exhibition
     preview["racers"] = preview_racers
     model_race["preview"] = preview
     return model_race
@@ -905,11 +935,8 @@ def main():
                             ) else "0" for lane in "123456"
                         ),
                         "official_course_known_mask": "".join(
-                            "1" if (
-                                (course := number(
-                                    ((official_snapshot or {}).get("boats") or {}).get(lane, {}).get("course_number")
-                                )) is not None and 1 <= course <= 6
-                            ) else "0" for lane in "123456"
+                            "1" if lane in official_course_by_lane(official_snapshot) else "0"
+                            for lane in "123456"
                         ),
                         "official_snapshot_captured_at": (official_snapshot or {}).get("captured_at", ""),
                         "official_snapshot_minutes_left": (official_snapshot or {}).get("minutes_left", ""),
