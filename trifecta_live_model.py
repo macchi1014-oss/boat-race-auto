@@ -123,6 +123,13 @@ def predict_probability_race(race, model=None, model_path="data/trifecta_probabi
         "probability_mass": round(sum(probabilities.values()), 12),
         "course_known_count": sum(
             1 for lane in LANES
-            if _num(((race.get("preview") or {}).get("racers") or {}).get(lane, {}).get("course_number")) is not None
+            if (
+                (course := _num(
+                    ((race.get("preview") or {}).get("racers") or {}).get(lane)
+                    or ((race.get("preview") or {}).get("racers") or {}).get(int(lane))
+                    or {}
+                ).get("course_number")) is not None
+                and 1 <= course <= 6
+            )
         ),
     }
