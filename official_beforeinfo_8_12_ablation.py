@@ -94,6 +94,10 @@ def main():
                         "closed_at": item.get("closed_at", ""),
                         "main_candidates": saved.get("main_candidates", ""),
                         "backup_candidates": saved.get("backup_candidates", ""),
+                        # Preserve the exact pre-snapshot inputs. Daily JSON files are
+                        # later refreshed with official data and would leak future info.
+                        "racers": item.get("racers") or {},
+                        "preview": item.get("preview") or {},
                     }
                     prediction_map[key].append((captured, version))
 
@@ -145,8 +149,14 @@ def main():
         baseline = tickets(prediction.get("main_candidates"), prediction.get("backup_candidates"))
         if baseline is None:
             continue
-        race = race_map.get(key)
-        if not race or len(race.get("racers") or {}) != 6:
+        latest_race = race_map.get(key) or {}
+        # Reconstruct from the last archived prediction snapshot before the
+        # official snapshot, not from the daily JSON (which may be updated later).
+        race = {
+            "racers": prediction.get("racers") or latest_race.get("racers") or {},
+            "preview": prediction.get("preview") or latest_race.get("preview") or {},
+        }
+        if len(race.get("racers") or {}) != 6:
             missing_races += 1
             continue
         picks = {}
