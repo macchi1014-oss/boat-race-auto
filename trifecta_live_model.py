@@ -125,10 +125,12 @@ def predict_probability_race(race, model=None, model_path="data/trifecta_probabi
             1 for lane in LANES
             if (
                 (course := _num(
-                    ((race.get("preview") or {}).get("racers") or {}).get(lane)
-                    or ((race.get("preview") or {}).get("racers") or {}).get(int(lane))
-                    or {}
-                ).get("course_number")) is not None
+                    (
+                        ((race.get("preview") or {}).get("racers") or {}).get(lane)
+                        or ((race.get("preview") or {}).get("racers") or {}).get(int(lane))
+                        or {}
+                    ).get("course_number")
+                )) is not None
                 and 1 <= course <= 6
             )
         ),
