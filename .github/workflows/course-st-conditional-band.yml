@@ -24,7 +24,7 @@ jobs:
           python-version: "3.11"
       - name: Compile research evaluator
         run: python -m py_compile course_st_conditional_band_evaluation.py adaptive_profile_shadow.py
-      - name: Evaluate frozen shadow predictions
+      - name: Evaluate frozen course-ST candidates
         run: python course_st_conditional_band_evaluation.py
       - name: Commit evaluation outputs
         run: |
