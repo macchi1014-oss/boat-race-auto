@@ -3,16 +3,16 @@
   "live_prediction_model_changed": false,
   "timestamp_policy": "Use only the latest official snapshot captured at or before prediction.generated_at; all naive timestamps are interpreted as JST.",
   "capture_quality": {
-    "snapshot_rows": 5547,
-    "unique_races": 1159,
+    "snapshot_rows": 5558,
+    "unique_races": 1161,
     "captures_per_race": {
       "1": 393,
-      "2": 205,
-      "3": 40,
-      "4": 13,
-      "5": 8,
-      "6": 8,
-      "7": 22,
+      "2": 204,
+      "3": 41,
+      "4": 14,
+      "5": 9,
+      "6": 7,
+      "7": 23,
       "8": 93,
       "9": 227,
       "10": 112,
@@ -20,15 +20,15 @@
       "12": 5
     },
     "repeat_interval_minutes": {
-      "count": 4388,
-      "mean": 12.61,
+      "count": 4397,
+      "mean": 12.6,
       "median": 14.55,
       "min": 4.0,
       "max": 30.45
     },
     "first_complete_capture_minutes_before_deadline": {
-      "count": 1112,
-      "mean": 10.95,
+      "count": 1114,
+      "mean": 10.94,
       "median": 10.93,
       "min": 0.01,
       "max": 30.58
@@ -75,9 +75,9 @@
         "complete_snapshots": 208
       },
       "2026-12-12": {
-        "snapshot_rows": 34,
-        "unique_races": 17,
-        "complete_snapshots": 11
+        "snapshot_rows": 45,
+        "unique_races": 19,
+        "complete_snapshots": 14
       }
     },
     "by_stadium": {
@@ -147,14 +147,14 @@
         "complete_snapshots": 30
       },
       "17": {
-        "snapshot_rows": 324,
-        "unique_races": 71,
-        "complete_snapshots": 97
+        "snapshot_rows": 325,
+        "unique_races": 72,
+        "complete_snapshots": 98
       },
       "18": {
-        "snapshot_rows": 244,
+        "snapshot_rows": 247,
         "unique_races": 65,
-        "complete_snapshots": 87
+        "complete_snapshots": 88
       },
       "19": {
         "snapshot_rows": 320,
@@ -167,9 +167,9 @@
         "complete_snapshots": 55
       },
       "21": {
-        "snapshot_rows": 192,
-        "unique_races": 53,
-        "complete_snapshots": 79
+        "snapshot_rows": 196,
+        "unique_races": 54,
+        "complete_snapshots": 80
       },
       "22": {
         "snapshot_rows": 338,
@@ -177,7 +177,7 @@
         "complete_snapshots": 104
       },
       "23": {
-        "snapshot_rows": 267,
+        "snapshot_rows": 270,
         "unique_races": 65,
         "complete_snapshots": 95
       },
@@ -189,42 +189,42 @@
     }
   },
   "prediction_snapshot_alignment": {
-    "matched_prediction_races": 1159,
-    "races_with_snapshot_asof_prediction": 835,
-    "races_with_only_post_prediction_snapshots": 324,
+    "matched_prediction_races": 1161,
+    "races_with_snapshot_asof_prediction": 836,
+    "races_with_only_post_prediction_snapshots": 325,
     "latest_asof_snapshot_age_minutes": {
-      "count": 835,
-      "mean": 9.25,
+      "count": 836,
+      "mean": 9.29,
       "median": 11.97,
       "min": 0.0,
       "max": 27.77
     },
     "first_post_prediction_snapshot_delay_minutes": {
-      "count": 324,
-      "mean": 1.92,
-      "median": 2.16,
+      "count": 325,
+      "mean": 1.93,
+      "median": 2.18,
       "min": 0.07,
       "max": 13.77
     },
     "first_post_prediction_snapshot_delay_bands": {
       "0_to_1_min": 77,
-      "1_to_3_min": 241,
+      "1_to_3_min": 242,
       "3_to_5_min": 3,
       "5_to_10_min": 0,
       "10_min_or_more": 3
     },
-    "races_with_complete_normal_snapshot_after_prediction": 357,
+    "races_with_complete_normal_snapshot_after_prediction": 358,
     "first_complete_normal_snapshot_after_prediction_delay_minutes": {
-      "count": 357,
-      "mean": 2.07,
+      "count": 358,
+      "mean": 2.08,
       "median": 2.33,
       "min": 0.07,
       "max": 13.77
     },
     "minutes_left_at_first_complete_normal_snapshot_after_prediction": {
-      "count": 357,
-      "mean": 6.42,
-      "median": 6.24,
+      "count": 358,
+      "mean": 6.41,
+      "median": 6.21,
       "min": 0.07,
       "max": 14.2
     },
@@ -232,22 +232,22 @@
   },
   "counts": {
     "prediction_races": 2862,
-    "races_with_any_snapshot": 1159,
-    "races_with_snapshot_asof_prediction": 835,
-    "races_with_only_post_prediction_snapshots": 324,
+    "races_with_any_snapshot": 1161,
+    "races_with_snapshot_asof_prediction": 836,
+    "races_with_only_post_prediction_snapshots": 325,
     "complete_six_boat_normal_st_races": 203,
     "settled_complete_races": 203,
     "excluded_after_asof_snapshot": {
-      "flagged_or_missing_exhibition_metric": 621,
+      "flagged_or_missing_exhibition_metric": 622,
       "nonstandard_finish_code": 11
     },
     "exhibition_metric_exclusion_detail": {
-      "exhibition_st_flag_f_boat_observations": 736,
+      "exhibition_st_flag_f_boat_observations": 738,
       "exhibition_st_flag_l_boat_observations": 1,
       "exhibition_st_flag_unknown_boat_observations": 1451,
       "missing_exhibition_time_boat_observations": 1613,
       "missing_numeric_exhibition_st_boat_observations": 1452,
-      "races_with_flagged_exhibition_st": 606,
+      "races_with_flagged_exhibition_st": 607,
       "races_with_missing_exhibition_time": 273,
       "races_with_missing_numeric_exhibition_st": 247
     }
