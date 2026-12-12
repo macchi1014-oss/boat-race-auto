@@ -25,6 +25,8 @@ HISTORY = DATA / "official_beforeinfo_8_12_ablation_history.csv"
 REPORT = DATA / "official_beforeinfo_8_12_ablation.json"
 JST = timezone(timedelta(hours=9))
 VARIANTS = ("baseline", "exhibition_only", "course_only", "both")
+WEIGHTS = (0.0, 0.5, 1.0, 1.5, 2.0, 3.0)
+WEIGHT_LABELS = {0.0: "w0", 0.5: "w0_5", 1.0: "w1", 1.5: "w1_5", 2.0: "w2", 3.0: "w3"}
 FIELDS = [
     "date", "stadium_number", "race_number", "baseline_generated_at",
     "snapshot_at", "minutes_left", "baseline_main", "baseline_backup",
@@ -34,6 +36,8 @@ FIELDS = [
 ]
 for name in VARIANTS:
     FIELDS.extend((f"{name}_hit", f"{name}_return_yen"))
+for label in WEIGHT_LABELS.values():
+    FIELDS.extend((f"exhibition_{label}_main", f"exhibition_{label}_backup", f"exhibition_{label}_hit", f"exhibition_{label}_return_yen"))
 
 
 def summarize(rows, variant):
@@ -67,6 +71,32 @@ def variant_picks(race, snapshot, fields):
     main, backup = result[0], result[1]
     if tickets(main, backup) is None:
         raise ValueError("Ablation scorer returned an invalid six-ticket set")
+    return main, backup
+
+
+def weighted_exhibition_picks(race, snapshot, exhibition_weight):
+    # Keep every other score weight unchanged; vary only official exhibition-time weight.
+    filtered = {"boats": {}}
+    for lane, boat in (snapshot.get("boats") or {}).items():
+        filtered["boats"][str(lane)] = {"exhibition_time": boat.get("exhibition_time")}
+    model_race = engine.race_with_official_beforeinfo(race, filtered)
+    original_rank_scores = engine.rank_scores
+
+    def adjusted_rank_scores(boats, field, higher, weight):
+        if field == "exhibition_time":
+            weight = exhibition_weight
+        return original_rank_scores(boats, field, higher, weight)
+
+    engine.rank_scores = adjusted_rank_scores
+    try:
+        result = engine.predict_race(model_race)
+    finally:
+        engine.rank_scores = original_rank_scores
+    if result is None:
+        return None
+    main, backup = result[0], result[1]
+    if tickets(main, backup) is None:
+        raise ValueError("Weighted exhibition scorer returned an invalid six-ticket set")
     return main, backup
 
 
@@ -183,6 +213,12 @@ def main():
                 break
         if len(picks) != 3:
             continue
+        weight_picks = {}
+        for weight in WEIGHTS:
+            weight_picks[WEIGHT_LABELS[weight]] = weighted_exhibition_picks(race, snapshot, weight)
+        if any(value is None for value in weight_picks.values()):
+            scorer_unavailable += 1
+            continue
         row = {
             "date": key[0], "stadium_number": key[1], "race_number": key[2],
             "baseline_generated_at": generated.isoformat(),
@@ -197,6 +233,11 @@ def main():
         for variant in VARIANTS:
             row[f"{variant}_hit"] = ""
             row[f"{variant}_return_yen"] = ""
+        for label, (main, backup) in weight_picks.items():
+            row[f"exhibition_{label}_main"] = main
+            row[f"exhibition_{label}_backup"] = backup
+            row[f"exhibition_{label}_hit"] = ""
+            row[f"exhibition_{label}_return_yen"] = ""
         history[key] = row
         new_events += 1
 
@@ -215,6 +256,13 @@ def main():
             hit = winning in picks
             row[f"{variant}_hit"] = str(int(hit))
             row[f"{variant}_return_yen"] = int(payout) if hit else 0
+        for label in WEIGHT_LABELS.values():
+            picks = tickets(row.get(f"exhibition_{label}_main"), row.get(f"exhibition_{label}_backup"))
+            if picks is None:
+                raise SystemExit(f"Malformed stored ticket set: exhibition_{label}")
+            hit = winning in picks
+            row[f"exhibition_{label}_hit"] = str(int(hit))
+            row[f"exhibition_{label}_return_yen"] = int(payout) if hit else 0
 
     ordered = sorted(history.values(), key=lambda r: (r["date"], r["stadium_number"], r["race_number"]))
     HISTORY.parent.mkdir(parents=True, exist_ok=True)
@@ -225,6 +273,18 @@ def main():
 
     settled = [r for r in ordered if r.get("winning_combination") and r.get("payout_yen") not in ("", None)]
     summaries = {v: summarize(ordered, v) for v in VARIANTS}
+    weight_summaries = {
+        label: summarize(
+            [{
+                "winning_combination": r.get("winning_combination"),
+                "payout_yen": r.get("payout_yen"),
+                f"{label}_hit": r.get(f"exhibition_{label}_hit"),
+                f"{label}_return_yen": r.get(f"exhibition_{label}_return_yen"),
+            } for r in ordered],
+            label,
+        )
+        for label in WEIGHT_LABELS.values()
+    }
     report = {
         "research_only": True,
         "does_not_change_live_predictions": True,
@@ -249,6 +309,11 @@ def main():
             "scorer_unavailable": scorer_unavailable,
         },
         "summary": summaries,
+        "exhibition_weight_sensitivity": {
+            "weights": {label: weight for weight, label in WEIGHT_LABELS.items()},
+            "results": weight_summaries,
+            "note": "Only the official exhibition_time metric weight is changed; other scorer weights remain unchanged.",
+        },
         "limitations": [
             "The saved live prediction is the baseline; three ablations are rescored from the same pre-race program and snapshot.",
             "All four conditions use six distinct trifecta tickets at a hypothetical 600 yen per race.",
