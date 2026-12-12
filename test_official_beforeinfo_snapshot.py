@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from types import SimpleNamespace
 
 from official_beforeinfo_snapshot import fetch_preview, parse_st_fields
+from main import official_course_by_lane, race_with_official_beforeinfo
 from official_beforeinfo_st_audit import (
     actual_flag_stratified_summaries, assign_exhibition_st_ranks,
     flag_observation_counts,
@@ -73,6 +74,7 @@ class StartTimingParsingTests(unittest.TestCase):
         self.assertEqual(boats["3"]["course_number"], 1)
         self.assertEqual(boats["1"]["course_number"], 2)
         self.assertEqual(boats["6"]["course_number"], 3)
+        self.assertEqual(boats["3"]["course_source"], "start_table")
         self.assertEqual(boats["3"]["start_timing_value"], 0.1)
         self.assertEqual(boats["1"]["start_timing_value"], 0.12)
         self.assertEqual(result["http_status"], 200)
@@ -104,6 +106,10 @@ class StartTimingParsingTests(unittest.TestCase):
         self.assertEqual(result["boats"]["6"]["exhibition_time"], 6.6)
         self.assertTrue(all(
             boat["course_number"] is None
+            for boat in result["boats"].values()
+        ))
+        self.assertTrue(all(
+            boat["course_source"] is None
             for boat in result["boats"].values()
         ))
 
@@ -146,6 +152,45 @@ class StartTimingParsingTests(unittest.TestCase):
             sum(boat["course_number"] is not None for boat in boats.values()),
             5,
         )
+        self.assertIsNone(boats["2"]["course_source"])
+        self.assertTrue(all(
+            boats[str(lane)]["course_source"] == "start_table"
+            for lane in (1, 3, 4, 5, 6)
+        ))
+
+    def test_official_merge_rejects_legacy_unknown_and_duplicate_courses(self):
+        race = {
+            "racers": {str(lane): {} for lane in range(1, 7)},
+            "preview": {"racers": {str(lane): {"course_number": None} for lane in range(1, 7)}},
+        }
+        snapshot = {"boats": {
+            "1": {"course_number": 1, "start_timing_flag": "NORMAL", "exhibition_time": 6.7},
+            "2": {"course_number": 1, "start_timing_flag": "UNKNOWN", "exhibition_time": None},
+            "3": {"course_number": 2, "start_timing_flag": "NORMAL", "exhibition_time": 6.8},
+            "4": {"course_number": 3, "start_timing_flag": "NORMAL", "exhibition_time": 6.9},
+            "5": {"course_number": 4, "start_timing_flag": "NORMAL", "exhibition_time": 7.0},
+            "6": {"course_number": 5, "start_timing_flag": "NORMAL", "exhibition_time": 7.1},
+        }}
+        trusted = official_course_by_lane(snapshot)
+        self.assertEqual(trusted, {"1": 1, "3": 2, "4": 3, "5": 4, "6": 5})
+        merged = race_with_official_beforeinfo(race, snapshot)
+        preview = merged["preview"]["racers"]
+        self.assertEqual(preview["1"]["course_number"], 1)
+        self.assertIsNone(preview["2"]["course_number"])
+        self.assertEqual(preview["3"]["course_number"], 2)
+        # Exhibition values remain independently usable for non-scratched boats.
+        self.assertEqual(preview["1"]["exhibition_time"], 6.7)
+
+    def test_official_merge_drops_all_duplicate_start_table_course_assignments(self):
+        snapshot = {"boats": {
+            str(lane): {"course_number": 1 if lane < 3 else lane - 1,
+                        "course_source": "start_table",
+                        "start_timing_flag": "NORMAL"}
+            for lane in range(1, 7)
+        }}
+        self.assertEqual(official_course_by_lane(snapshot), {
+            "3": 2, "4": 3, "5": 4, "6": 5
+        })
 
     def test_normal_st(self):
         self.assertEqual(parse_st_fields(".12"), (0.12, 0.12, "NORMAL", ".12"))
