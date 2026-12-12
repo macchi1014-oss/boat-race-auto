@@ -215,7 +215,13 @@ def main():
             continue
         weight_picks = {}
         for weight in WEIGHTS:
-            weight_picks[WEIGHT_LABELS[weight]] = weighted_exhibition_picks(race, snapshot, weight)
+            label = WEIGHT_LABELS[weight]
+            # Zero is the no-official-exhibition control. Reuse the course-only
+            # replay, which leaves exhibition_time at its archived pre-snapshot value.
+            weight_picks[label] = (
+                picks["course_only"] if weight == 0.0
+                else weighted_exhibition_picks(race, snapshot, weight)
+            )
         if any(value is None for value in weight_picks.values()):
             scorer_unavailable += 1
             continue
