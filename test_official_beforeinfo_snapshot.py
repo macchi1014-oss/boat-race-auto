@@ -102,6 +102,50 @@ class StartTimingParsingTests(unittest.TestCase):
         result = fetch_preview(session, "20261205", 23, 1, None)
         self.assertEqual(result["boats"]["1"]["exhibition_time"], 6.1)
         self.assertEqual(result["boats"]["6"]["exhibition_time"], 6.6)
+        self.assertTrue(all(
+            boat["course_number"] is None
+            for boat in result["boats"].values()
+        ))
+
+    def test_partial_start_table_does_not_keep_course_for_scratched_boat(self):
+        exhibition_rows = []
+        for lane in range(1, 7):
+            cells = [
+                f"<td>{lane}</td>", "<td>photo</td>", "<td>racer</td>",
+                "<td>52.0</td>", f"<td>6.{lane}0</td>", "<td>0.0</td>",
+                "<td>-0.5</td>", "<td></td>", "<td>R</td>", "<td>1</td>",
+            ]
+            exhibition_rows.append("<tbody><tr>" + "".join(cells) + "</tr></tbody>")
+        # Entry 2 is scratched; the actual start table contains the other five.
+        active_entries = [1, 3, 4, 5, 6]
+        start_rows = [
+            "<tr><td><span class='table1_boatImage1Number'>"
+            f"{entry}</span></td><td><span class='table1_boatImage1Time'>.12</span></td></tr>"
+            for entry in active_entries
+        ]
+        html = (
+            "<table class='is-w748'>" + "".join(exhibition_rows) + "</table>"
+            "<table class='is-w238'><tbody>" + "".join(start_rows) + "</tbody></table>"
+        )
+        response = SimpleNamespace(
+            text=html, apparent_encoding="utf-8", encoding="utf-8",
+            status_code=200, headers={}, elapsed=SimpleNamespace(total_seconds=lambda: 0.1),
+            raise_for_status=lambda: None,
+        )
+        session = SimpleNamespace(
+            cookies=SimpleNamespace(clear=lambda: None),
+            get=lambda *args, **kwargs: response,
+        )
+        result = fetch_preview(session, "20261205", 23, 1, None)
+        boats = result["boats"]
+        self.assertEqual(
+            [boats[str(lane)]["course_number"] for lane in range(1, 7)],
+            [1, None, 2, 3, 4, 5],
+        )
+        self.assertEqual(
+            sum(boat["course_number"] is not None for boat in boats.values()),
+            5,
+        )
 
     def test_normal_st(self):
         self.assertEqual(parse_st_fields(".12"), (0.12, 0.12, "NORMAL", ".12"))
