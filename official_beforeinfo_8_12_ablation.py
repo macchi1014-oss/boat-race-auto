@@ -139,7 +139,16 @@ def main():
             left = engine.number(snapshot.get("minutes_left"))
             if left is None or not 8.0 <= left < 12.0 or not complete_normal_snapshot(snapshot):
                 continue
-            prior = [(t, r) for t, r in versions if t < captured]
+            # Only pair with an archived prediction snapshot that also
+            # contains the exact racers/preview used at prediction time.
+            # The mutable predictions.csv fallback has no input snapshot and
+            # must not be paired with a later-updated daily JSON.
+            prior = [
+                (t, r) for t, r in versions
+                if t < captured
+                and len(r.get("racers") or {}) == 6
+                and isinstance(r.get("preview"), dict)
+            ]
             if prior:
                 selected = (captured, snapshot, left, *prior[-1])
                 break
