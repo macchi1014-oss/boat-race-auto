@@ -26,7 +26,9 @@ PROBABILITY_SHADOW_FIELDS = [
     "date", "stadium_number", "race_number", "closed_at", "model_version",
     "main_candidates", "backup_candidates", "top1_lane", "top1_probability",
     "six_ticket_probability", "probability_mass", "course_known_count",
-    "course_known_mask", "course_by_lane", "generated_at"
+    "course_known_mask", "course_by_lane", "api_course_known_mask",
+    "official_course_known_mask", "official_snapshot_captured_at",
+    "official_snapshot_minutes_left", "generated_at"
 ]
 PROBABILITY_SHADOW_RESULT_FILE = os.path.join(DATA_DIR, "results_probability_shadow.csv")
 PROBABILITY_SHADOW_RESULT_FIELDS = [
@@ -878,9 +880,8 @@ def main():
             if probability_model is not None and predict_probability_race is not None:
                 try:
                     official_key = (str(date), str(stadium_no), str(race_no))
-                    model_race = race_with_official_beforeinfo(
-                        race, official_beforeinfo_map.get(official_key)
-                    )
+                    official_snapshot = official_beforeinfo_map.get(official_key)
+                    model_race = race_with_official_beforeinfo(race, official_snapshot)
                     shadow = predict_probability_race(model_race, model=probability_model)
                 except Exception as exc:
                     shadow = None
@@ -892,6 +893,26 @@ def main():
                         "race_number": race_no,
                         "closed_at": race.get("closed_at", ""),
                         **shadow,
+                        "api_course_known_mask": "".join(
+                            "1" if (
+                                (course := number(
+                                    (
+                                        ((race.get("preview") or {}).get("racers") or {}).get(lane)
+                                        or ((race.get("preview") or {}).get("racers") or {}).get(int(lane))
+                                        or {}
+                                    ).get("course_number")
+                                )) is not None and 1 <= course <= 6
+                            ) else "0" for lane in "123456"
+                        ),
+                        "official_course_known_mask": "".join(
+                            "1" if (
+                                (course := number(
+                                    ((official_snapshot or {}).get("boats") or {}).get(lane, {}).get("course_number")
+                                )) is not None and 1 <= course <= 6
+                            ) else "0" for lane in "123456"
+                        ),
+                        "official_snapshot_captured_at": (official_snapshot or {}).get("captured_at", ""),
+                        "official_snapshot_minutes_left": (official_snapshot or {}).get("minutes_left", ""),
                         "generated_at": now.strftime("%Y-%m-%d %H:%M:%S")
                     }
                     probability_map[key] = probability_row
