@@ -123,7 +123,7 @@ def fetch_preview(session, date8, stadium, race_no, now):
         )
 
     boats = {str(n): {
-        "entry_number": n, "course_number": None, "start_timing": None,
+        "entry_number": n, "course_number": None, "course_source": None, "start_timing": None,
         "start_timing_source": None, "start_timing_value": None,
         "start_timing_flag": "UNKNOWN", "weight": None, "exhibition_time": None,
         "tilt_adjustment": None, "propeller": None,
@@ -189,6 +189,7 @@ def fetch_preview(session, date8, stadium, race_no, now):
             continue
         boat = boats[str(int(entry))]
         boat["course_number"] = course
+        boat["course_source"] = "start_table"
         st, st_value, st_flag, raw_st = parse_st_fields(
             time_node.get_text(" ", strip=True) if time_node else ""
         )
