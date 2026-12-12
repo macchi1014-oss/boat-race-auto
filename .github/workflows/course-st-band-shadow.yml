@@ -1,0 +1,45 @@
+name: Course ST Variability Band Shadow
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'course_st_band_shadow.py'
+      - '.github/workflows/course-st-band-shadow.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: course-st-band-shadow-main
+  cancel-in-progress: false
+
+jobs:
+  shadow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Compile research scripts
+        run: python -m py_compile course_st_band_shadow.py course_st_stability_shadow.py adaptive_profile_shadow.py
+      - name: Run prospective shadow comparison
+        run: python course_st_band_shadow.py
+      - name: Commit research-only outputs
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/course_st_band_live_shadow.csv data/course_st_band_live_shadow_evaluation.csv data/course_st_band_live_shadow_evaluation.json
+          if git diff --cached --quiet; then
+            echo "No research shadow changes."
+          else
+            git commit -m "Update course ST variability band shadow"
+            git push
+          fi
