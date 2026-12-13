@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Research-only ablation of official exhibition time and course information.
 
+CI runner: dedicated 8-12 minute research workflow.
+
 Four paired conditions are evaluated on the same frozen race/snapshot:
 saved live baseline, exhibition-time-only, course-only, and both fields.
 No result or payout is passed to the predictor. This script never changes live picks.
