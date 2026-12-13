@@ -111,18 +111,19 @@ def main():
                 boat.update(engine.historical_features(racer, course, stats))
                 overall_st = engine.number(boat.get("overall_avg_st"))
                 course_st = engine.number(boat.get("course_avg_st"))
-                starts = engine.number(boat.get("course_starts")) or 0
+                # Use valid ST observations, not course starts.
+                st_observations = engine.number(boat.get("course_st_observations")) or 0
                 boat["course_st_raw_policy"] = course_st
                 for k in (2, 5, 10, 20):
                     if course_st is not None and overall_st is not None:
-                        boat[f"course_st_k{k}"] = (course_st * starts + overall_st * k) / (starts + k)
+                        boat[f"course_st_k{k}"] = (course_st * st_observations + overall_st * k) / (st_observations + k)
                     else:
                         boat[f"course_st_k{k}"] = course_st if course_st is not None else overall_st
                 # Fallback policy: use course ST where available, otherwise overall prior ST;
                 # shrink course estimates toward overall ST according to course sample count.
                 if overall_st is not None:
                     boat["course_st_fallback_k5"] = (
-                        (course_st * starts + overall_st * 5) / (starts + 5)
+                        (course_st * st_observations + overall_st * 5) / (st_observations + 5)
                         if course_st is not None else overall_st
                     )
                 else:
@@ -175,7 +176,7 @@ def main():
         "research_only": True, "does_not_change_live_predictions": True,
         "strictly_chronological_prior_date_features": True, "same_day_results_excluded": True,
         "current_race_results_used_only_for_evaluation": True,
-        "method": "course average ST shrunk toward each racer's overall prior ST by starts/(starts+k); fallback policy uses overall prior ST when course history is absent",
+        "method": "course average ST shrunk toward each racer's overall prior ST by valid course ST observations/(observations+k); fallback policy uses overall prior ST when course history is absent",
         "paired_races": len(output) // len(POLICIES), "policies": POLICIES,
         "results": {p: summarize([r for r in output if r["policy"] == p]) for p in POLICIES},
         "caveat": "Retrospective short-window research only; all policies are hypothetical six-ticket x 100 yen and must pass forward validation before any production consideration."
