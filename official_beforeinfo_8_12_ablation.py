@@ -61,9 +61,21 @@ def variant_picks(race, snapshot, fields):
     filtered = {"boats": {}}
     for lane, boat in (snapshot.get("boats") or {}).items():
         filtered["boats"][str(lane)] = {field: boat.get(field) for field in fields}
+    # Strip any late/settled preview values from the daily race record first.
+    # Otherwise every ablation can silently inherit the same official data,
+    # making exhibition-only/course-only comparisons invalid.
+    preview = dict(race.get("preview") or {})
+    preview_racers = {
+        str(lane): dict(boat or {})
+        for lane, boat in (preview.get("racers") or {}).items()
+    }
+    for boat in preview_racers.values():
+        boat.pop("course_number", None)
+        boat.pop("exhibition_time", None)
+    preview["racers"] = preview_racers
     model_race = {
         "racers": race.get("racers") or {},
-        "preview": race.get("preview") or {},
+        "preview": preview,
     }
     refreshed = engine.race_with_official_beforeinfo(model_race, filtered)
     result = engine.predict_race(refreshed)
@@ -218,6 +230,7 @@ def main():
         "forward_test_start_date": START_DATE,
         "window_minutes_before_deadline": [8.0, 12.0],
         "same_race_same_snapshot_paired": True,
+        "official_course_and_exhibition_fields_cleared_before_ablation": True,
         "variants": {
             "baseline": "Saved prediction before the selected official snapshot.",
             "exhibition_only": "Official exhibition time only; course remains at saved preview value.",
