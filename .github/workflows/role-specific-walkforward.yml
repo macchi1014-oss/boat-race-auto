@@ -1,0 +1,72 @@
+name: Role-Specific Walk-Forward
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '35 */6 * * *'
+  push:
+    branches: [main]
+    paths:
+      - 'second_gen_role_specific_walkforward.py'
+      - '.github/workflows/role-specific-walkforward.yml'
+      - 'data/second_gen_role_specific_shadow.csv'
+      - 'data/second_gen_hierarchical_st_combo.csv'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: role-specific-walkforward
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: Compile research script
+        run: python -m py_compile second_gen_role_specific_walkforward.py
+      - name: Run expanding-window validation
+        run: python second_gen_role_specific_walkforward.py
+      - name: Validate leakage safeguards
+        run: |
+          python - <<'PY'
+          import csv, json
+          from pathlib import Path
+          jp=Path("data/second_gen_role_specific_walkforward.json")
+          cp=Path("data/second_gen_role_specific_walkforward.csv")
+          if not jp.exists() or not cp.exists() or cp.stat().st_size==0:
+              raise SystemExit("Walk-forward outputs missing")
+          d=json.loads(jp.read_text(encoding="utf-8"))
+          flags=("research_only","does_not_change_live_predictions","strictly_prior_calendar_dates_only",
+                 "same_day_results_excluded_from_policy_selection","expanding_window_walk_forward",
+                 "whole_calendar_dates_only","policy_selected_from_prior_dates_only",
+                 "test_date_never_used_for_its_policy_selection","same_test_races_for_selected_and_baseline")
+          for flag in flags:
+              if d.get(flag) is not True: raise SystemExit(f"Missing safeguard: {flag}")
+          if d.get("fold_count",0)<1 or d.get("out_of_sample_races",0)<1:
+              raise SystemExit("No out-of-sample folds")
+          if d["daily_selected_strategy"]["races"]!=d["out_of_sample_races"] or d["baseline_same_dates"]["races"]!=d["out_of_sample_races"]:
+              raise SystemExit("Selected/baseline race counts do not match")
+          with cp.open(newline="",encoding="utf-8-sig") as f: rows=list(csv.DictReader(f))
+          if len(rows)!=d["fold_count"] or any(r["test_date"]<=r["train_end"] for r in rows):
+              raise SystemExit("Fold dates or CSV counts are invalid")
+          print(f"Validated {d['fold_count']} forward folds / {d['out_of_sample_races']} paired races; production unchanged.")
+          PY
+      - name: Save research outputs
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/second_gen_role_specific_walkforward.json data/second_gen_role_specific_walkforward.csv
+          if ! git diff --cached --quiet; then
+            git commit -m "Add role-specific walk-forward validation"
+            git fetch origin main
+            git rebase -X ours origin/main
+            git push
+          fi
