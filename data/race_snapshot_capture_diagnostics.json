@@ -306,20 +306,11 @@
         "workflow_file": "near-deadline-snapshot.yml",
         "runs_checked": 100,
         "event_counts": {
-          "workflow_run": 87,
-          "schedule": 12,
+          "schedule": 13,
+          "workflow_run": 86,
           "push": 1
         },
         "latest_runs": [
-          {
-            "run_id": 49097314667,
-            "event": "workflow_run",
-            "created_at": "2026-12-13T10:16:46+00:00",
-            "run_started_at": "2026-12-13T10:16:46+00:00",
-            "queue_delay_seconds": 0.0,
-            "status": "completed",
-            "conclusion": "failure"
-          },
           {
             "run_id": 49097420031,
             "event": "workflow_run",
@@ -488,12 +479,21 @@
             "created_at": "2026-12-13T13:46:40+00:00",
             "run_started_at": "2026-12-13T13:46:40+00:00",
             "queue_delay_seconds": 0.0,
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "run_id": 49118208187,
+            "event": "schedule",
+            "created_at": "2026-12-13T13:55:36+00:00",
+            "run_started_at": "2026-12-13T13:55:36+00:00",
+            "queue_delay_seconds": 0.0,
             "status": "in_progress",
             "conclusion": null
           }
         ],
-        "schedule_run_count": 12,
-        "latest_schedule_run": "2026-12-13T12:23:24+00:00",
+        "schedule_run_count": 13,
+        "latest_schedule_run": "2026-12-13T13:55:36+00:00",
         "max_schedule_gap_minutes": 123.15,
         "schedule_gaps_over_7_minutes": [
           {
@@ -572,6 +572,13 @@
             "gap_minutes": 68.33,
             "previous_run_id": 49102678864,
             "current_run_id": 49109071077
+          },
+          {
+            "from": "2026-12-13T12:23:24+00:00",
+            "to": "2026-12-13T13:55:36+00:00",
+            "gap_minutes": 92.2,
+            "previous_run_id": 49109071077,
+            "current_run_id": 49118208187
           }
         ],
         "queue_delay_seconds": {
