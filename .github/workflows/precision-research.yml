@@ -1483,6 +1483,27 @@ jobs:
       - name: Run conditional ST fallback experiment
         run: python second_gen_conditional_experiment.py
 
+      - name: Validate training-only venue-gated course ST on later R1-R8 dates
+        run: |
+          python second_gen_course_st_venue_gate_validation.py
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          jp = Path("data/second_gen_course_st_venue_gate_validation.json")
+          cp = Path("data/second_gen_course_st_venue_gate_validation.csv")
+          if not jp.exists() or not cp.exists() or cp.stat().st_size == 0:
+              raise SystemExit("Venue-gate outputs are missing")
+          d = json.loads(jp.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions",
+                       "strict_chronological_date_split", "gate_selected_from_training_dates_only",
+                       "test_dates_excluded_from_gate_selection", "same_paired_race_ids_for_all_policies"):
+              if d.get(flag) is not True:
+                  raise SystemExit(f"Venue-gate safeguard missing: {flag}")
+          if d.get("train_races", 0) <= 0 or d.get("test_races", 0) <= 0:
+              raise SystemExit("Venue-gate train/test split is empty")
+          print(f"Validated venue-gated course-ST on {d['test_races']} later R1-R8 races; live model unchanged.")
+          PY
+
       - name: Run forward-only second-generation validation
         run: python second_gen_forward_validation.py
 
