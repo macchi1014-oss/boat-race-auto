@@ -1,6 +1,9 @@
 name: Official Beforeinfo 8-12 Minute Ablation (Research Only)
 
 on:
+  schedule:
+    - cron: '25 * * * *' # Refresh research inputs hourly; live capture remains on main workflows.
+  workflow_dispatch:
   push:
     branches:
       - research/official-beforeinfo-8-12-ablation
@@ -23,18 +26,21 @@ concurrency:
 jobs:
   ablation:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
-      - name: Checkout research branch
+      - name: Checkout frozen research code
         uses: actions/checkout@v4
         with:
           ref: research/official-beforeinfo-8-12-ablation
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - name: Refresh input data from main without changing research code
+        run: |
+          git fetch origin main --depth=1
+          git checkout FETCH_HEAD -- 'data/202*.json' data/race_snapshots.jsonl data/official_beforeinfo_snapshots.jsonl data/race_results.csv data/predictions.csv
+      - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: "3.11"
       - name: Install dependencies
-        run: pip install -r requirements.txt
+        run: pip install requests
       - name: Run paired ablation
         run: python official_beforeinfo_8_12_ablation.py
       - name: Validate research-only report
