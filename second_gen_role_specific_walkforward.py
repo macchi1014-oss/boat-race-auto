@@ -36,11 +36,12 @@ def main():
         k=key(r); label="|".join(r[x] for x in ("w1","w2","w3"))
         if not all(k) or k in policies[label]: raise SystemExit(f"Invalid/duplicate policy row: {k} {label}")
         policies[label][k]=r
+    source_keys=set().union(*(set(v) for v in policies.values()))
     baseline={}
     for r in picks:
         if r.get("variant")!="base_only": continue
         k=key(r)
-        if not k in set().union(*(set(v) for v in policies.values())): continue
+        if k not in source_keys: continue
         if k in baseline: raise SystemExit(f"Duplicate baseline: {k}")
         actual=str(r.get("winning_combination","")).strip(); parts=actual.split("-")
         tickets=split(r.get("main_candidates"))+split(r.get("backup_candidates"))
@@ -63,7 +64,7 @@ def main():
         if len(train_keys)<MIN_RACES or not test_keys: continue
         train_metrics={x:evaluate([policies[x][k] for k in train_keys]) for x in labels}
         selected=max(labels,key=lambda x:(train_metrics[x]["hit_percent"],train_metrics[x]["roi_percent"],
-                    train_metrics[x]["second_position_coverage_percent"],train_metrics[x]["third_position_coverage_percent"],x))
+                    train_metrics[x]["second_position_coverage_percent"],train_metrics[x]["third_position_coverage_percent"]))
         test_metrics={x:evaluate([policies[x][k] for k in test_keys]) for x in labels}
         base=evaluate([baseline[k] for k in test_keys])
         folds.append({"train_start":dates[0],"train_end":dates[i-1],"test_date":test_date,
