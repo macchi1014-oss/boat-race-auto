@@ -19,7 +19,7 @@ from official_beforeinfo_12_20_shadow import (
 )
 
 # Frozen prospective window: do not tune against earlier exploratory dates.
-START_DATE = "2026-12-04"  # Exploratory retrospective window; never use this run as forward proof.
+START_DATE = "2026-12-08"  # Frozen forward-test start; excludes the exploratory selection period.
 
 
 DATA = Path("data")
