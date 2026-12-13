@@ -218,11 +218,29 @@ jobs:
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git commit -m "Capture near-deadline race snapshots and diagnostics"
+            # Other capture steps can modify tracked research files after the
+            # first commit. Auto-stash those changes while rebasing, then commit
+            # the restored snapshot updates before pushing.
             git fetch origin main
-            if ! git rebase origin/main; then
+            if ! git -c rebase.autoStash=true rebase origin/main; then
               git rebase --abort || true
               echo "Could not rebase generated data onto the latest main."
               exit 1
+            fi
+            stage_research_snapshots() {
+              for file in data/race_snapshots_fast.jsonl data/race_snapshot_capture_diagnostics.json data/boatcast_preview_snapshots.jsonl data/boatcast_preview_capture_diagnostics.json data/official_beforeinfo_snapshots.jsonl data/official_beforeinfo_capture_diagnostics.json data/exhibition_time_st_frozen_forecasts.csv data/official_beforeinfo_st_audit.json data/official_beforeinfo_late_shadow_history.csv data/official_beforeinfo_late_shadow.json data/official_beforeinfo_12_20_shadow_history.csv data/official_beforeinfo_12_20_shadow.json data/official_beforeinfo_ablation_history.csv data/official_beforeinfo_ablation.json data/official_trifecta_odds_snapshots.jsonl data/official_trifecta_odds_capture_diagnostics.json data/official_odds_locked_policy_audit.json; do
+                if [ -f "$file" ]; then
+                  if [ "$file" = "data/race_snapshots_fast.jsonl" ] && [ "$(stat -c%s "$file")" -ge 95000000 ]; then
+                    echo "Skipping oversized fast snapshot log ($(stat -c%s "$file") bytes)."
+                    continue
+                  fi
+                  git add "$file"
+                fi
+              done
+            }
+            stage_research_snapshots
+            if ! git diff --cached --quiet; then
+              git commit -m "Save research snapshots updated during rebase"
             fi
             pushed=false
             for attempt in 1 2 3 4 5; do
@@ -232,10 +250,14 @@ jobs:
               fi
               echo "Push race detected (attempt $attempt); refreshing main and retrying."
               git fetch origin main
-              if ! git rebase origin/main; then
+              if ! git -c rebase.autoStash=true rebase origin/main; then
                 git rebase --abort || true
                 echo "Rebase conflict while retrying push."
                 exit 1
+              fi
+              stage_research_snapshots
+              if ! git diff --cached --quiet; then
+                git commit -m "Save research snapshots after push race"
               fi
               sleep 2
             done
