@@ -113,6 +113,8 @@ def historical_features(racer_number, course, stats):
             by_course["top3"], n, global_top3
         )
         if by_course["sts"]:
+            # Shrinkage must use valid ST observations, not course starts.
+            features["course_st_observations"] = len(by_course["sts"])
             features["course_avg_st"] = statistics.mean(by_course["sts"])
             if len(by_course["sts"]) >= 3:
                 features["course_st_stddev"] = statistics.pstdev(by_course["sts"])
