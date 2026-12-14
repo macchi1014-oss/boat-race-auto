@@ -7,7 +7,7 @@
   "same_paired_race_ids_for_all_policies": true,
   "race_segment": "R1-R8 only",
   "method": "Split unique dates chronologically (first 60% train). For each venue, enable raw course-ST only when training has at least 25 paired races, raw course-ST has at least one more six-ticket hit than baseline, and training ROI is higher. Apply decisions unchanged to later R1-R8 races.",
-  "source_races": 1144,
+  "source_races": 1170,
   "unique_dates": 20,
   "train_dates": [
     "2026-11-25",
@@ -34,7 +34,7 @@
     "2026-12-14"
   ],
   "train_races": 971,
-  "test_races": 173,
+  "test_races": 199,
   "minimum_training_races_per_venue": 25,
   "enabled_venues": [
     "1",
@@ -553,99 +553,99 @@
   },
   "test": {
     "baseline": {
-      "races": 173,
-      "hits": 37,
-      "hit_rate_pct": 21.39,
-      "investment_yen": 103800,
-      "return_yen": 51760,
-      "profit_yen": -52040,
-      "roi_pct": 49.87
+      "races": 199,
+      "hits": 41,
+      "hit_rate_pct": 20.6,
+      "investment_yen": 119400,
+      "return_yen": 63250,
+      "profit_yen": -56150,
+      "roi_pct": 52.97
     },
     "raw_course_st_all_venues": {
-      "races": 173,
-      "hits": 41,
-      "hit_rate_pct": 23.7,
-      "investment_yen": 103800,
-      "return_yen": 59480,
-      "profit_yen": -44320,
-      "roi_pct": 57.3
+      "races": 199,
+      "hits": 48,
+      "hit_rate_pct": 24.12,
+      "investment_yen": 119400,
+      "return_yen": 75460,
+      "profit_yen": -43940,
+      "roi_pct": 63.2
     },
     "venue_gated": {
-      "races": 173,
-      "hits": 37,
-      "hit_rate_pct": 21.39,
-      "investment_yen": 103800,
-      "return_yen": 51880,
-      "profit_yen": -51920,
-      "roi_pct": 49.98
+      "races": 199,
+      "hits": 42,
+      "hit_rate_pct": 21.11,
+      "investment_yen": 119400,
+      "return_yen": 65390,
+      "profit_yen": -54010,
+      "roi_pct": 54.77
     },
-    "delta_hit_rate_vs_baseline_points": 0.0,
-    "delta_roi_vs_baseline_points": 0.11,
-    "delta_profit_vs_baseline_yen": 120
+    "delta_hit_rate_vs_baseline_points": 0.51,
+    "delta_roi_vs_baseline_points": 1.8,
+    "delta_profit_vs_baseline_yen": 2140
   },
   "test_by_venue": [
     {
       "venue": "2",
       "gate_enabled_from_training": false,
-      "test_races": 7,
+      "test_races": 8,
       "selected": {
-        "races": 7,
-        "hits": 2,
-        "hit_rate_pct": 28.57,
-        "investment_yen": 4200,
-        "return_yen": 9730,
-        "profit_yen": 5530,
-        "roi_pct": 231.67
+        "races": 8,
+        "hits": 3,
+        "hit_rate_pct": 37.5,
+        "investment_yen": 4800,
+        "return_yen": 14840,
+        "profit_yen": 10040,
+        "roi_pct": 309.17
       },
       "baseline": {
-        "races": 7,
-        "hits": 2,
-        "hit_rate_pct": 28.57,
-        "investment_yen": 4200,
-        "return_yen": 9730,
-        "profit_yen": 5530,
-        "roi_pct": 231.67
+        "races": 8,
+        "hits": 3,
+        "hit_rate_pct": 37.5,
+        "investment_yen": 4800,
+        "return_yen": 14840,
+        "profit_yen": 10040,
+        "roi_pct": 309.17
       },
       "raw_course_st": {
-        "races": 7,
-        "hits": 2,
-        "hit_rate_pct": 28.57,
-        "investment_yen": 4200,
-        "return_yen": 9730,
-        "profit_yen": 5530,
-        "roi_pct": 231.67
+        "races": 8,
+        "hits": 3,
+        "hit_rate_pct": 37.5,
+        "investment_yen": 4800,
+        "return_yen": 14840,
+        "profit_yen": 10040,
+        "roi_pct": 309.17
       }
     },
     {
       "venue": "3",
       "gate_enabled_from_training": true,
-      "test_races": 7,
+      "test_races": 10,
       "selected": {
-        "races": 7,
+        "races": 10,
         "hits": 1,
-        "hit_rate_pct": 14.29,
-        "investment_yen": 4200,
+        "hit_rate_pct": 10.0,
+        "investment_yen": 6000,
         "return_yen": 950,
-        "profit_yen": -3250,
-        "roi_pct": 22.62
+        "profit_yen": -5050,
+        "roi_pct": 15.83
       },
       "baseline": {
-        "races": 7,
+        "races": 10,
         "hits": 1,
-        "hit_rate_pct": 14.29,
-        "investment_yen": 4200,
+        "hit_rate_pct": 10.0,
+        "investment_yen": 6000,
         "return_yen": 950,
-        "profit_yen": -3250,
-        "roi_pct": 22.62
+        "profit_yen": -5050,
+        "roi_pct": 15.83
       },
       "raw_course_st": {
-        "races": 7,
+        "races": 10,
         "hits": 1,
-        "hit_rate_pct": 14.29,
-        "investment_yen": 4200,
+        "hit_rate_pct": 10.0,
+        "investment_yen": 6000,
         "return_yen": 950,
-        "profit_yen": -3250,
-        "roi_pct": 22.62
+        "profit_yen": -5050,
+        "roi_pct": 15.83
       }
     },
     {
@@ -683,33 +683,33 @@
     {
       "venue": "6",
       "gate_enabled_from_training": true,
-      "test_races": 3,
+      "test_races": 6,
       "selected": {
-        "races": 3,
-        "hits": 1,
+        "races": 6,
+        "hits": 2,
         "hit_rate_pct": 33.33,
-        "investment_yen": 1800,
-        "return_yen": 860,
-        "profit_yen": -940,
-        "roi_pct": 47.78
+        "investment_yen": 3600,
+        "return_yen": 3430,
+        "profit_yen": -170,
+        "roi_pct": 95.28
       },
       "baseline": {
-        "races": 3,
-        "hits": 1,
+        "races": 6,
+        "hits": 2,
         "hit_rate_pct": 33.33,
-        "investment_yen": 1800,
-        "return_yen": 740,
-        "profit_yen": -1060,
-        "roi_pct": 41.11
+        "investment_yen": 3600,
+        "return_yen": 3310,
+        "profit_yen": -290,
+        "roi_pct": 91.94
       },
       "raw_course_st": {
-        "races": 3,
-        "hits": 1,
+        "races": 6,
+        "hits": 2,
         "hit_rate_pct": 33.33,
-        "investment_yen": 1800,
-        "return_yen": 860,
-        "profit_yen": -940,
-        "roi_pct": 47.78
+        "investment_yen": 3600,
+        "return_yen": 3430,
+        "profit_yen": -170,
+        "roi_pct": 95.28
       }
     },
     {
@@ -747,65 +747,65 @@
     {
       "venue": "8",
       "gate_enabled_from_training": true,
-      "test_races": 7,
+      "test_races": 8,
       "selected": {
-        "races": 7,
+        "races": 8,
         "hits": 1,
-        "hit_rate_pct": 14.29,
-        "investment_yen": 4200,
+        "hit_rate_pct": 12.5,
+        "investment_yen": 4800,
         "return_yen": 1300,
-        "profit_yen": -2900,
-        "roi_pct": 30.95
+        "profit_yen": -3500,
+        "roi_pct": 27.08
       },
       "baseline": {
-        "races": 7,
+        "races": 8,
         "hits": 1,
-        "hit_rate_pct": 14.29,
-        "investment_yen": 4200,
+        "hit_rate_pct": 12.5,
+        "investment_yen": 4800,
         "return_yen": 1300,
-        "profit_yen": -2900,
-        "roi_pct": 30.95
+        "profit_yen": -3500,
+        "roi_pct": 27.08
       },
       "raw_course_st": {
-        "races": 7,
+        "races": 8,
         "hits": 1,
-        "hit_rate_pct": 14.29,
-        "investment_yen": 4200,
+        "hit_rate_pct": 12.5,
+        "investment_yen": 4800,
         "return_yen": 1300,
-        "profit_yen": -2900,
-        "roi_pct": 30.95
+        "profit_yen": -3500,
+        "roi_pct": 27.08
       }
     },
     {
       "venue": "9",
       "gate_enabled_from_training": false,
-      "test_races": 12,
+      "test_races": 15,
       "selected": {
-        "races": 12,
-        "hits": 2,
-        "hit_rate_pct": 16.67,
-        "investment_yen": 7200,
-        "return_yen": 1280,
-        "profit_yen": -5920,
-        "roi_pct": 17.78
+        "races": 15,
+        "hits": 3,
+        "hit_rate_pct": 20.0,
+        "investment_yen": 9000,
+        "return_yen": 2330,
+        "profit_yen": -6670,
+        "roi_pct": 25.89
       },
       "baseline": {
-        "races": 12,
-        "hits": 2,
-        "hit_rate_pct": 16.67,
-        "investment_yen": 7200,
-        "return_yen": 1280,
-        "profit_yen": -5920,
-        "roi_pct": 17.78
+        "races": 15,
+        "hits": 3,
+        "hit_rate_pct": 20.0,
+        "investment_yen": 9000,
+        "return_yen": 2330,
+        "profit_yen": -6670,
+        "roi_pct": 25.89
       },
       "raw_course_st": {
-        "races": 12,
-        "hits": 4,
-        "hit_rate_pct": 33.33,
-        "investment_yen": 7200,
-        "return_yen": 3760,
-        "profit_yen": -3440,
-        "roi_pct": 52.22
+        "races": 15,
+        "hits": 6,
+        "hit_rate_pct": 40.0,
+        "investment_yen": 9000,
+        "return_yen": 6590,
+        "profit_yen": -2410,
+        "roi_pct": 73.22
       }
     },
     {
@@ -843,65 +843,65 @@
     {
       "venue": "11",
       "gate_enabled_from_training": true,
-      "test_races": 3,
+      "test_races": 5,
       "selected": {
-        "races": 3,
-        "hits": 0,
-        "hit_rate_pct": 0.0,
-        "investment_yen": 1800,
-        "return_yen": 0,
-        "profit_yen": -1800,
-        "roi_pct": 0.0
+        "races": 5,
+        "hits": 1,
+        "hit_rate_pct": 20.0,
+        "investment_yen": 3000,
+        "return_yen": 2020,
+        "profit_yen": -980,
+        "roi_pct": 67.33
       },
       "baseline": {
-        "races": 3,
+        "races": 5,
         "hits": 0,
         "hit_rate_pct": 0.0,
-        "investment_yen": 1800,
+        "investment_yen": 3000,
         "return_yen": 0,
-        "profit_yen": -1800,
+        "profit_yen": -3000,
         "roi_pct": 0.0
       },
       "raw_course_st": {
-        "races": 3,
-        "hits": 0,
-        "hit_rate_pct": 0.0,
-        "investment_yen": 1800,
-        "return_yen": 0,
-        "profit_yen": -1800,
-        "roi_pct": 0.0
+        "races": 5,
+        "hits": 1,
+        "hit_rate_pct": 20.0,
+        "investment_yen": 3000,
+        "return_yen": 2020,
+        "profit_yen": -980,
+        "roi_pct": 67.33
       }
     },
     {
       "venue": "12",
       "gate_enabled_from_training": false,
-      "test_races": 10,
+      "test_races": 11,
       "selected": {
-        "races": 10,
+        "races": 11,
         "hits": 1,
-        "hit_rate_pct": 10.0,
-        "investment_yen": 6000,
+        "hit_rate_pct": 9.09,
+        "investment_yen": 6600,
         "return_yen": 1140,
-        "profit_yen": -4860,
-        "roi_pct": 19.0
+        "profit_yen": -5460,
+        "roi_pct": 17.27
       },
       "baseline": {
-        "races": 10,
+        "races": 11,
         "hits": 1,
-        "hit_rate_pct": 10.0,
-        "investment_yen": 6000,
+        "hit_rate_pct": 9.09,
+        "investment_yen": 6600,
         "return_yen": 1140,
-        "profit_yen": -4860,
-        "roi_pct": 19.0
+        "profit_yen": -5460,
+        "roi_pct": 17.27
       },
       "raw_course_st": {
-        "races": 10,
+        "races": 11,
         "hits": 2,
-        "hit_rate_pct": 20.0,
-        "investment_yen": 6000,
+        "hit_rate_pct": 18.18,
+        "investment_yen": 6600,
         "return_yen": 2770,
-        "profit_yen": -3230,
-        "roi_pct": 46.17
+        "profit_yen": -3830,
+        "roi_pct": 41.97
       }
     },
     {
@@ -1003,33 +1003,33 @@
     {
       "venue": "16",
       "gate_enabled_from_training": false,
-      "test_races": 9,
+      "test_races": 11,
       "selected": {
-        "races": 9,
-        "hits": 3,
-        "hit_rate_pct": 33.33,
-        "investment_yen": 5400,
-        "return_yen": 1590,
-        "profit_yen": -3810,
-        "roi_pct": 29.44
+        "races": 11,
+        "hits": 4,
+        "hit_rate_pct": 36.36,
+        "investment_yen": 6600,
+        "return_yen": 4350,
+        "profit_yen": -2250,
+        "roi_pct": 65.91
       },
       "baseline": {
-        "races": 9,
-        "hits": 3,
-        "hit_rate_pct": 33.33,
-        "investment_yen": 5400,
-        "return_yen": 1590,
-        "profit_yen": -3810,
-        "roi_pct": 29.44
+        "races": 11,
+        "hits": 4,
+        "hit_rate_pct": 36.36,
+        "investment_yen": 6600,
+        "return_yen": 4350,
+        "profit_yen": -2250,
+        "roi_pct": 65.91
       },
       "raw_course_st": {
-        "races": 9,
-        "hits": 3,
-        "hit_rate_pct": 33.33,
-        "investment_yen": 5400,
-        "return_yen": 1590,
-        "profit_yen": -3810,
-        "roi_pct": 29.44
+        "races": 11,
+        "hits": 4,
+        "hit_rate_pct": 36.36,
+        "investment_yen": 6600,
+        "return_yen": 4350,
+        "profit_yen": -2250,
+        "roi_pct": 65.91
       }
     },
     {
@@ -1067,33 +1067,33 @@
     {
       "venue": "18",
       "gate_enabled_from_training": false,
-      "test_races": 5,
+      "test_races": 7,
       "selected": {
-        "races": 5,
+        "races": 7,
         "hits": 0,
         "hit_rate_pct": 0.0,
-        "investment_yen": 3000,
+        "investment_yen": 4200,
         "return_yen": 0,
-        "profit_yen": -3000,
+        "profit_yen": -4200,
         "roi_pct": 0.0
       },
       "baseline": {
-        "races": 5,
+        "races": 7,
         "hits": 0,
         "hit_rate_pct": 0.0,
-        "investment_yen": 3000,
+        "investment_yen": 4200,
         "return_yen": 0,
-        "profit_yen": -3000,
+        "profit_yen": -4200,
         "roi_pct": 0.0
       },
       "raw_course_st": {
-        "races": 5,
+        "races": 7,
         "hits": 1,
-        "hit_rate_pct": 20.0,
-        "investment_yen": 3000,
+        "hit_rate_pct": 14.29,
+        "investment_yen": 4200,
         "return_yen": 2760,
-        "profit_yen": -240,
-        "roi_pct": 92.0
+        "profit_yen": -1440,
+        "roi_pct": 65.71
       }
     },
     {
@@ -1131,128 +1131,128 @@
     {
       "venue": "20",
       "gate_enabled_from_training": false,
-      "test_races": 12,
+      "test_races": 13,
       "selected": {
-        "races": 12,
+        "races": 13,
         "hits": 2,
-        "hit_rate_pct": 16.67,
-        "investment_yen": 7200,
+        "hit_rate_pct": 15.38,
+        "investment_yen": 7800,
         "return_yen": 1000,
-        "profit_yen": -6200,
-        "roi_pct": 13.89
+        "profit_yen": -6800,
+        "roi_pct": 12.82
       },
       "baseline": {
-        "races": 12,
+        "races": 13,
         "hits": 2,
-        "hit_rate_pct": 16.67,
-        "investment_yen": 7200,
+        "hit_rate_pct": 15.38,
+        "investment_yen": 7800,
         "return_yen": 1000,
-        "profit_yen": -6200,
-        "roi_pct": 13.89
+        "profit_yen": -6800,
+        "roi_pct": 12.82
       },
       "raw_course_st": {
-        "races": 12,
+        "races": 13,
         "hits": 2,
-        "hit_rate_pct": 16.67,
-        "investment_yen": 7200,
+        "hit_rate_pct": 15.38,
+        "investment_yen": 7800,
         "return_yen": 1000,
-        "profit_yen": -6200,
-        "roi_pct": 13.89
+        "profit_yen": -6800,
+        "roi_pct": 12.82
       }
     },
     {
       "venue": "21",
       "gate_enabled_from_training": false,
-      "test_races": 10,
+      "test_races": 11,
       "selected": {
-        "races": 10,
+        "races": 11,
         "hits": 5,
-        "hit_rate_pct": 50.0,
-        "investment_yen": 6000,
+        "hit_rate_pct": 45.45,
+        "investment_yen": 6600,
         "return_yen": 12010,
-        "profit_yen": 6010,
-        "roi_pct": 200.17
+        "profit_yen": 5410,
+        "roi_pct": 181.97
       },
       "baseline": {
-        "races": 10,
+        "races": 11,
         "hits": 5,
-        "hit_rate_pct": 50.0,
-        "investment_yen": 6000,
+        "hit_rate_pct": 45.45,
+        "investment_yen": 6600,
         "return_yen": 12010,
-        "profit_yen": 6010,
-        "roi_pct": 200.17
+        "profit_yen": 5410,
+        "roi_pct": 181.97
       },
       "raw_course_st": {
-        "races": 10,
+        "races": 11,
         "hits": 5,
-        "hit_rate_pct": 50.0,
-        "investment_yen": 6000,
+        "hit_rate_pct": 45.45,
+        "investment_yen": 6600,
         "return_yen": 12010,
-        "profit_yen": 6010,
-        "roi_pct": 200.17
+        "profit_yen": 5410,
+        "roi_pct": 181.97
       }
     },
     {
       "venue": "22",
       "gate_enabled_from_training": false,
-      "test_races": 11,
+      "test_races": 16,
       "selected": {
-        "races": 11,
+        "races": 16,
         "hits": 2,
-        "hit_rate_pct": 18.18,
-        "investment_yen": 6600,
+        "hit_rate_pct": 12.5,
+        "investment_yen": 9600,
         "return_yen": 1210,
-        "profit_yen": -5390,
-        "roi_pct": 18.33
+        "profit_yen": -8390,
+        "roi_pct": 12.6
       },
       "baseline": {
-        "races": 11,
+        "races": 16,
         "hits": 2,
-        "hit_rate_pct": 18.18,
-        "investment_yen": 6600,
+        "hit_rate_pct": 12.5,
+        "investment_yen": 9600,
         "return_yen": 1210,
-        "profit_yen": -5390,
-        "roi_pct": 18.33
+        "profit_yen": -8390,
+        "roi_pct": 12.6
       },
       "raw_course_st": {
-        "races": 11,
-        "hits": 1,
-        "hit_rate_pct": 9.09,
-        "investment_yen": 6600,
-        "return_yen": 310,
-        "profit_yen": -6290,
-        "roi_pct": 4.7
+        "races": 16,
+        "hits": 2,
+        "hit_rate_pct": 12.5,
+        "investment_yen": 9600,
+        "return_yen": 1000,
+        "profit_yen": -8600,
+        "roi_pct": 10.42
       }
     },
     {
       "venue": "23",
       "gate_enabled_from_training": true,
-      "test_races": 2,
+      "test_races": 3,
       "selected": {
-        "races": 2,
+        "races": 3,
         "hits": 0,
         "hit_rate_pct": 0.0,
-        "investment_yen": 1200,
+        "investment_yen": 1800,
         "return_yen": 0,
-        "profit_yen": -1200,
+        "profit_yen": -1800,
         "roi_pct": 0.0
       },
       "baseline": {
-        "races": 2,
+        "races": 3,
         "hits": 0,
         "hit_rate_pct": 0.0,
-        "investment_yen": 1200,
+        "investment_yen": 1800,
         "return_yen": 0,
-        "profit_yen": -1200,
+        "profit_yen": -1800,
         "roi_pct": 0.0
       },
       "raw_course_st": {
-        "races": 2,
+        "races": 3,
         "hits": 0,
         "hit_rate_pct": 0.0,
-        "investment_yen": 1200,
+        "investment_yen": 1800,
         "return_yen": 0,
-        "profit_yen": -1200,
+        "profit_yen": -1800,
         "roi_pct": 0.0
       }
     },
