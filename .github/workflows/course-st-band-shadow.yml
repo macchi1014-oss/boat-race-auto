@@ -14,8 +14,9 @@ permissions:
   contents: write
 
 concurrency:
-  group: course-st-band-shadow-main
+  group: boat-race-auto-${{ github.ref }}
   cancel-in-progress: false
+  queue: max
 
 jobs:
   shadow:
