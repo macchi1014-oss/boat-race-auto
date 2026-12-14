@@ -20,8 +20,9 @@ permissions:
   contents: write
 
 concurrency:
-  group: official-beforeinfo-8-12-ablation
+  group: boat-race-auto-${{ github.ref }}
   cancel-in-progress: false
+  queue: max
 
 jobs:
   ablation:
