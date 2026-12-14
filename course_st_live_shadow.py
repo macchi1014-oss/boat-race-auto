@@ -232,7 +232,8 @@ def main():
             "shrunk_st_points_by_lane": ";".join(f"{lane}:{shrunk_st_points.get(lane, 0):.8f}" for lane in sorted(base_scores, key=int)),
         })
 
-    if new_rows:
+    schema_needs_upgrade = bool(existing) and any(field not in existing[0] for field in FIELDS)
+    if new_rows or schema_needs_upgrade:
         existing.extend(new_rows)
         existing.sort(key=lambda r: (r["date"], int(r["stadium_number"]), int(r["race_number"])))
         write_rows(SHADOW, FIELDS, existing)
