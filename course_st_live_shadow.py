@@ -27,6 +27,8 @@ FIELDS = [
     "course_st_shrunk_main", "course_st_shrunk_backup",
     "profile_shrunk_course_st_main", "profile_shrunk_course_st_backup",
     "course_st_sample_counts", "course_st_active_boats", "prior_history_boats",
+    "base_scores_by_lane", "profile_adjustments_by_lane",
+    "raw_st_points_by_lane", "shrunk_st_points_by_lane",
 ]
 
 
@@ -222,6 +224,12 @@ def main():
             "course_st_sample_counts": ";".join(f"{lane}:{course_st_n[lane]}" for lane in sorted(course_st_n, key=int)),
             "course_st_active_boats": sum(x is not None for x in course_st.values()),
             "prior_history_boats": sum(x is not None for x in records.values()),
+            # Persist lane-level components so multiplier sweeps can be replayed
+            # without recomputing from future or post-race information.
+            "base_scores_by_lane": ";".join(f"{lane}:{base_scores[lane]:.8f}" for lane in sorted(base_scores, key=int)),
+            "profile_adjustments_by_lane": ";".join(f"{lane}:{profile_scores[lane] - base_scores[lane]:.8f}" for lane in sorted(base_scores, key=int)),
+            "raw_st_points_by_lane": ";".join(f"{lane}:{st_points.get(lane, 0):.8f}" for lane in sorted(base_scores, key=int)),
+            "shrunk_st_points_by_lane": ";".join(f"{lane}:{shrunk_st_points.get(lane, 0):.8f}" for lane in sorted(base_scores, key=int)),
         })
 
     if new_rows:
