@@ -161,11 +161,20 @@ def main():
     for family in ("raw", "profile_raw", "shrunk", "profile_shrunk"):
         for multiplier in MULTIPLIERS:
             subset = [r for r in eligible if r["date"] in test_dates]
-            holdout.append({
-                "family": family, "multiplier": multiplier,
-                "period": "chronological_last_30_percent_dates",
-                **evaluate(subset, family, multiplier),
-            })
+            for active in (None, 5, 6):
+                metrics = evaluate(subset, family, multiplier, active_filter=active)
+                metrics["roi_ex_top1"] = evaluate(
+                    subset, family, multiplier, active_filter=active, drop_top=1
+                )["roi_percent"]
+                metrics["roi_ex_top2"] = evaluate(
+                    subset, family, multiplier, active_filter=active, drop_top=2
+                )["roi_percent"]
+                holdout.append({
+                    "family": family, "multiplier": multiplier,
+                    "active_boats": "all" if active is None else active,
+                    "period": "chronological_last_30_percent_dates",
+                    **metrics,
+                })
 
     fields = sorted({key for row in output for key in row})
     with OUT_CSV.open("w", newline="", encoding="utf-8-sig") as f:
