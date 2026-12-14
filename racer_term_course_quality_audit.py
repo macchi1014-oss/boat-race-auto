@@ -137,7 +137,8 @@ def main():
                          "top1":int(winner in order[:1]),"top2":int(winner in order[:2]),
                          "top3":int(winner in order[:3]),"top_finish":subset[order[0]]["finish"]}
                     results[group].append(rec); details.append(rec)
-    paired={m:paired_comparison(details,m) for m in ("top1","top2","top3")}\n    summary={"paired_comparison":paired,"research_only":True,"live_predictions_changed":False,
+    paired={m:paired_comparison(details,m) for m in ("top1","top2","top3")}
+    summary={"paired_comparison":paired,"research_only":True,"live_predictions_changed":False,
       "source_counts":dict(sorted(source_counts.items())),
       "groups":{g:{feature:metrics([x for x in rows if x["feature"]==feature])
                    for feature in names} for g,rows in results.items()},
