@@ -11,8 +11,9 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: course-experience-six-ticket
+  group: boat-race-auto-${{ github.ref }}
   cancel-in-progress: false
+  queue: max
 jobs:
   validate:
     runs-on: ubuntu-latest
