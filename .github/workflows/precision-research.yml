@@ -19,8 +19,9 @@ permissions:
   contents: write
 
 concurrency:
-  group: precision-research-${{ github.ref }}
+  group: boat-race-auto-${{ github.ref }}
   cancel-in-progress: false
+  queue: max
 
 jobs:
   research:
