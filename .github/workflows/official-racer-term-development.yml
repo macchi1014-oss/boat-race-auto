@@ -12,8 +12,9 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: official-racer-term-development
-  cancel-in-progress: true
+  group: boat-race-auto-${{ github.ref }}
+  cancel-in-progress: false
+  queue: max
 
 permissions:
   contents: write
