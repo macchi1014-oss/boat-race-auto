@@ -15,9 +15,11 @@ on:
 permissions:
   contents: write
 
+# Share the repository-wide write queue with every other data-writing workflow.
 concurrency:
-  group: course-st-multiplier-shadow-main
+  group: boat-race-auto-${{ github.ref }}
   cancel-in-progress: false
+  queue: max
 
 jobs:
   shadow:
@@ -40,11 +42,11 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for file in \
-            data/course_st_live_shadow.csv \
-            data/course_st_live_shadow_evaluation.csv \
-            data/course_st_live_shadow_evaluation.json \
-            data/course_st_multiplier_research.csv \
+          for file in \\
+            data/course_st_live_shadow.csv \\
+            data/course_st_live_shadow_evaluation.csv \\
+            data/course_st_live_shadow_evaluation.json \\
+            data/course_st_multiplier_research.csv \\
             data/course_st_multiplier_research.json; do
             if [ -f "$file" ]; then git add "$file"; fi
           done
