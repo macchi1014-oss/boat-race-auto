@@ -98,6 +98,8 @@ def main():
             ("entry_fallback_or_other",lambda v:not v["snapshot"])):
             subset={r:v for r,v in data.items() if eligible(v)}
             if len(subset)<4: continue
+            winner=next((r for r,v in subset.items() if v["finish"]==1),None)
+            if winner is None: continue
             specs={
              "ability_only":lambda v:v["f"].get("term_ability_change"),
              "course_top2_snapshot_only":lambda v:v["f"].get("course_top2_snapshot"),
@@ -105,8 +107,8 @@ def main():
              "course_st_snapshot_only":lambda v:v["f"].get("course_st_snapshot")}
             for name,get in specs.items():
                 vals={r:get(v) for r,v in subset.items() if get(v) is not None}
-                if len(vals)<4: continue
-                rr=ranks(vals); winner=next(r for r,v in subset.items() if v["finish"]==1)
+                if len(vals)<4 or winner not in vals: continue
+                rr=ranks(vals)
                 order=sorted(vals,key=lambda r:(-vals[r],r))
                 rec={"group":group,"feature":name,"date":key[0],"stadium":key[1],"race":key[2],
                      "boats":len(vals),"top1":int(winner in order[:1]),"top2":int(winner in order[:2]),
@@ -118,12 +120,11 @@ def main():
                 pairs={r:(v["f"].get("term_ability_change"),v["f"].get("course_top2_snapshot"))
                        for r,v in subset.items()}
                 pairs={r:p for r,p in pairs.items() if p[0] is not None and p[1] is not None}
-                if len(pairs)>=4:
+                if len(pairs)>=4 and winner in pairs:
                     ar=ranks({r:p[0] for r,p in pairs.items()})
                     cr=ranks({r:p[1] for r,p in pairs.items()})
                     score={r:ar[r]+cr[r] for r in pairs}
                     order=sorted(score,key=lambda r:(score[r],r))
-                    winner=next(r for r,v in subset.items() if v["finish"]==1)
                     # Paired baseline: ability-only on exactly the same boats/races
                     # that have both growth signals. This avoids cohort-size bias.
                     paired_order=sorted(pairs,key=lambda r:(-pairs[r][0],r))
