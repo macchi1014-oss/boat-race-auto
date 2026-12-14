@@ -16,8 +16,9 @@ permissions:
   contents: write
 
 concurrency:
-  group: role-specific-walkforward
+  group: boat-race-auto-${{ github.ref }}
   cancel-in-progress: false
+  queue: max
 
 jobs:
   validate:
