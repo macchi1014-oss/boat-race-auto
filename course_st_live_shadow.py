@@ -109,17 +109,23 @@ def main():
             race_map[model.key(date, venue, race_no)] = race
 
     existing = read_rows(SHADOW)
-    existing_keys = {
-        model.key(r["date"], r["stadium_number"], r["race_number"]) for r in existing
+    existing_by_key = {
+        model.key(r["date"], r["stadium_number"], r["race_number"]): r for r in existing
     }
-    if len(existing_keys) != len(existing):
+    if len(existing_by_key) != len(existing):
         raise SystemExit("Duplicate course-ST shadow race keys.")
 
+    score_fields = (
+        "base_scores_by_lane", "profile_adjustments_by_lane",
+        "raw_st_points_by_lane", "shrunk_st_points_by_lane",
+    )
     new_rows = []
+    updated_rows = 0
     for prediction in predictions:
         race_key = model.key(prediction.get("date"), prediction.get("stadium_number"),
                              prediction.get("race_number"))
-        if race_key in existing_keys:
+        existing_row = existing_by_key.get(race_key)
+        if existing_row and all(existing_row.get(field) for field in score_fields):
             continue
         date, venue, race_no = race_key
         dt = deadline(prediction.get("closed_at"))
@@ -138,6 +144,13 @@ def main():
         if not any(base_scores.values()):
             continue
         if model.make_six_tickets(base_scores) != (baseline_main, baseline_backup):
+            continue
+        # Backfill only an incomplete, still-open row when the baseline ticket
+        # set is unchanged. This preserves the original blind-test comparison.
+        if existing_row and (
+            model.split(existing_row.get("baseline_main")) != baseline_main
+            or model.split(existing_row.get("baseline_backup")) != baseline_backup
+        ):
             continue
 
         racers = race.get("racers") or {}
@@ -207,7 +220,7 @@ def main():
             if len(set(main_tickets + backup_tickets)) != 6:
                 raise SystemExit(f"Duplicate course-ST candidate tickets: {race_key}")
 
-        new_rows.append({
+        row_data = {
             "date": date, "stadium_number": venue, "race_number": race_no,
             "closed_at": prediction.get("closed_at", ""),
             "generated_at": now.strftime("%Y-%m-%d %H:%M:%S"),
@@ -230,10 +243,15 @@ def main():
             "profile_adjustments_by_lane": ";".join(f"{lane}:{profile_scores[lane] - base_scores[lane]:.8f}" for lane in sorted(base_scores, key=int)),
             "raw_st_points_by_lane": ";".join(f"{lane}:{st_points.get(lane, 0):.8f}" for lane in sorted(base_scores, key=int)),
             "shrunk_st_points_by_lane": ";".join(f"{lane}:{shrunk_st_points.get(lane, 0):.8f}" for lane in sorted(base_scores, key=int)),
-        })
+        }
+        if existing_row:
+            existing_row.update(row_data)
+            updated_rows += 1
+        else:
+            new_rows.append(row_data)
 
     schema_needs_upgrade = bool(existing) and any(field not in existing[0] for field in FIELDS)
-    if new_rows or schema_needs_upgrade:
+    if new_rows or updated_rows or schema_needs_upgrade:
         existing.extend(new_rows)
         existing.sort(key=lambda r: (r["date"], int(r["stadium_number"]), int(r["race_number"])))
         write_rows(SHADOW, FIELDS, existing)
@@ -305,6 +323,7 @@ def main():
     EVAL_JSON.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps({
         "new_shadow_predictions": len(new_rows),
+        "backfilled_shadow_predictions": updated_rows,
         "total_shadow_predictions": len(existing),
         "settled_paired_races": len(evaluated),
         "course_st_active_races": summary["course_st_feature_active_races"],
