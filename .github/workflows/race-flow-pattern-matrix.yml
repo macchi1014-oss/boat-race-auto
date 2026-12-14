@@ -12,8 +12,9 @@ permissions:
   contents: write
 
 concurrency:
-  group: boat-race-flow-pattern-matrix
+  group: boat-race-auto-${{ github.ref }}
   cancel-in-progress: false
+  queue: max
 
 jobs:
   analyze:
