@@ -414,6 +414,34 @@ def main():
                 for prefix in ("baseline", "course_speed_band_late_min3")
             },
         }
+    late_9_12_daily = {}
+    for day in sorted({r.get("date", "") for r in evaluated}):
+        day_rows = [r for r in evaluated if r.get("date", "") == day]
+        applied_day = [
+            r for r in day_rows
+            if gated_late_9_12_band_tickets(r, 3)[2] == 1
+        ]
+        late_9_12_daily[day] = {
+            "baseline": summarize(day_rows, "baseline"),
+            "race_9_12_only": summarize(day_rows, "course_speed_band_late_9_12_min3"),
+            "correction_applied_races": len(applied_day),
+            "applied_only_baseline": summarize(applied_day, "baseline"),
+            "applied_only_corrected": summarize(applied_day, "course_speed_band_late_9_12_min3"),
+        }
+    late_9_12_race_number = {}
+    for race_no in (9, 12):
+        race_rows = [r for r in evaluated if int(r["race_number"]) == race_no]
+        applied_rows = [
+            r for r in race_rows
+            if gated_late_9_12_band_tickets(r, 3)[2] == 1
+        ]
+        late_9_12_race_number[str(race_no)] = {
+            "all_races_baseline": summarize(race_rows, "baseline"),
+            "all_races_corrected": summarize(race_rows, "course_speed_band_late_9_12_min3"),
+            "correction_applied_races": len(applied_rows),
+            "applied_only_baseline": summarize(applied_rows, "baseline"),
+            "applied_only_corrected": summarize(applied_rows, "course_speed_band_late_9_12_min3"),
+        }
     report = {
         "research_only": True,
         "does_not_change_live_predictions": True,
@@ -472,9 +500,12 @@ def main():
         },
         "late_9_and_12_only": {
             "correction_applied_races": sum(1 for r in late_band_rows if gated_late_9_12_band_tickets(r, 3)[2] == 1),
+            "baseline_all_evaluated": summarize(evaluated, "baseline"),
             "all_evaluated": summarize(evaluated, "course_speed_band_late_9_12_min3"),
             "races_9_and_12": summarize([r for r in evaluated if int(r["race_number"]) in (9, 12)], "course_speed_band_late_9_12_min3"),
             "races_10_and_11": summarize([r for r in evaluated if int(r["race_number"]) in (10, 11)], "course_speed_band_late_9_12_min3"),
+            "by_race_number": late_9_12_race_number,
+            "daily_consistency": late_9_12_daily,
         },
         "late_race_number_breakdown": late_race_number_breakdown,
         "late_daily_consistency": late_daily,
