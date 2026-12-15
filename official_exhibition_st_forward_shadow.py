@@ -47,11 +47,22 @@ def key(row):
 
 
 def tickets_from_ranked(ranked):
-    if not ranked:
+    if len(ranked) < 6:
         return []
-    axis = ranked[0][1]
     main = ranked[:3]
-    backup = [r for r in ranked if r[1] != axis][:3]
+    axis = main[0][1]
+    main_set = {f"{a}-{b}-{c}" for _, a, b, c in main}
+    backup = []
+    for item in ranked:
+        _, first, second, third = item
+        combo = f"{first}-{second}-{third}"
+        if first == axis or combo in main_set:
+            continue
+        backup.append(item)
+        if len(backup) == 3:
+            break
+    if len(main) != 3 or len(backup) != 3:
+        return []
     return [f"{a}-{b}-{c}" for _, a, b, c in main + backup]
 
 
