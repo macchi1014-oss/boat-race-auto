@@ -432,7 +432,8 @@ def main():
             for prefix in ("baseline", "course_speed_band", "course_speed_band_late_min3",
                            "course_speed_band_late_min4", "course_speed_band_late_min5")
         },
-        "late_daily_consistency": late_daily,\n        "late_band_applied_subsets": {
+        "late_daily_consistency": late_daily,
+        "late_band_applied_subsets": {
             "minimum_3": {prefix: summarize(late_min3_rows, prefix)
                           for prefix in ("baseline", "course_speed_band_late_min3")},
             "minimum_4": {prefix: summarize(late_min4_rows, prefix)
