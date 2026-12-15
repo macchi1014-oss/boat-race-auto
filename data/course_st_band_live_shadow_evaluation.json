@@ -14,6 +14,11 @@
   "shadow_races": 528,
   "evaluated_races": 528,
   "band_applied_races": 58,
+  "history_count_gates": {
+    "minimum_course_starts_4_applied_races": 3,
+    "minimum_course_starts_5_applied_races": 0,
+    "definition": "gate requires at least three observed racer/course SD estimates and every observed estimate to have the stated minimum prior starts; otherwise baseline tickets are retained"
+  },
   "all_evaluated": {
     "baseline": {
       "races": 528,
@@ -50,6 +55,24 @@
       "return_yen": 280430,
       "profit_yen": -36370,
       "roi_percent": 88.52
+    },
+    "course_speed_band_min4": {
+      "races": 528,
+      "hits": 87,
+      "hit_rate_percent": 16.48,
+      "stake_yen": 316800,
+      "return_yen": 270610,
+      "profit_yen": -46190,
+      "roi_percent": 85.42
+    },
+    "course_speed_band_min5": {
+      "races": 528,
+      "hits": 86,
+      "hit_rate_percent": 16.29,
+      "stake_yen": 316800,
+      "return_yen": 267190,
+      "profit_yen": -49610,
+      "roi_percent": 84.34
     }
   },
   "band_subset": {
@@ -88,6 +111,64 @@
       "return_yen": 30880,
       "profit_yen": -3920,
       "roi_percent": 88.74
+    },
+    "course_speed_band_min4": {
+      "races": 58,
+      "hits": 10,
+      "hit_rate_percent": 17.24,
+      "stake_yen": 34800,
+      "return_yen": 21060,
+      "profit_yen": -13740,
+      "roi_percent": 60.52
+    },
+    "course_speed_band_min5": {
+      "races": 58,
+      "hits": 9,
+      "hit_rate_percent": 15.52,
+      "stake_yen": 34800,
+      "return_yen": 17640,
+      "profit_yen": -17160,
+      "roi_percent": 50.69
+    }
+  },
+  "minimum_4_history_applied_subset": {
+    "baseline": {
+      "races": 3,
+      "hits": 0,
+      "hit_rate_percent": 0.0,
+      "stake_yen": 1800,
+      "return_yen": 0,
+      "profit_yen": -1800,
+      "roi_percent": 0.0
+    },
+    "course_speed_band_min4": {
+      "races": 3,
+      "hits": 1,
+      "hit_rate_percent": 33.33,
+      "stake_yen": 1800,
+      "return_yen": 3420,
+      "profit_yen": 1620,
+      "roi_percent": 190.0
+    }
+  },
+  "minimum_5_history_applied_subset": {
+    "baseline": {
+      "races": 0,
+      "hits": 0,
+      "hit_rate_percent": 0,
+      "stake_yen": 0,
+      "return_yen": 0,
+      "profit_yen": 0,
+      "roi_percent": 0
+    },
+    "course_speed_band_min5": {
+      "races": 0,
+      "hits": 0,
+      "hit_rate_percent": 0,
+      "stake_yen": 0,
+      "return_yen": 0,
+      "profit_yen": 0,
+      "roi_percent": 0
     }
   }
 }
