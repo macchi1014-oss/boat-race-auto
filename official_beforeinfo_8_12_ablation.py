@@ -224,7 +224,7 @@ def main():
         "forward_test_start_date": START_DATE,
         "window_minutes_before_deadline": [8.0, 12.0],
         "same_race_same_snapshot_paired": True,
-        "official_course_and_exhibition_fields_cleared_before_ablation": True,
+        "ablation_overlays_only_requested_official_fields_on_archived_input": True,
         "variants": {
             "baseline": "Saved prediction before the selected official snapshot.",
             "exhibition_only": "Official exhibition time only; course remains at saved preview value.",
