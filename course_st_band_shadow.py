@@ -31,11 +31,14 @@ FIELDS = [
     "course_speed_band_main", "course_speed_band_backup",
     "mean_raw_course_st_sd", "active_boats", "course_st_counts",
     "course_st_sds", "course_st_courses", "band_applied",
+    "course_speed_band_min4_main", "course_speed_band_min4_backup",
+    "course_speed_band_min5_main", "course_speed_band_min5_backup",
 ]
 EVAL_FIELDS = FIELDS + [
     "winning_combination", "payout_yen",
     "baseline_hit", "course_speed_hit",
     "course_speed_stability_hit", "course_speed_band_hit",
+    "course_speed_band_min4_hit", "course_speed_band_min5_hit",
 ]
 
 
@@ -90,6 +93,27 @@ def summarize(rows, prefix):
         "profit_yen": returned - stake,
         "roi_percent": round(100 * returned / stake, 2) if n else 0,
     }
+
+
+def gated_band_tickets(row, min_course_starts):
+    """Use the frozen speed-correction tickets only when every observed SD
+    estimate has enough racer/course history; otherwise retain baseline."""
+    if int(row.get("band_applied") or 0) != 1:
+        return row["baseline_main"], row["baseline_backup"], 0
+    counts = dict(
+        part.split(":", 1) for part in (row.get("course_st_counts") or "").split(";")
+        if ":" in part
+    )
+    sds = dict(
+        part.split(":", 1) for part in (row.get("course_st_sds") or "").split(";")
+        if ":" in part
+    )
+    observed = [lane for lane, value in sds.items() if value.strip()]
+    if len(observed) < 3:
+        return row["baseline_main"], row["baseline_backup"], 0
+    if min((int(counts.get(lane, "0") or 0) for lane in observed), default=0) < min_course_starts:
+        return row["baseline_main"], row["baseline_backup"], 0
+    return row["course_speed_main"], row["course_speed_backup"], 1
 
 
 def main():
@@ -229,7 +253,7 @@ def main():
                     or len(set(main_tickets + backup_tickets)) != 6):
                 raise SystemExit(f"Invalid six-ticket candidate: {race_key}")
 
-        new_rows.append({
+        new_row = {
             "date": date, "stadium_number": venue, "race_number": race_no,
             "closed_at": prediction.get("closed_at", ""),
             "generated_at": now.strftime("%Y-%m-%d %H:%M:%S"),
@@ -250,7 +274,19 @@ def main():
             ),
             "course_st_courses": ";".join(f"{lane}:{courses.get(lane, '')}" for lane in map(str, range(1, 7))),
             "band_applied": int(apply_band),
-        })
+        }
+        for threshold in (4, 5):
+            main_tickets, backup_tickets, _ = gated_band_tickets(new_row, threshold)
+            new_row[f"course_speed_band_min{threshold}_main"] = main_tickets
+            new_row[f"course_speed_band_min{threshold}_backup"] = backup_tickets
+        new_rows.append(new_row)
+
+    # Backfill the additional research-only gates for previously recorded rows.
+    for row in existing + new_rows:
+        for threshold in (4, 5):
+            main_tickets, backup_tickets, _ = gated_band_tickets(row, threshold)
+            row[f"course_speed_band_min{threshold}_main"] = main_tickets
+            row[f"course_speed_band_min{threshold}_backup"] = backup_tickets
 
     if new_rows:
         existing.extend(new_rows)
@@ -278,6 +314,10 @@ def main():
         for prefix in ("baseline", "course_speed", "course_speed_stability", "course_speed_band"):
             tickets = model.split(row[prefix + "_main"]) + model.split(row[prefix + "_backup"])
             item[prefix + "_hit"] = int(winning in set(tickets))
+        for threshold in (4, 5):
+            prefix = f"course_speed_band_min{threshold}"
+            tickets = model.split(row[prefix + "_main"]) + model.split(row[prefix + "_backup"])
+            item[prefix + "_hit"] = int(winning in set(tickets))
         evaluated.append(item)
 
     evaluated.sort(key=lambda r: (
@@ -285,6 +325,14 @@ def main():
     ))
     write_csv(EVAL_CSV, EVAL_FIELDS, evaluated)
     band_rows = [r for r in evaluated if int(r["band_applied"]) == 1]
+    band_min4_rows = [
+        r for r in evaluated
+        if gated_band_tickets(r, 4)[2] == 1
+    ]
+    band_min5_rows = [
+        r for r in evaluated
+        if gated_band_tickets(r, 5)[2] == 1
+    ]
     report = {
         "research_only": True,
         "does_not_change_live_predictions": True,
@@ -298,13 +346,32 @@ def main():
         "shadow_races": len(existing),
         "evaluated_races": len(evaluated),
         "band_applied_races": sum(int(r["band_applied"]) for r in existing),
+        "history_count_gates": {
+            "minimum_course_starts_4_applied_races": len(band_min4_rows),
+            "minimum_course_starts_5_applied_races": len(band_min5_rows),
+            "definition": "gate requires at least three observed racer/course SD estimates and every observed estimate to have the stated minimum prior starts; otherwise baseline tickets are retained"
+        },
         "all_evaluated": {
             prefix: summarize(evaluated, prefix)
-            for prefix in ("baseline", "course_speed", "course_speed_stability", "course_speed_band")
+            for prefix in (
+                "baseline", "course_speed", "course_speed_stability", "course_speed_band",
+                "course_speed_band_min4", "course_speed_band_min5"
+            )
         },
         "band_subset": {
             prefix: summarize(band_rows, prefix)
-            for prefix in ("baseline", "course_speed", "course_speed_stability", "course_speed_band")
+            for prefix in (
+                "baseline", "course_speed", "course_speed_stability", "course_speed_band",
+                "course_speed_band_min4", "course_speed_band_min5"
+            )
+        },
+        "minimum_4_history_applied_subset": {
+            prefix: summarize(band_min4_rows, prefix)
+            for prefix in ("baseline", "course_speed_band_min4")
+        },
+        "minimum_5_history_applied_subset": {
+            prefix: summarize(band_min5_rows, prefix)
+            for prefix in ("baseline", "course_speed_band_min5")
         },
     }
     EVAL_JSON.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
