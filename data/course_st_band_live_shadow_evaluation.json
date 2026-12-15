@@ -14,6 +14,15 @@
   "shadow_races": 528,
   "evaluated_races": 528,
   "band_applied_races": 58,
+  "late_race_gate": {
+    "fixed_race_numbers": "9-12 only",
+    "non_late_races_use_baseline": true,
+    "late_band_applied_races": 176,
+    "minimum_3_history_applied_races": 29,
+    "minimum_4_history_applied_races": 2,
+    "minimum_5_history_applied_races": 0,
+    "definition": "apply the existing fixed ST variability band only in races 9-12; within those races require at least three observed SD estimates and every observed estimate to have the stated minimum prior starts; otherwise retain baseline tickets"
+  },
   "history_count_gates": {
     "minimum_course_starts_4_applied_races": 3,
     "minimum_course_starts_5_applied_races": 0,
@@ -169,6 +178,115 @@
       "return_yen": 0,
       "profit_yen": 0,
       "roi_percent": 0
+    }
+  },
+  "late_races_9_to_12": {
+    "baseline": {
+      "races": 176,
+      "hits": 29,
+      "hit_rate_percent": 16.48,
+      "stake_yen": 105600,
+      "return_yen": 75540,
+      "profit_yen": -30060,
+      "roi_percent": 71.53
+    },
+    "course_speed_band": {
+      "races": 176,
+      "hits": 33,
+      "hit_rate_percent": 18.75,
+      "stake_yen": 105600,
+      "return_yen": 89480,
+      "profit_yen": -16120,
+      "roi_percent": 84.73
+    },
+    "course_speed_band_late_min3": {
+      "races": 176,
+      "hits": 33,
+      "hit_rate_percent": 18.75,
+      "stake_yen": 105600,
+      "return_yen": 89480,
+      "profit_yen": -16120,
+      "roi_percent": 84.73
+    },
+    "course_speed_band_late_min4": {
+      "races": 176,
+      "hits": 30,
+      "hit_rate_percent": 17.05,
+      "stake_yen": 105600,
+      "return_yen": 78960,
+      "profit_yen": -26640,
+      "roi_percent": 74.77
+    },
+    "course_speed_band_late_min5": {
+      "races": 176,
+      "hits": 29,
+      "hit_rate_percent": 16.48,
+      "stake_yen": 105600,
+      "return_yen": 75540,
+      "profit_yen": -30060,
+      "roi_percent": 71.53
+    }
+  },
+  "late_band_applied_subsets": {
+    "minimum_3": {
+      "baseline": {
+        "races": 29,
+        "hits": 4,
+        "hit_rate_percent": 13.79,
+        "stake_yen": 17400,
+        "return_yen": 14620,
+        "profit_yen": -2780,
+        "roi_percent": 84.02
+      },
+      "course_speed_band_late_min3": {
+        "races": 29,
+        "hits": 8,
+        "hit_rate_percent": 27.59,
+        "stake_yen": 17400,
+        "return_yen": 28560,
+        "profit_yen": 11160,
+        "roi_percent": 164.14
+      }
+    },
+    "minimum_4": {
+      "baseline": {
+        "races": 2,
+        "hits": 0,
+        "hit_rate_percent": 0.0,
+        "stake_yen": 1200,
+        "return_yen": 0,
+        "profit_yen": -1200,
+        "roi_percent": 0.0
+      },
+      "course_speed_band_late_min4": {
+        "races": 2,
+        "hits": 1,
+        "hit_rate_percent": 50.0,
+        "stake_yen": 1200,
+        "return_yen": 3420,
+        "profit_yen": 2220,
+        "roi_percent": 285.0
+      }
+    },
+    "minimum_5": {
+      "baseline": {
+        "races": 0,
+        "hits": 0,
+        "hit_rate_percent": 0,
+        "stake_yen": 0,
+        "return_yen": 0,
+        "profit_yen": 0,
+        "roi_percent": 0
+      },
+      "course_speed_band_late_min5": {
+        "races": 0,
+        "hits": 0,
+        "hit_rate_percent": 0,
+        "stake_yen": 0,
+        "return_yen": 0,
+        "profit_yen": 0,
+        "roi_percent": 0
+      }
     }
   }
 }
