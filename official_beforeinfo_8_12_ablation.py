@@ -26,8 +26,10 @@ START_DATE = "2026-12-08"  # Frozen forward-test start; excludes the exploratory
 
 DATA = Path("data")
 PREDICTION_SNAPSHOTS = DATA / "race_snapshots.jsonl"
-HISTORY = DATA / "official_beforeinfo_8_12_ablation_history.csv"
-REPORT = DATA / "official_beforeinfo_8_12_ablation.json"
+# Version 2 is deliberately separate: the previous report used latest daily
+# race JSON rather than the exact input saved with the baseline prediction.
+HISTORY = DATA / "official_beforeinfo_8_12_ablation_v2_history.csv"
+REPORT = DATA / "official_beforeinfo_8_12_ablation_v2.json"
 JST = timezone(timedelta(hours=9))
 VARIANTS = ("baseline", "exhibition_only", "course_only", "both")
 FIELDS = [
@@ -56,25 +58,19 @@ def summarize(rows, variant):
     }
 
 
-def variant_picks(race, snapshot, fields):
-    # Construct a fresh snapshot containing only the requested official fields.
+def variant_picks(prediction_input, snapshot, fields):
+    # Start from the exact racers/preview archived alongside the baseline
+    # prediction, not the latest daily JSON (which may contain later updates).
     filtered = {"boats": {}}
     for lane, boat in (snapshot.get("boats") or {}).items():
         filtered["boats"][str(lane)] = {field: boat.get(field) for field in fields}
-    # Strip any late/settled preview values from the daily race record first.
-    # Otherwise every ablation can silently inherit the same official data,
-    # making exhibition-only/course-only comparisons invalid.
-    preview = dict(race.get("preview") or {})
-    preview_racers = {
+    preview = dict(prediction_input.get("preview") or {})
+    preview["racers"] = {
         str(lane): dict(boat or {})
         for lane, boat in (preview.get("racers") or {}).items()
     }
-    for boat in preview_racers.values():
-        boat.pop("course_number", None)
-        boat.pop("exhibition_time", None)
-    preview["racers"] = preview_racers
     model_race = {
-        "racers": race.get("racers") or {},
+        "racers": prediction_input.get("racers") or {},
         "preview": preview,
     }
     refreshed = engine.race_with_official_beforeinfo(model_race, filtered)
@@ -88,13 +84,11 @@ def variant_picks(race, snapshot, fields):
 
 
 def main():
-    predictions = read_csv(PREDICTIONS)
     results = {race_key(r): r for r in read_csv(RESULTS)}
     prediction_map = defaultdict(list)
 
-    # predictions.csv is overwritten by each live run, so it cannot preserve
-    # the prediction that existed before a later official snapshot. Rebuild
-    # the timeline from the append-only race_snapshots.jsonl first.
+    # Use only append-only snapshots that contain the exact prediction-time
+    # input. CSV fallback is intentionally disabled: it has no archived input.
     if PREDICTION_SNAPSHOTS.exists():
         with PREDICTION_SNAPSHOTS.open(encoding="utf-8") as stream:
             for line in stream:
@@ -106,42 +100,33 @@ def main():
                 captured = parse_time(item.get("captured_at"))
                 saved = item.get("prediction") or {}
                 if (key[0] >= START_DATE and captured
+                        and len(item.get("racers") or {}) == 6
                         and saved.get("main_candidates") and saved.get("backup_candidates")):
                     version = {
                         "closed_at": item.get("closed_at", ""),
                         "main_candidates": saved.get("main_candidates", ""),
                         "backup_candidates": saved.get("backup_candidates", ""),
                     }
-                    prediction_map[key].append((captured, version))
-
-    # Keep the current CSV row as a fallback for races without an archived
-    # prediction snapshot. Its own generated_at is the availability time.
-    for row in predictions:
-        key = race_key(row)
-        generated = parse_time(row.get("generated_at"))
-        if (key[0] >= START_DATE and generated
-                and row.get("main_candidates") and row.get("backup_candidates")):
-            prediction_map[key].append((generated, row))
+                    prediction_map[key].append((captured, version, item))
 
     for key, values in prediction_map.items():
-        # De-duplicate repeated snapshots without discarding distinct versions.
         unique = {}
-        for captured, row in values:
+        for captured, row, prediction_input in values:
             signature = (captured.isoformat(), row.get("main_candidates"), row.get("backup_candidates"))
-            unique[signature] = (captured, row)
+            unique[signature] = (captured, row, prediction_input)
         prediction_map[key] = sorted(unique.values(), key=lambda x: x[0])
 
-    race_map = read_races()
     snapshots = read_snapshots()
     history = {race_key(r): r for r in read_csv(HISTORY) if race_key(r)[0] >= START_DATE}
     new_events = 0
     missing_races = 0
     scorer_unavailable = 0
+    baseline_reconstruction_mismatch = 0
 
     for key, versions in prediction_map.items():
         if key in history:
             continue
-        deadline = next((parse_time(r.get("closed_at")) for _, r in reversed(versions)
+        deadline = next((parse_time(r.get("closed_at")) for _, r, _ in reversed(versions)
                          if parse_time(r.get("closed_at")) is not None), None)
         if deadline is None:
             continue
@@ -152,20 +137,28 @@ def main():
             left = engine.number(snapshot.get("minutes_left"))
             if left is None or not 8.0 <= left <= 12.0 or not complete_normal_snapshot(snapshot):
                 continue
-            prior = [(t, r) for t, r in versions if t < captured]
+            prior = [(t, r, source) for t, r, source in versions if t < captured]
             if prior:
                 selected = (captured, snapshot, left, *prior[-1])
                 break
         if selected is None:
             continue
-        captured, snapshot, left, generated, prediction = selected
+        captured, snapshot, left, generated, prediction, prediction_input = selected
         baseline = tickets(prediction.get("main_candidates"), prediction.get("backup_candidates"))
         if baseline is None:
             continue
-        race = race_map.get(key)
-        if not race or len(race.get("racers") or {}) != 6:
-            missing_races += 1
+
+        # Strictly verify that the current scorer reproduces the saved baseline
+        # from its archived input. Exclude code/data mismatches from the paired test.
+        baseline_input = {
+            "racers": prediction_input.get("racers") or {},
+            "preview": prediction_input.get("preview") or {},
+        }
+        reconstructed = engine.predict_race(baseline_input)
+        if reconstructed is None or reconstructed[0] != prediction.get("main_candidates") or reconstructed[1] != prediction.get("backup_candidates"):
+            baseline_reconstruction_mismatch += 1
             continue
+
         picks = {}
         for variant, fields in (
             ("exhibition_only", ("exhibition_time",)),
@@ -173,7 +166,7 @@ def main():
             ("both", ("course_number", "exhibition_time")),
         ):
             try:
-                picks[variant] = variant_picks(race, snapshot, fields)
+                picks[variant] = variant_picks(prediction_input, snapshot, fields)
             except ValueError:
                 raise
             if picks[variant] is None:
@@ -184,6 +177,7 @@ def main():
         row = {
             "date": key[0], "stadium_number": key[1], "race_number": key[2],
             "baseline_generated_at": generated.isoformat(),
+            "prediction_input_captured_at": str(prediction_input.get("captured_at", "")),
             "snapshot_at": captured.isoformat(), "minutes_left": round(left, 2),
             "baseline_main": prediction.get("main_candidates", ""),
             "baseline_backup": prediction.get("backup_candidates", ""),
@@ -243,10 +237,14 @@ def main():
             "new_events_this_run": new_events,
             "settled_races": len(settled),
             "missing_daily_race_data": missing_races,
+            "baseline_reconstruction_mismatch": baseline_reconstruction_mismatch,
             "scorer_unavailable": scorer_unavailable,
         },
         "summary": summaries,
         "limitations": [
+            "Only archived prediction snapshots with full racers/preview inputs are eligible; the latest daily JSON and CSV fallback are not used.",
+            "The archived baseline must be exactly reproducible by the current scorer or the race is excluded.",
+            "All three ablations start from the exact archived baseline input and replace only the requested official fields.",
             "The saved live prediction is the baseline; three ablations are rescored from the same pre-race program and snapshot.",
             "All four conditions use six distinct trifecta tickets at a hypothetical 600 yen per race.",
             "This is a research comparison, not a real wager or proof of future profitability.",
