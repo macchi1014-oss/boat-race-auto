@@ -22,6 +22,7 @@ OUT = os.path.join(DATA, "official_exhibition_st_forward_audit.csv")
 REPORT = os.path.join(DATA, "official_exhibition_st_forward_audit.json")
 START_DATE = "2026-12-07"
 STAKE = 600
+WEIGHTS = (0.5, 1.0, 1.5, 2.0)
 JST = timezone(timedelta(hours=9))
 
 
@@ -174,9 +175,15 @@ def main():
             continue
 
         st_points = rank_points(st, lower_is_better=True)
-        candidate_scores = {lane: base_scores[lane] + st_points[lane] for lane in base_scores}
-        candidate_tickets = tickets_from_ranked(ranked_combos(candidate_scores))
-        if len(candidate_tickets) != 6 or len(set(candidate_tickets)) != 6:
+        tickets_by_weight = {}
+        for weight in WEIGHTS:
+            scores = {lane: base_scores[lane] + weight * st_points[lane] for lane in base_scores}
+            tickets = tickets_from_ranked(ranked_combos(scores))
+            if len(tickets) != 6 or len(set(tickets)) != 6:
+                tickets = []
+            tickets_by_weight[weight] = tickets
+        candidate_tickets = tickets_by_weight[1.0]
+        if not candidate_tickets:
             skip["invalid_candidate"] += 1
             continue
 
@@ -188,7 +195,7 @@ def main():
         base_hit = int(winner in base_tickets)
         cand_hit = int(winner in candidate_tickets)
         captured = next(c for c, item in reversed(snapshots[k]) if c <= generated)
-        audit.append({
+        item = {
             "date": k[0], "stadium_number": k[1], "race_number": k[2],
             "generated_at": generated.isoformat(), "snapshot_at": captured.isoformat(),
             "winning_combination": winner, "payout_yen": payout,
@@ -197,11 +204,21 @@ def main():
             "baseline_hit": base_hit, "candidate_hit": cand_hit,
             "baseline_return_yen": payout if base_hit else 0,
             "candidate_return_yen": payout if cand_hit else 0,
-        })
+        }
+        for weight, tickets in tickets_by_weight.items():
+            tag = str(weight).replace(".", "_")
+            hit = int(winner in tickets)
+            item[f"weight_{tag}_tickets"] = ";".join(tickets)
+            item[f"weight_{tag}_hit"] = hit
+            item[f"weight_{tag}_return_yen"] = payout if hit else 0
+        audit.append(item)
 
     fields = ["date","stadium_number","race_number","generated_at","snapshot_at","winning_combination",
               "payout_yen","baseline_tickets","candidate_tickets","baseline_hit","candidate_hit",
               "baseline_return_yen","candidate_return_yen"]
+    for weight in WEIGHTS:
+        tag = str(weight).replace(".", "_")
+        fields.extend([f"weight_{tag}_tickets", f"weight_{tag}_hit", f"weight_{tag}_return_yen"])
     os.makedirs(DATA, exist_ok=True)
     with open(OUT, "w", newline="", encoding="utf-8-sig") as f:
         writer = csv.DictWriter(f, fieldnames=fields)
@@ -221,12 +238,25 @@ def main():
     report = {
         "research_only": True,
         "production_model_changed": False,
-        "policy": "Add official exhibition ST competition-rank points (6..1, ties averaged), weight 1, to saved prediction-time metric scores.",
+        "policy": "Add official exhibition ST competition-rank points (6..1, ties averaged) to saved prediction-time metric scores; compare fixed weights on identical eligible races.",
+        "weights_tested": list(WEIGHTS),
         "start_date": START_DATE,
         "asof_rule": "latest complete six-boat NORMAL official snapshot captured at or before generated_at",
         "same_race_paired_comparison": True,
         "baseline": summary(audit, "baseline"),
         "candidate": summary(audit, "candidate"),
+        "weight_sweep": {
+            str(weight): {
+                "races": len(audit),
+                "hits": sum(int(x[f"weight_{str(weight).replace('.', '_')}_hit"]) for x in audit),
+                "hit_rate_pct": round(100 * sum(int(x[f"weight_{str(weight).replace('.', '_')}_hit"]) for x in audit) / len(audit), 2) if audit else None,
+                "return_yen": sum(int(x[f"weight_{str(weight).replace('.', '_')}_return_yen"]) for x in audit),
+                "stake_yen": len(audit) * STAKE,
+                "roi_pct": round(100 * sum(int(x[f"weight_{str(weight).replace('.', '_')}_return_yen"]) for x in audit) / (len(audit) * STAKE), 2) if audit else None,
+                "profit_yen": sum(int(x[f"weight_{str(weight).replace('.', '_')}_return_yen"]) for x in audit) - len(audit) * STAKE,
+                "changed_ticket_races": sum(1 for x in audit if x[f"weight_{str(weight).replace('.', '_')}_tickets"] != x["baseline_tickets"]),
+            } for weight in WEIGHTS
+        },
         "skip_counts": dict(skip),
         "daily": {},
     }
@@ -234,8 +264,19 @@ def main():
     for row in audit:
         by_date[row["date"]].append(row)
     for date, rows in sorted(by_date.items()):
-        report["daily"][date] = {"baseline": summary(rows, "baseline"),
-                                 "candidate": summary(rows, "candidate")}
+        report["daily"][date] = {
+            "baseline": summary(rows, "baseline"),
+            "candidate": summary(rows, "candidate"),
+            "weight_sweep": {
+                str(weight): {
+                    "races": len(rows),
+                    "hits": sum(int(x[f"weight_{str(weight).replace('.', '_')}_hit"]) for x in rows),
+                    "return_yen": sum(int(x[f"weight_{str(weight).replace('.', '_')}_return_yen"]) for x in rows),
+                    "stake_yen": len(rows) * STAKE,
+                    "roi_pct": round(100 * sum(int(x[f"weight_{str(weight).replace('.', '_')}_return_yen"]) for x in rows) / (len(rows) * STAKE), 2) if rows else None,
+                } for weight in WEIGHTS
+            }
+        }
     with open(REPORT, "w", encoding="utf-8") as f:
         json.dump(report, f, ensure_ascii=False, indent=2)
         f.write("\n")
