@@ -33,12 +33,18 @@ FIELDS = [
     "course_st_sds", "course_st_courses", "band_applied",
     "course_speed_band_min4_main", "course_speed_band_min4_backup",
     "course_speed_band_min5_main", "course_speed_band_min5_backup",
+    "course_speed_band_late_min3_main", "course_speed_band_late_min3_backup",
+    "course_speed_band_late_min4_main", "course_speed_band_late_min4_backup",
+    "course_speed_band_late_min5_main", "course_speed_band_late_min5_backup",
 ]
 EVAL_FIELDS = FIELDS + [
     "winning_combination", "payout_yen",
     "baseline_hit", "course_speed_hit",
     "course_speed_stability_hit", "course_speed_band_hit",
     "course_speed_band_min4_hit", "course_speed_band_min5_hit",
+    "course_speed_band_late_min3_hit",
+    "course_speed_band_late_min4_hit",
+    "course_speed_band_late_min5_hit",
 ]
 
 
@@ -114,6 +120,15 @@ def gated_band_tickets(row, min_course_starts):
     if min((int(counts.get(lane, "0") or 0) for lane in observed), default=0) < min_course_starts:
         return row["baseline_main"], row["baseline_backup"], 0
     return row["course_speed_main"], row["course_speed_backup"], 1
+
+
+def gated_late_band_tickets(row, min_course_starts):
+    """Apply the frozen ST-band correction only in races 9-12 and only
+    when the history-count gate is met; otherwise keep baseline tickets."""
+    race_no = int(row.get("race_number") or 0)
+    if race_no < 9 or race_no > 12:
+        return row["baseline_main"], row["baseline_backup"], 0
+    return gated_band_tickets(row, min_course_starts)
 
 
 def main():
@@ -279,6 +294,10 @@ def main():
             main_tickets, backup_tickets, _ = gated_band_tickets(new_row, threshold)
             new_row[f"course_speed_band_min{threshold}_main"] = main_tickets
             new_row[f"course_speed_band_min{threshold}_backup"] = backup_tickets
+        for threshold in (3, 4, 5):
+            main_tickets, backup_tickets, _ = gated_late_band_tickets(new_row, threshold)
+            new_row[f"course_speed_band_late_min{threshold}_main"] = main_tickets
+            new_row[f"course_speed_band_late_min{threshold}_backup"] = backup_tickets
         new_rows.append(new_row)
 
     # Backfill the additional research-only gates for previously recorded rows.
@@ -287,6 +306,10 @@ def main():
             main_tickets, backup_tickets, _ = gated_band_tickets(row, threshold)
             row[f"course_speed_band_min{threshold}_main"] = main_tickets
             row[f"course_speed_band_min{threshold}_backup"] = backup_tickets
+        for threshold in (3, 4, 5):
+            main_tickets, backup_tickets, _ = gated_late_band_tickets(row, threshold)
+            row[f"course_speed_band_late_min{threshold}_main"] = main_tickets
+            row[f"course_speed_band_late_min{threshold}_backup"] = backup_tickets
 
     if new_rows:
         existing.extend(new_rows)
@@ -318,6 +341,10 @@ def main():
             prefix = f"course_speed_band_min{threshold}"
             tickets = model.split(row[prefix + "_main"]) + model.split(row[prefix + "_backup"])
             item[prefix + "_hit"] = int(winning in set(tickets))
+        for threshold in (3, 4, 5):
+            prefix = f"course_speed_band_late_min{threshold}"
+            tickets = model.split(row[prefix + "_main"]) + model.split(row[prefix + "_backup"])
+            item[prefix + "_hit"] = int(winning in set(tickets))
         evaluated.append(item)
 
     evaluated.sort(key=lambda r: (
@@ -333,6 +360,10 @@ def main():
         r for r in evaluated
         if gated_band_tickets(r, 5)[2] == 1
     ]
+    late_band_rows = [r for r in evaluated if 9 <= int(r["race_number"]) <= 12]
+    late_min3_rows = [r for r in late_band_rows if gated_late_band_tickets(r, 3)[2] == 1]
+    late_min4_rows = [r for r in late_band_rows if gated_late_band_tickets(r, 4)[2] == 1]
+    late_min5_rows = [r for r in late_band_rows if gated_late_band_tickets(r, 5)[2] == 1]
     report = {
         "research_only": True,
         "does_not_change_live_predictions": True,
@@ -346,6 +377,15 @@ def main():
         "shadow_races": len(existing),
         "evaluated_races": len(evaluated),
         "band_applied_races": sum(int(r["band_applied"]) for r in existing),
+        "late_race_gate": {
+            "fixed_race_numbers": "9-12 only",
+            "non_late_races_use_baseline": True,
+            "late_band_applied_races": len(late_band_rows),
+            "minimum_3_history_applied_races": len(late_min3_rows),
+            "minimum_4_history_applied_races": len(late_min4_rows),
+            "minimum_5_history_applied_races": len(late_min5_rows),
+            "definition": "apply the existing fixed ST variability band only in races 9-12; within those races require at least three observed SD estimates and every observed estimate to have the stated minimum prior starts; otherwise retain baseline tickets"
+        },
         "history_count_gates": {
             "minimum_course_starts_4_applied_races": len(band_min4_rows),
             "minimum_course_starts_5_applied_races": len(band_min5_rows),
@@ -372,6 +412,19 @@ def main():
         "minimum_5_history_applied_subset": {
             prefix: summarize(band_min5_rows, prefix)
             for prefix in ("baseline", "course_speed_band_min5")
+        },
+        "late_races_9_to_12": {
+            prefix: summarize(late_band_rows, prefix)
+            for prefix in ("baseline", "course_speed_band", "course_speed_band_late_min3",
+                           "course_speed_band_late_min4", "course_speed_band_late_min5")
+        },
+        "late_band_applied_subsets": {
+            "minimum_3": {prefix: summarize(late_min3_rows, prefix)
+                          for prefix in ("baseline", "course_speed_band_late_min3")},
+            "minimum_4": {prefix: summarize(late_min4_rows, prefix)
+                          for prefix in ("baseline", "course_speed_band_late_min4")},
+            "minimum_5": {prefix: summarize(late_min5_rows, prefix)
+                          for prefix in ("baseline", "course_speed_band_late_min5")}
         },
     }
     EVAL_JSON.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
