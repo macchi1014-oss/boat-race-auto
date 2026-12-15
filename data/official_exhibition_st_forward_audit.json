@@ -1,7 +1,13 @@
 {
   "research_only": true,
   "production_model_changed": false,
-  "policy": "Add official exhibition ST competition-rank points (6..1, ties averaged), weight 1, to saved prediction-time metric scores.",
+  "policy": "Add official exhibition ST competition-rank points (6..1, ties averaged) to saved prediction-time metric scores; compare fixed weights on identical eligible races.",
+  "weights_tested": [
+    0.5,
+    1.0,
+    1.5,
+    2.0
+  ],
   "start_date": "2026-12-07",
   "asof_rule": "latest complete six-boat NORMAL official snapshot captured at or before generated_at",
   "same_race_paired_comparison": true,
@@ -22,6 +28,48 @@
     "stake_yen": 153600,
     "roi_pct": 67.25,
     "profit_yen": -50310
+  },
+  "weight_sweep": {
+    "0.5": {
+      "races": 256,
+      "hits": 47,
+      "hit_rate_pct": 18.36,
+      "return_yen": 72170,
+      "stake_yen": 153600,
+      "roi_pct": 46.99,
+      "profit_yen": -81430,
+      "changed_ticket_races": 195
+    },
+    "1.0": {
+      "races": 256,
+      "hits": 50,
+      "hit_rate_pct": 19.53,
+      "return_yen": 103290,
+      "stake_yen": 153600,
+      "roi_pct": 67.25,
+      "profit_yen": -50310,
+      "changed_ticket_races": 229
+    },
+    "1.5": {
+      "races": 256,
+      "hits": 49,
+      "hit_rate_pct": 19.14,
+      "return_yen": 101900,
+      "stake_yen": 153600,
+      "roi_pct": 66.34,
+      "profit_yen": -51700,
+      "changed_ticket_races": 248
+    },
+    "2.0": {
+      "races": 256,
+      "hits": 53,
+      "hit_rate_pct": 20.7,
+      "return_yen": 111790,
+      "stake_yen": 153600,
+      "roi_pct": 72.78,
+      "profit_yen": -41810,
+      "changed_ticket_races": 252
+    }
   },
   "skip_counts": {
     "non_normal_exhibition_st": 748,
@@ -47,6 +95,36 @@
         "stake_yen": 12600,
         "roi_pct": 223.81,
         "profit_yen": 15600
+      },
+      "weight_sweep": {
+        "0.5": {
+          "races": 21,
+          "hits": 7,
+          "return_yen": 13320,
+          "stake_yen": 12600,
+          "roi_pct": 105.71
+        },
+        "1.0": {
+          "races": 21,
+          "hits": 8,
+          "return_yen": 28200,
+          "stake_yen": 12600,
+          "roi_pct": 223.81
+        },
+        "1.5": {
+          "races": 21,
+          "hits": 8,
+          "return_yen": 28200,
+          "stake_yen": 12600,
+          "roi_pct": 223.81
+        },
+        "2.0": {
+          "races": 21,
+          "hits": 9,
+          "return_yen": 28960,
+          "stake_yen": 12600,
+          "roi_pct": 229.84
+        }
       }
     },
     "2026-12-08": {
@@ -67,6 +145,36 @@
         "stake_yen": 19200,
         "roi_pct": 54.74,
         "profit_yen": -8690
+      },
+      "weight_sweep": {
+        "0.5": {
+          "races": 32,
+          "hits": 5,
+          "return_yen": 10830,
+          "stake_yen": 19200,
+          "roi_pct": 56.41
+        },
+        "1.0": {
+          "races": 32,
+          "hits": 5,
+          "return_yen": 10510,
+          "stake_yen": 19200,
+          "roi_pct": 54.74
+        },
+        "1.5": {
+          "races": 32,
+          "hits": 3,
+          "return_yen": 3890,
+          "stake_yen": 19200,
+          "roi_pct": 20.26
+        },
+        "2.0": {
+          "races": 32,
+          "hits": 4,
+          "return_yen": 5890,
+          "stake_yen": 19200,
+          "roi_pct": 30.68
+        }
       }
     },
     "2026-12-09": {
@@ -87,6 +195,36 @@
         "stake_yen": 10800,
         "roi_pct": 220.09,
         "profit_yen": 12970
+      },
+      "weight_sweep": {
+        "0.5": {
+          "races": 18,
+          "hits": 3,
+          "return_yen": 3760,
+          "stake_yen": 10800,
+          "roi_pct": 34.81
+        },
+        "1.0": {
+          "races": 18,
+          "hits": 4,
+          "return_yen": 23770,
+          "stake_yen": 10800,
+          "roi_pct": 220.09
+        },
+        "1.5": {
+          "races": 18,
+          "hits": 4,
+          "return_yen": 23770,
+          "stake_yen": 10800,
+          "roi_pct": 220.09
+        },
+        "2.0": {
+          "races": 18,
+          "hits": 6,
+          "return_yen": 25220,
+          "stake_yen": 10800,
+          "roi_pct": 233.52
+        }
       }
     },
     "2026-12-10": {
@@ -107,6 +245,36 @@
         "stake_yen": 22200,
         "roi_pct": 38.42,
         "profit_yen": -13670
+      },
+      "weight_sweep": {
+        "0.5": {
+          "races": 37,
+          "hits": 9,
+          "return_yen": 7890,
+          "stake_yen": 22200,
+          "roi_pct": 35.54
+        },
+        "1.0": {
+          "races": 37,
+          "hits": 9,
+          "return_yen": 8530,
+          "stake_yen": 22200,
+          "roi_pct": 38.42
+        },
+        "1.5": {
+          "races": 37,
+          "hits": 8,
+          "return_yen": 7930,
+          "stake_yen": 22200,
+          "roi_pct": 35.72
+        },
+        "2.0": {
+          "races": 37,
+          "hits": 8,
+          "return_yen": 13660,
+          "stake_yen": 22200,
+          "roi_pct": 61.53
+        }
       }
     },
     "2026-12-11": {
@@ -127,6 +295,36 @@
         "stake_yen": 18000,
         "roi_pct": 49.44,
         "profit_yen": -9100
+      },
+      "weight_sweep": {
+        "0.5": {
+          "races": 30,
+          "hits": 5,
+          "return_yen": 14080,
+          "stake_yen": 18000,
+          "roi_pct": 78.22
+        },
+        "1.0": {
+          "races": 30,
+          "hits": 4,
+          "return_yen": 8900,
+          "stake_yen": 18000,
+          "roi_pct": 49.44
+        },
+        "1.5": {
+          "races": 30,
+          "hits": 4,
+          "return_yen": 8900,
+          "stake_yen": 18000,
+          "roi_pct": 49.44
+        },
+        "2.0": {
+          "races": 30,
+          "hits": 5,
+          "return_yen": 9790,
+          "stake_yen": 18000,
+          "roi_pct": 54.39
+        }
       }
     },
     "2026-12-12": {
@@ -147,6 +345,36 @@
         "stake_yen": 17400,
         "roi_pct": 33.85,
         "profit_yen": -11510
+      },
+      "weight_sweep": {
+        "0.5": {
+          "races": 29,
+          "hits": 5,
+          "return_yen": 5890,
+          "stake_yen": 17400,
+          "roi_pct": 33.85
+        },
+        "1.0": {
+          "races": 29,
+          "hits": 5,
+          "return_yen": 5890,
+          "stake_yen": 17400,
+          "roi_pct": 33.85
+        },
+        "1.5": {
+          "races": 29,
+          "hits": 6,
+          "return_yen": 6820,
+          "stake_yen": 17400,
+          "roi_pct": 39.2
+        },
+        "2.0": {
+          "races": 29,
+          "hits": 5,
+          "return_yen": 5890,
+          "stake_yen": 17400,
+          "roi_pct": 33.85
+        }
       }
     },
     "2026-12-13": {
@@ -167,6 +395,36 @@
         "stake_yen": 9600,
         "roi_pct": 62.6,
         "profit_yen": -3590
+      },
+      "weight_sweep": {
+        "0.5": {
+          "races": 16,
+          "hits": 4,
+          "return_yen": 5470,
+          "stake_yen": 9600,
+          "roi_pct": 56.98
+        },
+        "1.0": {
+          "races": 16,
+          "hits": 5,
+          "return_yen": 6010,
+          "stake_yen": 9600,
+          "roi_pct": 62.6
+        },
+        "1.5": {
+          "races": 16,
+          "hits": 5,
+          "return_yen": 6010,
+          "stake_yen": 9600,
+          "roi_pct": 62.6
+        },
+        "2.0": {
+          "races": 16,
+          "hits": 5,
+          "return_yen": 6010,
+          "stake_yen": 9600,
+          "roi_pct": 62.6
+        }
       }
     },
     "2026-12-14": {
@@ -187,6 +445,36 @@
         "stake_yen": 22200,
         "roi_pct": 9.95,
         "profit_yen": -19990
+      },
+      "weight_sweep": {
+        "0.5": {
+          "races": 37,
+          "hits": 4,
+          "return_yen": 2210,
+          "stake_yen": 22200,
+          "roi_pct": 9.95
+        },
+        "1.0": {
+          "races": 37,
+          "hits": 4,
+          "return_yen": 2210,
+          "stake_yen": 22200,
+          "roi_pct": 9.95
+        },
+        "1.5": {
+          "races": 37,
+          "hits": 6,
+          "return_yen": 7620,
+          "stake_yen": 22200,
+          "roi_pct": 34.32
+        },
+        "2.0": {
+          "races": 37,
+          "hits": 6,
+          "return_yen": 7610,
+          "stake_yen": 22200,
+          "roi_pct": 34.28
+        }
       }
     },
     "2026-12-15": {
@@ -207,6 +495,36 @@
         "stake_yen": 21600,
         "roi_pct": 42.92,
         "profit_yen": -12330
+      },
+      "weight_sweep": {
+        "0.5": {
+          "races": 36,
+          "hits": 5,
+          "return_yen": 8720,
+          "stake_yen": 21600,
+          "roi_pct": 40.37
+        },
+        "1.0": {
+          "races": 36,
+          "hits": 6,
+          "return_yen": 9270,
+          "stake_yen": 21600,
+          "roi_pct": 42.92
+        },
+        "1.5": {
+          "races": 36,
+          "hits": 5,
+          "return_yen": 8760,
+          "stake_yen": 21600,
+          "roi_pct": 40.56
+        },
+        "2.0": {
+          "races": 36,
+          "hits": 5,
+          "return_yen": 8760,
+          "stake_yen": 21600,
+          "roi_pct": 40.56
+        }
       }
     }
   }
