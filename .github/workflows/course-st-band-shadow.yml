@@ -42,5 +42,14 @@ jobs:
             echo "No research shadow changes."
           else
             git commit -m "Update course ST variability band shadow"
-            git push
+            for attempt in 1 2 3; do
+              git pull --rebase origin main
+              if git push; then
+                exit 0
+              fi
+              echo "Push raced with another workflow; retrying ($attempt/3)."
+              sleep 2
+            done
+            echo "Could not push research outputs after 3 attempts."
+            exit 1
           fi
