@@ -364,6 +364,23 @@ def main():
     late_min3_rows = [r for r in late_band_rows if gated_late_band_tickets(r, 3)[2] == 1]
     late_min4_rows = [r for r in late_band_rows if gated_late_band_tickets(r, 4)[2] == 1]
     late_min5_rows = [r for r in late_band_rows if gated_late_band_tickets(r, 5)[2] == 1]
+    late_race_number_breakdown = {}
+    for race_no in range(9, 13):
+        race_rows = [r for r in late_band_rows if int(r["race_number"]) == race_no]
+        applied_rows = [
+            r for r in race_rows
+            if gated_late_band_tickets(r, 3)[2] == 1
+        ]
+        late_race_number_breakdown[str(race_no)] = {
+            "all_races": {
+                prefix: summarize(race_rows, prefix)
+                for prefix in ("baseline", "course_speed_band_late_min3")
+            },
+            "correction_applied_only": {
+                prefix: summarize(applied_rows, prefix)
+                for prefix in ("baseline", "course_speed_band_late_min3")
+            },
+        }
     late_daily = {}
     for day in sorted({r.get("date", "") for r in late_band_rows}):
         day_rows = [r for r in late_band_rows if r.get("date", "") == day]
@@ -394,7 +411,8 @@ def main():
         "late_race_gate": {
             "fixed_race_numbers": "9-12 only",
             "non_late_races_use_baseline": True,
-            "late_band_applied_races": len(late_band_rows),
+            "late_races_evaluated": len(late_band_rows),
+            "late_band_correction_applied_races": len(late_min3_rows),
             "minimum_3_history_applied_races": len(late_min3_rows),
             "minimum_4_history_applied_races": len(late_min4_rows),
             "minimum_5_history_applied_races": len(late_min5_rows),
@@ -432,6 +450,7 @@ def main():
             for prefix in ("baseline", "course_speed_band", "course_speed_band_late_min3",
                            "course_speed_band_late_min4", "course_speed_band_late_min5")
         },
+        "late_race_number_breakdown": late_race_number_breakdown,
         "late_daily_consistency": late_daily,
         "late_band_applied_subsets": {
             "minimum_3": {prefix: summarize(late_min3_rows, prefix)
