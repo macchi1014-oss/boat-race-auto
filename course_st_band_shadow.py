@@ -364,6 +364,20 @@ def main():
     late_min3_rows = [r for r in late_band_rows if gated_late_band_tickets(r, 3)[2] == 1]
     late_min4_rows = [r for r in late_band_rows if gated_late_band_tickets(r, 4)[2] == 1]
     late_min5_rows = [r for r in late_band_rows if gated_late_band_tickets(r, 5)[2] == 1]
+    late_daily = {}
+    for day in sorted({r.get("date", "") for r in late_band_rows}):
+        day_rows = [r for r in late_band_rows if r.get("date", "") == day]
+        day_applied = [r for r in day_rows if gated_late_band_tickets(r, 3)[2] == 1]
+        late_daily[day] = {
+            "all_late_races": {
+                prefix: summarize(day_rows, prefix)
+                for prefix in ("baseline", "course_speed_band_late_min3")
+            },
+            "correction_applied_races": {
+                prefix: summarize(day_applied, prefix)
+                for prefix in ("baseline", "course_speed_band_late_min3")
+            },
+        }
     report = {
         "research_only": True,
         "does_not_change_live_predictions": True,
@@ -418,7 +432,7 @@ def main():
             for prefix in ("baseline", "course_speed_band", "course_speed_band_late_min3",
                            "course_speed_band_late_min4", "course_speed_band_late_min5")
         },
-        "late_band_applied_subsets": {
+        "late_daily_consistency": late_daily,\n        "late_band_applied_subsets": {
             "minimum_3": {prefix: summarize(late_min3_rows, prefix)
                           for prefix in ("baseline", "course_speed_band_late_min3")},
             "minimum_4": {prefix: summarize(late_min4_rows, prefix)
