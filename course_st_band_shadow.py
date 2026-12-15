@@ -36,6 +36,7 @@ FIELDS = [
     "course_speed_band_late_min3_main", "course_speed_band_late_min3_backup",
     "course_speed_band_late_min4_main", "course_speed_band_late_min4_backup",
     "course_speed_band_late_min5_main", "course_speed_band_late_min5_backup",
+    "course_speed_band_late_9_12_min3_main", "course_speed_band_late_9_12_min3_backup",
 ]
 EVAL_FIELDS = FIELDS + [
     "winning_combination", "payout_yen",
@@ -45,6 +46,7 @@ EVAL_FIELDS = FIELDS + [
     "course_speed_band_late_min3_hit",
     "course_speed_band_late_min4_hit",
     "course_speed_band_late_min5_hit",
+    "course_speed_band_late_9_12_min3_hit",
 ]
 
 
@@ -127,6 +129,14 @@ def gated_late_band_tickets(row, min_course_starts):
     when the history-count gate is met; otherwise keep baseline tickets."""
     race_no = int(row.get("race_number") or 0)
     if race_no < 9 or race_no > 12:
+        return row["baseline_main"], row["baseline_backup"], 0
+    return gated_band_tickets(row, min_course_starts)
+
+
+def gated_late_9_12_band_tickets(row, min_course_starts):
+    """Apply the frozen ST-band correction only in races 9 and 12."""
+    race_no = int(row.get("race_number") or 0)
+    if race_no not in (9, 12):
         return row["baseline_main"], row["baseline_backup"], 0
     return gated_band_tickets(row, min_course_starts)
 
@@ -298,6 +308,9 @@ def main():
             main_tickets, backup_tickets, _ = gated_late_band_tickets(new_row, threshold)
             new_row[f"course_speed_band_late_min{threshold}_main"] = main_tickets
             new_row[f"course_speed_band_late_min{threshold}_backup"] = backup_tickets
+        main_tickets, backup_tickets, _ = gated_late_9_12_band_tickets(new_row, 3)
+        new_row["course_speed_band_late_9_12_min3_main"] = main_tickets
+        new_row["course_speed_band_late_9_12_min3_backup"] = backup_tickets
         new_rows.append(new_row)
 
     # Backfill the additional research-only gates for previously recorded rows.
@@ -310,6 +323,9 @@ def main():
             main_tickets, backup_tickets, _ = gated_late_band_tickets(row, threshold)
             row[f"course_speed_band_late_min{threshold}_main"] = main_tickets
             row[f"course_speed_band_late_min{threshold}_backup"] = backup_tickets
+        main_tickets, backup_tickets, _ = gated_late_9_12_band_tickets(row, 3)
+        row["course_speed_band_late_9_12_min3_main"] = main_tickets
+        row["course_speed_band_late_9_12_min3_backup"] = backup_tickets
 
     if new_rows:
         existing.extend(new_rows)
@@ -345,6 +361,9 @@ def main():
             prefix = f"course_speed_band_late_min{threshold}"
             tickets = model.split(row[prefix + "_main"]) + model.split(row[prefix + "_backup"])
             item[prefix + "_hit"] = int(winning in set(tickets))
+        prefix = "course_speed_band_late_9_12_min3"
+        tickets = model.split(row[prefix + "_main"]) + model.split(row[prefix + "_backup"])
+        item[prefix + "_hit"] = int(winning in set(tickets))
         evaluated.append(item)
 
     evaluated.sort(key=lambda r: (
@@ -448,7 +467,14 @@ def main():
         "late_races_9_to_12": {
             prefix: summarize(late_band_rows, prefix)
             for prefix in ("baseline", "course_speed_band", "course_speed_band_late_min3",
-                           "course_speed_band_late_min4", "course_speed_band_late_min5")
+                           "course_speed_band_late_min4", "course_speed_band_late_min5",
+                           "course_speed_band_late_9_12_min3")
+        },
+        "late_9_and_12_only": {
+            "correction_applied_races": sum(1 for r in late_band_rows if gated_late_9_12_band_tickets(r, 3)[2] == 1),
+            "all_evaluated": summarize(evaluated, "course_speed_band_late_9_12_min3"),
+            "races_9_and_12": summarize([r for r in evaluated if int(r["race_number"]) in (9, 12)], "course_speed_band_late_9_12_min3"),
+            "races_10_and_11": summarize([r for r in evaluated if int(r["race_number"]) in (10, 11)], "course_speed_band_late_9_12_min3"),
         },
         "late_race_number_breakdown": late_race_number_breakdown,
         "late_daily_consistency": late_daily,
