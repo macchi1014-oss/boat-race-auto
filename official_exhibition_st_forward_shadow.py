@@ -123,6 +123,8 @@ def main():
 
     audit = []
     skip = defaultdict(int)
+    flag_patterns = defaultdict(int)
+    complete_six_boat_snapshots = 0
     for k, (generated, pred) in sorted(predictions.items()):
         result = results.get(k)
         if not result:
@@ -146,8 +148,11 @@ def main():
         if set(boats) != {str(i) for i in range(1, 7)}:
             skip["incomplete_six_boat_snapshot"] += 1
             continue
-        if any(str(boats[str(i)].get("start_timing_flag") or "").upper() != "NORMAL"
-               for i in range(1, 7)):
+        complete_six_boat_snapshots += 1
+        flags = [str(boats[str(i)].get("start_timing_flag") or "MISSING").upper()
+                 for i in range(1, 7)]
+        flag_patterns["/".join(flags)] += 1
+        if any(flag != "NORMAL" for flag in flags):
             skip["non_normal_exhibition_st"] += 1
             continue
         try:
@@ -241,6 +246,12 @@ def main():
         "policy": "Add official exhibition ST competition-rank points (6..1, ties averaged) to saved prediction-time metric scores; compare fixed weights on identical eligible races.",
         "weights_tested": list(WEIGHTS),
         "start_date": START_DATE,
+        "prediction_races_with_results": sum(1 for k in predictions if k in results),
+        "audited_races": len(audit),
+        "audit_coverage_pct": round(100 * len(audit) / sum(1 for k in predictions if k in results), 2)
+            if any(k in results for k in predictions) else None,
+        "complete_six_boat_snapshots": complete_six_boat_snapshots,
+        "exhibition_flag_patterns": dict(sorted(flag_patterns.items(), key=lambda x: (-x[1], x[0]))),
         "asof_rule": "latest complete six-boat NORMAL official snapshot captured at or before generated_at",
         "same_race_paired_comparison": True,
         "baseline": summary(audit, "baseline"),
