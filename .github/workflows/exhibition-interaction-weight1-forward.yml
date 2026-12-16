@@ -39,7 +39,8 @@ jobs:
           if [[ -n "$(git status --porcelain data/exhibition_time_st_interaction_forward_1_0.csv data/exhibition_time_st_interaction_forward_1_0_scored.csv data/exhibition_time_st_interaction_forward_1_0.json)" ]]; then
             git config user.name github-actions[bot]
             git config user.email 41898282+github-actions[bot]@users.noreply.github.com
-            git add data/exhibition_time_st_interaction_forward_1_0.csv data/exhibition_time_st_interaction_forward_1_0_scored.csv data/exhibition_time_st_interaction_forward_1_0.json
+            git add data/exhibition_time_st_interaction_forward_1_0.json data/exhibition_time_st_interaction_forward_1_0_scored.csv
+            if [[ -f data/exhibition_time_st_interaction_forward_1_0.csv ]]; then git add data/exhibition_time_st_interaction_forward_1_0.csv; fi
             git commit -m 'Update prospective exhibition interaction weight 1.0 shadow'
             git push
           fi
