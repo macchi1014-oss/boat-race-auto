@@ -171,7 +171,13 @@ def main():
         for lane in map(str, range(1, 7)):
             metric = trend_metrics[lane]
             recent_n = metric["recent20_n"] if metric else 0
-            reliability[lane] = recent_n / (recent_n + TREND_SHRINK_K) if recent_n else 0.0
+            # Do not turn the neutral fallback rank into a sample-size bonus:
+            # only boats meeting the trend model's >=3 of latest 5 rule get weight.
+            eligible = bool(metric and metric["recent5_n"] >= 3)
+            reliability[lane] = (
+                recent_n / (recent_n + TREND_SHRINK_K)
+                if eligible and recent_n else 0.0
+            )
             trend_bonus = TREND_WEIGHT * trend_points[lane] * reliability[lane]
             adjusted_course[lane] = base_scores[lane] + course_points.get(lane, 0.0)
             adjusted_trend[lane] = base_scores[lane] + trend_bonus
