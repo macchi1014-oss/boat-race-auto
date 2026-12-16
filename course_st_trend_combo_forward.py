@@ -18,15 +18,15 @@ import racer_trend_live_shadow as trend_model
 
 JST = ZoneInfo("Asia/Tokyo")
 DATA = Path("data")
-LEDGER = DATA / "course_st_trend_combo_forward.csv"
-EVAL_CSV = DATA / "course_st_trend_combo_forward_scored.csv"
-REPORT = DATA / "course_st_trend_combo_forward.json"
+LEDGER = DATA / "course_st_trend_combo_forward_v2.csv"
+EVAL_CSV = DATA / "course_st_trend_combo_forward_v2_scored.csv"
+REPORT = DATA / "course_st_trend_combo_forward_v2.json"
 TREND_WEIGHT = 0.35
 TREND_SHRINK_K = 5.0
 COURSE_ST_PRIOR_K = 5.0
 
 FIELDS = [
-    "date", "stadium_number", "race_number", "closed_at", "generated_at",
+    "model_version", "date", "stadium_number", "race_number", "closed_at", "generated_at",
     "trend_weight", "trend_shrink_k", "course_st_prior_k",
     "baseline_main", "baseline_backup",
     "course_st_main", "course_st_backup",
@@ -191,7 +191,7 @@ def main():
             raise SystemExit(f"Invalid combined-shadow ticket set: {race_key}")
 
         new_rows.append({
-            "date": date, "stadium_number": venue, "race_number": race_no,
+            "model_version": "v2_eligibility_gated",\n            "date": date, "stadium_number": venue, "race_number": race_no,
             "closed_at": prediction.get("closed_at", ""),
             "generated_at": now.strftime("%Y-%m-%d %H:%M:%S"),
             "trend_weight": TREND_WEIGHT, "trend_shrink_k": int(TREND_SHRINK_K),
