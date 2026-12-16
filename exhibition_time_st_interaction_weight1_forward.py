@@ -13,6 +13,7 @@ LEDGER = DATA_PATH / "exhibition_time_st_interaction_forward_1_0.csv"
 SCORE_CSV = DATA_PATH / "exhibition_time_st_interaction_forward_1_0_scored.csv"
 REPORT = DATA_PATH / "exhibition_time_st_interaction_forward_1_0.json"
 WEIGHT = 1.0
+FREEZE_WINDOW_MINUTES = 10
 
 
 def read_ledger():
@@ -33,12 +34,14 @@ def freeze_new(predictions, snapshots, now):
         if k[0] != today or k in known:
             continue
         deadline = dt(pred.get("closed_at"))
-        if not deadline or not (generated < deadline and now < deadline):
+        if not deadline or not (generated < deadline and deadline - timedelta(minutes=FREEZE_WINDOW_MINUTES) <= now < deadline):
             continue
         eligible = [(t, s) for t, s in snapshots.get(k, []) if generated <= t < deadline and t <= now]
         if not eligible:
             continue
         captured, snap = eligible[-1]
+        if captured < deadline - timedelta(minutes=FREEZE_WINDOW_MINUTES):
+            continue
         boats = snap.get("boats") or {}
         if set(boats) != {str(i) for i in range(1, 7)}:
             continue
@@ -136,7 +139,7 @@ def main():
     report = {
         "research_only": True, "production_model_changed": False,
         "policy": "Append-only 1.0 point bonus only when official exhibition ST rank and exhibition-time rank are both top two.",
-        "prospective_only": True, "freeze_date_rule": "Only races on the local current date are frozen, before deadline, after prediction and before deadline; prior dates are never backfilled.",
+        "prospective_only": True, "freeze_date_rule": "Only races on the local current date are frozen within the final 10 minutes before deadline, using a snapshot captured in that same window and after prediction; prior dates are never backfilled.",
         "forecast_rows_frozen": len(ledger), "new_rows_frozen_this_run": added,
         "settled_rows": len(scored), "pending_rows": pending,
         "baseline": summary(scored, "baseline"), "candidate": summary(scored, "candidate"),
