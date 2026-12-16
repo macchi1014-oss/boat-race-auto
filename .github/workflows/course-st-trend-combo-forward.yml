@@ -1,0 +1,48 @@
+name: Course ST plus Recent Form Combined Forward Shadow
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '*/5 * * * *'
+  push:
+    branches: [main]
+    paths:
+      - 'course_st_trend_combo_forward.py'
+      - 'course_st_live_shadow.py'
+      - 'racer_trend_live_shadow.py'
+      - 'adaptive_profile_shadow.py'
+      - '.github/workflows/course-st-trend-combo-forward.yml'
+      - 'data/predictions.csv'
+      - 'data/racer_history.csv'
+      - 'data/race_results.csv'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: course-st-trend-combo-forward
+  cancel-in-progress: false
+
+jobs:
+  shadow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Freeze and score combined shadow
+        run: |
+          python -m py_compile adaptive_profile_shadow.py course_st_live_shadow.py racer_trend_live_shadow.py course_st_trend_combo_forward.py
+          python course_st_trend_combo_forward.py
+      - name: Commit append-only ledger and scorecard
+        run: |
+          if [[ -n "$(git status --porcelain data/course_st_trend_combo_forward.csv data/course_st_trend_combo_forward_scored.csv data/course_st_trend_combo_forward.json)" ]]; then
+            git config user.name github-actions[bot]
+            git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+            git add data/course_st_trend_combo_forward.json data/course_st_trend_combo_forward_scored.csv
+            if [[ -f data/course_st_trend_combo_forward.csv ]]; then git add data/course_st_trend_combo_forward.csv; fi
+            git commit -m 'Update combined course ST and recent form shadow'
+            git push
+          fi
