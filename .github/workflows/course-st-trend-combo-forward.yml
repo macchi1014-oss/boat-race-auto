@@ -38,11 +38,11 @@ jobs:
           python course_st_trend_combo_forward.py
       - name: Commit append-only ledger and scorecard
         run: |
-          if [[ -n "$(git status --porcelain data/course_st_trend_combo_forward.csv data/course_st_trend_combo_forward_scored.csv data/course_st_trend_combo_forward.json)" ]]; then
+          if [[ -n "$(git status --porcelain data/course_st_trend_combo_forward_v2.csv data/course_st_trend_combo_forward_v2_scored.csv data/course_st_trend_combo_forward_v2.json)" ]]; then
             git config user.name github-actions[bot]
             git config user.email 41898282+github-actions[bot]@users.noreply.github.com
-            git add data/course_st_trend_combo_forward.json data/course_st_trend_combo_forward_scored.csv
-            if [[ -f data/course_st_trend_combo_forward.csv ]]; then git add data/course_st_trend_combo_forward.csv; fi
+            git add data/course_st_trend_combo_forward_v2.json data/course_st_trend_combo_forward_v2_scored.csv
+            if [[ -f data/course_st_trend_combo_forward_v2.csv ]]; then git add data/course_st_trend_combo_forward_v2.csv; fi
             git commit -m 'Update combined course ST and recent form shadow'
             git push
           fi
