@@ -1,1 +1,45 @@
-name: Exhibition Interaction Weight 1.0 Prospective Shadow\n\non:\n  workflow_dispatch:\n  schedule:\n    - cron: '*/5 * * * *'\n  push:\n    branches: [main]\n    paths:\n      - 'exhibition_time_st_interaction_weight1_forward.py'\n      - 'exhibition_time_st_interaction_research.py'\n      - '.github/workflows/exhibition-interaction-weight1-forward.yml'\n      - 'data/predictions.csv'\n      - 'data/official_beforeinfo_snapshots.jsonl'\n      - 'data/race_results.csv'\n\npermissions:\n  contents: write\n\nconcurrency:\n  group: exhibition-interaction-weight1-forward\n  cancel-in-progress: false\n\njobs:\n  shadow:\n    runs-on: ubuntu-latest\n    timeout-minutes: 10\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-python@v5\n        with:\n          python-version: '3.11'\n      - name: Freeze and score prospective shadow\n        run: |\n          python -m py_compile exhibition_time_st_interaction_weight1_forward.py exhibition_time_st_interaction_research.py\n          python exhibition_time_st_interaction_weight1_forward.py\n      - name: Commit append-only ledger and scorecard\n        run: |\n          if [[ -n "$(git status --porcelain data/exhibition_time_st_interaction_forward_1_0.csv data/exhibition_time_st_interaction_forward_1_0_scored.csv data/exhibition_time_st_interaction_forward_1_0.json)" ]]; then\n            git config user.name github-actions[bot]\n            git config user.email 41898282+github-actions[bot]@users.noreply.github.com\n            git add data/exhibition_time_st_interaction_forward_1_0.csv data/exhibition_time_st_interaction_forward_1_0_scored.csv data/exhibition_time_st_interaction_forward_1_0.json\n            git commit -m 'Update prospective exhibition interaction weight 1.0 shadow'\n            git push\n          fi\n
+name: Exhibition Interaction Weight 1.0 Prospective Shadow
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '*/5 * * * *'
+  push:
+    branches: [main]
+    paths:
+      - 'exhibition_time_st_interaction_weight1_forward.py'
+      - 'exhibition_time_st_interaction_research.py'
+      - '.github/workflows/exhibition-interaction-weight1-forward.yml'
+      - 'data/predictions.csv'
+      - 'data/official_beforeinfo_snapshots.jsonl'
+      - 'data/race_results.csv'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: exhibition-interaction-weight1-forward
+  cancel-in-progress: false
+
+jobs:
+  shadow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Freeze and score prospective shadow
+        run: |
+          python -m py_compile exhibition_time_st_interaction_weight1_forward.py exhibition_time_st_interaction_research.py
+          python exhibition_time_st_interaction_weight1_forward.py
+      - name: Commit append-only ledger and scorecard
+        run: |
+          if [[ -n "$(git status --porcelain data/exhibition_time_st_interaction_forward_1_0.csv data/exhibition_time_st_interaction_forward_1_0_scored.csv data/exhibition_time_st_interaction_forward_1_0.json)" ]]; then
+            git config user.name github-actions[bot]
+            git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+            git add data/exhibition_time_st_interaction_forward_1_0.csv data/exhibition_time_st_interaction_forward_1_0_scored.csv data/exhibition_time_st_interaction_forward_1_0.json
+            git commit -m 'Update prospective exhibition interaction weight 1.0 shadow'
+            git push
+          fi
