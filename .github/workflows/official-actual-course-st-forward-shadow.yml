@@ -1,0 +1,57 @@
+name: Official Actual Course x Exhibition ST Forward Shadow (Research Only)
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '35 17 * * *'
+  push:
+    branches: [main]
+    paths:
+      - 'official_exhibition_actual_course_st_forward_shadow.py'
+      - '.github/workflows/official-actual-course-st-forward-shadow.yml'
+      - 'data/official_beforeinfo_snapshots.jsonl'
+      - 'data/predictions.csv'
+      - 'data/race_results.csv'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: actual-course-st-forward-shadow
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Run corrected research-only walk-forward
+        run: |
+          python -m py_compile official_exhibition_actual_course_st_forward_shadow.py
+          python official_exhibition_actual_course_st_forward_shadow.py
+      - name: Validate report
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path('data/official_exhibition_actual_course_st_forward_audit.json')
+          d=json.loads(p.read_text(encoding='utf-8'))
+          assert d.get('research_only') is True
+          assert d.get('production_model_changed') is False
+          assert d.get('course_field','').startswith('boats[entry].course_number')
+          assert d.get('baseline',{}).get('races',0)>0
+          print(json.dumps({k:d[k] for k in ('baseline','candidate','changed_ticket_races','hit_status_gains','hit_status_losses','skip_counts')},ensure_ascii=False,indent=2))
+          PY
+      - name: Commit research outputs
+        run: |
+          if [[ -n "$(git status --porcelain data/official_exhibition_actual_course_st_forward_audit.csv data/official_exhibition_actual_course_st_forward_audit.json)" ]]; then
+            git config user.name github-actions[bot]
+            git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+            git add data/official_exhibition_actual_course_st_forward_audit.csv data/official_exhibition_actual_course_st_forward_audit.json
+            git commit -m 'Update actual course exhibition ST shadow audit'
+            git push
+          fi
