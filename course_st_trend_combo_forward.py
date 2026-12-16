@@ -191,7 +191,8 @@ def main():
             raise SystemExit(f"Invalid combined-shadow ticket set: {race_key}")
 
         new_rows.append({
-            "model_version": "v2_eligibility_gated",\n            "date": date, "stadium_number": venue, "race_number": race_no,
+            "model_version": "v2_eligibility_gated",
+            "date": date, "stadium_number": venue, "race_number": race_no,
             "closed_at": prediction.get("closed_at", ""),
             "generated_at": now.strftime("%Y-%m-%d %H:%M:%S"),
             "trend_weight": TREND_WEIGHT, "trend_shrink_k": int(TREND_SHRINK_K),
