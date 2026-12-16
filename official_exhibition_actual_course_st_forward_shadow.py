@@ -189,7 +189,7 @@ def main():
                       "training_history_boats":len(history),
                       "actual_course_by_entry":json.dumps(courses,sort_keys=True),"course_training_counts":json.dumps(course_counts,sort_keys=True)})
     fields=list(audit[0]) if audit else ["date","stadium","race","generated_at","snapshot_at","winner","payout","baseline_tickets","candidate_tickets","baseline_hit","candidate_hit","baseline_return","candidate_return","changed","training_history_boats","actual_course_by_entry","course_training_counts"]
-    with open(DATA+"/official_exhibition_course_st_forward_audit.csv","w",encoding="utf-8-sig",newline="") as f:
+    with open(DATA+"/official_exhibition_actual_course_st_forward_audit.csv","w",encoding="utf-8-sig",newline="") as f:
         w=csv.DictWriter(f,fieldnames=fields); w.writeheader(); w.writerows(audit)
     bydate=defaultdict(list)
     for x in audit: bydate[x["date"]].append(x)
@@ -203,7 +203,7 @@ def main():
             "skip_counts":dict(skips),"daily":{}}
     for date,items in sorted(bydate.items()):
         report["daily"][date]={"baseline":summary(items,"baseline"),"candidate":summary(items,"candidate")}
-    with open(DATA+"/official_exhibition_course_st_forward_audit.json","w",encoding="utf-8") as f:
+    with open(DATA+"/official_exhibition_actual_course_st_forward_audit.json","w",encoding="utf-8") as f:
         json.dump(report,f,ensure_ascii=False,indent=2); f.write("\n")
     print(json.dumps(report,ensure_ascii=False,indent=2))
 
