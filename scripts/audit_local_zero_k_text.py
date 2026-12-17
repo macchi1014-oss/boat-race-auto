@@ -43,7 +43,13 @@ def load_windows(path: Path):
     with path.open(encoding="utf-8-sig", newline="") as f:
         for row in csv.DictReader(f):
             code = row["venue_code"].zfill(2)
-            windows[code] = (date.fromisoformat(row["start_date"]), date.fromisoformat(row["end_date"]))
+            start_raw = row.get("start_date", "").strip()
+            end_raw = row.get("end_date", "").strip()
+            status = row.get("window_status", "provisional").strip() or "provisional"
+            evidence_url = row.get("evidence_url", "").strip()
+            start = date.fromisoformat(start_raw) if start_raw else None
+            end = date.fromisoformat(end_raw) if end_raw else None
+            windows[code] = (start, end, status, evidence_url)
     return windows
 
 
@@ -103,7 +109,9 @@ def main():
             key = (current_venue, reg)
             if key not in targets or current_venue not in windows:
                 continue
-            start, end = windows[current_venue]
+            start, end, window_status, _evidence_url = windows[current_venue]
+            if window_status != "official_page_confirmed" or start is None or end is None:
+                continue
             if not (start <= day <= end):
                 continue
             status = match.group("status").upper()
@@ -122,7 +130,7 @@ def main():
 
     fields = [
         "venue_code", "registration_number", "racer_name", "window_start", "window_end",
-        "official_result_rows", "counted_starts", "starts_with_finish_1_3",
+        "window_status", "window_evidence_url", "official_result_rows", "counted_starts", "starts_with_finish_1_3",
         "top3_finish_statuses", "counted_statuses", "excluded_statuses", "unknown_statuses",
         "source_days", "review_status",
     ]
@@ -135,14 +143,16 @@ def main():
             if code not in windows:
                 issues.append(f"missing date window for venue {code}")
                 continue
-            start, end = windows[code]
+            start, end, window_status, window_evidence_url = windows[code]
             c, x, u = counted[key], excluded[key], unknown[key]
             writer.writerow({
                 "venue_code": code,
                 "registration_number": reg,
                 "racer_name": candidate.get("racer_name", ""),
-                "window_start": start.isoformat(),
-                "window_end": end.isoformat(),
+                "window_start": start.isoformat() if start else "",
+                "window_end": end.isoformat() if end else "",
+                "window_status": window_status,
+                "window_evidence_url": window_evidence_url,
                 "official_result_rows": official_rows[key],
                 "counted_starts": sum(c.values()),
                 "starts_with_finish_1_3": sum(top3[key].values()),
@@ -151,7 +161,11 @@ def main():
                 "excluded_statuses": ";".join(f"{k}:{v}" for k, v in sorted(x.items())),
                 "unknown_statuses": ";".join(f"{k}:{v}" for k, v in sorted(u.items())),
                 "source_days": len(seen_days[key]),
-                "review_status": "manual_review_required" if u else "parsed_not_yet_officially_reconciled",
+                "review_status": (
+                    "manual_review_required" if u else
+                    "window_unverified" if window_status != "official_page_confirmed" or start is None or end is None else
+                    "parsed_not_yet_officially_reconciled"
+                ),
             })
 
     print(f"decoded_files={files_ok} candidate_rows={len(targets)} matched_entry_rows={parsed_rows}")
