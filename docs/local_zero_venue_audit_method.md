@@ -91,6 +91,18 @@ It does **not** contain 5461 板頭里緒. The earlier official-page cross-check
 
 This mismatch likely reflects a difference between the full one-day entrant data inspected for the official-page cross-check and the deduplicated candidate extraction, but that explanation has not yet been proven. Rebuild the candidate set from the original `data/20261216.json` and compare keys `(venue_code, registration_number)` before expanding the audit.
 
+## Window reconciliation warning (2026-12-18)
+
+Do not use `data/local_zero_venue_audit_windows_20261216.csv` for final classifications yet. Its current 2024-01-01 start date was derived from a generic help-page formula, but several official event-specific entrant pages explicitly show different local-statistics periods:
+- Tamagawa, Mikuni, Tokoname, Naruto: 2023-11-01 to 2026-10-31.
+- Hamana-ko: 2023-12-01 to 2026-11-30.
+
+This means the period must be captured from the exact official entrant/racecard page used for the displayed local rates, venue by venue. The generic help-page formula and event-specific venue page descriptions are not yet reconciled. Keep the current windows CSV marked provisional; do not interpret its zero counts as evidence.
+
+The sample K archive workflow now labels its one-day count as provisional-window diagnostic only. Its same-day run validated parsing of all 67 candidate entry rows across 46 candidates, with no unknown status tokens, but this is not a historical start-count audit.
+
+The audit parser now outputs separate `official_result_rows`, `counted_starts`, and `starts_with_finish_1_3` / `top3_finish_statuses` fields so excluded status rows cannot be mistaken for qualifying starts and top-three finishes can be independently counted.
+
 ## Official archive acquisition: what is and is not confirmed
 
 The official BOAT RACE download landing page confirms that daily race-result downloads cover all 24 venues and that the separate racer-period-statistics files are LZH archives. It does not, in the page content retrieved for this audit, specify the daily race-result filename pattern or a machine-readable schema.
