@@ -103,3 +103,12 @@ Updated: 2026-12-18
 - Important integrity issue: the archive index labels these as 12/16 (Omura), 12/14 (Toda), and 12/13 (Amagasaki), but the detail pages' own metadata show 2026/12/8, 2026/12/11, and 2026/12/10 respectively. These must NOT be used as confirmed target-date footage until the discrepancy is resolved. The embedded YouTube links are available from the BOATCAST detail pages, but this research browser cannot open the YouTube embeds.
 - Stored these records in `data/boatcast_archive_sample_20261218.csv`, preserving both dates and marking `detail_metadata_date_mismatch`.
 - Current visual observation count remains 0. No model changes. This is a route-indexing step only.
+
+
+## BOATCAST archive date discrepancy resolved (2026-12-18)
+- Re-opened the official archive index and its linked detail pages. The index date is the race-day listing date; the detail page's visible date field is a separate page publication/registration date, not the race date. The three earlier "mismatch" flags were false alarms.
+- Verified against official race calendars/results: Omura 12/16 is the Grand Prix 2nd day (official schedule: 12/15 opening, 12/16 day 2); Toda 12/14 is the Rookie Series final day (official schedule: 12/9 opening through 12/14 final); Amagasaki 12/13 is the Venus Series final day (official schedule: 12/8-13, final on 12/13).
+- BOATCAST detail pages explicitly identify each stream as a full-day 1〜12R race live. YouTube video IDs are present in the embedded link metadata. This is now classified as race-date confirmed + full-day stream listed; playback/visual review still not performed by the research process.
+- Corrected `data/boatcast_archive_sample_20261218.csv` statuses and notes. Do not use the detail-page publication date as the race date in future archive matching.
+- Evidence URLs: `https://boatcast.jp/live/index.html`, `https://boatcast.jp/live/020646.html`, `https://boatcast.jp/live/020514.html`, `https://boatcast.jp/live/020539.html`, official race calendar `https://www.boatrace.jp/owpc/pc/race/raceindex?hd=20261214&jcd=02`, official Amagasaki results `https://www.boatrace-amagasaki.jp/modules/raceinfo/?page=index_resultlist&resultday=20261213`.
+- Video observation count remains 0; no model changes.
