@@ -77,3 +77,31 @@ The two Mikuni examples remain the only explicitly classified examples in the cu
 - 5461 板頭里緒: `starts_no_top3`, supported by the Mikuni official entrant-history page showing local appearances and finishes 6,6,6,6,6,6,5,6.
 
 These are page-level confirmations, not yet an independent reconstruction from daily result files. The other 44 venue-racer pairs remain `unknown`. Do not promote classifications until the result rows and window boundaries have been checked.
+
+
+## Newly identified reconciliation issue (2026-12-17)
+
+The current candidate CSV contains 46 unique venue-racer pairs. Its Mikuni (venue code 10) rows are:
+- 4352 下條雄太郎
+- 5341 山道諄也
+- 5382 山下心一
+- 5438 星田夢結
+
+It does **not** contain 5461 板頭里緒. The earlier official-page cross-check for 5461 is therefore a separate control example, not one of the 46 candidate rows. Do not describe 5461 as one of the 46 or count it as a completed candidate classification. Keep the candidate CSV unchanged until the source snapshot is reconciled.
+
+This mismatch likely reflects a difference between the full one-day entrant data inspected for the official-page cross-check and the deduplicated candidate extraction, but that explanation has not yet been proven. Rebuild the candidate set from the original `data/20261216.json` and compare keys `(venue_code, registration_number)` before expanding the audit.
+
+## Official archive acquisition: what is and is not confirmed
+
+The official BOAT RACE download landing page confirms that daily race-result downloads cover all 24 venues and that the separate racer-period-statistics files are LZH archives. It does not, in the page content retrieved for this audit, specify the daily race-result filename pattern or a machine-readable schema.
+
+A secondary technical article describes a historical daily result-file URL pattern and Shift-JIS text inside LZH. Treat that as a lead only, not an official contract. Before writing a downloader/parser, verify a single date against the official download index and compare its extracted records with official race-result pages. Do not crawl dates or guess archive URLs in bulk.
+
+A public GitHub project also documents an approach that backfills official programme and result LZH files, but it is an independent implementation, not BOAT RACE documentation. It may be inspected for parser ideas only after its exact source files and assumptions are reviewed.
+
+References:
+- Official download page: https://www.boatrace.jp/owpc/pc/extra/data/download.html
+- Secondary description of the historical daily LZH pattern: https://qiita.com/tosikazu-s/items/e443a58a8e3725269e99
+- Independent implementation overview: https://github.com/ryo100794/boat
+
+Until the official archive path, encoding, layout and finish-symbol mapping are verified against a sample, the audit must retain `unknown` for unverified candidates.
