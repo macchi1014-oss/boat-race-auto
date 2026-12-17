@@ -67,7 +67,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--input-dir", required=True, type=Path, help="directory of decoded daily K text files")
     ap.add_argument("--candidates", required=True, type=Path)
-    ap.add_argument("--windows", required=True, type=Path, help="CSV: venue_code,start_date,end_date")
+    ap.add_argument("--windows", required=True, type=Path, help="CSV: venue_code,start_date,end_date,window_status,evidence_url; only official_page_confirmed windows are counted")
     ap.add_argument("--output", required=True, type=Path)
     args = ap.parse_args()
 
