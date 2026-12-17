@@ -88,3 +88,11 @@ Updated: 2026-12-18
 - The official BOATCAST venue page also exposes race-by-race buttons for the active Tokoname stream and confirms this venue's video is presented as a full race-day feed; current page is for 12/16 (4th day), not 12/17. It is useful as a navigation model, not proof of the target date's archived availability.
 - Updated `data/official_video_routes_20261217.csv` to separate (a) the unverified direct link from (b) the official channel's 5th-day stream listing with no direct video ID yet.
 - No playback verified by this research environment; no video observation records; no model changes.
+
+
+## All-venue official YouTube directory and BOATCAST archive sampling (2026-12-18)
+- BOATCAST's official channel directory lists official YouTube channels for all 24 venues. The links were opened/resolved from the directory and recorded in `data/official_venue_youtube_channels.csv`. This establishes official channel endpoints, not that every channel regularly streams full race footage or retains replay archives.
+- BOATCAST's LIVE archive index shows multiple venue/day full-day `1〜12R` archive entries, not only Tokoname: examples include Toda (Dec 9-14), Amagasaki (Dec 9-13), Gamagori (Dec 6-11), Tokuyama (Dec 6-8), Biwako (Dec 6-7), Shimonoseki (Dec 1-5), and Fukuoka (Nov 19-24). Availability is selective, not universal.
+- First-pass workflow: search BOATCAST archive by venue/date; if absent, check that venue's official YouTube channel and its live/streams tab. A directory entry alone is not proof of full-race stream availability.
+- Official BOATRACE media page describes BOATCAST as an official video service with special live streams and daily video content. The official broadcast page describes the BOATRACE YouTube channel's live coverage mainly around major events. Do not assume ordinary races are all archived.
+- Current video observation count remains 0. No model changes. Only video route discovery and indexing progressed.
