@@ -463,3 +463,35 @@ The following exact local-statistics windows have been captured from official ev
 
 The remaining venue windows are explicitly `provisional`. The parser now skips provisional windows rather than counting against them, and records the window status and evidence URL in its output. The audit script also separates all official result rows, qualifying starts, and finishes 1-3. The current one-day archive remains a parser validation sample only; no full-period K-file aggregation has been completed and no production prediction logic has changed.
 
+
+
+## Window CSV correction (2026-12-18, latest)
+
+The file `data/local_zero_venue_audit_windows_20261216.csv` has now been corrected to the official race-card calculation window for all 13 venues in the candidate set. All events are in December 2026, so the start date is 2024-01-01 for every venue. The event-specific end dates (day before pre-inspection) are:
+
+| Venue code | Venue | Window end |
+|---:|---|---|
+| 05 | 多摩川 | 2026-12-14 |
+| 06 | 浜名湖 | 2026-12-10 |
+| 08 | 常滑 | 2026-12-11 |
+| 10 | 三国 | 2026-12-14 |
+| 11 | びわこ | 2026-12-09 |
+| 12 | 住之江 | 2026-12-10 |
+| 13 | 尼崎 | 2026-12-14 |
+| 14 | 鳴門 | 2026-12-13 |
+| 15 | 丸亀 | 2026-12-11 |
+| 17 | 宮島 | 2026-12-14 |
+| 18 | 徳山 | 2026-12-10 |
+| 22 | 福岡 | 2026-12-11 |
+| 24 | 大村 | 2026-12-13 |
+
+The end dates are taken from the official 2026-12-16 daily schedule's event start dates, applying the official pre-inspection timing and local-statistics cutoff rule. The CSV's `official_page_confirmed` flag now means the official calculation window is established from the official rule plus the official event schedule; it does **not** mean that any candidate's individual history has been confirmed.
+
+The older venue-specific three-year windows (for example 2023-11-01 to 2026-10-31) and entrant-history labels remain supporting page-level evidence only. They are not substitutes for the exact official race-card window. The 23 candidate rows previously marked `official_page_confirmed` in the candidate CSV must therefore remain legacy page-level evidence, not final classifications for the race-card zero tuple. Full K-file aggregation across 2024-01-01 to each venue's cutoff is still required.
+
+Official references:
+- Daily event schedule: https://boatrace.jp/owpc/pc/race/index?hd=20261216
+- Official race-card local-statistics calculation rule: https://www.boatrace.jp/owpc/pc/extra/about.html
+- Pre-inspection timing: https://www.boatrace.jp/owpc/pc/extra/enjoy/guide/jiten/14/y_137.html
+
+Production prediction logic remains unchanged.
