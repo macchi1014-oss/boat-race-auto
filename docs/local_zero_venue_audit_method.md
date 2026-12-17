@@ -202,3 +202,17 @@ Both are candidates in venue code 12. Because the official page states no starts
 Confirmed audit count: 13 of 46 (Tamagawa 3, Mikuni 3, Tokoname 5, Suminoe 2). Remaining unverified candidates: 33. No official K-file has yet been downloaded or parsed; production `main.py` remains unchanged.
 
 Official source: https://www.boatrace-suminoe.jp/asp/htmlmade/Race/Syutujo/12/PC/s206.htm
+
+
+## Official Hamana-ko entrant-history check (2026-12-17)
+
+Checked the official Hamana-ko entrant-history page for the same event running 2026-12-12 through 2026-12-17: https://www.boatrace-hamanako.jp/modules/raceinfo/?kind=5&page=index_assen&targetday=20261212. The page states its local-statistics window as 2023-12-01 through 2026-11-30.
+
+- 5480 梅澤直未: `当地初出走`.
+- 5487 北萌々花: `当地初出走`.
+
+These two candidates are confirmed as having no previous local starts and are marked `official_page_confirmed` / `no_starts_in_window` in the CSV.
+
+- 4092 岡部大輔 and 5016 宮田龍馬: the same official page says `3年間出走なし`, but its stated window is shifted one month later than the audit window (2023-11-01 through 2026-10-31). Their rows retain `unknown` pending reconciliation of the November 2023 boundary; the evidence URL and caveat are recorded rather than overstating the match.
+
+Confirmed audit count: 15 of 46 (Tamagawa 3, Mikuni 3, Tokoname 5, Suminoe 2, Hamana-ko 2). Remaining unverified: 31, including the two period-mismatch cases. Production `main.py` remains unchanged.
