@@ -79,7 +79,7 @@ jobs:
           cat /tmp/k-audit-summary.json >> "$GITHUB_STEP_SUMMARY"
       - name: Run candidate reconciliation and same-day parser check
         run: |
-          # First run: apply the currently provisional per-venue windows unchanged; do not treat this as an official full-window audit.
+          # First run: count only venue windows confirmed from official event pages; provisional venue windows are skipped.
           python scripts/audit_local_zero_k_text.py \
             --input-dir /tmp/k-audit/input \
             --candidates data/local_zero_venue_audit_candidates_20261216.csv \
