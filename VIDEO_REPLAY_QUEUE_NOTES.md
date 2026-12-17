@@ -29,3 +29,11 @@ Updated: 2026-12-18
 - Playback confirmed by user elsewhere: 三国 2026-12-16 1R (playback access only).
 - Actual visual observation records: 0.
 - Live prediction model changes from video research: 0.
+
+
+## Recent candidate batch (2026-12-17)
+- Added `data/jlc_recent_replay_candidates_20261217.csv` with 12 candidate races selected from the completed 2026-12-17 results dataset (156 completed races scanned).
+- The batch prioritizes high-payout and varied race outcomes/decisive techniques to expose different race-development patterns; it is a research shortlist, not a claim that every replay is available.
+- All 12 JLC player URLs are generated from the URL pattern previously confirmed by the user. Exact race playback remains unverified for every row.
+- Official JLC replay selector pages surfaced current 2026-12-17 event listings for selected venues (including Tokoname, Omura, Tokuyama, Tamagawa and Amagasaki), but a listing is not proof that each selected race button plays. Continue to verify exact race availability individually.
+- The observation log remains empty; no video-derived observations and no live model changes have been made.
