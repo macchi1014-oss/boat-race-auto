@@ -157,3 +157,19 @@ Registration 5382 山下心一 is also a Mikuni candidate, but is not present in
 This raises the confirmed candidate count from 0 to 3 of 46. The other 43 candidate pairs remain unverified. No official K-file has yet been downloaded or parsed, and production `main.py` remains unchanged.
 
 Official source: https://www.boatrace-mikuni.jp/modules/raceinfo/?page=index_assen
+
+
+## Official Tamagawa venue-history confirmations (2026-12-17)
+
+Checked the official Tamagawa entrant-history page for the 2026-12-16 opening day. It states the Tamagawa statistics window as 2023-11-01 through 2026-10-31 and explicitly labels these candidate racers:
+- 3401 上田隆章: `3年間出走なし`.
+- 4154 森安弘雅: `3年間出走なし`.
+- 5138 村本大成: `当地初出走`.
+
+All three are present in the 46-pair candidate CSV for venue code 5 (Tamagawa). They are classified as `no_starts_in_window`, with the official Tamagawa page URL and `official_page_confirmed` status recorded in the CSV.
+
+The page also displays other racers with numeric 0.0% local rates and actual local starts, so a numeric zero must not be globally interpreted as no-start. Example: 3391 鈴木茂正 has 42 local starts and a 0.0% two-place rate in the same page. This is a direct control example that supports retaining true zero-performance cases separately from no-start cases.
+
+The candidate audit now has 6 confirmed no-start cases out of 46: three at Mikuni and three at Tamagawa. The other 40 candidate pairs remain unverified. No official K-file has yet been downloaded or parsed; production `main.py` remains unchanged.
+
+Official source: https://www.boatrace-tamagawa.com/modules/raceinfo/?kind=4&page=index_assen&targetday=20261216
