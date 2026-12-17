@@ -354,3 +354,18 @@ Sources:
 - Official BOAT RACE daily schedule and event periods for 2026-12-16: https://boatrace.jp/owpc/pc/race/index?hd=20261216
 - Official explanation that pre-inspection is performed on the day before the race event: https://www.boatrace.jp/owpc/pc/extra/enjoy/guide/jiten/14/y_137.html
 - Official local-statistics calculation period: https://www.boatrace.jp/owpc/pc/extra/about.html
+
+## Official racecard cross-check of the zero fields (sample)
+
+The archived official BOAT RACE racecard pages for 2026-12-16 were opened directly, not inferred from the third-party JSON snapshot. They show the local three-field tuple (win rate, 2-place rate, 3-place rate) as 0.00 / 0.00 / 0.00 for:
+
+- 3401 上田隆章, Tamagawa 5R, lane 4: official racecard rows show the racer and all three local fields as 0.00.
+- 5138 村本大成, Tamagawa 5R, lane 3: official racecard rows show all three local fields as 0.00.
+- 4114 深澤達徳, Miyajima 3R, lane 4: official racecard rows show all three local fields as 0.00.
+- 5102 原田雄次, Miyajima 3R, lane 2: official racecard rows show all three local fields as 0.00.
+
+These pages corroborate that the zero tuple was also displayed by the official racecard for these samples, rather than being only a third-party transformation. However, the racecard itself does not show the number of starts used as the denominator. Therefore, a zero tuple still cannot by itself distinguish (a) no qualifying starts from (b) starts with no wins/top-two/top-three finishes. Do not upgrade candidate classifications solely from this check.
+
+Official sample pages:
+- Tamagawa 2026-12-16 5R: https://www.boatrace.jp/owpc/pc/race/racelist?hd=20261216&jcd=05&rno=5
+- Miyajima 2026-12-16 3R: https://www.boatrace.jp/owpc/pc/race/racelist?hd=20261216&jcd=17&rno=3
