@@ -79,7 +79,7 @@ jobs:
           cat /tmp/k-audit-summary.json >> "$GITHUB_STEP_SUMMARY"
       - name: Run candidate reconciliation and same-day parser check
         run: |
-          # First run: apply the official per-venue cutoff windows unchanged.
+          # First run: apply the currently provisional per-venue windows unchanged; do not treat this as an official full-window audit.
           python scripts/audit_local_zero_k_text.py \
             --input-dir /tmp/k-audit/input \
             --candidates data/local_zero_venue_audit_candidates_20261216.csv \
@@ -118,11 +118,11 @@ jobs:
           summary = {
               "archive_date": os.environ.get("RACE_DATE", "unknown"),
               "candidate_rows": len(official),
-              "official_window_counted_starts_from_this_archive": sum(int(r["counted_starts"]) for r in official),
+              "provisional_window_counted_starts_from_this_archive": sum(int(r["counted_starts"]) for r in official),
               "same_day_diagnostic_candidate_starts": sum(int(r["counted_starts"]) for r in diagnostic),
               "same_day_diagnostic_candidates_matched": sum(int(r["counted_starts"]) > 0 for r in diagnostic),
               "same_day_diagnostic_unknown_status_candidates": sum(bool(r["unknown_statuses"]) for r in diagnostic),
-              "note": "Same-day diagnostic deliberately extends the official cutoffs and is parser validation only; it is NOT part of the 24-month local-start audit."
+              "note": "The current per-venue window CSV is provisional and must be reconciled against each venue racecard period before classification. Same-day diagnostic deliberately extends those windows and is parser validation only; it is NOT evidence for local-start classification."
           }
           print(json.dumps(summary, ensure_ascii=False, indent=2))
           Path("/tmp/local-zero-k-candidate-summary.json").write_text(
