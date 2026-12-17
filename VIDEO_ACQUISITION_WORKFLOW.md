@@ -16,7 +16,9 @@ Build a reliable path from a settled race in the prediction dataset to an offici
    - Search the official video catalogue for a day-level race programme (often titled with venue, event, day, and "1〜12R").
    - Open the programme and confirm that the target race is actually selectable/playable.
    - A programme page is not proof that every individual race segment is present.
-3. **Official BOATRACE / venue channels**: use only where the official BOATCAST route is unavailable and the target replay is publicly offered there.
+3. **JLC official replay lists**: venue-specific `livebb.jlc.ne.jp/bb_top/sp_bb/vod_<venue>.php` pages expose past-race day and race-number choices. Confirm the exact date and race; a listed button is not proof of successful playback.
+4. **Official venue replay archives**: use where a venue publishes its own replay index / day pages (for example, Suminoe's official replay archive). Confirm the exact day and race player; keep exhibition and race playback separate.
+5. **Other official BOATRACE / venue channels**: use only where the official replay route is unavailable and the target replay is publicly offered there.
 
 ## Retrieval record
 
@@ -69,5 +71,9 @@ direct_boatcast_preview_capture.py collects preview-related TSV fields; it is no
 ## Official references
 
 - BOATCAST Race LIVE: https://boatcast.jp/index.html?nav=navRaceLive
+- JLC official replay list (Amagasaki): https://livebb.jlc.ne.jp/bb_top/sp_bb/vod_13.php
+- JLC official replay list (Tokuyama): https://livebb.jlc.ne.jp/bb_top/sp_bb/vod_18.php
+- JLC official replay list (Shimonoseki): https://livebb.jlc.ne.jp/bb_top/sp_bb/vod_19.php
+- Suminoe official replay archive: https://www.boatrace-suminoe.jp/sp/replay/replay_index.htm
 - BOATCAST video catalogue: https://boatcast.jp/vod/index.html
 - BOATCAST site policy: https://boatcast.jp/static/sitepolicy/index.html
