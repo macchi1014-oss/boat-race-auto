@@ -388,24 +388,13 @@ References:
 - Official daily race-results archive link: https://www1.mbrace.or.jp/od2/K/dindex.html
 - Provider result-source, API and rate-limit guidance: https://boatrace-db.jp/about/data/
 
-## K-file record layout located: candidate for authoritative bulk audit
+## Earlier fixed-offset K record note — superseded
 
-A public fixed-length record specification for the official K result file identifies the record family and offsets needed for the audit:
+An earlier draft described T0/TH/T1–T6 fixed offsets. Do not use those offsets for the daily LZH K archive in this audit. A separate public parser and its checked-in fixture show that the decompressed daily K archive is a Shift-JIS text report with venue headers and one text row per boat. The fixture includes ordinary finish tokens (01–06) and special tokens (S0/S2); preserve the first token verbatim. See the next section, “K-file text layout cross-check and schema caution (2026-12-18)”.
 
-- `T0`: venue context in bytes/characters 2–3 (0-based slice `[2:4]`).
-- `TH`: race header; venue `[2:4]`, race number `[4:6]`.
-- `T1`–`T6`: one boat result each. Boat number is `[1:2]`, course `[2:3]`, racer registration number `[3:8]`, raw finish/status code `[8:9]`, race time `[9:14]`, start timing `[14:17]`.
-- The detailed record schema identifies status codes `01`–`06`, `F`, `L0`, `L1`, `K0`, `K1`, `S0`, `S1`, and `S2`. For the audit, preserve the raw code and count starts only under the documented convention: 1–6, S1, S2, F, L1, K1. Exclude S0, L0, K0.
+The daily K file remains the preferred bulk source. It covers results across the venues and is distributed as an LZH archive. The filename pattern is `https://www1.mbrace.or.jp/od2/K/YYYYMM/kYYMMDD.lzh`. The parser should derive the race date from the filename, retain the active venue from the venue header, and count only exact venue + registration number + venue-specific date-window matches.
 
-This provides a much better bulk route than 46 individual racer API calls: the daily K file covers the day's race results and is published as an LZH archive. The documented URL pattern is `https://www1.mbrace.or.jp/od2/K/YYYYMM/kYYMMDD.lzh`; the official download page links to the K archive. The parser should derive the race date from the requested archive date, retain the active venue context from T0/TH, and only count records for the exact venue + registration number + event-specific date window.
-
-Important validation gate: the above offsets are documented by a third-party database software vendor and cross-described by public parser examples; they are not yet validated against a downloaded official K archive in this project. A parser must not be used to classify the 46 candidates until at least one real archive is downloaded, decompressed, and reconciled against the official race results for several known races, including a sample with a special status code. The container network could not resolve the archive host during this research session, so no K archive was downloaded and no candidate count was calculated. Do not infer success from the URL pattern alone.
-
-References:
-- Fixed-length K-file record specification (T0/TH/T1–T6 offsets and status codes): https://corp.team-nave.com/system/jp/products/ktdbs/help_spec_race.html
-- Official download entry point (all 24 venues): https://www.boatrace.jp/owpc/pc/extra/data/download.html
-- Daily K-file URL pattern and LZH format (secondary technical walkthrough): https://zenn.dev/data_boatrace/articles/18ec84203f366f
-- Example parser project (its numeric-only rank handling is not sufficient for this audit; retain raw codes instead): https://github.com/baseballbasketballbowling/boat-race-/tree/claude/boat-racing-backtest-JcPIy
+Validation gate: the text parser added to this repository is a conservative first pass, not yet validated against a downloaded official archive. Before candidate classification, obtain at least one real archive, decompress it, and reconcile several races against official results, including special status cases. No official archive bytes have yet been downloaded in this project; no candidate count has been calculated.
 
 ## K-file text layout cross-check and schema caution (2026-12-18)
 
@@ -423,3 +412,20 @@ References:
 - Daily K file URL pattern and example: https://zenn.dev/data_boatrace/articles/18ec84203f366f
 - Public parser source: https://github.com/miyamamoto/boatrace-lzh/tree/initial-release
 - Public parser sample fixture with raw result/status rows: https://github.com/miyamamoto/boatrace-lzh/blob/initial-release/tests/conftest.py
+
+
+## Local-zero text audit runner (2026-12-18)
+
+Added `scripts/audit_local_zero_k_text.py` and `data/local_zero_venue_audit_windows_20261216.csv`. The script reads already-decompressed daily K text files from a local directory, extracts the date from filenames containing `kYYMMDD`, tracks the venue header, and matches the candidate venue/registration pairs. It retains counts by raw status token and separately reports excluded and unknown tokens. It does not download or decompress files, does not infer zero starts from missing files, and labels parsed output as not yet officially reconciled. Unknown status tokens require manual review.
+
+The window CSV uses the corrected official period start 2024-01-01 and each venue's pre-inspection-eve cutoff recorded above. Do not use the legacy date range embedded in older candidate-row notes as the audit window. The current runner has not yet been exercised against a real official archive, so its output must not be used to change candidate classifications or production prediction logic.
+
+Example after placing decoded files in `data/raw/k_text/`:
+
+```bash
+python scripts/audit_local_zero_k_text.py \\
+  --input-dir data/raw/k_text \\
+  --candidates data/local_zero_venue_audit_candidates_20261216.csv \\
+  --windows data/local_zero_venue_audit_windows_20261216.csv \\
+  --output data/local_zero_venue_audit_counts_20261216.csv
+```
