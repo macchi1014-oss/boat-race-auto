@@ -406,3 +406,20 @@ References:
 - Official download entry point (all 24 venues): https://www.boatrace.jp/owpc/pc/extra/data/download.html
 - Daily K-file URL pattern and LZH format (secondary technical walkthrough): https://zenn.dev/data_boatrace/articles/18ec84203f366f
 - Example parser project (its numeric-only rank handling is not sufficient for this audit; retain raw codes instead): https://github.com/baseballbasketballbowling/boat-race-/tree/claude/boat-racing-backtest-JcPIy
+
+## K-file text layout cross-check and schema caution (2026-12-18)
+
+The official download page's `競走成績ダウンロード` link resolves to the daily K archive index at `https://www1.mbrace.or.jp/od2/K/dindex.html`. Public technical references document the daily archive naming pattern as `https://www1.mbrace.or.jp/od2/K/YYYYMM/kYYMMDD.lzh` (example for 2026-12-16: `.../202612/k261216.lzh`). The official page confirms the download covers results from all 24 venues.
+
+A public parser implementation (`miyamamoto/boatrace-lzh`, branch `initial-release`) and its checked-in test fixture show that the decompressed K file is a Shift-JIS text report with venue section headers, race headers, and entry rows. The fixture includes rows such as `01  1 3788 ...`, `S2  2 4753 ...`, and `S0  6 5312 ...`. This is materially different from the previously noted T0/TH/T1–T6 fixed-offset record layout. Those offsets must not be applied to the human-readable LZH text unless a separate binary/record format is positively identified. For the daily LZH K archive, use the text-report structure and preserve the first status token exactly.
+
+The public parser is useful as a format reference but is not sufficient as-is for this audit: its model reduces multiple special status tokens to `result_position=None`, losing the distinction among S0/S1/S2/F/L/K codes. Our audit parser must retain the raw status token and apply the provider's explicit start-count rule: count 01–06, S1, S2, F, L1, K1; exclude S0, L0, K0; hold any unknown token for manual review.
+
+Download test status: the official index and filename convention were identified, but the exact 2026-12-16 LZH file could not be retrieved in this session (the archive host was inaccessible from the execution environment). No archive bytes were downloaded, no decompression was performed, and no candidate's starts were counted. Therefore, the previous T0/TH offset notes remain unvalidated and are not an implementation specification for this LZH text parser.
+
+References:
+- Official download page and link to K archive index: https://www.boatrace.jp/owpc/pc/extra/data/download.html
+- Daily K archive index: https://www1.mbrace.or.jp/od2/K/dindex.html
+- Daily K file URL pattern and example: https://zenn.dev/data_boatrace/articles/18ec84203f366f
+- Public parser source: https://github.com/miyamamoto/boatrace-lzh/tree/initial-release
+- Public parser sample fixture with raw result/status rows: https://github.com/miyamamoto/boatrace-lzh/blob/initial-release/tests/conftest.py
