@@ -87,16 +87,16 @@ class LocalZeroKTextAuditTests(unittest.TestCase):
             windows = base / "windows.csv"
             output = base / "output.csv"
             candidates.write_text(
-                "venue_code,registration_number,racer_name\\n05,3788,Test Racer\\n",
+                "venue_code,registration_number,racer_name\n05,3788,Test Racer\n",
                 encoding="utf-8",
             )
             windows.write_text(
-                "venue_code,start_date,end_date,window_status,evidence_url\\n"
-                "05,2024-01-01,2026-12-14,provisional,\\n",
+                "venue_code,start_date,end_date,window_status,evidence_url\n"
+                "05,2024-01-01,2026-12-14,provisional,\n",
                 encoding="utf-8",
             )
             (input_dir / "k261214.txt").write_text(
-                "多　摩　川［成績］ 12/14\\n   01  1 3788 Test\\n",
+                "多　摩　川［成績］ 12/14\n   01  1 3788 Test\n",
                 encoding="cp932",
             )
             subprocess.run(
