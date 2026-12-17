@@ -173,3 +173,19 @@ The page also displays other racers with numeric 0.0% local rates and actual loc
 The candidate audit now has 6 confirmed no-start cases out of 46: three at Mikuni and three at Tamagawa. The other 40 candidate pairs remain unverified. No official K-file has yet been downloaded or parsed; production `main.py` remains unchanged.
 
 Official source: https://www.boatrace-tamagawa.com/modules/raceinfo/?kind=4&page=index_assen&targetday=20261216
+
+
+## Official Tokoname venue-history confirmations (2026-12-17)
+
+Checked the official Tokoname entrant list for the 2026-12-16 event. The page states the local-statistics window as 2023-11-01 through 2026-10-31. All five Tokoname candidates in the 46-pair audit are explicitly shown as having no starts in that window:
+- 3532 柴田光: `3年間出走なし`.
+- 3998 冨成謙児: `3年間出走なし`.
+- 4615 板倉敦史: `3年間出走なし`.
+- 4981 牧山敦也: `3年間出走なし`.
+- 5475 乾仁平: `当地初出走`.
+
+All five CSV rows are now marked `official_page_confirmed` / `no_starts_in_window` and cite the official Tokoname page. The same page also shows actual numeric local history for other entrants, so this is a direct venue-specific confirmation rather than an inference from 0.00 alone.
+
+Confirmed audit count: 11 of 46 (Tamagawa 3, Mikuni 3, Tokoname 5). Remaining unverified candidates: 35. No official K-file has yet been downloaded or parsed; production `main.py` remains unchanged.
+
+Official source: https://www.boatrace-tokoname.jp/sp/index.php?page=raceinfo-assen
