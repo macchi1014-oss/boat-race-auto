@@ -40,7 +40,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y lhasa
           cd /tmp/k-audit/input
-          lha x -q "../${ARCHIVE}"
+          lha -xq "../${ARCHIVE}"
           find . -maxdepth 2 -type f -print
           TXT="$(find . -maxdepth 2 -type f | head -n 1)"
           test -n "$TXT"
@@ -51,7 +51,9 @@ jobs:
           text = p.read_text(encoding="cp932")
           lines = text.splitlines()
           venue_headers = [line for line in lines if "成績" in line]
-          entry_rows = [line for line in lines if len(line) > 12 and line[:4].strip() in {"01","02","03","04","05","06","S0","S1","S2","F","L0","L1","K0","K1"}]
+          import re
+          entry_re = re.compile(r"^\\s*(?:0[1-6]|S[012]|F|L[01]|K[01])\\s+[1-6]\\s+\\d{4}\\s+")
+          entry_rows = [line for line in lines if entry_re.match(line)]
           print(f"decoded_file={p.name}")
           print(f"line_count={len(lines)}")
           print(f"venue_header_count={len(venue_headers)}")
