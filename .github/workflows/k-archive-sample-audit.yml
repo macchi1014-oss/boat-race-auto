@@ -44,7 +44,7 @@ jobs:
           find . -maxdepth 2 -type f -print
           TXT="$(find . -maxdepth 2 -type f | head -n 1)"
           test -n "$TXT"
-          cp "$TXT" "k${YY}${MONTH}${DAY}.txt"
+          if [[ "$(basename "$TXT")" != "k${YY}${MONTH}${DAY}.txt" ]]; then cp "$TXT" "k${YY}${MONTH}${DAY}.txt"; fi
       - name: Validate decoded K text structure and status tokens
         run: |
           python - <<'PY'
