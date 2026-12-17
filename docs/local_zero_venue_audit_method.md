@@ -141,3 +141,19 @@ Reviewed references:
 - Parser test fixture with S2 and S0: https://github.com/miyamamoto/boatrace-lzh/blob/initial-release/tests/conftest.py
 - Official daily result download entry: https://www.boatrace.jp/owpc/pc/extra/data/download.html
 - Start-count definitions and finish-symbol meanings: https://boatrace-db.jp/about/data/
+
+
+## Official Mikuni venue-history confirmations (2026-12-17)
+
+Checked the official Mikuni entrant-data page for the 2026-12-16 SODA Cup. It explicitly states the venue-statistics window as 2023-11-01 through 2026-10-31 and provides these labels:
+- 4352 下條雄太郎: `3年間出走なし`.
+- 5341 山道諄也: `当地初出走`.
+- 5438 星田夢結: `当地初出走`.
+
+These three entries are present in the 46-pair candidate CSV and can be classified as `no_starts_in_window` for the Mikuni 3-year window. Their CSV rows now carry the official page URL and `official_page_confirmed` status.
+
+Registration 5382 山下心一 is also a Mikuni candidate, but is not present in the retrieved official entrant-data table. Absence from that table is not enough to classify the racer; keep this row `unknown` pending a direct history or official result-file check. The 5461 control example remains outside the 46 candidates.
+
+This raises the confirmed candidate count from 0 to 3 of 46. The other 43 candidate pairs remain unverified. No official K-file has yet been downloaded or parsed, and production `main.py` remains unchanged.
+
+Official source: https://www.boatrace-mikuni.jp/modules/raceinfo/?page=index_assen
