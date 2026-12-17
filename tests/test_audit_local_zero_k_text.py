@@ -35,6 +35,8 @@ class LocalZeroKTextAuditTests(unittest.TestCase):
             # and within the configured window should be included.
             report = """多　摩　川［成績］      12/14
    01  1 3788 Test
+   02  2 3788 Test
+   03  3 3788 Test
    S1  2 3788 Test
    S2  3 3788 Test
    F   4 3788 Test
@@ -62,17 +64,17 @@ class LocalZeroKTextAuditTests(unittest.TestCase):
                 check=True,
             )
             self.assertIn("decoded_files=1", result.stdout)
-            self.assertIn("matched_entry_rows=10", result.stdout)
+            self.assertIn("matched_entry_rows=12", result.stdout)
 
             with output.open(encoding="utf-8-sig", newline="") as f:
                 row = next(csv.DictReader(f))
             self.assertEqual(row["window_status"], "official_page_confirmed")
             self.assertEqual(row["window_evidence_url"], "https://example.test/official")
-            self.assertEqual(row["official_result_rows"], "10")
-            self.assertEqual(row["counted_starts"], "6")
+            self.assertEqual(row["official_result_rows"], "12")
+            self.assertEqual(row["counted_starts"], "8")
             self.assertEqual(row["starts_with_finish_1_3"], "3")
             self.assertEqual(row["top3_finish_statuses"], "01:1;02:1;03:1")
-            self.assertEqual(row["counted_statuses"], "01:1;F:1;K1:1;L1:1;S1:1;S2:1")
+            self.assertEqual(row["counted_statuses"], "01:1;02:1;03:1;F:1;K1:1;L1:1;S1:1;S2:1")
             self.assertEqual(row["excluded_statuses"], "K0:1;L0:1;S0:1")
             self.assertEqual(row["unknown_statuses"], "Z9:1")
             self.assertEqual(row["review_status"], "manual_review_required")
