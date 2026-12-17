@@ -308,3 +308,22 @@ Therefore:
 - The first next step is to identify the provenance and calculation window of the local fields in `data/20261216.json` / its upstream API. Only then select a matching official-history or result-file validation sample.
 
 This hold does not change the candidate extraction (67 rows / 46 venue-racer pairs), production prediction logic, or any live predictions. It corrects the interpretation of the existing audit evidence.
+
+## Upstream field provenance identified (2026-12-18)
+
+The candidate snapshot `data/20261216.json` is consumed from the unofficial Boatrace Open API. Its published project documentation states that it publishes race-card, pre-race and result data based on BOAT RACE public information, and explicitly warns that it is unofficial and that accuracy/completeness are not guaranteed. The v1 schema identifies `local_win_rate`, `local_top_2_percent`, and `local_top_3_percent` as the local statistics fields in the racer/race-card data. The project's mirror documentation further states that race-card statistics are the values shown on the official race card, and that historical preview data may be refreshed later; the race-card statistics themselves do not include that race's result.
+
+This narrows the audit question: the 0.0 values in the 2026-12-16 snapshot should be interpreted as values copied from the official race-card display, not as an independently calculated three-year statistic in our own code. The relevant official calculation rule is therefore the BOAT RACE race-card rule: for a December 2026 event, the start of the local-statistics window is 2024-01-01, and the end is the day before the event's pre-inspection date. The exact end date must be resolved per venue/event; the daily JSON snapshot does not itself include a verified pre-inspection date field.
+
+Consequences for the audit:
+- Use the Open API only as the transport/source of the displayed race-card values; it is not the authority for the calculation rule.
+- Keep the BOAT RACE official calculation rule as the reference window, and record each event's actual pre-inspection date before validating a candidate.
+- A venue's separate entrant-history page with a 2023-11-01 to 2026-10-31 range is not an exact-window match for a December 2026 official race-card field. Preserve it as supporting history, but do not use it alone to finalize the source-window classification.
+- Prefer a historical official race-card PDF or other archived official display for the exact race date when available, plus the matching event's pre-inspection date. If unavailable, reconstruct qualifying starts from verified official result files using the exact window.
+- No candidate classification or production model behavior is changed by this provenance finding.
+
+References:
+- BOAT RACE official race-card statistics period: https://www.boatrace.jp/owpc/pc/extra/about.html
+- Boatrace Open API overview and limitations: https://boatraceopenapi.github.io/
+- Boatrace Open API v1 schema: https://github.com/boatraceopenapi/api/blob/gh-pages/docs/v1/schema.md
+- Boatrace Open API mirror notes on data timing and race-card statistics: https://github.com/boatraceopenapi/api-mirror/blob/gh-pages/docs/v1/schema.md
