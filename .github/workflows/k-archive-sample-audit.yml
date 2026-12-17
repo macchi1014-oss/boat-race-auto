@@ -33,6 +33,7 @@ jobs:
           MONTH="${RACE_DATE:4:2}"
           DAY="${RACE_DATE:6:2}"
           ARCHIVE="k${YY}${MONTH}${DAY}.lzh"
+          echo "RACE_DATE=$RACE_DATE" >> "$GITHUB_ENV"
           URL="http://www1.mbrace.or.jp/od2/K/${YEAR}${MONTH}/${ARCHIVE}"
           mkdir -p /tmp/k-audit/input
           echo "Fetching official daily K archive: $URL"
@@ -76,24 +77,52 @@ jobs:
               raise SystemExit("Decoded text does not match expected K performance report structure")
           PY
           cat /tmp/k-audit-summary.json >> "$GITHUB_STEP_SUMMARY"
-      - name: Run candidate reconciliation for the archive date
+      - name: Run candidate reconciliation and same-day parser check
         run: |
+          # First run: apply the official per-venue cutoff windows unchanged.
           python scripts/audit_local_zero_k_text.py \
             --input-dir /tmp/k-audit/input \
             --candidates data/local_zero_venue_audit_candidates_20261216.csv \
             --windows data/local_zero_venue_audit_windows_20261216.csv \
             --output /tmp/local-zero-k-candidate-audit.csv
+
+          # Second run: diagnostic only. Extend each window to the archive date
+          # so the parser can be checked against the same-day racecard entrants.
           python - <<'PY'
-          import csv, json
+          import csv
           from pathlib import Path
-          p = Path("/tmp/local-zero-k-candidate-audit.csv")
-          rows = list(csv.DictReader(p.open(encoding="utf-8-sig")))
+          src = Path("data/local_zero_venue_audit_windows_20261216.csv")
+          dst = Path("/tmp/diagnostic-windows.csv")
+          with src.open(encoding="utf-8-sig", newline="") as f:
+              rows = list(csv.DictReader(f))
+          for row in rows:
+              row["end_date"] = "2026-12-16"
+          with dst.open("w", encoding="utf-8-sig", newline="") as f:
+              w = csv.DictWriter(f, fieldnames=["venue_code", "start_date", "end_date"])
+              w.writeheader()
+              w.writerows(rows)
+          PY
+          python scripts/audit_local_zero_k_text.py \
+            --input-dir /tmp/k-audit/input \
+            --candidates data/local_zero_venue_audit_candidates_20261216.csv \
+            --windows /tmp/diagnostic-windows.csv \
+            --output /tmp/local-zero-k-same-day-check.csv
+
+          python - <<'PY'
+          import csv, json, os
+          from pathlib import Path
+          def load(path):
+              return list(csv.DictReader(Path(path).open(encoding="utf-8-sig")))
+          official = load("/tmp/local-zero-k-candidate-audit.csv")
+          diagnostic = load("/tmp/local-zero-k-same-day-check.csv")
           summary = {
-              "candidate_rows": len(rows),
-              "matched_candidate_starts_on_archive_day": sum(int(r["counted_starts"]) for r in rows),
-              "candidates_with_starts_on_archive_day": sum(int(r["counted_starts"]) > 0 for r in rows),
-              "candidates_with_unknown_status": sum(bool(r["unknown_statuses"]) for r in rows),
-              "note": "One archive day is a parser reconciliation sample, not proof of zero starts over the full 24-month official window."
+              "archive_date": os.environ.get("RACE_DATE", "unknown"),
+              "candidate_rows": len(official),
+              "official_window_counted_starts_from_this_archive": sum(int(r["counted_starts"]) for r in official),
+              "same_day_diagnostic_candidate_starts": sum(int(r["counted_starts"]) for r in diagnostic),
+              "same_day_diagnostic_candidates_matched": sum(int(r["counted_starts"]) > 0 for r in diagnostic),
+              "same_day_diagnostic_unknown_status_candidates": sum(bool(r["unknown_statuses"]) for r in diagnostic),
+              "note": "Same-day diagnostic deliberately extends the official cutoffs and is parser validation only; it is NOT part of the 24-month local-start audit."
           }
           print(json.dumps(summary, ensure_ascii=False, indent=2))
           Path("/tmp/local-zero-k-candidate-summary.json").write_text(
