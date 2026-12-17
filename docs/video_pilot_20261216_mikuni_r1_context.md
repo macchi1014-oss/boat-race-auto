@@ -65,6 +65,14 @@ The BOAT RACE official computer forecast PDF for this race marked boat 1 ◎ and
 3. Why did the six tickets omit 1-3-4, despite boats 3 and 4 having competitive exhibition times?
 4. On video, inspect the start/first turn and subsequent turns for direct observable causes of boat 1's escape, boat 3's second place, and boat 4's third. Keep observed facts separate from model-feature hypotheses.
 
+## Code-path finding: zero-valued local statistics
+
+Inspection of `main.py` found that `rank_scores()` includes every value for which `number()` is not None. In `predict_race()`, `local_win_rate` is ranked as a normal higher-is-better metric. For this race, boat 1's source values were `local_win_rate=0.0`, `local_top_2_percent=0.0`, and `local_top_3_percent=0.0`; the prediction details ranked boat 1 last on local win rate and awarded it the lowest local-win-rate points.
+
+This is a confirmed implementation behavior. It is **not yet confirmed** whether the three zero values mean no local sample, a true zero performance record, or a source-data convention. Treat this as a high-priority data-semantics audit, not proof that this alone caused the wrong first axis. Do not alter the live model until the meaning of zero is verified and a forward-only comparison is run.
+
+Relevant code: `main.py` lines 125-149 (`rank_scores`) and 181-205 (metric ranking/availability). The code only treats `None` as missing; zero remains a valid ranked value. For this race, the five metrics were all considered available, so `local_win_rate` was not excluded.
+
 ## Video review questions (not yet answered)
 
 1. How did boat 1 maintain the lead from the inside despite a .21 exhibition ST? (Compare actual race ST .15; do not assume exhibition ST predicts race ST.)
