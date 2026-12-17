@@ -327,3 +327,30 @@ References:
 - Boatrace Open API overview and limitations: https://boatraceopenapi.github.io/
 - Boatrace Open API v1 schema: https://github.com/boatraceopenapi/api/blob/gh-pages/docs/v1/schema.md
 - Boatrace Open API mirror notes on data timing and race-card statistics: https://github.com/boatraceopenapi/api-mirror/blob/gh-pages/docs/v1/schema.md
+
+## 2026-12-16 candidate-event cutoff dates (official schedule cross-check)
+
+The official BOAT RACE daily schedule for 2026-12-16 lists the following event periods for the 13 venues represented in the 46-pair candidate CSV. The official BOAT RACE guide defines the pre-inspection as the day before the race event begins; the local-statistics cutoff is the day before that pre-inspection date. Thus the table gives an event-specific cutoff, rather than assuming every venue ends on 2026-12-14.
+
+| Venue code | Venue | Candidates | Event period | Event first day | Pre-inspection day | Local-statistics end date |
+|---:|---|---:|---|---|---|---|
+| 5 | 多摩川 | 3 | 2026-12-16–20 | 2026-12-16 | 2026-12-15 | 2026-12-14 |
+| 6 | 浜名湖 | 4 | 2026-12-12–17 | 2026-12-12 | 2026-12-11 | 2026-12-10 |
+| 8 | 常滑 | 5 | 2026-12-13–18 | 2026-12-13 | 2026-12-12 | 2026-12-11 |
+| 10 | 三国 | 4 | 2026-12-16–19 | 2026-12-16 | 2026-12-15 | 2026-12-14 |
+| 11 | びわこ | 4 | 2026-12-11–16 | 2026-12-11 | 2026-12-10 | 2026-12-09 |
+| 12 | 住之江 | 2 | 2026-12-12–16 | 2026-12-12 | 2026-12-11 | 2026-12-10 |
+| 13 | 尼崎 | 3 | 2026-12-16–21 | 2026-12-16 | 2026-12-15 | 2026-12-14 |
+| 14 | 鳴門 | 5 | 2026-12-15–20 | 2026-12-15 | 2026-12-14 | 2026-12-13 |
+| 15 | 丸亀 | 3 | 2026-12-13–18 | 2026-12-13 | 2026-12-12 | 2026-12-11 |
+| 17 | 宮島 | 4 | 2026-12-16–20 | 2026-12-16 | 2026-12-15 | 2026-12-14 |
+| 18 | 徳山 | 4 | 2026-12-12–17 | 2026-12-12 | 2026-12-11 | 2026-12-10 |
+| 22 | 福岡 | 3 | 2026-12-13–18 | 2026-12-13 | 2026-12-12 | 2026-12-11 |
+| 24 | 大村 | 2 | 2026-12-15–20 | 2026-12-15 | 2026-12-14 | 2026-12-13 |
+
+All 13 events are December 2026 events, so the official local-statistics start date is 2024-01-01 for every row. This schedule cross-check establishes the date window to test; it does **not** independently prove that a particular racer had no starts within it. The 21 legacy page-level confirmations remain provisional until their source-history coverage and counting definitions are matched to these exact windows.
+
+Sources:
+- Official BOAT RACE daily schedule and event periods for 2026-12-16: https://boatrace.jp/owpc/pc/race/index?hd=20261216
+- Official explanation that pre-inspection is performed on the day before the race event: https://www.boatrace.jp/owpc/pc/extra/enjoy/guide/jiten/14/y_137.html
+- Official local-statistics calculation period: https://www.boatrace.jp/owpc/pc/extra/about.html
