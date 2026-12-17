@@ -189,3 +189,16 @@ All five CSV rows are now marked `official_page_confirmed` / `no_starts_in_windo
 Confirmed audit count: 11 of 46 (Tamagawa 3, Mikuni 3, Tokoname 5). Remaining unverified candidates: 35. No official K-file has yet been downloaded or parsed; production `main.py` remains unchanged.
 
 Official source: https://www.boatrace-tokoname.jp/sp/index.php?page=raceinfo-assen
+
+
+## Official Suminoe venue-history confirmations (2026-12-17)
+
+The official Suminoe entrant-history page for the December 2026 event lists:
+- 5369 岡崎凪汰: `4年間出走なし`.
+- 5465 直江健成: `4年間出走なし`.
+
+Both are candidates in venue code 12. Because the official page states no starts over four years, this also establishes no starts during the audit's three-year window (2023-11-01 through 2026-10-31). Both CSV rows now carry `official_page_confirmed` / `no_starts_in_window` and the official source URL.
+
+Confirmed audit count: 13 of 46 (Tamagawa 3, Mikuni 3, Tokoname 5, Suminoe 2). Remaining unverified candidates: 33. No official K-file has yet been downloaded or parsed; production `main.py` remains unchanged.
+
+Official source: https://www.boatrace-suminoe.jp/asp/htmlmade/Race/Syutujo/12/PC/s206.htm
