@@ -368,8 +368,9 @@ def record_prediction_snapshots(stadiums, prediction_map, now):
             if not prediction:
                 continue
 
+            captured_now = datetime.now(JST)
             deadline = parse_deadline(race.get("closed_at"))
-            if deadline is None or deadline <= now:
+            if deadline is None or deadline <= captured_now:
                 continue
 
             racers = race.get("racers") or {}
@@ -402,14 +403,14 @@ def record_prediction_snapshots(stadiums, prediction_map, now):
             should_record = previous.get("signature") != signature
 
             # 締切30分前から、情報が同じでも約10分ごとに記録
-            if not should_record and deadline - now <= timedelta(minutes=30):
+            if not should_record and deadline - captured_now <= timedelta(minutes=30):
                 previous_time = previous.get("captured_at")
                 if previous_time:
                     try:
                         previous_dt = datetime.fromisoformat(previous_time)
                         if previous_dt.tzinfo is None:
                             previous_dt = previous_dt.replace(tzinfo=JST)
-                        should_record = now - previous_dt >= timedelta(minutes=10)
+                        should_record = captured_now - previous_dt >= timedelta(minutes=10)
                     except ValueError:
                         should_record = True
                 else:
@@ -420,7 +421,7 @@ def record_prediction_snapshots(stadiums, prediction_map, now):
 
             record = {
                 **payload,
-                "captured_at": now.strftime("%Y-%m-%d %H:%M:%S"),
+                "captured_at": captured_now.strftime("%Y-%m-%d %H:%M:%S"),
                 "signature": signature
             }
 
@@ -826,6 +827,9 @@ def main():
     response = requests.get(API_URL, timeout=30)
     response.raise_for_status()
     data = response.json()
+    # API取得後の時刻を、以降の締切判定・予測生成の基準にする
+    now = datetime.now(JST)
+    today = now.strftime("%Y%m%d")
 
     file_path = os.path.join(DATA_DIR, f"{today}.json")
     with open(file_path, "w", encoding="utf-8") as f:
@@ -873,8 +877,9 @@ def main():
             date = race.get("date", now.strftime("%Y-%m-%d"))
             key = (str(date), str(stadium_no), str(race_no))
 
+            race_now = datetime.now(JST)
             deadline = parse_deadline(race.get("closed_at"))
-            if deadline is None or deadline <= now:
+            if deadline is None or deadline <= race_now:
                 continue
 
             if probability_model is not None and predict_probability_race is not None:
@@ -913,7 +918,7 @@ def main():
                         ),
                         "official_snapshot_captured_at": (official_snapshot or {}).get("captured_at", ""),
                         "official_snapshot_minutes_left": (official_snapshot or {}).get("minutes_left", ""),
-                        "generated_at": now.strftime("%Y-%m-%d %H:%M:%S")
+                        "generated_at": race_now.strftime("%Y-%m-%d %H:%M:%S")
                     }
                     probability_map[key] = probability_row
 
@@ -945,7 +950,7 @@ def main():
                 "evaluation_summary": evaluation_summary,
                 "evaluation_details": evaluation_details,
                 "missing_metrics": missing_metrics,
-                "generated_at": now.strftime("%Y-%m-%d %H:%M:%S")
+                "generated_at": datetime.now(JST).strftime("%Y-%m-%d %H:%M:%S")
             }
 
             if key in prediction_map:
