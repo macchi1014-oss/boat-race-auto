@@ -229,3 +229,13 @@ Source: https://boatrace-biwako.jp/sp/index.php?page=yosou-syussou&race=2
 This confirms the official display of zero values but does not establish whether either racer had local starts. A zero can mean no starts or starts without top-2 finishes. Both remain `unknown`; the evidence URL and limitation are recorded. No reliable official history record was located for 4861 田中宏樹 or 5486 小林陸空 during this pass, so they also remain unknown.
 
 Confirmed audit count remains 15 of 46; 31 unverified. Production `main.py` remains unchanged.
+
+
+## 2026-12-17 鳴門公式ページ照合の追加
+
+- 対象: venue code 14 の候補5名（4479 矢野真梨菜、4548 篠木亜衣花、5383 中村楓、5413 宮城那菜、5470 坂口諒宗）。
+- 公式資料: https://www.n14.jp/modules/raceinfo/?kind=6&page=index_assen&targetday=20261215
+- 同じ開催（2026-12-15～20）の出場予定選手一覧で、4479・4548は「3年間出走なし」、5383・5413・5470は「当地初出走」と確認。
+- 公式一覧に記載の鳴門成績集計期間は2023-11-01～2026-10-31で、監査対象期間と一致。
+- 5名すべてを no_starts_in_window / official_page_confirmed として候補CSVへ反映。
+- 更新後の候補CSV集計: 46名中20名確認済み、26名未確認。production main.py は変更なし。
