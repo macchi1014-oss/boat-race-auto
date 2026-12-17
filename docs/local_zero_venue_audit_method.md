@@ -267,3 +267,18 @@ Confirmed audit count remains 15 of 46; 31 unverified. Production `main.py` rema
 - 公開されている競走成績データ説明では、1～6着・F・L1・S1・S2・K1を出走数に数え、L0・S0・K0は除外する。実装時はこの区別を必ずraw symbolで保持し、未知記号は自動分類しない。
 - 2連対率=(1着+2着)/出走数、3連対率=(1着+2着+3着)/出走数。出走数0は未経験/期間内出走なし、出走数>0かつ1～3着0は出走あり上位着なし、と分離する。
 - 公式Kファイル実物のレイアウトとraw symbolを検証するまではparser実装・CSVの一括再分類を行わない。既存46人の分類は暫定のまま。production main.pyは変更なし。
+
+
+## 2026-12-18 非公式JSON履歴APIの補助利用と限界
+
+- 後継APIの仕様書: https://github.com/boatraceopenapi/api/blob/gh-pages/docs/v1/schema.md
+- コード表: https://github.com/boatraceopenapi/api/blob/gh-pages/docs/v1/codes.md
+- 年別アーカイブ: https://github.com/boatraceopenapi/api-archive
+- 1日単位のJSONは `https://boatraceopenapi.github.io/api-archive/v1/YYYY/YYYYMMDD.json`。年別ZIPは `https://github.com/boatraceopenapi/api-archive/releases/download/v1-YYYY/v1-YYYY.zip`。公開仕様上、2020-01-01以降のデータが対象。
+- APIは非公式で、正確性・完全性が保証されない。公式Kファイルの代替・確定根拠にはしない。
+- `result.racers` の `number`（登録番号）、`place_number`、`place_number_source` を候補者の履歴照合に使う。登録番号を主キーにし、氏名を主キーにしない。
+- コード表では1～6が着順、7～13が失格等、14がF、15がL、16が欠場。1～6着とFは、公開されている出走数算定ルール上、出走数に含まれる。
+- ただしAPIの正規化コードでは、失格・出遅れ・欠場について責任区分（S0/S1/S2、L0/L1、K0/K1）が保持されない。よって7～13、15、16だけの履歴から出走数算定対象かどうかを確定してはならない。
+- 判定ルール: 1～6またはFの記録が1件でもあれば「対象期間内に算定対象出走あり」の強い反証として扱う。該当記録がなくても「出走なし」とは確定せず、公式Kファイルまたは公式履歴で再確認する。7～13、L、欠場だけの場合は unresolved とする。
+- API履歴で1～3着が見つかれば当地3連対率0.00と矛盾するため、期間・場・選手番号・元の出走表の集計期間を再点検する。APIで3着以内が見つからないことだけでは、分母が0かどうかは証明できない。
+- 現時点ではAPIの日次データ実物をこの監査環境で取得・検証できていない。実データ取得・全候補の走査は未実施。上記は仕様に基づく利用設計であり、CSVの分類変更は行っていない。
