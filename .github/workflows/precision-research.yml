@@ -643,6 +643,91 @@ jobs:
               print(f"Validated {label}: {n} identical races, {len(expected_variants)} variants; live model unchanged.")
           PY
 
+      - name: Generate role-specific trifecta shadow candidates
+        run: python second_gen_role_specific_shadow.py
+
+      - name: Validate role-specific shadow safeguards and paired tickets
+        run: |
+          python - <<'PY'
+          import csv
+          import json
+          from pathlib import Path
+
+          jp = Path("data/second_gen_role_specific_shadow_evaluation.json")
+          cp = Path("data/second_gen_role_specific_shadow.csv")
+          if not jp.exists() or not cp.exists() or cp.stat().st_size == 0:
+              raise SystemExit("Role-specific shadow outputs are missing")
+          d = json.loads(jp.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions",
+                       "strictly_prior_calendar_dates_only",
+                       "same_day_results_excluded_from_features",
+                       "baseline_fixed_top_four_pool"):
+              if d.get(flag) is not True:
+                  raise SystemExit(f"Role-specific safeguard missing: {flag}")
+          n = d.get("paired_races", 0)
+          if n < 100 or len(d.get("train_dates", [])) < 3 or not d.get("holdout_dates"):
+              raise SystemExit("Role-specific shadow has insufficient paired dates/races")
+          selected = d.get("selected_configuration_holdout", {})
+          baseline = d.get("baseline_holdout_reference", {})
+          if selected.get("races") != baseline.get("races") or selected.get("races") <= 0:
+              raise SystemExit("Role-specific holdout is not paired with baseline")
+          with cp.open(newline="", encoding="utf-8-sig") as handle:
+              rows = list(csv.DictReader(handle))
+          if len(rows) != n * 48:
+              raise SystemExit("Role-specific CSV does not contain all 48 policies per race")
+          for row in rows:
+              tickets = row.get("tickets", "").split(";")
+              if len(tickets) != 6 or len(set(tickets)) != 6:
+                  raise SystemExit("Role-specific row does not contain six unique tickets")
+              if any(len(t.split("-")) != 3 or len(set(t.split("-"))) != 3 for t in tickets):
+                  raise SystemExit("Invalid trifecta ticket in role-specific shadow")
+          print(f"Validated {n} paired races and {len(rows)} role-specific policy rows; production unchanged.")
+          PY
+
+      - name: Run expanding-window role-specific walk-forward
+        run: python second_gen_role_specific_walkforward.py
+
+      - name: Validate role-specific walk-forward safeguards
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          path = Path("data/second_gen_role_specific_walkforward.json")
+          csv_path = Path("data/second_gen_role_specific_walkforward.csv")
+          if not path.exists() or not csv_path.exists() or csv_path.stat().st_size == 0:
+              raise SystemExit("Role-specific walk-forward outputs are missing")
+          d = json.loads(path.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions",
+                       "strictly_prior_calendar_dates_only",
+                       "same_day_results_excluded_from_policy_selection",
+                       "expanding_window_walk_forward", "whole_calendar_dates_only",
+                       "policy_selected_from_prior_dates_only",
+                       "test_date_never_used_for_its_policy_selection",
+                       "same_test_races_for_selected_and_baseline"):
+              if d.get(flag) is not True:
+                  raise SystemExit(f"Role-specific walk-forward safeguard missing: {flag}")
+          n = d.get("out_of_sample_races", 0)
+          if d.get("fold_count", 0) < 3 or n < 100:
+              raise SystemExit("Role-specific walk-forward has insufficient OOS coverage")
+          if d.get("daily_selected_strategy", {}).get("races") != n:
+              raise SystemExit("Selected walk-forward race count does not reconcile")
+          if d.get("baseline_same_dates", {}).get("races") != n:
+              raise SystemExit("Baseline walk-forward race count does not reconcile")
+          if d.get("daily_selected_strategy", {}).get("stake_yen") != n * 600:
+              raise SystemExit("Selected walk-forward stake does not reconcile")
+          if d.get("baseline_same_dates", {}).get("stake_yen") != n * 600:
+              raise SystemExit("Baseline walk-forward stake does not reconcile")
+          with csv_path.open(newline="", encoding="utf-8-sig") as handle:
+              rows = list(__import__("csv").DictReader(handle))
+          if len(rows) != d["fold_count"]:
+              raise SystemExit("Walk-forward CSV fold count does not reconcile")
+          print(
+              f"Validated {d['fold_count']} chronological folds and {n} OOS races; "
+              "all policy choices use prior dates only; production unchanged."
+          )
+          PY
+
       - name: Track frozen hierarchical ST settings on new dates only
         run: python second_gen_st_fixed_forward.py
 
