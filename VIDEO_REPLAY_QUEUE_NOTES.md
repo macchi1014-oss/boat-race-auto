@@ -53,3 +53,11 @@ Updated: 2026-12-18
 - Candidate CSV statuses for IDs 08 and 12 were upgraded to `official_7R_button_listed_playback_unverified`.
 - This is exact race-button listing evidence, not playback verification. No video frame was observed; the observation CSV remains header-only. Do not call this a completed video review.
 - Official pages: JLC Tokoname replay selector and JLC Omura replay selector.
+
+
+## Tokoname 7R pre-review research (2026-12-18)
+- Opened the official JLC Tokoname replay selector. The 2026-12-17 event row exposes 12 race buttons; clicking the seventh button in order (link id 12 in the page extraction) resolves to the image asset `7R.png`. This confirms the 7R selector label, not the video stream itself.
+- The official streamer URL was attempted from this research environment but could not be opened. Therefore exact video playback and visual review remain unverified here.
+- Public result data independently confirms Tokoname 7R: 6-4-1, decisive technique まくり差し, payout 90,500 yen. Entry/ST shown: boat 1 entered 1 course ST .11; boat 2 entered 2 ST .14; boat 3 entered 3 ST .29; boat 4 entered 4 ST .20; boat 6 entered 5 ST .09; boat 5 entered 6 ST .07. This gives a concrete review checklist: confirm whether boat 6's 5-course move was made before/at the start or developed during the approach, then track boat 4's second-place path and boat 1's retention of third.
+- Data quality caution: the existing candidate CSV lists wind 6 m/s and wave 6 cm for this race, while a separately retrieved public race-result page reports wind 2 m/s and wave 1 cm. Do not use the candidate CSV weather fields as verified until reconciled against the official race record.
+- No visual observations have been entered. Result-derived notes are not video observations and must not be used as substitutes.
