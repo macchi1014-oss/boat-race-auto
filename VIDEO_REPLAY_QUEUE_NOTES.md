@@ -37,3 +37,11 @@ Updated: 2026-12-18
 - All 12 JLC player URLs are generated from the URL pattern previously confirmed by the user. Exact race playback remains unverified for every row.
 - Official JLC replay selector pages surfaced current 2026-12-17 event listings for selected venues (including Tokoname, Omura, Tokuyama, Tamagawa and Amagasaki), but a listing is not proof that each selected race button plays. Continue to verify exact race availability individually.
 - The observation log remains empty; no video-derived observations and no live model changes have been made.
+
+
+## JLC archive selector verification update (checked 2026-12-18)
+- Inspected official JLC replay-selector pages for venues 03, 05, 06, 08, 17, 22 and 24.
+- For 9 of the 12 candidates (IDs 03, 05, 06, 07, 08, 09, 10, 11, 12), the official venue page lists the 2026-12-17 event date and a 1R-12R selector row. The candidate CSV status was updated accordingly.
+- Candidates 01 (venue 15), 02 and 04 (venue 22) remain without sufficient page evidence for the exact date/race selector.
+- This verifies archive date and race-selector listing only. It does NOT verify that the exact player opens or plays. No video has been visually reviewed; observation log remains empty.
+- Source pages inspected: JLC official replay selectors for venues 03, 05, 06, 08, 17, 22 and 24.
