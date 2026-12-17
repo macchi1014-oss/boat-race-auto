@@ -45,3 +45,11 @@ Updated: 2026-12-18
 - Candidates 01 (venue 15), 02 and 04 (venue 22) remain without sufficient page evidence for the exact date/race selector.
 - This verifies archive date and race-selector listing only. It does NOT verify that the exact player opens or plays. No video has been visually reviewed; observation log remains empty.
 - Source pages inspected: JLC official replay selectors for venues 03, 05, 06, 08, 17, 22 and 24.
+
+
+## Priority replay selector confirmation (2026-12-18)
+- Opened JLC official replay selector pages for Tokoname (venue 08) and Omura (venue 24).
+- Both pages list the 2026-12-17 event date and display the 7R selector button. This matches priority candidate 12 (Tokoname 7R, 90,500 yen, 6-4-1, まくり差し) and candidate 08 (Omura 7R, 43,420 yen, 6-5-1, まくり差し).
+- Candidate CSV statuses for IDs 08 and 12 were upgraded to `official_7R_button_listed_playback_unverified`.
+- This is exact race-button listing evidence, not playback verification. No video frame was observed; the observation CSV remains header-only. Do not call this a completed video review.
+- Official pages: JLC Tokoname replay selector and JLC Omura replay selector.
