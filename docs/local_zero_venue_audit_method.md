@@ -369,3 +369,21 @@ These pages corroborate that the zero tuple was also displayed by the official r
 Official sample pages:
 - Tamagawa 2026-12-16 5R: https://www.boatrace.jp/owpc/pc/race/racelist?hd=20261216&jcd=05&rno=5
 - Miyajima 2026-12-16 3R: https://www.boatrace.jp/owpc/pc/race/racelist?hd=20261216&jcd=17&rno=3
+
+## Denominator verification route and request-budget decision
+
+The racer-results CSV endpoint is a useful candidate source because it exposes each racer's full results and the provider documents the exact start-count convention. The provider defines starts as finish positions 1–6 plus S1, S2, F, L1, K1; S0, L0, and K0 are excluded. The raw symbols are retained, so the audit must preserve the original result code and apply this convention rather than counting every row indiscriminately.
+
+However, the endpoint is per racer (/api/racer/NNNN/results/), not a bulk endpoint. The provider asks users to limit API retrieval to a few times per day and cache results. The existing repo probe already received HTTP 429 on its first /api/meta/ request on 2026-12-16, before it could fetch even one racer CSV. Therefore:
+
+- Do not loop over all 46 candidates or retry the 429.
+- Keep the existing 20-hour cooldown and low-frequency limit; do not schedule a 46-request batch.
+- Prefer the official BOAT RACE daily all-venue result downloads as the authoritative bulk route. The official download page links to the daily race-results archive and says it covers all 24 venues. The archive interface is hosted on www1.mbrace.or.jp; its file naming/layout and practical date-range retrieval still need to be established before implementation.
+- If the per-racer CSV endpoint is later used, request only a very small number of racers per day, cache each CSV, record retrieval date and source, and independently reconcile sample rows against official results. Do not redistribute the provider's raw CSV.
+
+For each candidate, filter the source rows to its own venue code and the event-specific official window already listed above. Count only the qualifying start symbols (1–6, S1, S2, F, L1, K1). A count of zero supports no_starts_in_window; a positive count with zero wins/top-two/top-three supports zero_rates_with_starts. Any unrecognized symbol or missing venue/date/result field must remain unknown until resolved. Keep all raw symbols in the local working copy, but do not commit raw third-party API payloads to the public repository.
+
+References:
+- Official bulk race-results download page: https://www.boatrace.jp/owpc/pc/extra/data/download.html
+- Official daily race-results archive link: https://www1.mbrace.or.jp/od2/K/dindex.html
+- Provider result-source, API and rate-limit guidance: https://boatrace-db.jp/about/data/
