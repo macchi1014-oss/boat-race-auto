@@ -1,0 +1,87 @@
+name: Local Zero K Archive Sample Audit
+
+on:
+  push:
+    paths:
+      - ".github/workflows/k-archive-sample-audit.yml"
+  workflow_dispatch:
+    inputs:
+      race_date:
+        description: "Archive date in YYYYMMDD (default 20261216)"
+        required: false
+        default: "20261216"
+
+permissions:
+  contents: read
+
+jobs:
+  sample-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and decode one official K archive
+        shell: bash
+        env:
+          INPUT_DATE: ${{ github.event.inputs.race_date }}
+        run: |
+          set -euo pipefail
+          RACE_DATE="${INPUT_DATE:-20261216}"
+          [[ "$RACE_DATE" =~ ^[0-9]{8}$ ]] || { echo "race_date must be YYYYMMDD"; exit 2; }
+          YEAR="${RACE_DATE:0:4}"
+          YY="${RACE_DATE:2:2}"
+          MONTH="${RACE_DATE:4:2}"
+          DAY="${RACE_DATE:6:2}"
+          ARCHIVE="k${YY}${MONTH}${DAY}.lzh"
+          URL="https://www1.mbrace.or.jp/od2/K/${YEAR}${MONTH}/${ARCHIVE}"
+          mkdir -p /tmp/k-audit/input
+          echo "Fetching official daily K archive: $URL"
+          curl --fail --location --retry 2 --retry-delay 5 --connect-timeout 20 --max-time 120 "$URL" -o "/tmp/k-audit/${ARCHIVE}"
+          sudo apt-get update
+          sudo apt-get install -y lhasa
+          cd /tmp/k-audit/input
+          lha x -q "../${ARCHIVE}"
+          find . -maxdepth 2 -type f -print
+          TXT="$(find . -maxdepth 2 -type f | head -n 1)"
+          test -n "$TXT"
+          cp "$TXT" "k${YY}${MONTH}${DAY}.txt"
+          python - <<'PY'
+          from pathlib import Path
+          p = next(Path(".").glob("k*.txt"))
+          text = p.read_text(encoding="cp932")
+          lines = text.splitlines()
+          venue_headers = [line for line in lines if "成績" in line]
+          entry_rows = [line for line in lines if len(line) > 12 and line[:4].strip() in {"01","02","03","04","05","06","S0","S1","S2","F","L0","L1","K0","K1"}]
+          print(f"decoded_file={p.name}")
+          print(f"line_count={len(lines)}")
+          print(f"venue_header_count={len(venue_headers)}")
+          print(f"possible_entry_rows={len(entry_rows)}")
+          if not venue_headers or not entry_rows:
+              raise SystemExit("Decoded text does not match expected K performance report structure")
+          PY
+      - name: Run one-day candidate audit
+        run: |
+          python scripts/audit_local_zero_k_text.py \
+            --input-dir /tmp/k-audit/input \
+            --candidates data/local_zero_venue_audit_candidates_20261216.csv \
+            --windows data/local_zero_venue_audit_windows_20261216.csv \
+            --output /tmp/local-zero-k-sample-audit.csv
+          cat /tmp/local-zero-k-sample-audit.csv
+          {
+            echo "## One-day K archive sample audit"
+            echo "Date: ${{ github.event.inputs.race_date || '20261216' }}"
+            echo "This is a one-day format/parser check only; it is not the full local-start audit."
+            echo ""
+            echo '```'
+            python scripts/audit_local_zero_k_text.py \
+              --input-dir /tmp/k-audit/input \
+              --candidates data/local_zero_venue_audit_candidates_20261216.csv \
+              --windows data/local_zero_venue_audit_windows_20261216.csv \
+              --output /tmp/local-zero-k-sample-audit-2.csv
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: local-zero-k-sample-audit
+          path: /tmp/local-zero-k-sample-audit.csv
+          retention-days: 3
