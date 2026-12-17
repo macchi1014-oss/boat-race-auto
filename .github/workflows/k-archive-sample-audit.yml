@@ -45,45 +45,39 @@ jobs:
           TXT="$(find . -maxdepth 2 -type f | head -n 1)"
           test -n "$TXT"
           cp "$TXT" "k${YY}${MONTH}${DAY}.txt"
+      - name: Validate decoded K text structure and status tokens
+        run: |
           python - <<'PY'
-          from pathlib import Path
-          p = next(Path(".").glob("k*.txt"))
-          text = p.read_text(encoding="cp932")
-          lines = text.splitlines()
-          venue_headers = [line for line in lines if "成績" in line]
+          import json
           import re
-          entry_re = re.compile(r"^\\s*(?:0[1-6]|S[012]|F|L[01]|K[01])\\s+[1-6]\\s+\\d{4}\\s+")
-          entry_rows = [line for line in lines if entry_re.match(line)]
-          print(f"decoded_file={p.name}")
-          print(f"line_count={len(lines)}")
-          print(f"venue_header_count={len(venue_headers)}")
-          print(f"possible_entry_rows={len(entry_rows)}")
-          if not venue_headers or not entry_rows:
+          from collections import Counter
+          from pathlib import Path
+
+          p = next(Path("/tmp/k-audit/input").glob("k*.txt"))
+          content = p.read_text(encoding="cp932")
+          lines = content.splitlines()
+          venues = [line for line in lines if "成績" in line]
+          row_re = re.compile(r"^\\s*(?P<status>0[1-6]|S[012]|F|L[01]|K[01])\\s+[1-6]\\s+\\d{4}\\s+")
+          rows = [m for line in lines if (m := row_re.match(line))]
+          statuses = Counter(m.group("status") for m in rows)
+          summary = {
+              "decoded_file": p.name,
+              "line_count": len(lines),
+              "venue_header_count": len(venues),
+              "parsed_entry_rows": len(rows),
+              "status_token_counts": dict(sorted(statuses.items())),
+              "validation": "format_shape_confirmed" if venues and rows else "failed",
+          }
+          Path("/tmp/k-audit-summary.json").write_text(
+              json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8"
+          )
+          print(json.dumps(summary, ensure_ascii=False, indent=2))
+          if not venues or not rows:
               raise SystemExit("Decoded text does not match expected K performance report structure")
           PY
-      - name: Run one-day candidate audit
-        run: |
-          python scripts/audit_local_zero_k_text.py \
-            --input-dir /tmp/k-audit/input \
-            --candidates data/local_zero_venue_audit_candidates_20261216.csv \
-            --windows data/local_zero_venue_audit_windows_20261216.csv \
-            --output /tmp/local-zero-k-sample-audit.csv
-          cat /tmp/local-zero-k-sample-audit.csv
-          {
-            echo "## One-day K archive sample audit"
-            echo "Date: ${{ github.event.inputs.race_date || '20261216' }}"
-            echo "This is a one-day format/parser check only; it is not the full local-start audit."
-            echo ""
-            echo '```'
-            python scripts/audit_local_zero_k_text.py \
-              --input-dir /tmp/k-audit/input \
-              --candidates data/local_zero_venue_audit_candidates_20261216.csv \
-              --windows data/local_zero_venue_audit_windows_20261216.csv \
-              --output /tmp/local-zero-k-sample-audit-2.csv
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          cat /tmp/k-audit-summary.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
-          name: local-zero-k-sample-audit
-          path: /tmp/local-zero-k-sample-audit.csv
+          name: local-zero-k-format-sample
+          path: /tmp/k-audit-summary.json
           retention-days: 3
