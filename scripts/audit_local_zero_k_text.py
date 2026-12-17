@@ -69,6 +69,8 @@ def main():
     windows = load_windows(args.windows)
     targets = {(r["venue_code"].zfill(2), r["registration_number"].zfill(4)): r for r in candidates}
     counted = defaultdict(Counter)
+    top3 = defaultdict(Counter)
+    official_rows = Counter()
     excluded = defaultdict(Counter)
     unknown = defaultdict(Counter)
     seen_days = defaultdict(set)
@@ -106,9 +108,12 @@ def main():
                 continue
             status = match.group("status").upper()
             parsed_rows += 1
+            official_rows[key] += 1
             seen_days[key].add(day.isoformat())
             if status in COUNTED:
                 counted[key][status] += 1
+                if status in {"01", "02", "03"}:
+                    top3[key][status] += 1
             elif status in EXCLUDED:
                 excluded[key][status] += 1
             else:
@@ -117,7 +122,8 @@ def main():
 
     fields = [
         "venue_code", "registration_number", "racer_name", "window_start", "window_end",
-        "counted_starts", "counted_statuses", "excluded_statuses", "unknown_statuses",
+        "official_result_rows", "counted_starts", "starts_with_finish_1_3",
+        "top3_finish_statuses", "counted_statuses", "excluded_statuses", "unknown_statuses",
         "source_days", "review_status",
     ]
     args.output.parent.mkdir(parents=True, exist_ok=True)
@@ -137,7 +143,10 @@ def main():
                 "racer_name": candidate.get("racer_name", ""),
                 "window_start": start.isoformat(),
                 "window_end": end.isoformat(),
+                "official_result_rows": official_rows[key],
                 "counted_starts": sum(c.values()),
+                "starts_with_finish_1_3": sum(top3[key].values()),
+                "top3_finish_statuses": ";".join(f"{k}:{v}" for k, v in sorted(top3[key].items())),
                 "counted_statuses": ";".join(f"{k}:{v}" for k, v in sorted(c.items())),
                 "excluded_statuses": ";".join(f"{k}:{v}" for k, v in sorted(x.items())),
                 "unknown_statuses": ";".join(f"{k}:{v}" for k, v in sorted(u.items())),
