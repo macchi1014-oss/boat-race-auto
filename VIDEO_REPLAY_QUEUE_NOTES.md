@@ -70,3 +70,12 @@ Updated: 2026-12-18
 - Copyright caution: JLC's site terms state that video content belongs to JLC or third-party rights holders and prohibit unauthorized reproduction/reuse. No scraping, downloading, screen-recording workflow, DRM bypass, or redistribution will be attempted. For model-side visual review, use an officially accessible video source or a user-provided input only where the service's terms and ChatGPT upload rules allow it.
 - Corrected candidate 12 weather fields in `data/jlc_recent_replay_candidates_20261217.csv` to wind 2 m/s and wave 1 cm, matching the retrieved race-result record (previous candidate row's 6/6 was wrong). This is a data correction, not a video observation.
 - Current actual video observation count remains 0; no video-derived model feature has been added.
+
+
+## Official Tokoname YouTube route found for the target date (2026-12-18)
+- The BOATRACE Tokoname official YouTube program table lists daily `本場実況` streams for the 2026-12-13 to 2026-12-18 series, including 2026-12-17. This is a stronger date-specific route than the JLC selector-only evidence.
+- The official program-table entry for 12/17 links to `https://youtube.com/live/LtbOq9vvTko`. The official page labels it as the venue's `本場実況` stream. The exact 7R segment, whether the video remains playable, and whether it contains full race footage are still unverified in this research browser.
+- Candidate 12 (Tokoname 7R) has been added to `data/official_video_routes_20261217.csv` with the official listing URL and direct video URL. Status is deliberately `official_venue_program_lists_2026-12-17_video_playback_unverified`.
+- This is an actionable route for the user to open once if needed, but it is not yet an observation. Do not mark any visual observations or video playback as completed until actual playback/frames are confirmed.
+- BOATCAST's official archive also lists full-day 1-12R videos, including Tokoname's 2026-11-29 SG final-day stream, proving a second official archive path exists for selected events. This is a historical backup corpus, not the same date as candidate 12.
+- Current video observation count remains 0; live model unchanged.
