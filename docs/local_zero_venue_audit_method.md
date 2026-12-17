@@ -387,3 +387,22 @@ References:
 - Official bulk race-results download page: https://www.boatrace.jp/owpc/pc/extra/data/download.html
 - Official daily race-results archive link: https://www1.mbrace.or.jp/od2/K/dindex.html
 - Provider result-source, API and rate-limit guidance: https://boatrace-db.jp/about/data/
+
+## K-file record layout located: candidate for authoritative bulk audit
+
+A public fixed-length record specification for the official K result file identifies the record family and offsets needed for the audit:
+
+- `T0`: venue context in bytes/characters 2–3 (0-based slice `[2:4]`).
+- `TH`: race header; venue `[2:4]`, race number `[4:6]`.
+- `T1`–`T6`: one boat result each. Boat number is `[1:2]`, course `[2:3]`, racer registration number `[3:8]`, raw finish/status code `[8:9]`, race time `[9:14]`, start timing `[14:17]`.
+- The detailed record schema identifies status codes `01`–`06`, `F`, `L0`, `L1`, `K0`, `K1`, `S0`, `S1`, and `S2`. For the audit, preserve the raw code and count starts only under the documented convention: 1–6, S1, S2, F, L1, K1. Exclude S0, L0, K0.
+
+This provides a much better bulk route than 46 individual racer API calls: the daily K file covers the day's race results and is published as an LZH archive. The documented URL pattern is `https://www1.mbrace.or.jp/od2/K/YYYYMM/kYYMMDD.lzh`; the official download page links to the K archive. The parser should derive the race date from the requested archive date, retain the active venue context from T0/TH, and only count records for the exact venue + registration number + event-specific date window.
+
+Important validation gate: the above offsets are documented by a third-party database software vendor and cross-described by public parser examples; they are not yet validated against a downloaded official K archive in this project. A parser must not be used to classify the 46 candidates until at least one real archive is downloaded, decompressed, and reconciled against the official race results for several known races, including a sample with a special status code. The container network could not resolve the archive host during this research session, so no K archive was downloaded and no candidate count was calculated. Do not infer success from the URL pattern alone.
+
+References:
+- Fixed-length K-file record specification (T0/TH/T1–T6 offsets and status codes): https://corp.team-nave.com/system/jp/products/ktdbs/help_spec_race.html
+- Official download entry point (all 24 venues): https://www.boatrace.jp/owpc/pc/extra/data/download.html
+- Daily K-file URL pattern and LZH format (secondary technical walkthrough): https://zenn.dev/data_boatrace/articles/18ec84203f366f
+- Example parser project (its numeric-only rank handling is not sufficient for this audit; retain raw codes instead): https://github.com/baseballbasketballbowling/boat-race-/tree/claude/boat-racing-backtest-JcPIy
