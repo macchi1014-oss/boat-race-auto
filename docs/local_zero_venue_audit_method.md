@@ -216,3 +216,16 @@ These two candidates are confirmed as having no previous local starts and are ma
 - 4092 岡部大輔 and 5016 宮田龍馬: the same official page says `3年間出走なし`, but its stated window is shifted one month later than the audit window (2023-11-01 through 2026-10-31). Their rows retain `unknown` pending reconciliation of the November 2023 boundary; the evidence URL and caveat are recorded rather than overstating the match.
 
 Confirmed audit count: 15 of 46 (Tamagawa 3, Mikuni 3, Tokoname 5, Suminoe 2, Hamana-ko 2). Remaining unverified: 31, including the two period-mismatch cases. Production `main.py` remains unchanged.
+
+
+## Official Biwako zero-rate cross-check (2026-12-17)
+
+The official Biwako smartphone racecard for race 2 displays:
+- 3442 宮武英司: local win rate 0.00; local 2-place rate 0.0%.
+- 4545 岡村慶太: local win rate 0.00; local 2-place rate 0.0%.
+
+Source: https://boatrace-biwako.jp/sp/index.php?page=yosou-syussou&race=2
+
+This confirms the official display of zero values but does not establish whether either racer had local starts. A zero can mean no starts or starts without top-2 finishes. Both remain `unknown`; the evidence URL and limitation are recorded. No reliable official history record was located for 4861 田中宏樹 or 5486 小林陸空 during this pass, so they also remain unknown.
+
+Confirmed audit count remains 15 of 46; 31 unverified. Production `main.py` remains unchanged.
