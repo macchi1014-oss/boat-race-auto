@@ -40,6 +40,31 @@ Exhibition ST values prefixed with F are recorded as such in the source; they ar
 | 5 | .32 | 4 |
 | 6 | .25 | 5 |
 
+## Frozen project prediction (recorded before close)
+
+Source: `data/predictions.csv`, row `2026-12-16, stadium_number=10, race_number=1`, generated at 08:46:53 JST; scheduled close 08:51:00 JST.
+
+- Main tickets: `5-4-1; 5-4-3; 5-1-4`
+- Backup tickets: `4-5-1; 4-5-3; 1-5-4`
+- Confidence score: 9.4 (relative medium)
+- Actual result: `1-3-4` (from `data/race_analysis.csv`)
+- Six-ticket hit: no
+- Main first-axis boat: 5 (miss)
+- Backup first-axis boats: 4 and 1; only the 1-axis group matched the winner, but neither 1-5-4 nor any ticket covered the actual 1-3-4 combination.
+
+This is a useful first-axis and combination miss case. The project model's six candidates did not include boat 3 in second position with boat 4 third. Do not describe this as a prediction hit merely because the backup group contained boat 1 as first axis.
+
+## External official forecast comparison (separate system)
+
+The BOAT RACE official computer forecast PDF for this race marked boat 1 ◎ and boat 5 ○, and its trifecta suggestions included 1-5-4 / 1-4-5 / 1-5-6 / 1-4-6 / 1-6-5 / 1-6-4. This is not the project's forecast and is not used to score the project model. It provides a useful independent baseline for reviewing the strong inside-boat signal.
+
+## Review priorities
+
+1. Why did the project model rank boat 5 first despite boat 1's A1/national-win-rate advantage and inside course?
+2. Did the 5-axis choice come mainly from local win rate, motor/exhibition interaction, or an unintended handling of boat 1's local win rate recorded as 0 (which should be treated as unavailable)?
+3. Why did the six tickets omit 1-3-4, despite boats 3 and 4 having competitive exhibition times?
+4. On video, inspect the start/first turn and subsequent turns for direct observable causes of boat 1's escape, boat 3's second place, and boat 4's third. Keep observed facts separate from model-feature hypotheses.
+
 ## Video review questions (not yet answered)
 
 1. How did boat 1 maintain the lead from the inside despite a .21 exhibition ST? (Compare actual race ST .15; do not assume exhibition ST predicts race ST.)
