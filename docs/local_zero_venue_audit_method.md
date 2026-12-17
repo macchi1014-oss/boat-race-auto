@@ -119,3 +119,25 @@ Re-read the committed `data/20261216.json` and rebuilt the all-zero set directly
 The four Mikuni (venue 10) candidates are 4352, 5341, 5438 and 5382. Registration 5461 is not present in the 2026-12-16 all-zero candidate set; its official-history record remains a separate positive-control example only. The earlier apparent mismatch is resolved: the candidate extraction is internally consistent, and 5461 was never one of the 46.
 
 This check validates the extraction from the committed snapshot, not the truth of the underlying venue statistics or the 3-year classification. All 46 candidate rows remain `unknown` pending venue-history evidence.
+
+
+## Parser suitability review (2026-12-17)
+
+Reviewed the public `miyamamoto/boatrace-lzh` implementation's downloader, result parser, data models and tests as a parser reference. It documents the official K-file URL pattern and Shift-JIS extraction, and its tests include both `S2` and `S0` result rows.
+
+Important limitation: that parser converts finish codes such as `S2` and `S0` to the same `result_position=None`, and its `RaceEntry` model has no raw finish-symbol field. The official start-count definition distinguishes these codes: S2 counts, S0 does not. It similarly needs to distinguish F, L1, K1 (counted) from L0 and K0 (excluded). Therefore its parsed `result_position` alone is insufficient for this audit.
+
+A correct audit parser must preserve the raw finish symbol for every row, for example:
+- numeric `1` through `6`: counted start; positions 1-3 contribute to top-3 count.
+- `S1`, `S2`, `F`, `L1`, `K1`: counted start, not a top-3 finish.
+- `S0`, `L0`, `K0`: excluded from counted starts.
+- any unrecognized or malformed symbol: retain raw row and mark it unresolved; never silently coerce it to a non-start.
+
+Do not adopt the third-party parser as-is for the audit. It is a useful format reference only. Before implementing a local parser, obtain one official K-file sample through the published official download route, verify the decoded text and fixed-width row positions, and compare the six numeric finish rows and any non-finish symbols with the official race-result page. No official K-file has been downloaded or parsed in this session; no new racer classification is claimed.
+
+Reviewed references:
+- Parser source: https://github.com/miyamamoto/boatrace-lzh/blob/initial-release/src/boatrace_lzh/performance.py
+- Parser data model: https://github.com/miyamamoto/boatrace-lzh/blob/initial-release/src/boatrace_lzh/models.py
+- Parser test fixture with S2 and S0: https://github.com/miyamamoto/boatrace-lzh/blob/initial-release/tests/conftest.py
+- Official daily result download entry: https://www.boatrace.jp/owpc/pc/extra/data/download.html
+- Start-count definitions and finish-symbol meanings: https://boatrace-db.jp/about/data/
