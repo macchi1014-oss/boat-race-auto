@@ -441,3 +441,25 @@ python scripts/audit_local_zero_k_text.py \\
   --windows data/local_zero_venue_audit_windows_20261216.csv \\
   --output data/local_zero_venue_audit_counts_20261216.csv
 ```
+
+
+## Latest verified status (2026-12-18)
+
+The candidate set remains 46 venue-racer pairs. Official venue pages now confirm 23 as `no_starts_in_window`; 23 remain pending/unknown. Confirmed groups:
+- Tamagawa: 3
+- Hamana-ko: 4
+- Tokoname: 5
+- Mikuni: 3
+- Suminoe: 2 (the page states four years without a local start)
+- Naruto: 5
+- Miyajima: 1
+
+The following exact local-statistics windows have been captured from official event-specific pages and entered as `official_page_confirmed` in the windows CSV:
+- Tamagawa: 2023-11-01 to 2026-10-31.
+- Hamana-ko: 2023-12-01 to 2026-11-30.
+- Tokoname: 2023-11-01 to 2026-10-31.
+- Mikuni: 2023-11-01 to 2026-10-31.
+- Naruto: 2023-11-01 to 2026-10-31.
+
+The remaining venue windows are explicitly `provisional`. The parser now skips provisional windows rather than counting against them, and records the window status and evidence URL in its output. The audit script also separates all official result rows, qualifying starts, and finishes 1-3. The current one-day archive remains a parser validation sample only; no full-period K-file aggregation has been completed and no production prediction logic has changed.
+
