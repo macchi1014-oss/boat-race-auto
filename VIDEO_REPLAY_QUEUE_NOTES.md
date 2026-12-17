@@ -79,3 +79,12 @@ Updated: 2026-12-18
 - This is an actionable route for the user to open once if needed, but it is not yet an observation. Do not mark any visual observations or video playback as completed until actual playback/frames are confirmed.
 - BOATCAST's official archive also lists full-day 1-12R videos, including Tokoname's 2026-11-29 SG final-day stream, proving a second official archive path exists for selected events. This is a historical backup corpus, not the same date as candidate 12.
 - Current video observation count remains 0; live model unchanged.
+
+
+## Re-check of Tokoname official YouTube route (2026-12-18, clarification)
+- A fresh search of the official Tokoname channel found its live-stream schedule for the 2026-12-13 to 12-18 series. The official channel page lists a `BRとこなめ公式レースライブ` stream for the series' 5th day, which corresponds to the 2026-12-17 race date; the stream description on the prior-day official video says all races are streamed and lists future daily stream dates.
+- Official channel: `https://www.youtube.com/@tokotan08/streams`. Search result identifies the channel as the BOATRACE Tokoname official channel and lists the 5th-day stream slot. This supports that an official full-day stream was scheduled, but does not yet expose a verified direct video ID for the 12/17 stream in this research environment.
+- The previously stored `https://youtube.com/live/LtbOq9vvTko` link could not be independently matched to the 12/17 5th-day stream title/date in a fresh YouTube search, and direct opening was unavailable to the research browser. Keep it as an unverified candidate link, not a confirmed 7R video link.
+- The official BOATCAST venue page also exposes race-by-race buttons for the active Tokoname stream and confirms this venue's video is presented as a full race-day feed; current page is for 12/16 (4th day), not 12/17. It is useful as a navigation model, not proof of the target date's archived availability.
+- Updated `data/official_video_routes_20261217.csv` to separate (a) the unverified direct link from (b) the official channel's 5th-day stream listing with no direct video ID yet.
+- No playback verified by this research environment; no video observation records; no model changes.
