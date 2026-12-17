@@ -33,7 +33,7 @@ jobs:
           MONTH="${RACE_DATE:4:2}"
           DAY="${RACE_DATE:6:2}"
           ARCHIVE="k${YY}${MONTH}${DAY}.lzh"
-          URL="https://www1.mbrace.or.jp/od2/K/${YEAR}${MONTH}/${ARCHIVE}"
+          URL="http://www1.mbrace.or.jp/od2/K/${YEAR}${MONTH}/${ARCHIVE}"
           mkdir -p /tmp/k-audit/input
           echo "Fetching official daily K archive: $URL"
           curl --fail --location --retry 2 --retry-delay 5 --connect-timeout 20 --max-time 120 "$URL" -o "/tmp/k-audit/${ARCHIVE}"
