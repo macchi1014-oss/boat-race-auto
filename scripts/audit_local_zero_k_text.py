@@ -1,0 +1,159 @@
+#!/usr/bin/env python3
+"""Audit local-zero candidates against already-decompressed daily K text files.
+
+This script does not download archives or modify prediction logic. Put decoded
+official K text files in an input directory with filenames containing kYYMMDD.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import re
+from collections import Counter, defaultdict
+from datetime import date, datetime
+from pathlib import Path
+
+VENUES = {
+    "桐生": "01", "戸田": "02", "江戸川": "03", "平和島": "04",
+    "多摩川": "05", "浜名湖": "06", "蒲郡": "07", "常滑": "08",
+    "津": "09", "三国": "10", "びわこ": "11", "住之江": "12",
+    "尼崎": "13", "鳴門": "14", "丸亀": "15", "児島": "16",
+    "宮島": "17", "徳山": "18", "下関": "19", "若松": "20",
+    "芦屋": "21", "福岡": "22", "唐津": "23", "大村": "24",
+}
+COUNTED = {f"{n:02d}" for n in range(1, 7)} | {"S1", "S2", "F", "L1", "K1"}
+EXCLUDED = {"S0", "L0", "K0"}
+ROW_RE = re.compile(r"^\s*(?P<status>[A-Za-z0-9]{1,2})\s+(?P<lane>[1-6])\s+(?P<reg>\d{4})\s+")
+
+
+def parse_day(path: Path) -> date:
+    m = re.search(r"k(\d{6})", path.name, re.IGNORECASE)
+    if not m:
+        raise ValueError(f"filename must contain kYYMMDD: {path.name}")
+    return datetime.strptime(m.group(1), "%y%m%d").date()
+
+
+def load_candidates(path: Path):
+    with path.open(encoding="utf-8-sig", newline="") as f:
+        return list(csv.DictReader(f))
+
+
+def load_windows(path: Path):
+    windows = {}
+    with path.open(encoding="utf-8-sig", newline="") as f:
+        for row in csv.DictReader(f):
+            code = row["venue_code"].zfill(2)
+            windows[code] = (date.fromisoformat(row["start_date"]), date.fromisoformat(row["end_date"]))
+    return windows
+
+
+def venue_from_header(line: str):
+    compact = re.sub(r"\s+", "", line)
+    if "成績" not in compact:
+        return None
+    for name, code in VENUES.items():
+        if name in compact:
+            return code
+    return None
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--input-dir", required=True, type=Path, help="directory of decoded daily K text files")
+    ap.add_argument("--candidates", required=True, type=Path)
+    ap.add_argument("--windows", required=True, type=Path, help="CSV: venue_code,start_date,end_date")
+    ap.add_argument("--output", required=True, type=Path)
+    args = ap.parse_args()
+
+    candidates = load_candidates(args.candidates)
+    windows = load_windows(args.windows)
+    targets = {(r["venue_code"].zfill(2), r["registration_number"].zfill(4)): r for r in candidates}
+    counted = defaultdict(Counter)
+    excluded = defaultdict(Counter)
+    unknown = defaultdict(Counter)
+    seen_days = defaultdict(set)
+    files_ok = 0
+    parsed_rows = 0
+    issues = []
+
+    for path in sorted(args.input_dir.glob("*")):
+        if not path.is_file():
+            continue
+        try:
+            day = parse_day(path)
+        except ValueError:
+            continue
+        try:
+            content = path.read_text(encoding="cp932")
+        except UnicodeDecodeError:
+            content = path.read_text(encoding="shift_jis", errors="strict")
+        files_ok += 1
+        current_venue = None
+        for line_no, line in enumerate(content.splitlines(), 1):
+            header_code = venue_from_header(line)
+            if header_code:
+                current_venue = header_code
+                continue
+            match = ROW_RE.match(line)
+            if not match or current_venue is None:
+                continue
+            reg = match.group("reg")
+            key = (current_venue, reg)
+            if key not in targets or current_venue not in windows:
+                continue
+            start, end = windows[current_venue]
+            if not (start <= day <= end):
+                continue
+            status = match.group("status").upper()
+            parsed_rows += 1
+            seen_days[key].add(day.isoformat())
+            if status in COUNTED:
+                counted[key][status] += 1
+            elif status in EXCLUDED:
+                excluded[key][status] += 1
+            else:
+                unknown[key][status] += 1
+                issues.append(f"{path.name}:{line_no}: unknown status {status} for {current_venue}/{reg}")
+
+    fields = [
+        "venue_code", "registration_number", "racer_name", "window_start", "window_end",
+        "counted_starts", "counted_statuses", "excluded_statuses", "unknown_statuses",
+        "source_days", "review_status",
+    ]
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    with args.output.open("w", encoding="utf-8-sig", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=fields)
+        writer.writeheader()
+        for key, candidate in sorted(targets.items()):
+            code, reg = key
+            if code not in windows:
+                issues.append(f"missing date window for venue {code}")
+                continue
+            start, end = windows[code]
+            c, x, u = counted[key], excluded[key], unknown[key]
+            writer.writerow({
+                "venue_code": code,
+                "registration_number": reg,
+                "racer_name": candidate.get("racer_name", ""),
+                "window_start": start.isoformat(),
+                "window_end": end.isoformat(),
+                "counted_starts": sum(c.values()),
+                "counted_statuses": ";".join(f"{k}:{v}" for k, v in sorted(c.items())),
+                "excluded_statuses": ";".join(f"{k}:{v}" for k, v in sorted(x.items())),
+                "unknown_statuses": ";".join(f"{k}:{v}" for k, v in sorted(u.items())),
+                "source_days": len(seen_days[key]),
+                "review_status": "manual_review_required" if u else "parsed_not_yet_officially_reconciled",
+            })
+
+    print(f"decoded_files={files_ok} candidate_rows={len(targets)} matched_entry_rows={parsed_rows}")
+    print(f"output={args.output}")
+    if issues:
+        print(f"issues={len(issues)}")
+        for item in issues[:30]:
+            print(item)
+    else:
+        print("issues=0")
+
+
+if __name__ == "__main__":
+    main()
