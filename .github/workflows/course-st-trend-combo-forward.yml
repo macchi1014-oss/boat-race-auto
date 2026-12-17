@@ -47,5 +47,7 @@ jobs:
             git add data/course_st_trend_combo_forward_v2.json data/course_st_trend_combo_forward_v2_scored.csv
             if [[ -f data/course_st_trend_combo_forward_v2.csv ]]; then git add data/course_st_trend_combo_forward_v2.csv; fi
             git commit -m 'Update combined course ST and recent form shadow'
+            git fetch origin main
+            git rebase origin/main
             git push
           fi
