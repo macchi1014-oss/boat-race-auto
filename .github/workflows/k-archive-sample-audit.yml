@@ -76,8 +76,34 @@ jobs:
               raise SystemExit("Decoded text does not match expected K performance report structure")
           PY
           cat /tmp/k-audit-summary.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Run candidate reconciliation for the archive date
+        run: |
+          python scripts/audit_local_zero_k_text.py \
+            --input-dir /tmp/k-audit/input \
+            --candidates data/local_zero_venue_audit_candidates_20261216.csv \
+            --windows data/local_zero_venue_audit_windows_20261216.csv \
+            --output /tmp/local-zero-k-candidate-audit.csv
+          python - <<'PY'
+          import csv, json
+          from pathlib import Path
+          p = Path("/tmp/local-zero-k-candidate-audit.csv")
+          rows = list(csv.DictReader(p.open(encoding="utf-8-sig")))
+          summary = {
+              "candidate_rows": len(rows),
+              "matched_candidate_starts_on_archive_day": sum(int(r["counted_starts"]) for r in rows),
+              "candidates_with_starts_on_archive_day": sum(int(r["counted_starts"]) > 0 for r in rows),
+              "candidates_with_unknown_status": sum(bool(r["unknown_statuses"]) for r in rows),
+              "note": "One archive day is a parser reconciliation sample, not proof of zero starts over the full 24-month official window."
+          }
+          print(json.dumps(summary, ensure_ascii=False, indent=2))
+          Path("/tmp/local-zero-k-candidate-summary.json").write_text(
+              json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8"
+          )
+          PY
       - uses: actions/upload-artifact@v4
         with:
-          name: local-zero-k-format-sample
-          path: /tmp/k-audit-summary.json
+          name: local-zero-k-candidate-sample
+          path: |
+            /tmp/local-zero-k-candidate-audit.csv
+            /tmp/local-zero-k-candidate-summary.json
           retention-days: 3
