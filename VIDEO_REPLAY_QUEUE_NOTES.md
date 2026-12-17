@@ -96,3 +96,10 @@ Updated: 2026-12-18
 - First-pass workflow: search BOATCAST archive by venue/date; if absent, check that venue's official YouTube channel and its live/streams tab. A directory entry alone is not proof of full-race stream availability.
 - Official BOATRACE media page describes BOATCAST as an official video service with special live streams and daily video content. The official broadcast page describes the BOATRACE YouTube channel's live coverage mainly around major events. Do not assume ordinary races are all archived.
 - Current video observation count remains 0. No model changes. Only video route discovery and indexing progressed.
+
+
+## BOATCAST archive link sampling and date-metadata mismatch (2026-12-18)
+- Opened three BOATCAST archive detail pages from the LIVE archive index and resolved their embedded YouTube video IDs: Omura `Q6KRCDZOTfk`, Toda `36FUGEZl-LM`, Amagasaki `-00CNA5bAk4`. Each BOATCAST title explicitly says `1〜12R`, so they are full-day race-feed candidates.
+- Important integrity issue: the archive index labels these as 12/16 (Omura), 12/14 (Toda), and 12/13 (Amagasaki), but the detail pages' own metadata show 2026/12/8, 2026/12/11, and 2026/12/10 respectively. These must NOT be used as confirmed target-date footage until the discrepancy is resolved. The embedded YouTube links are available from the BOATCAST detail pages, but this research browser cannot open the YouTube embeds.
+- Stored these records in `data/boatcast_archive_sample_20261218.csv`, preserving both dates and marking `detail_metadata_date_mismatch`.
+- Current visual observation count remains 0. No model changes. This is a route-indexing step only.
