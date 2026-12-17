@@ -105,3 +105,17 @@ References:
 - Independent implementation overview: https://github.com/ryo100794/boat
 
 Until the official archive path, encoding, layout and finish-symbol mapping are verified against a sample, the audit must retain `unknown` for unverified candidates.
+
+
+## Candidate-set reconstruction check (2026-12-17)
+
+Re-read the committed `data/20261216.json` and rebuilt the all-zero set directly from `programs.stadiums[*].races[*].racers[*]`, requiring all three numeric fields to equal zero. The rebuilt set matched the candidate CSV exactly:
+- raw all-zero entrant rows: 67
+- unique `(venue_code, registration_number)` pairs: 46
+- candidate CSV pairs: 46
+- missing pairs: 0
+- extra pairs: 0
+
+The four Mikuni (venue 10) candidates are 4352, 5341, 5438 and 5382. Registration 5461 is not present in the 2026-12-16 all-zero candidate set; its official-history record remains a separate positive-control example only. The earlier apparent mismatch is resolved: the candidate extraction is internally consistent, and 5461 was never one of the 46.
+
+This check validates the extraction from the committed snapshot, not the truth of the underlying venue statistics or the 3-year classification. All 46 candidate rows remain `unknown` pending venue-history evidence.
