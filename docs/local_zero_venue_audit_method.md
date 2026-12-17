@@ -394,7 +394,7 @@ An earlier draft described T0/TH/T1–T6 fixed offsets. Do not use those offsets
 
 The daily K file remains the preferred bulk source. It covers results across the venues and is distributed as an LZH archive. The filename pattern is `https://www1.mbrace.or.jp/od2/K/YYYYMM/kYYMMDD.lzh`. The parser should derive the race date from the filename, retain the active venue from the venue header, and count only exact venue + registration number + venue-specific date-window matches.
 
-Validation gate: the text parser added to this repository is a conservative first pass, not yet validated against a downloaded official archive. Before candidate classification, obtain at least one real archive, decompress it, and reconcile several races against official results, including special status cases. No official archive bytes have yet been downloaded in this project; no candidate count has been calculated.
+Validation gate: the text parser added to this repository is a conservative first pass, not yet validated against a downloaded official archive. Before candidate classification, obtain at least one real archive, decompress it, and reconcile several races against official results, including special status cases. The official 2026-12-16 K archive has since been downloaded and decompressed successfully on a GitHub-hosted Actions runner (the extracted file was named `k261216.txt`). The first end-to-end attempt stopped after extraction because the workflow redundantly tried to copy the file onto itself. The workflow has been corrected to avoid that copy and is being rerun with text-structure validation. No candidate start count has yet been calculated.
 
 ## K-file text layout cross-check and schema caution (2026-12-18)
 
@@ -404,7 +404,7 @@ A public parser implementation (`miyamamoto/boatrace-lzh`, branch `initial-relea
 
 The public parser is useful as a format reference but is not sufficient as-is for this audit: its model reduces multiple special status tokens to `result_position=None`, losing the distinction among S0/S1/S2/F/L/K codes. Our audit parser must retain the raw status token and apply the provider's explicit start-count rule: count 01–06, S1, S2, F, L1, K1; exclude S0, L0, K0; hold any unknown token for manual review.
 
-Download test status: the official index and filename convention were identified, but the exact 2026-12-16 LZH file could not be retrieved in this session (the archive host was inaccessible from the execution environment). No archive bytes were downloaded, no decompression was performed, and no candidate's starts were counted. Therefore, the previous T0/TH offset notes remain unvalidated and are not an implementation specification for this LZH text parser.
+Download test status (updated 2026-12-18): GitHub Actions successfully downloaded `https://www1.mbrace.or.jp/od2/K/202612/k261216.lzh`, installed the `lhasa` decoder, and extracted `k261216.txt`. The first workflow attempt then failed only at a redundant copy-to-self step; a corrected workflow now validates venue headers and raw status-token rows. The validation run has not yet completed, and no candidate's starts have been counted. The previous T0/TH offset notes remain superseded and are not an implementation specification for this LZH text parser.
 
 References:
 - Official download page and link to K archive index: https://www.boatrace.jp/owpc/pc/extra/data/download.html
