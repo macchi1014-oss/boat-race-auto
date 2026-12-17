@@ -51,3 +51,29 @@ The venue-local window in the verified Mikuni example was 2023-11-01 through 202
 ## Important limitation
 
 The official public download index is discoverable, but automated bulk-download format and file parsing have not yet been validated in this audit. The secondary API endpoint is documented, but a direct response could not be retrieved through the current browser tool. No new racer-history classifications are claimed in this update.
+
+
+## Refined counting rule from the documented result-data definitions
+
+The secondary result database's published methodology defines a counted start as the sum of finishes 1st-6th plus S1, S2, F, L1, and K1. It excludes S0, L0, and K0 (non-responsibility disqualification, late start, and absence). Its rate denominator therefore must not be approximated by simply counting every scheduled entry or every result row.
+
+For this audit, retain two counts separately:
+- `official_result_rows`: all rows for the racer at the venue in the window.
+- `counted_starts`: rows matching the documented start-count rule above.
+
+Also retain `starts_with_finish_1_3` and the raw finish symbols. This prevents a false `starts_no_top3` label if the only rows are excluded non-starts.
+
+The secondary database states that its records are derived from three BOAT RACE official downloadable sources, including daily race results and programme cards, and gives racer-result CSV endpoints. Its published coverage currently extends from 1997-05-01 to 2026-12-14. It requests only a few API retrievals per day and cached use. The endpoint could not be fetched by the available browser retrieval in this session, so no racer-level CSV rows have been independently inspected here.
+
+References:
+- Official BOAT RACE download landing page (race-result and programme downloads for all 24 venues): https://www.boatrace.jp/owpc/pc/extra/data/download.html
+- Secondary database data-source, definitions, endpoint and usage notes: https://boatrace-db.jp/about/data/
+- Racer results endpoint pattern: https://boatrace-db.jp/api/racer/NNNN/results/
+
+## Current validation status after refinement
+
+The two Mikuni examples remain the only explicitly classified examples in the current evidence:
+- 4352 下條雄太郎: `no_starts_in_window`, supported by the Mikuni official entrant-history label `3年間出走なし`.
+- 5461 板頭里緒: `starts_no_top3`, supported by the Mikuni official entrant-history page showing local appearances and finishes 6,6,6,6,6,6,5,6.
+
+These are page-level confirmations, not yet an independent reconstruction from daily result files. The other 44 venue-racer pairs remain `unknown`. Do not promote classifications until the result rows and window boundaries have been checked.
