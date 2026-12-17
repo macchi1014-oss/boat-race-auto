@@ -57,7 +57,7 @@ jobs:
           content = p.read_text(encoding="cp932")
           lines = content.splitlines()
           venues = [line for line in lines if "成績" in line]
-          row_re = re.compile(r"^\\s*(?P<status>0[1-6]|S[012]|F|L[01]|K[01])\\s+[1-6]\\s+\\d{4}\\s+")
+          row_re = re.compile(r"^\s*(?P<status>0[1-6]|S[012]|F|L[01]|K[01])\s+[1-6]\s+\d{4}\s+")
           rows = [m for line in lines if (m := row_re.match(line))]
           statuses = Counter(m.group("status") for m in rows)
           summary = {
