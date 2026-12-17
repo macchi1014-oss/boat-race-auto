@@ -291,3 +291,20 @@ Confirmed audit count remains 15 of 46; 31 unverified. Production `main.py` rema
 - したがって、現時点でCSVヘッダーや候補選手の全出走履歴を取得・確認できたとは言えない。追加リクエストを連打せず、既存の20時間クールダウンと1日数回までという提供元の利用条件を守る。
 - API仕様ページは全出走CSVのエンドポイントを明示し、出走数算定に使うS0/S1/S2、L0/L1、K0/K1の定義も公開している。APIの応答が安定して取得できた場合は、まず少数の候補で列構造と場コード列の有無を確認し、その後にだけ候補CSVと照合する。
 - 今回は監査文書のみ更新。候補CSV・production main.py・APIプローブ設定は変更していない。
+
+## Critical window-alignment hold (2026-12-18)
+
+A reconciliation issue must be resolved before treating the 21 rows currently marked `official_page_confirmed` in the candidate CSV as valid classifications for the zero-valued source fields.
+
+The BOAT RACE official site's general race-card explanation says the local-statistics period begins on January 1 of the year 24 months before the month containing the event's first day, and ends on the day before the pre-inspection date. For a December 2026 event, that general rule implies 2024-01-01 through the day before that event's pre-inspection date. Official reference: https://www.boatrace.jp/owpc/pc/extra/about.html
+
+However, several venue entrant-history pages previously used in this audit display a different period, such as 2023-11-01 through 2026-10-31, and sometimes label records as "3年間出走なし". Those venue-page labels may be valid for that page's own displayed three-year history, but they are not automatically proof that the racer had no starts in the exact window used to calculate the zero-valued fields in the input JSON/API. The input data's provenance and local-statistics calculation window have not yet been independently established.
+
+Therefore:
+- Treat the CSV's 21 `official_page_confirmed` labels as **legacy page-level confirmations only**, not as final source-window classifications.
+- Do not report 21/46 as the validated no-start count, and do not promote these rows to model features or exclusions.
+- For every candidate, record separately (a) the input source and its calculation window, (b) the venue page's own displayed window, and (c) the official BOAT RACE standard window where applicable.
+- A venue-page label is conclusive for the input zero only if its period and counting definition are shown to match the input field's source. Otherwise retain `unknown` for the source-window classification, while preserving the page-level evidence.
+- The first next step is to identify the provenance and calculation window of the local fields in `data/20261216.json` / its upstream API. Only then select a matching official-history or result-file validation sample.
+
+This hold does not change the candidate extraction (67 rows / 46 venue-racer pairs), production prediction logic, or any live predictions. It corrects the interpretation of the existing audit evidence.
