@@ -86,7 +86,7 @@ jobs:
             --windows data/local_zero_venue_audit_windows_20261216.csv \
             --output /tmp/local-zero-k-candidate-audit.csv
 
-          # Second run: diagnostic only. Extend each window to the archive date
+          # Second run: diagnostic only. Extend each window to the archive date (diagnostic only).
           # so the parser can be checked against the same-day racecard entrants.
           python - <<'PY'
           import csv
