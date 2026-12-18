@@ -6,18 +6,18 @@
 - Use only data available before each race deadline for features and policy selection. Outcomes and payout may be joined only after picks are frozen.
 - Every comparison must use the same paired race population, six tickets, and 600-yen simulated stake unless a clearly labelled separate ticket-budget experiment is being run.
 
-## Verified findings from committed evaluation JSON
+## Verified findings from committed evaluation files
 
-| Candidate | Paired OOS races | Baseline hit / ROI | Candidate hit / ROI | Interpretation |
+| Candidate | Paired races | Baseline hit / ROI | Candidate hit / ROI | Interpretation |
 |---|---:|---:|---:|---|
 | Role-specific daily walk-forward | 1,416 | 18.93% / 59.31% | 22.18% / 68.73% | Largest hit-rate gain found in this audit; still deeply negative ROI. |
 | Recent racer form | 2,185 | 15.79% / 62.58% | 16.02% / 69.93% | Small hit gain and ROI gain; needs longer prospective confirmation. |
 | Course-specific prior ST (raw) | 2,242 | 15.88% / 62.94% | 16.73% / 71.27% | Same race count; promising shadow candidate, but still negative ROI. |
-| Course-ST shrinkage | 2,086 | 15.88% / 62.94%* | 16.83% / 79.05% | Do not compare directly: candidate excludes 156 races. Recompute baseline on the exact 2,086 paired races. |
+| Course-ST shrinkage | 2,086 | **16.01% / 62.79%** | **16.83% / 79.05%** | Recomputed baseline from the exact same 2,086 rows with a non-empty shrinkage result; candidate remains negative ROI. |
 | Adaptive racer profile | 2,242 | 15.88% / 62.94% | 15.88% / 67.17% | ROI gain without hit-rate gain; day-level losses show instability. |
 | Racer + rising motor | 2,182 | 15.77% / 62.51% | 15.54% / 66.45% | ROI gain but fewer hits; not a hit-rate improvement. |
 
-\* The published course-ST shrinkage JSON shows the full-sample baseline beside a reduced-sample candidate. This is a comparison defect in presentation, not proof that the candidate wins on a paired sample.
+The course-ST shrinkage paired baseline was recalculated directly from `data/course_st_live_shadow_evaluation.csv`, filtering to the exact 2,086 rows where `course_st_shrunk_hit` is present. Baseline: 334/2,086 hits, 785,860 yen return on 1,251,600 yen stake. Candidate: 351/2,086 hits, 989,390 yen return on the same stake. This corrects the misleading full-sample baseline shown in the summary JSON.
 
 All reported ROI values are below 100%; every candidate is losing at the stated 600-yen stake. These are shadow/backtest results, not proof of future profitability.
 
@@ -33,12 +33,12 @@ All reported ROI values are below 100%; every candidate is losing at the stated 
 
 ## Immediate research plan
 
-### A. Repair comparison integrity first
-- Re-score course-ST shrinkage on its exact 2,086-race paired baseline.
+### A. Consolidate comparison integrity
+- Keep the exact paired-subset calculation for course-ST shrinkage as a regression check.
 - Produce one consolidated comparison table for all shadow candidates with race-key hashes, sample coverage, hit rate, ROI, profit, daily distribution, and confidence intervals.
 - Confirm all six-ticket variants count returns consistently and that duplicate tickets are not silently treated as extra unique combinations.
 
-### B. Run two independent selection objectives
+### B. Run separate selection objectives
 - Reuse the existing role-specific walk-forward inputs.
 - Keep identical expanding-window dates and six-ticket budget.
 - Compare hit-first selection against ROI-first and conservative utility selection.
