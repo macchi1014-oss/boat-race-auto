@@ -325,3 +325,34 @@ The 1,934-race paired course-ST segment report has 917 feature-active and 1,017 
 Build one race-level table joining base/t5 outputs to hierarchical feature provenance and snapshot audit fields. For each race, retain: (a) t5 source and sample count distribution across the six entrants; (b) course source (snapshot vs entry fallback); (c) all-six snapshot freshness; (d) all-six ST/exhibition/course availability; (e) candidate-pool overlap; (f) venue and R1-R4/R5-R8/R9-R12. Then compare fixed base, fixed t5, and frozen agreement gate in chronological folds, stratified by these *pre-race* availability/source groups. Report sample size and confidence intervals; do not tune gates on the final fold. This will distinguish model drift from feature-coverage drift more directly.
 
 No production prediction code was changed. Findings are descriptive and research-only.
+
+
+## Hierarchical feature provenance × model performance (2026-12-19)
+
+Joined the 3,685-race / 22,110-entrant `second_gen_hierarchical_st_features.csv` to the 1,934 paired base-vs-t5 ticket rows by date, venue, and race. All features are strictly prior-date; outcomes are used only to score tickets.
+
+### Provenance distribution
+Across 22,110 entrant rows, t5 source was:
+- `racer_all`: 13,450 (60.8%)
+- `population`: 8,159 (36.9%)
+- course-specific sources combined (`racer_course_all_venues` + `racer_venue_course`): 501 (2.3%).
+
+At race level, 836/3,685 races had all six entrants sourced from population; 464/3,685 had all six from `racer_all`; only 130/3,685 had at least one course-specific t5 source. Source mix changed sharply over time: 25 Nov–27 Nov were entirely population fallback; by 14–18 Dec, 46.2–61.3% of races had all six t5 sources as `racer_all`, while 15.4–22.4% still had at least one population fallback. This is a material feature-distribution shift, not just a model-score shift.
+
+### Paired ticket results by t5 provenance (1,934-race paired artifact)
+Same six tickets / ¥600 per race:
+- All six population (836 races): base 19.26% hit / 106.96% ROI; t5 26.08% / 86.78% ROI.
+- All six `racer_all` (464): base 16.59% / 59.09%; t5 14.01% / 44.93%.
+- At least one course-specific t5 source (130): base 23.85% / 50.05%; t5 23.08% / 69.90%.
+- Any population source (1,368): base 18.86% / 85.07%; t5 23.98% / 83.31%.
+- All six non-population/personalized (566): base 18.37% / 58.31%; t5 16.25% / 51.57%.
+
+Recent 7 dates (12–18 Dec, 356 races):
+- all-six `racer_all` (184): base 13.59% / 65.68%; t5 9.78% / 37.28%.
+- any population (94): base 19.15% / 33.28%; t5 17.02% / 42.84%.
+- at least one course-specific source (90): base 25.56% / 47.22%; t5 24.44% / 75.04%.
+
+These are retrospective descriptive slices, with overlapping groups and small course-specific samples. They are not independent validation, and every ROI above is below 100% except the base population-only slice (which itself is selected by source provenance and may be noisy). In particular, do not interpret the population-only ROI as a reason to force population fallback: t5 hit rate rises but payout capture worsens. The sharpest actionable hypothesis is that t5's broad `racer_all` estimates are currently over-influencing candidate order; test shrinkage/weight caps against base, separately by provenance, in chronological folds. Course-specific t5 evidence is promising but only 130 races overall and 90 recent, so require a larger future sample before any use.
+
+### Next predeclared test
+Run a provenance-aware shrinkage experiment with no outcome-derived thresholds: compare base, current t5, and t5 contributions shrunk toward base according to source tier and sample count. Use strictly prior-date source labels and sample counts; define tiers before scoring; report all races plus provenance strata and date folds. Do not promote until a genuinely later untouched holdout confirms the gain and ROI improves without relying on a few payouts. Production unchanged.
