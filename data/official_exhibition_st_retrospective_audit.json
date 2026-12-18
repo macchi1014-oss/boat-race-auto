@@ -27,9 +27,9 @@
   "hit_status_losses": 20,
   "skip_counts": {
     "no_asof_snapshot": 2078,
-    "unsettled": 121,
-    "flagged_or_unknown_st": 1203,
-    "baseline_reconstruction_mismatch": 23
+    "unsettled": 113,
+    "flagged_or_unknown_st": 1209,
+    "baseline_reconstruction_mismatch": 25
   },
   "mismatch_examples": [
     {
@@ -318,6 +318,71 @@
           "4",
           "6"
         ]
+      }
+    },
+    {
+      "date": "2026-12-18",
+      "stadium": "16",
+      "race": "10",
+      "saved_main": "1-3-5;1-5-3;1-3-4",
+      "saved_backup": "3-1-5;5-1-3;3-5-1",
+      "reconstructed": [
+        "5-1-3",
+        "5-1-6",
+        "5-3-1",
+        "1-5-3",
+        "1-5-6",
+        "3-5-1"
+      ],
+      "scores": {
+        "1": 24.5,
+        "2": 8.5,
+        "3": 23.0,
+        "4": 17.0,
+        "5": 31.0,
+        "6": 22.0
+      },
+      "detail_keys": [
+        "national_win_rate",
+        "local_win_rate",
+        "motor_top_2_percent",
+        "average_start_timing",
+        "exhibition_time"
+      ],
+      "metric_point_keys": {
+        "national_win_rate": [
+          "5",
+          "3",
+          "1",
+          "4",
+          "6",
+          "2"
+        ],
+        "local_win_rate": [
+          "3",
+          "6",
+          "1",
+          "4",
+          "2",
+          "5"
+        ],
+        "motor_top_2_percent": [
+          "5",
+          "6",
+          "1",
+          "4",
+          "2",
+          "3"
+        ],
+        "average_start_timing": [
+          "1",
+          "5",
+          "3",
+          "6",
+          "2",
+          "4"
+        ],
+        "exhibition_time": []
       }
     },
     {
@@ -821,78 +886,6 @@
           "3",
           "5",
           "2"
-        ]
-      }
-    },
-    {
-      "date": "2026-12-18",
-      "stadium": "17",
-      "race": "8",
-      "saved_main": "1-2-3;1-2-4;1-3-2",
-      "saved_backup": "2-1-3;2-1-4;3-1-2",
-      "reconstructed": [
-        "4-2-3",
-        "4-3-2",
-        "2-4-3",
-        "3-4-2",
-        "2-3-4",
-        "3-2-4"
-      ],
-      "scores": {
-        "1": 21.5,
-        "2": 36.5,
-        "3": 36.5,
-        "4": 37.0,
-        "5": 10.0,
-        "6": 26.5
-      },
-      "detail_keys": [
-        "national_win_rate",
-        "local_win_rate",
-        "motor_top_2_percent",
-        "average_start_timing",
-        "exhibition_time"
-      ],
-      "metric_point_keys": {
-        "national_win_rate": [
-          "2",
-          "4",
-          "3",
-          "1",
-          "6",
-          "5"
-        ],
-        "local_win_rate": [
-          "3",
-          "2",
-          "6",
-          "1",
-          "5",
-          "4"
-        ],
-        "motor_top_2_percent": [
-          "4",
-          "3",
-          "6",
-          "2",
-          "1",
-          "5"
-        ],
-        "average_start_timing": [
-          "1",
-          "3",
-          "2",
-          "6",
-          "4",
-          "5"
-        ],
-        "exhibition_time": [
-          "4",
-          "2",
-          "3",
-          "6",
-          "1",
-          "5"
         ]
       }
     }
