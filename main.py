@@ -44,7 +44,9 @@ PREDICTION_FIELDS = [
     "exhibition_count", "generated_at",
     "confidence_score", "confidence_level",
     "evaluation_summary", "evaluation_details",
-    "missing_metrics"
+    "missing_metrics", "baseline_main_candidates",
+    "baseline_backup_candidates", "selection_model",
+    "course_known_count"
 ]
 
 RESULT_FIELDS = [
@@ -909,22 +911,38 @@ def main():
                 missing_metrics
             ) = prediction
 
+            # Preserve the established rank-model picks for paired comparison.
+            baseline_main_text = main_text
+            baseline_backup_text = backup_text
+            selection_model = "rank_points_v1"
+            selected_course_known_count = ""
+
             if shadow is not None:
                 # Historical paired testing found partial course data (1-5 of 6 boats)
                 # materially degraded the probability model. In shadow only, fall back
                 # to the established rank model for this incomplete-input condition.
                 course_known_count = int(shadow.get("course_known_count", 0) or 0)
+                selected_course_known_count = course_known_count
                 if 0 < course_known_count < 6:
+                    # Partial course information was the only condition where the
+                    # probability model underperformed the rank baseline. Keep baseline.
                     shadow = dict(shadow)
                     shadow["model_version"] = (
                         f"{shadow.get('model_version', 'unknown')}_partial_course_fallback_base"
                     )
-                    shadow["main_candidates"] = main_text
-                    shadow["backup_candidates"] = backup_text
-                    shadow["top1_lane"] = main_text.split(";")[0].split("-")[0]
+                    shadow["main_candidates"] = baseline_main_text
+                    shadow["backup_candidates"] = baseline_backup_text
+                    shadow["top1_lane"] = baseline_main_text.split(";")[0].split("-")[0]
                     shadow["top1_probability"] = ""
                     shadow["six_ticket_probability"] = ""
                     shadow["probability_mass"] = ""
+                    selection_model = "rank_points_v1_partial_course"
+                else:
+                    # Prospective paired shadow results across 2,077 settled races:
+                    # probability model improved both hit rate and recovery vs baseline.
+                    main_text = shadow["main_candidates"]
+                    backup_text = shadow["backup_candidates"]
+                    selection_model = "pairwise_plackett_luce_2025_v1"
 
                 probability_row = {
                     "date": date,
@@ -966,9 +984,13 @@ def main():
                 "exhibition_count": exhibition_count,
                 "confidence_score": confidence_score,
                 "confidence_level": confidence_level,
-                "evaluation_summary": evaluation_summary,
+                "evaluation_summary": evaluation_summary + f" / 選択モデル: {selection_model}",
                 "evaluation_details": evaluation_details,
                 "missing_metrics": missing_metrics,
+                "baseline_main_candidates": baseline_main_text,
+                "baseline_backup_candidates": baseline_backup_text,
+                "selection_model": selection_model,
+                "course_known_count": selected_course_known_count,
                 "generated_at": datetime.now(JST).strftime("%Y-%m-%d %H:%M:%S")
             }
 
