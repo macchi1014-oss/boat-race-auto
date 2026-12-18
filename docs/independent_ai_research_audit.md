@@ -462,3 +462,16 @@ Next validation: on a future frozen prospective ledger, compare base, hierarchic
 - 直近7日（12/12–18、306レース）ではbase/course-STの平均重複は4.41点。全期間平均5.30点より差分が大きくなっているが、直近期間のcourse-ST優位は独立ホールドアウトではない。
 
 解釈: course-STはbaseと強く重複し、単独で大きく予想構造を変える要素ではない。一方、hierarchical t5は候補を広く入れ替えるため的中率改善に寄与し得るが、重複度だけで採否を決めるとROIを損なう区分もある。したがって「重複が少ない時だけt5を採用」などのルールは現時点で作らない。次の検証では、予測日より前のデータだけで重複度・特徴量出所・直近成績を使うゲートを固定し、未使用の将来日で評価する。全体ROIは依然100%未満であり、本番反映なし。
+
+
+## 2026-12-19 追加調査: 将来検証モニターの入力品質チェック
+
+prospective rank-fusion monitorの対象CSVを独立に点検。
+- 階層ST特徴量: 21,210行 / 3,535レース / 24日（2026-11-25〜2026-12-18）。全レースで6行、レーサー番号6名ユニーク、feature_cutoff_ruleは全行 `strictly_before_target_date`、t5_samplesは全て数値かつ非負。
+- t5_source件数: population 8,123、racer_all 12,649、racer_course_all_venues 335、racer_venue_course 103。未知ソースなし。
+- 階層ST候補CSV: base_onlyとbase_plus_hier_t5_combinedは各1,884レース。今回の対象範囲で同一レース・同一variantの重複行なし。
+- この点検で確認できたのは保存済み特徴量のcutoffラベルと構造整合性。元の履歴抽出コードを全件再実行したわけではないため、ラベルだけをもって完全なデータ非漏洩を証明したとは扱わない。
+
+この確認を受け、将来検証スクリプト `provenance_rank_fusion_prospective.py` を研究ブランチ上で堅牢化。重複variant、6名の重複/不足、未知source、不正なsample数、重複ticketを評価から除外する検査を追加した。commit: `c19925d8e906a4b1a2426ffe30ac7c68de1d89f9`。
+
+重要: データの最新日付は2026-12-18で、cutoffも2026-12-18のため、将来検証対象はまだ0レース。スクリプトは未実行であり、prospective成績は存在しない。GitHub Actionsの実行・Pythonランナーはこの作業環境から起動できないため、実行済みとは記載しない。本番変更なし。
