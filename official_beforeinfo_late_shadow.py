@@ -147,6 +147,30 @@ def summarize(rows, prefix):
     }
 
 
+def summarize_timing_windows(rows):
+    """Compare paired six-ticket results by snapshot minutes remaining."""
+    output = {}
+    for lower, upper in ((2, 5), (5, 10), (10, 15), (15, 20)):
+        subset = []
+        for row in rows:
+            try:
+                minutes = float(row.get("minutes_left"))
+            except (TypeError, ValueError):
+                continue
+            if lower <= minutes < upper:
+                subset.append(row)
+        baseline = summarize(subset, "baseline")
+        shadow = summarize(subset, "shadow")
+        output[f"{lower}-{upper}_minutes"] = {
+            "baseline": baseline,
+            "late_snapshot_refresh": shadow,
+            "paired": baseline["races"] == shadow["races"],
+            "hit_rate_delta_percentage_points": round(shadow["hit_rate_percent"] - baseline["hit_rate_percent"], 3) if baseline["races"] else None,
+            "roi_delta_percentage_points": round(shadow["roi_percent"] - baseline["roi_percent"], 3) if baseline["races"] else None,
+        }
+    return output
+
+
 def main():
     predictions = read_csv(PREDICTIONS)
     results = {race_key(row): row for row in read_csv(RESULTS)}
@@ -320,6 +344,7 @@ def main():
             "missing_daily_race_data": missing_race_data,
             "shadow_scorer_unavailable": scorer_unavailable,
         },
+        "timing_window_comparison": summarize_timing_windows(settled_latest),
         "latest_shadow_per_race": {
             "baseline": baseline_summary,
             "late_snapshot_refresh": shadow_summary,
