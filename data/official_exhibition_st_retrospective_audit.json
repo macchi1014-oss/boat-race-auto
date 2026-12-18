@@ -5,32 +5,106 @@
   "strict_asof_only": true,
   "requires_six_normal_official_st_values": true,
   "baseline": {
-    "races": 444,
+    "races": 445,
     "hits": 83,
-    "hit_rate_pct": 18.69,
+    "hit_rate_pct": 18.65,
     "return_yen": 142910,
-    "stake_yen": 266400,
-    "roi_pct": 53.64,
-    "profit_yen": -123490
+    "stake_yen": 267000,
+    "roi_pct": 53.52,
+    "profit_yen": -124090
   },
   "candidate": {
-    "races": 444,
+    "races": 445,
     "hits": 83,
-    "hit_rate_pct": 18.69,
+    "hit_rate_pct": 18.65,
     "return_yen": 160430,
-    "stake_yen": 266400,
-    "roi_pct": 60.22,
-    "profit_yen": -105970
+    "stake_yen": 267000,
+    "roi_pct": 60.09,
+    "profit_yen": -106570
   },
   "changed_ticket_races": 340,
   "hit_status_gains": 20,
   "hit_status_losses": 20,
   "skip_counts": {
     "no_asof_snapshot": 2078,
-    "unsettled": 171,
-    "flagged_or_unknown_st": 1177
+    "unsettled": 167,
+    "flagged_or_unknown_st": 1179,
+    "baseline_reconstruction_mismatch": 1
   },
-  "mismatch_examples": [],
+  "mismatch_examples": [
+    {
+      "date": "2026-12-18",
+      "stadium": "17",
+      "race": "6",
+      "saved_main": "1-4-5;1-5-4;1-4-3",
+      "saved_backup": "4-1-5;5-1-4;4-5-1",
+      "reconstructed": [
+        "4-6-1",
+        "4-6-5",
+        "6-4-1",
+        "6-4-5",
+        "6-1-4",
+        "6-5-4"
+      ],
+      "scores": {
+        "1": 29.0,
+        "2": 18.0,
+        "3": 23.0,
+        "4": 35.0,
+        "5": 28.5,
+        "6": 34.5
+      },
+      "detail_keys": [
+        "national_win_rate",
+        "local_win_rate",
+        "motor_top_2_percent",
+        "average_start_timing",
+        "exhibition_time"
+      ],
+      "metric_point_keys": {
+        "national_win_rate": [
+          "5",
+          "4",
+          "1",
+          "3",
+          "6",
+          "2"
+        ],
+        "local_win_rate": [
+          "5",
+          "4",
+          "2",
+          "3",
+          "6",
+          "1"
+        ],
+        "motor_top_2_percent": [
+          "6",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ],
+        "average_start_timing": [
+          "4",
+          "5",
+          "6",
+          "1",
+          "2",
+          "3"
+        ],
+        "exhibition_time": [
+          "6",
+          "4",
+          "1",
+          "3",
+          "5",
+          "2"
+        ]
+      }
+    }
+  ],
   "daily": {
     "2026-12-04": {
       "baseline": {
@@ -314,22 +388,22 @@
     },
     "2026-12-18": {
       "baseline": {
-        "races": 18,
+        "races": 19,
         "hits": 4,
-        "hit_rate_pct": 22.22,
+        "hit_rate_pct": 21.05,
         "return_yen": 5680,
-        "stake_yen": 10800,
-        "roi_pct": 52.59,
-        "profit_yen": -5120
+        "stake_yen": 11400,
+        "roi_pct": 49.82,
+        "profit_yen": -5720
       },
       "candidate": {
-        "races": 18,
+        "races": 19,
         "hits": 6,
-        "hit_rate_pct": 33.33,
+        "hit_rate_pct": 31.58,
         "return_yen": 10060,
-        "stake_yen": 10800,
-        "roi_pct": 93.15,
-        "profit_yen": -740
+        "stake_yen": 11400,
+        "roi_pct": 88.25,
+        "profit_yen": -1340
       }
     }
   }
