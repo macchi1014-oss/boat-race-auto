@@ -77,23 +77,37 @@ def audit_schedule_runs():
                         "conclusion": run.get("conclusion"),
                     })
 
-            scheduled = sorted(
-                (item for item in normalized if item["event"] == "schedule"),
-                key=lambda item: item["created_at"],
+            def gap_audit(items):
+                ordered = sorted(items, key=lambda item: item["created_at"])
+                gaps = []
+                for previous, current in zip(ordered, ordered[1:]):
+                    previous_dt = parse_dt(previous["created_at"])
+                    current_dt = parse_dt(current["created_at"])
+                    gap = (current_dt-previous_dt).total_seconds()/60
+                    if gap > 7:
+                        gaps.append({
+                            "from": previous["created_at"],
+                            "to": current["created_at"],
+                            "gap_minutes": round(gap, 2),
+                            "previous_run_id": previous["run_id"],
+                            "current_run_id": current["run_id"],
+                            "previous_event": previous["event"],
+                            "current_event": current["event"],
+                        })
+                max_gap = max(
+                    ((parse_dt(b["created_at"])-parse_dt(a["created_at"])).total_seconds()/60
+                     for a,b in zip(ordered, ordered[1:])), default=0
+                )
+                return ordered, round(max_gap, 2), gaps
+
+            scheduled, max_schedule_gap, schedule_gaps = gap_audit(
+                [item for item in normalized if item["event"] == "schedule"]
             )
-            gaps = []
-            for previous, current in zip(scheduled, scheduled[1:]):
-                previous_dt = parse_dt(previous["created_at"])
-                current_dt = parse_dt(current["created_at"])
-                gap = (current_dt-previous_dt).total_seconds()/60
-                if gap > 7:
-                    gaps.append({
-                        "from": previous["created_at"],
-                        "to": current["created_at"],
-                        "gap_minutes": round(gap, 2),
-                        "previous_run_id": previous["run_id"],
-                        "current_run_id": current["run_id"],
-                    })
+            successful, max_successful_gap, successful_gaps = gap_audit(
+                [item for item in normalized
+                 if item["status"] == "completed" and item["conclusion"] == "success"]
+            )
+            all_runs, max_any_gap, all_gaps = gap_audit(normalized)
 
             delays = [item["queue_delay_seconds"] for item in normalized
                       if item["queue_delay_seconds"] is not None]
@@ -101,14 +115,17 @@ def audit_schedule_runs():
                 "workflow_file": workflow_file,
                 "runs_checked": len(normalized),
                 "event_counts": dict(event_counts),
-                "latest_runs": sorted(normalized, key=lambda item: item["created_at"])[-20:],
+                "workflow_dispatch_count": event_counts.get("workflow_dispatch", 0),
+                "latest_runs": all_runs[-20:],
                 "schedule_run_count": len(scheduled),
                 "latest_schedule_run": scheduled[-1]["created_at"] if scheduled else None,
-                "max_schedule_gap_minutes": round(max(
-                    ((parse_dt(b["created_at"])-parse_dt(a["created_at"])).total_seconds()/60
-                     for a,b in zip(scheduled,scheduled[1:])), default=0
-                ), 2),
-                "schedule_gaps_over_7_minutes": gaps[-30:],
+                "max_schedule_gap_minutes": max_schedule_gap,
+                "schedule_gaps_over_7_minutes": schedule_gaps[-30:],
+                "successful_run_count": len(successful),
+                "max_successful_run_gap_minutes": max_successful_gap,
+                "successful_run_gaps_over_7_minutes": successful_gaps[-30:],
+                "max_any_run_gap_minutes": max_any_gap,
+                "all_run_gaps_over_7_minutes": all_gaps[-30:],
                 "queue_delay_seconds": {
                     "sample_count": len(delays),
                     "median": sorted(delays)[len(delays)//2] if delays else None,
