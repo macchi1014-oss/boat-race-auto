@@ -7,6 +7,7 @@ never used to tune the rule. No production prediction files are modified.
 """
 import csv
 import json
+import math
 from collections import defaultdict
 from pathlib import Path
 
@@ -74,16 +75,23 @@ def main():
         features[race_key(row)].append(row)
 
     grouped = defaultdict(dict)
+    duplicate_variants = set()
     for row in combo_rows:
         if row.get("date", "") <= CUTOFF:
             continue
         if row.get("variant") in (BASE_VARIANT, T5_VARIANT):
-            grouped[race_key(row)][row["variant"]] = row
+            key = race_key(row)
+            if row["variant"] in grouped[key]:
+                duplicate_variants.add(key)
+            grouped[key][row["variant"]] = row
 
     evaluated = []
     excluded = defaultdict(int)
     daily = defaultdict(list)
     for key, variants in sorted(grouped.items()):
+        if key in duplicate_variants:
+            excluded["duplicate_paired_variant"] += 1
+            continue
         base = variants.get(BASE_VARIANT)
         t5 = variants.get(T5_VARIANT)
         if not base or not t5:
@@ -100,6 +108,21 @@ def main():
         if len(entrants) != 6:
             excluded["feature_rows_not_six"] += 1
             continue
+        if len({x.get("racer_number", "") for x in entrants}) != 6:
+            excluded["feature_racers_not_unique"] += 1
+            continue
+        allowed_sources = {"population", "racer_all", "racer_course_all_venues", "racer_venue_course"}
+        if any(x.get("t5_source") not in allowed_sources for x in entrants):
+            excluded["unknown_feature_source"] += 1
+            continue
+        try:
+            samples = [float(x.get("t5_samples") or 0) for x in entrants]
+        except (TypeError, ValueError):
+            excluded["invalid_feature_sample_count"] += 1
+            continue
+        if any(not math.isfinite(n) or n < 0 for n in samples):
+            excluded["invalid_feature_sample_count"] += 1
+            continue
         if any(x.get("feature_cutoff_rule") != "strictly_before_target_date"
                for x in entrants):
             excluded["feature_temporal_rule_unverified"] += 1
@@ -107,7 +130,8 @@ def main():
 
         base_tickets = ticket_list(base)
         t5_tickets = ticket_list(t5)
-        if len(base_tickets) != TICKETS or len(t5_tickets) != TICKETS:
+        if (len(base_tickets) != TICKETS or len(t5_tickets) != TICKETS
+                or len(set(base_tickets)) != TICKETS or len(set(t5_tickets)) != TICKETS):
             excluded["ticket_count_not_six"] += 1
             continue
         weight = sum(entrant_weight(x) for x in entrants) / 6.0
