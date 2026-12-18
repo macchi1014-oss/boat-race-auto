@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo
 
 DATA = Path("data")
 HISTORY = DATA / "racer_history.csv"
-SNAPSHOTS = DATA / "race_snapshots.jsonl"
+SNAPSHOT_SOURCES = (DATA / "race_snapshots.jsonl", DATA / "race_snapshots_fast.jsonl")
 JST = ZoneInfo("Asia/Tokyo")
 
 FIELDS = [
@@ -62,31 +62,40 @@ def read_history():
 
 def read_snapshots():
     latest = {}
-    if not SNAPSHOTS.exists():
-        return latest
-    with SNAPSHOTS.open(encoding="utf-8") as f:
-        for line in f:
-            try:
-                item = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            key = (str(item.get("date", "")), str(item.get("stadium_number", "")),
-                   str(item.get("race_number", "")))
-            captured = parse_dt(item.get("captured_at"))
-            deadline = parse_dt(item.get("closed_at"))
-            if not captured or (deadline and captured >= deadline):
-                continue
-            previous = latest.get(key)
-            if previous is None or captured > previous[0]:
-                latest[key] = (captured, item)
+    # Merge both regular and five-minute snapshots. The course-coverage audit
+    # already uses both sources; history collection must use the same evidence.
+    for source in SNAPSHOT_SOURCES:
+        if not source.exists():
+            continue
+        with source.open(encoding="utf-8") as f:
+            for line in f:
+                try:
+                    item = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                key = (str(item.get("date", "")), str(item.get("stadium_number", "")),
+                       str(item.get("race_number", "")))
+                captured = parse_dt(item.get("captured_at"))
+                deadline = parse_dt(item.get("closed_at"))
+                if not captured or (deadline and captured >= deadline):
+                    continue
+                previous = latest.get(key)
+                if previous is None or captured > previous[0]:
+                    latest[key] = (captured, item)
     return latest
 
 
 def main():
     DATA.mkdir(exist_ok=True)
     existing, fields, known = read_history()
+    existing_by_key = {
+        (r.get("date", ""), str(r.get("stadium_number", "")),
+         str(r.get("race_number", "")), str(r.get("racer_number", ""))): r
+        for r in existing
+    }
     snapshots = read_snapshots()
     added = []
+    updated_existing = False
     scanned = 0
 
     for path in sorted(DATA.glob("????????.json")):
@@ -125,6 +134,33 @@ def main():
                         continue
                     key = (date, str(venue), str(race_no), racer_id)
                     if key in known:
+                        # Backfill missing pre-race fields from the merged,
+                        # strictly pre-deadline snapshot sources. Never replace
+                        # an already stored value or alter race outcomes.
+                        old = existing_by_key.get(key)
+                        if old and snap_pair:
+                            candidates = {
+                                "snapshot_captured_at": captured.strftime("%Y-%m-%d %H:%M:%S") if captured else "",
+                                "snapshot_minutes_before_deadline": minutes_before,
+                                "snapshot_course_number": snap_boat.get("course_number"),
+                                "snapshot_start_timing": snap_boat.get("start_timing"),
+                                "snapshot_start_timing_source": snap_boat.get("start_timing_source"),
+                                "snapshot_flying_flag": snap_boat.get("flying_flag"),
+                                "snapshot_exhibition_time": snap_boat.get("exhibition_time"),
+                                "snapshot_weight": snap_boat.get("weight"),
+                                "snapshot_tilt_adjustment": snap_boat.get("tilt_adjustment"),
+                                "race_preview_course_number": preview_boat.get("course_number"),
+                                "race_preview_start_timing": preview_boat.get("start_timing"),
+                                "race_preview_start_timing_source": preview_boat.get("start_timing_source"),
+                                "race_preview_flying_flag": preview_boat.get("flying_flag"),
+                                "race_preview_exhibition_time": preview_boat.get("exhibition_time"),
+                                "race_preview_weight": preview_boat.get("weight"),
+                                "race_preview_tilt_adjustment": preview_boat.get("tilt_adjustment"),
+                            }
+                            for field, value in candidates.items():
+                                if old.get(field) in ("", None) and value not in ("", None):
+                                    old[field] = value
+                                    updated_existing = True
                         continue
                     place = result_boat.get("place_number")
                     if place in (None, ""):
@@ -179,7 +215,7 @@ def main():
                     added.append(row)
                     known.add(key)
 
-    if added:
+    if added or updated_existing:
         with HISTORY.open("w", newline="", encoding="utf-8-sig") as f:
             writer = csv.DictWriter(f, fieldnames=fields)
             writer.writeheader()
@@ -188,6 +224,7 @@ def main():
     print(json.dumps({
         "races_scanned": scanned,
         "history_rows_added": len(added),
+        "existing_rows_backfilled": int(updated_existing),
         "history_rows_total": len(existing) + len(added),
         "unique_racer_race_keys": len(known),
         "source_snapshots": len(snapshots),
