@@ -27,11 +27,155 @@
   "hit_status_losses": 20,
   "skip_counts": {
     "no_asof_snapshot": 2078,
-    "unsettled": 165,
-    "flagged_or_unknown_st": 1181,
-    "baseline_reconstruction_mismatch": 1
+    "unsettled": 161,
+    "flagged_or_unknown_st": 1183,
+    "baseline_reconstruction_mismatch": 3
   },
   "mismatch_examples": [
+    {
+      "date": "2026-12-18",
+      "stadium": "13",
+      "race": "6",
+      "saved_main": "1-4-2;1-4-5;1-2-4",
+      "saved_backup": "4-1-2;4-1-5;2-1-4",
+      "reconstructed": [
+        "1-4-6",
+        "1-6-4",
+        "4-1-6",
+        "4-6-1",
+        "6-1-4",
+        "4-1-2"
+      ],
+      "scores": {
+        "1": 39.0,
+        "2": 22.0,
+        "3": 20.0,
+        "4": 35.0,
+        "5": 21.0,
+        "6": 31.0
+      },
+      "detail_keys": [
+        "national_win_rate",
+        "local_win_rate",
+        "motor_top_2_percent",
+        "average_start_timing",
+        "exhibition_time"
+      ],
+      "metric_point_keys": {
+        "national_win_rate": [
+          "1",
+          "4",
+          "5",
+          "2",
+          "3",
+          "6"
+        ],
+        "local_win_rate": [
+          "4",
+          "1",
+          "2",
+          "3",
+          "5",
+          "6"
+        ],
+        "motor_top_2_percent": [
+          "6",
+          "1",
+          "5",
+          "2",
+          "3",
+          "4"
+        ],
+        "average_start_timing": [
+          "6",
+          "4",
+          "1",
+          "3",
+          "2",
+          "5"
+        ],
+        "exhibition_time": [
+          "4",
+          "6",
+          "1",
+          "3",
+          "2",
+          "5"
+        ]
+      }
+    },
+    {
+      "date": "2026-12-18",
+      "stadium": "16",
+      "race": "5",
+      "saved_main": "4-1-3;4-1-6;4-1-2",
+      "saved_backup": "1-4-3;1-4-6;1-4-2",
+      "reconstructed": [
+        "4-6-3",
+        "4-6-1",
+        "6-4-3",
+        "6-4-1",
+        "6-3-4",
+        "3-4-6"
+      ],
+      "scores": {
+        "1": 27.0,
+        "2": 19.5,
+        "3": 28.5,
+        "4": 39.0,
+        "5": 19.0,
+        "6": 35.0
+      },
+      "detail_keys": [
+        "national_win_rate",
+        "local_win_rate",
+        "motor_top_2_percent",
+        "average_start_timing",
+        "exhibition_time"
+      ],
+      "metric_point_keys": {
+        "national_win_rate": [
+          "4",
+          "6",
+          "5",
+          "3",
+          "1",
+          "2"
+        ],
+        "local_win_rate": [
+          "4",
+          "2",
+          "6",
+          "3",
+          "5",
+          "1"
+        ],
+        "motor_top_2_percent": [
+          "6",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ],
+        "average_start_timing": [
+          "4",
+          "5",
+          "1",
+          "6",
+          "2",
+          "3"
+        ],
+        "exhibition_time": [
+          "1",
+          "3",
+          "4",
+          "6",
+          "2",
+          "5"
+        ]
+      }
+    },
     {
       "date": "2026-12-18",
       "stadium": "17",
