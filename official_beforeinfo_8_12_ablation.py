@@ -283,7 +283,8 @@ def main():
             "baseline_reconstruction_mismatch": baseline_reconstruction_mismatch,
             "scorer_unavailable": scorer_unavailable,
         },
-        "summary": summaries,\n        "paired_diagnostics": paired_diagnostics(ordered),
+        "summary": summaries,
+        "paired_diagnostics": paired_diagnostics(ordered),
         "limitations": [
             "Only archived prediction snapshots with full racers/preview inputs are eligible; the latest daily JSON and CSV fallback are not used.",
             "The archived baseline must be exactly reproducible by the current scorer or the race is excluded.",
