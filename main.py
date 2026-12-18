@@ -882,6 +882,8 @@ def main():
             if deadline is None or deadline <= race_now:
                 continue
 
+            shadow = None
+            official_snapshot = None
             if probability_model is not None and predict_probability_race is not None:
                 try:
                     official_key = (str(date), str(stadium_no), str(race_no))
@@ -891,36 +893,6 @@ def main():
                 except Exception as exc:
                     shadow = None
                     print(f"確率モデル影予想エラー {stadium_no}R{race_no}: {type(exc).__name__}: {exc}")
-                if shadow is not None:
-                    probability_row = {
-                        "date": date,
-                        "stadium_number": stadium_no,
-                        "race_number": race_no,
-                        "closed_at": race.get("closed_at", ""),
-                        **shadow,
-                        "api_course_known_mask": "".join(
-                            "1" if (
-                                (course := number(
-                                    (
-                                        ((race.get("preview") or {}).get("racers") or {}).get(lane)
-                                        or ((race.get("preview") or {}).get("racers") or {}).get(int(lane))
-                                        or {}
-                                    ).get("course_number")
-                                )) is not None and 1 <= course <= 6
-                            ) else "0" for lane in "123456"
-                        ),
-                        "official_course_known_mask": "".join(
-                            "1" if (
-                                (course := number(
-                                    ((official_snapshot or {}).get("boats") or {}).get(lane, {}).get("course_number")
-                                )) is not None and 1 <= course <= 6
-                            ) else "0" for lane in "123456"
-                        ),
-                        "official_snapshot_captured_at": (official_snapshot or {}).get("captured_at", ""),
-                        "official_snapshot_minutes_left": (official_snapshot or {}).get("minutes_left", ""),
-                        "generated_at": race_now.strftime("%Y-%m-%d %H:%M:%S")
-                    }
-                    probability_map[key] = probability_row
 
             prediction = predict_race(race)
             if prediction is None:
@@ -936,6 +908,53 @@ def main():
                 evaluation_details,
                 missing_metrics
             ) = prediction
+
+            if shadow is not None:
+                # Historical paired testing found partial course data (1-5 of 6 boats)
+                # materially degraded the probability model. In shadow only, fall back
+                # to the established rank model for this incomplete-input condition.
+                course_known_count = int(shadow.get("course_known_count", 0) or 0)
+                if 0 < course_known_count < 6:
+                    shadow = dict(shadow)
+                    shadow["model_version"] = (
+                        f"{shadow.get('model_version', 'unknown')}_partial_course_fallback_base"
+                    )
+                    shadow["main_candidates"] = main_text
+                    shadow["backup_candidates"] = backup_text
+                    shadow["top1_lane"] = main_text.split(";")[0].split("-")[0]
+                    shadow["top1_probability"] = ""
+                    shadow["six_ticket_probability"] = ""
+                    shadow["probability_mass"] = ""
+
+                probability_row = {
+                    "date": date,
+                    "stadium_number": stadium_no,
+                    "race_number": race_no,
+                    "closed_at": race.get("closed_at", ""),
+                    **shadow,
+                    "api_course_known_mask": "".join(
+                        "1" if (
+                            (course := number(
+                                (
+                                    ((race.get("preview") or {}).get("racers") or {}).get(lane)
+                                    or ((race.get("preview") or {}).get("racers") or {}).get(int(lane))
+                                    or {}
+                                ).get("course_number")
+                            )) is not None and 1 <= course <= 6
+                        ) else "0" for lane in "123456"
+                    ),
+                    "official_course_known_mask": "".join(
+                        "1" if (
+                            (course := number(
+                                ((official_snapshot or {}).get("boats") or {}).get(lane, {}).get("course_number")
+                            )) is not None and 1 <= course <= 6
+                        ) else "0" for lane in "123456"
+                    ),
+                    "official_snapshot_captured_at": (official_snapshot or {}).get("captured_at", ""),
+                    "official_snapshot_minutes_left": (official_snapshot or {}).get("minutes_left", ""),
+                    "generated_at": race_now.strftime("%Y-%m-%d %H:%M:%S")
+                }
+                probability_map[key] = probability_row
 
             row = {
                 "date": date,
