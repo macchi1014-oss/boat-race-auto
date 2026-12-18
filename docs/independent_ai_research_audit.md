@@ -416,3 +416,17 @@ Inspected `second_gen_hierarchical_st_combo.py`, `course_st_live_shadow.py`, `se
 Interpretation: there is measurable overlap, especially between t5 mean and the shrunk course-ST rank. This is evidence of correlated inputs / possible double-counting, not proof that combined predictions are worse or that the signals are interchangeable. The join is limited to the 539 shadow races with persisted lane components and is retrospective. Do not add both at full weight or promote a combined score from this correlation alone.
 
 Next validation: on a future frozen prospective ledger, compare base, hierarchical-ST-only, course-ST-only, and a capped/shrunk combined model on the same eligible races and six-ticket budget. Keep source tier, sample count, missingness, and date-level results; select weights only on earlier dates and report untouched later dates separately. Production remains unchanged.
+
+
+## 2026-12-19: コースSTと階層STの情報重複監査
+
+ソースコードを確認し、両特徴の定義を照合した。
+
+- 階層ST（`second_gen_hierarchical_st_combo.py`）は、同一選手・同一場・事前コース → 同一選手・同一コース（全場）→ 同一選手全体 → 全体母集団の順に履歴を選び、過去日ST平均を母集団平均へ事前強度5で縮約する。combined variant は平均に加えてST標準偏差も順位点へ加える。
+- コースST（`second_gen_course_st_reliability.py`）は、同一選手のコース別平均STを、同一選手の全体平均STへ有効観測数に応じて縮約する。基礎指標に対して追加の順位点として加算する。
+- したがって両者は完全に独立した特徴ではない。特にコース別STと階層STの上位ソースは同一または重複するST観測を使い得る。両方を固定加点すると、スタート能力を二重評価するリスクがある。
+- ただし定義は同一ではない。階層STは会場・コースの階層選択と母集団事前分布、標準偏差（安定性）を含む。一方、コースSTはコース平均を選手全体平均へ縮約する別設計である。
+
+**次の検証仮説:** (1) 基礎モデル、(2) コースSTのみ、(3) 階層STのみ、(4) 両方を単純加算、(5) 相関・重複を抑えるゲート付き併用、を同一レース・同一6点・時系列分割で比較する。予想軸の一致/変更、1着候補捕捉、3着候補捕捉、的中率、回収率、日別安定性を併記する。特徴値の生成元とサンプル数もレース単位で記録する。
+
+現時点ではこの監査はコード定義の照合であり、新しいバックテスト数値は算出していない。特徴の併用・重み変更は本番へ反映していない。
