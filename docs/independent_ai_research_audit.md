@@ -274,3 +274,24 @@ Critical caveats:
 5. The prior 1,884-race figures and 654/1,230 subgroup counts in earlier sections refer to an earlier artifact snapshot; current artifact now has 1,934 races and 666/1,268 axis-change split. Preserve both as dated snapshots, but use the latest counts above for current conclusions.
 
 No production files or live prediction logic were changed.
+
+
+## Frozen top-four agreement gate: recent-date stress test (2026-12-19)
+
+After defining the gate as `use t5 only if base and t5 top-four candidate sets agree 4/4; otherwise use base`, the same fixed rule was evaluated by chronological slices on the current paired artifact (1,934 races, 2026-11-25 through 2026-12-18). This is a stress test, not an untouched holdout: the historical period was already used for feature/variant exploration.
+
+| Date slice | Policy | Races | Hit rate | ROI | P/L |
+|---|---|---:|---:|---:|---:|
+| All | base | 1,934 | 18.72% | 77.24% | -¥264,120 |
+| All | t5 fixed | 1,934 | 21.72% | 74.02% | -¥301,450 |
+| All | frozen agreement gate | 1,934 | 20.17% | 79.34% | -¥239,700 |
+| Last 7 dates (Dec 12-18) | base | 356 | 17.70% | 52.89% | -¥100,620 |
+| Last 7 dates | t5 fixed | 356 | 15.45% | 48.54% | -¥109,920 |
+| Last 7 dates | frozen agreement gate | 356 | 15.73% | 42.68% | -¥122,430 |
+| Last 10 dates (Dec 9-18) | base | 434 | 19.59% | 57.26% | -¥111,300 |
+| Last 10 dates | t5 fixed | 434 | 16.59% | 54.01% | -¥119,750 |
+| Last 10 dates | frozen agreement gate | 434 | 18.20% | 51.10% | -¥127,340 |
+
+The gate's aggregate ROI advantage over base is not stable in the recent slices. Over the latest 7 dates it loses to base by 2. -? percentage points in hit rate and 10.21 ROI points; the 10-date slice also loses on both hit rate and ROI. Therefore, do not promote this gate. This is evidence of temporal instability / possible regime sensitivity, not proof that the gate is intrinsically bad. All three policies remain below break-even.
+
+Next research priority: obtain a genuinely later period and run the frozen gate without changing thresholds. In parallel, inspect pre-race covariates for temporal drift (candidate agreement frequency, hierarchical ST coverage/level, venue/course mix, weather/wind if already captured) and report whether recent underperformance is concentrated in specific conditions. Do not use the recent outcome slice to tune a new threshold and then call it a holdout.
