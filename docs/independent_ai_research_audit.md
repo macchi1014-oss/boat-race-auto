@@ -69,3 +69,24 @@ No candidate enters production unless it:
 
 ## External independent-agent handoff
 Issue #34 contains the task brief. An issue is a task specification, not evidence that Codex, Claude, or another external agent has started. This audit was prepared from repository files and committed evaluation outputs; no external AI execution is claimed here.
+
+
+## Additional bottleneck diagnosis (2026-12-18)
+
+The existing descriptive miss-cause report (`data/second_gen_miss_cause_analysis.json`) gives a clearer priority than adding more generic racer features:
+
+- Across 1,884 races, 357 hit (18.95%). Of the 1,527 misses, 1,017 were first-axis misses (66.6% of all misses). Second-position misses were 273, third-position misses 182, and exact-pairing misses 55.
+- First-axis accuracy was only 36.68%. Second-position coverage was 66.77%; third-position coverage was 61.25%.
+- In the 308 races paying at least 10,000 yen, only 14 hit (4.55%). First-axis misses were 243 of 294 misses (82.7%). The winner was in the top-four candidate set in only 69.48% of this high-payout subset, versus 86.46% overall.
+
+This suggests two separate tasks: (1) improve which boats enter the top-four pool in chaotic/high-payout races; (2) improve selection of the first-place axis from that pool. Merely rearranging second/third-place tickets cannot repair a wrong first-place candidate.
+
+The existing ticket-axis forward test (`data/second_gen_ticket_axis_forward_validation.json`) is promising but not settled:
+- Its 1,098-race test window shows fixed one-axis backup construction at 22.77% hit / 67.39% ROI, fixed two-axis at 22.68% / 69.45%, and fixed three-axis at 20.67% / 68.30%, compared with baseline 18.85% / 58.26%.
+- However, the training-only selector chose three axes (training ROI 95.11% among the three axis-count candidates), and its frozen test result was the weaker 20.67% / 68.30%. The script's candidate selector does not include the original baseline in its selection set. Therefore the fixed one-/two-axis test results are diagnostic comparisons, not a validated selected policy. Do not promote based on this one split.
+
+Priority for the next research cycle:
+1. Build a first-axis candidate ranking audit with strict time splits, separately reporting winner-in-top4 recall and top1 accuracy.
+2. Segment high-payout / chaotic races using only pre-race information, and test whether expanding or changing the top-four candidate pool improves recall without hurting ordinary-race performance.
+3. Re-test one-axis vs two-axis backup construction over multiple forward folds, with baseline included as an eligible training policy and exact paired samples.
+4. Keep second/third-place ordering work secondary until first-axis and top-four recall improve.
