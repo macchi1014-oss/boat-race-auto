@@ -356,19 +356,10 @@
         "workflow_file": "near-deadline-snapshot.yml",
         "runs_checked": 100,
         "event_counts": {
-          "workflow_run": 81,
-          "schedule": 19
+          "schedule": 20,
+          "workflow_run": 80
         },
         "latest_runs": [
-          {
-            "run_id": 50330345934,
-            "event": "workflow_run",
-            "created_at": "2026-12-18T15:46:45+00:00",
-            "run_started_at": "2026-12-18T15:46:45+00:00",
-            "queue_delay_seconds": 0.0,
-            "status": "completed",
-            "conclusion": "success"
-          },
           {
             "run_id": 50332909904,
             "event": "workflow_run",
@@ -537,12 +528,21 @@
             "created_at": "2026-12-18T18:31:58+00:00",
             "run_started_at": "2026-12-18T18:31:58+00:00",
             "queue_delay_seconds": 0.0,
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "run_id": 50362289737,
+            "event": "schedule",
+            "created_at": "2026-12-18T18:36:30+00:00",
+            "run_started_at": "2026-12-18T18:36:30+00:00",
+            "queue_delay_seconds": 0.0,
             "status": "in_progress",
             "conclusion": null
           }
         ],
-        "schedule_run_count": 19,
-        "latest_schedule_run": "2026-12-18T17:53:27+00:00",
+        "schedule_run_count": 20,
+        "latest_schedule_run": "2026-12-18T18:36:30+00:00",
         "max_schedule_gap_minutes": 68.48,
         "schedule_gaps_over_7_minutes": [
           {
@@ -670,6 +670,13 @@
             "gap_minutes": 34.55,
             "previous_run_id": 50347905069,
             "current_run_id": 50354341781
+          },
+          {
+            "from": "2026-12-18T17:53:27+00:00",
+            "to": "2026-12-18T18:36:30+00:00",
+            "gap_minutes": 43.05,
+            "previous_run_id": 50354341781,
+            "current_run_id": 50362289737
           }
         ],
         "queue_delay_seconds": {
