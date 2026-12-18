@@ -227,7 +227,7 @@ def main():
                 if picks[name] is None:
                     scorer_unavailable += 1
                     break
-        if len(picks) != 6:
+        if len(picks) != 6 or any(value is None for value in picks.values()):
             continue
         row = {
             "date": key[0], "stadium_number": key[1], "race_number": key[2],
