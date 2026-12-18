@@ -475,3 +475,12 @@ prospective rank-fusion monitorの対象CSVを独立に点検。
 この確認を受け、将来検証スクリプト `provenance_rank_fusion_prospective.py` を研究ブランチ上で堅牢化。重複variant、6名の重複/不足、未知source、不正なsample数、重複ticketを評価から除外する検査を追加した。commit: `c19925d8e906a4b1a2426ffe30ac7c68de1d89f9`。
 
 重要: データの最新日付は2026-12-18で、cutoffも2026-12-18のため、将来検証対象はまだ0レース。スクリプトは未実行であり、prospective成績は存在しない。GitHub Actionsの実行・Pythonランナーはこの作業環境から起動できないため、実行済みとは記載しない。本番変更なし。
+
+
+## 2026-12-19 追加対応: 将来検証を定期研究ワークフローへ接続
+
+前回の点検で、prospective monitor単体は既存CSVを読むだけで、新しい日付の特徴量/候補CSVを自力では生成しないことを確認。既存の `precision-research.yml` は6時間ごとに実行され、`racer_history.py` → `second_gen_hierarchical_st_validation.py`（特徴量CSV生成）→ `second_gen_hierarchical_st_combo.py`（base/t5候補CSV生成）の順で処理する。この生成直後にmonitorを実行する構成が適切。
+
+そのため、mainブランチに研究専用スクリプト `provenance_rank_fusion_prospective.py` を追加（commit `bc3ca0df48885ec579fcd61da038e59f5eed5583`）。また `.github/workflows/precision-research.yml` に、階層ST候補生成直後のmonitor実行と出力安全性/件数整合チェックを追加（commit `c857a20121e5fb0d615a41d86d956417a9fef696`）。スクリプトはcutoff 2026-12-18より後の日付だけを評価し、研究JSONのみを生成する。予想本番ファイル/ロジックへの書き込みはない。
+
+これはワークフローへの接続まで完了した状態であり、今回のGitHub API確認では当該commitのActions runをまだ確認できていない。したがって「実行成功」とは扱わない。次の定期研究実行で実際のrunと `data/provenance_rank_fusion_prospective.json` の出力を確認して初めて運用開始とする。将来対象データがなければ `awaiting_future_dates` のまま安全に通過する想定。
