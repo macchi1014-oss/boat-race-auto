@@ -59,7 +59,9 @@ jobs:
               raise SystemExit("Unexpected forward-test cutoff")
           if d.get("window_minutes_before_deadline") != [8.0, 12.0]:
               raise SystemExit("Unexpected time window")
-          if d.get("ablation_overlays_only_requested_official_fields_on_archived_input") is not True:\n    raise SystemExit("Archived-input ablation safeguard missing")\nif not d.get("counts", {}).get("unique_ablation_races", 0):
+          if d.get("ablation_overlays_only_requested_official_fields_on_archived_input") is not True:
+              raise SystemExit("Archived-input ablation safeguard missing")
+          if not d.get("counts", {}).get("unique_ablation_races", 0):
               raise SystemExit("No qualifying races available")
           print(json.dumps(d, ensure_ascii=False, indent=2))
           PY
