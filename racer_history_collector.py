@@ -60,6 +60,32 @@ def read_history():
     return rows, set(fields) | set(FIELDS), keys
 
 
+def merge_missing_fields(newer, older):
+    """Fill null fields in the newer race snapshot using older safe captures."""
+    merged = dict(newer)
+    new_base = dict(merged.get("racers") or {})
+    for lane, old_boat in (older.get("racers") or {}).items():
+        new_boat = dict(new_base.get(lane) or {})
+        for field, value in old_boat.items():
+            if new_boat.get(field) in ("", None) and value not in ("", None):
+                new_boat[field] = value
+        new_base[lane] = new_boat
+    merged["racers"] = new_base
+
+    new_preview_container = dict(merged.get("preview") or {})
+    new_preview = dict(new_preview_container.get("racers") or {})
+    old_preview = (older.get("preview") or {}).get("racers") or {}
+    for lane, old_boat in old_preview.items():
+        new_boat = dict(new_preview.get(lane) or {})
+        for field, value in old_boat.items():
+            if new_boat.get(field) in ("", None) and value not in ("", None):
+                new_boat[field] = value
+        new_preview[lane] = new_boat
+    new_preview_container["racers"] = new_preview
+    merged["preview"] = new_preview_container
+    return merged
+
+
 def read_snapshots():
     latest = {}
     # Merge both regular and five-minute snapshots. The course-coverage audit
@@ -83,30 +109,12 @@ def read_snapshots():
                 if previous is None:
                     latest[key] = (captured, item)
                 elif captured > previous[0]:
-                    # Keep the newest observation timestamp, but fill fields
-                    # absent in the newest capture from earlier pre-deadline
-                    # captures of the same race.
-                    old_item = previous[1]
-                    merged = dict(item)
-                    new_base = merged.setdefault("racers", {})
-                    for lane, old_boat in (old_item.get("racers") or {}).items():
-                        new_boat = new_base.get(lane) or {}
-                        for field, value in old_boat.items():
-                            if new_boat.get(field) in ("", None) and value not in ("", None):
-                                new_boat[field] = value
-                        new_base[lane] = new_boat
-                    merged["racers"] = new_base
-                    merged_preview = merged.setdefault("preview", {})
-                    new_preview = merged_preview.get("racers") or {}
-                    old_preview = (old_item.get("preview") or {}).get("racers") or {}
-                    for lane, old_boat in old_preview.items():
-                        new_boat = new_preview.get(lane) or {}
-                        for field, value in old_boat.items():
-                            if new_boat.get(field) in ("", None) and value not in ("", None):
-                                new_boat[field] = value
-                        new_preview[lane] = new_boat
-                    merged_preview["racers"] = new_preview
-                    latest[key] = (captured, merged)
+                    latest[key] = (captured, merge_missing_fields(item, previous[1]))
+                else:
+                    # A lower-frequency source may carry fields missing from
+                    # the newest fast capture. Merge it without changing the
+                    # timestamp used for deadline alignment.
+                    latest[key] = (previous[0], merge_missing_fields(previous[1], item))
     return latest
 
 
