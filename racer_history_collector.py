@@ -80,8 +80,33 @@ def read_snapshots():
                 if not captured or (deadline and captured >= deadline):
                     continue
                 previous = latest.get(key)
-                if previous is None or captured > previous[0]:
+                if previous is None:
                     latest[key] = (captured, item)
+                elif captured > previous[0]:
+                    # Keep the newest observation timestamp, but fill fields
+                    # absent in the newest capture from earlier pre-deadline
+                    # captures of the same race.
+                    old_item = previous[1]
+                    merged = dict(item)
+                    new_base = merged.setdefault("racers", {})
+                    for lane, old_boat in (old_item.get("racers") or {}).items():
+                        new_boat = new_base.get(lane) or {}
+                        for field, value in old_boat.items():
+                            if new_boat.get(field) in ("", None) and value not in ("", None):
+                                new_boat[field] = value
+                        new_base[lane] = new_boat
+                    merged["racers"] = new_base
+                    merged_preview = merged.setdefault("preview", {})
+                    new_preview = merged_preview.get("racers") or {}
+                    old_preview = (old_item.get("preview") or {}).get("racers") or {}
+                    for lane, old_boat in old_preview.items():
+                        new_boat = new_preview.get(lane) or {}
+                        for field, value in old_boat.items():
+                            if new_boat.get(field) in ("", None) and value not in ("", None):
+                                new_boat[field] = value
+                        new_preview[lane] = new_boat
+                    merged_preview["racers"] = new_preview
+                    latest[key] = (captured, merged)
     return latest
 
 
