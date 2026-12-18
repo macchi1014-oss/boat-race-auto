@@ -197,3 +197,32 @@ A research-only expanding-window test was run over the paired rows in `data/seco
 ```
 
 Interpretation: this is a useful first leakage-resistant check, but the selection objective is deliberately hit-rate-first and the same date series was used to explore the variants previously. It is not a clean untouched holdout. Do not promote based on this result alone; next run a later untouched block or a nested walk-forward with a predeclared policy-selection rule, and report daily drawdown/variance.
+
+
+## Daily consistency check for t5 combined (2026-12-18)
+
+Compared fixed `base_plus_hier_t5_combined` with `base_only` by date, excluding the final partial date with fewer than 10 paired races. Summary:
+
+```json
+{
+  "date_range": [
+    "2026-11-25",
+    "2026-12-17"
+  ],
+  "days": 23,
+  "races": 1883,
+  "daily_hit_wins": 12,
+  "daily_hit_losses": 9,
+  "daily_hit_ties": 2,
+  "days_roi_ge_100": {
+    "t5": 5,
+    "base": 5
+  },
+  "average_daily_roi_pct": {
+    "t5": 73.31,
+    "base": 69.3
+  }
+}
+```
+
+The t5 variant does not win on every date: daily hit counts are better on some dates and worse on others. It improves the average daily ROI in this sample, but both remain below break-even. This reinforces research-only status; do not deploy until a genuinely later untouched block and stability checks are available.
