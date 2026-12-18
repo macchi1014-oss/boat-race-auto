@@ -393,3 +393,12 @@ Held-out test results, same 243 race IDs and six tickets / ¥600 per race:
 - Training-selected venue gate: 55/243 (22.63%), ROI 58.06%, P/L -¥61,150.
 
 Interpretation: raw course-ST gained 5 test hits and +5.82 ROI points vs baseline, while the more complicated venue gate gained zero hits and only +0.53 ROI points. Even raw course-ST remained deeply unprofitable, and the test contains only 243 races over 10 dates. This supports continued broad shadow evaluation of course-ST, not enabling it in production; it does not support the per-venue gate. The one-split result is preliminary and must be checked on additional untouched dates.
+
+
+## 2026-12-19 course-ST multiplier audit: apparent holdout gain is not promotion evidence
+
+Inspected `course_st_multiplier_research.json` and its source design. The artifact covers only 2026-12-15 through 2026-12-18 (four dates); its chronological split has two training dates and only two holdout dates, 187 eligible races. It compares five multipliers across four feature families and three active-boat cohorts, so the displayed holdout maximum is exposed to substantial multiple-comparison/selection risk.
+
+On those 187 holdout races, raw ST multiplier 0.5 gives 34 hits (18.18%) and 59.80% ROI versus multiplier 0.0 at 31 hits (16.58%) / 57.53% ROI. Shrunk ST multiplier 1.0 shows 31 hits / 104.55% ROI and multiplier 1.25 shows 33 hits / 107.33% ROI; however, these values are among many tested combinations, are based on only two dates, and remain a post-hoc best-of-grid result. The JSON's top-one/top-two payout-exclusion sensitivities remain above 100% for these two rows, but that does not remove the multiple-testing or two-date instability problem.
+
+Decision: do not select or promote any multiplier from this artifact. Treat the entire grid as exploratory, freeze a single future candidate only after a training-only selection protocol is defined, and assess it on new untouched dates. The existing course-ST shadow work remains research-only; production unchanged.
