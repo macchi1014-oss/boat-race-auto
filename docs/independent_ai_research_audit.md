@@ -295,3 +295,33 @@ After defining the gate as `use t5 only if base and t5 top-four candidate sets a
 The gate's aggregate ROI advantage over base is not stable in the recent slices. Over the latest 7 dates it loses to base by 2. -? percentage points in hit rate and 10.21 ROI points; the 10-date slice also loses on both hit rate and ROI. Therefore, do not promote this gate. This is evidence of temporal instability / possible regime sensitivity, not proof that the gate is intrinsically bad. All three policies remain below break-even.
 
 Next research priority: obtain a genuinely later period and run the frozen gate without changing thresholds. In parallel, inspect pre-race covariates for temporal drift (candidate agreement frequency, hierarchical ST coverage/level, venue/course mix, weather/wind if already captured) and report whether recent underperformance is concentrated in specific conditions. Do not use the recent outcome slice to tune a new threshold and then call it a holdout.
+
+
+## Temporal-instability investigation: available pre-race signals and coverage (2026-12-19)
+
+Inspected `data/second_gen_high_payout_pre_race_analysis.json`, `data/second_gen_course_st_segment_analysis.json`, `data/second_gen_course_st_venue_gate_validation.json`, `data/second_gen_snapshot_freshness_audit.json`, and `data/second_gen_hierarchical_st_features.csv`.
+
+### 1) Candidate-pool disagreement is the clearest current warning
+Across the 1,934-race artifact, base and t5 top-four pools agree 4/4 in 993 races (51.3%). In the other 941 races, the fixed agreement gate falls back to base. This split is observable before the race and is safe as a feature, but the recent-period stress test showed the policy still did not generalize. Do not treat agreement alone as a sufficient confidence signal.
+
+### 2) Pre-race snapshot coverage is a major bottleneck
+The freshness audit covers 3,685 races with six-boat snapshots. For snapshots no older than 30 minutes before deadline:
+- all-six numeric ST available in 964 races (26.2%);
+- all-six exhibition time available in 2,388 races (64.8%);
+- all-six course available in 2,426 races (65.9%).
+For snapshots no older than 10 minutes, all-six numeric ST is available in only 829 races (22.5%), exhibition time in 2,089 (56.7%), and course in 2,117 (57.5%). Therefore any gate heavily dependent on live ST can be operating on a minority of races or silently falling back to preview/history. Every evaluation should stratify by source and freshness age, and explicitly report coverage; missingness itself may be informative but must not be conflated with poor racer ability.
+
+### 3) High-payout races show different race-shape signals, but samples are limited
+The pre-race feature audit identifies 320 races with trifecta payout >=¥10,000 (16.55% of 1,934). Six-ticket hit rate overall is 18.72%; in this high-payout subset it is 4.69% (15 hits). Descriptive comparisons:
+- R1-R4: pre-race course-change count mean 0.561 in high-payout races vs 0.378 overall for that segment; high-payout six-ticket hit rate 4.81% (104 races).
+- R5-R8: course-change count 0.277 in high-payout races vs 0.427 overall; high-payout hit rate 1.79% (112 races).
+- R9-R12: course-change count 0 in the high-payout subset vs 0.278 overall; high-payout hit rate 7.69% (104 races).
+These are descriptive, outcome-defined groups, not a deployable rule. Course-change values are available for only a subset (e.g. 131/320 high-payout races overall), so the apparent differences may partly reflect missingness and race mix. Do not infer that course changes cause high payouts.
+
+### 4) Existing course-ST segment research reinforces that effects are conditional
+The 1,934-race paired course-ST segment report has 917 feature-active and 1,017 inactive races. Raw course-ST changed predictions in 816 races, gained 43 hits and lost 28, but only changed the top1 candidate in 124 races. Several segment-by-available-boat subgroups show positive and negative ROI changes; e.g. R5-R8 with five available boats (85 races) improved hit rate 22.35% to 25.88% and ROI 66.63% to 97.24%, while R1-R4 with six boats (102 races) kept hit rate at 20.59% but ROI fell 82.66% to 64.35%. These subgroup sizes are exploratory and all are still under 100% ROI overall; no segment gate is ready for deployment.
+
+### Next experiment (predeclared; research-only)
+Build one race-level table joining base/t5 outputs to hierarchical feature provenance and snapshot audit fields. For each race, retain: (a) t5 source and sample count distribution across the six entrants; (b) course source (snapshot vs entry fallback); (c) all-six snapshot freshness; (d) all-six ST/exhibition/course availability; (e) candidate-pool overlap; (f) venue and R1-R4/R5-R8/R9-R12. Then compare fixed base, fixed t5, and frozen agreement gate in chronological folds, stratified by these *pre-race* availability/source groups. Report sample size and confidence intervals; do not tune gates on the final fold. This will distinguish model drift from feature-coverage drift more directly.
+
+No production prediction code was changed. Findings are descriptive and research-only.
