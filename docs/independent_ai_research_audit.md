@@ -105,3 +105,95 @@ The paired retrospective comparison in `data/second_gen_hierarchical_st_combo.js
 The t5 combined variant improves top-four winner recall by 3.61 percentage points and top1 accuracy by 2.97 points on the same 1,884 races. Six-ticket hit rate rises by 3.13 points, while ROI falls by 2.29 points (and remains below break-even). This is a promising candidate-ranking signal, not a promotion decision: these aggregate figures are retrospective and do not prove the variant was selected without outcome-informed tuning.
 
 Next required test: a strict expanding-window comparison where, for each target date, the variant is selected using only earlier dates; compare top1 accuracy, winner-in-top4 recall, six-ticket hit rate, ROI, and day-level variance against base_only on exactly the same races. Keep a separate final untouched date block if enough data remains. Also audit whether the t5 hierarchical feature is sufficiently populated and whether its prior-date history is truly available at prediction time.
+
+
+## Expanding-window selector test (2026-12-18)
+
+A research-only expanding-window test was run over the paired rows in `data/second_gen_hierarchical_st_combo.csv`. For each target date, the policy was selected using strictly earlier dates only: highest prior six-ticket hit rate, with prior ROI as tie-break; `base_only` was eligible in the selector. The selected policy was frozen for the entire target date. A 100-prior-race warmup was used. This evaluates the seven existing variants and is not a production change.
+
+```json
+{
+  "source_races": 1884,
+  "dates": 24,
+  "walkforward_test_dates": 23,
+  "walkforward_test_races": 1728,
+  "selection": "prior dates only; max prior hit rate, ROI tie-break; baseline eligible",
+  "selected_policy_counts": {
+    "base_only": 0,
+    "base_plus_hier_t1_mean": 1,
+    "base_plus_hier_t1_combined": 0,
+    "base_plus_hier_t3_mean": 0,
+    "base_plus_hier_t3_combined": 1,
+    "base_plus_hier_t5_mean": 0,
+    "base_plus_hier_t5_combined": 21
+  },
+  "selected": {
+    "races": 1728,
+    "hit_pct": 20.6,
+    "top1_pct": 37.33,
+    "top4_pct": 88.77,
+    "roi_pct": 68.8,
+    "profit": -323450
+  },
+  "fixed": {
+    "base_only": {
+      "races": 1728,
+      "hit_pct": 18.98,
+      "top1_pct": 36.75,
+      "top4_pct": 86.69,
+      "roi_pct": 68.52,
+      "profit": -326370
+    },
+    "base_plus_hier_t1_mean": {
+      "races": 1728,
+      "hit_pct": 18.11,
+      "top1_pct": 37.09,
+      "top4_pct": 86.98,
+      "roi_pct": 65.18,
+      "profit": -361050
+    },
+    "base_plus_hier_t1_combined": {
+      "races": 1728,
+      "hit_pct": 18.98,
+      "top1_pct": 38.25,
+      "top4_pct": 87.44,
+      "roi_pct": 71.21,
+      "profit": -298490
+    },
+    "base_plus_hier_t3_mean": {
+      "races": 1728,
+      "hit_pct": 20.2,
+      "top1_pct": 37.85,
+      "top4_pct": 87.79,
+      "roi_pct": 70.09,
+      "profit": -310070
+    },
+    "base_plus_hier_t3_combined": {
+      "races": 1728,
+      "hit_pct": 20.37,
+      "top1_pct": 37.85,
+      "top4_pct": 87.62,
+      "roi_pct": 69.96,
+      "profit": -311500
+    },
+    "base_plus_hier_t5_mean": {
+      "races": 1728,
+      "hit_pct": 21.01,
+      "top1_pct": 38.54,
+      "top4_pct": 89.41,
+      "roi_pct": 70.46,
+      "profit": -306250
+    },
+    "base_plus_hier_t5_combined": {
+      "races": 1728,
+      "hit_pct": 22.28,
+      "top1_pct": 38.83,
+      "top4_pct": 89.99,
+      "roi_pct": 76.96,
+      "profit": -238850
+    }
+  }
+}
+```
+
+Interpretation: this is a useful first leakage-resistant check, but the selection objective is deliberately hit-rate-first and the same date series was used to explore the variants previously. It is not a clean untouched holdout. Do not promote based on this result alone; next run a later untouched block or a nested walk-forward with a predeclared policy-selection rule, and report daily drawdown/variance.
