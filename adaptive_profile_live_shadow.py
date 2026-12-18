@@ -210,6 +210,39 @@ def main():
             "baseline": metrics(subset, "baseline_hit"),
             "adaptive": metrics(subset, "adaptive_hit"),
         }
+    def segment_report(field, bucket):
+        groups = {}
+        for row in evaluated:
+            key = bucket(row.get(field, ""))
+            groups.setdefault(key, []).append(row)
+        report = {}
+        for key, subset in sorted(groups.items()):
+            base = metrics(subset, "baseline_hit")
+            adaptive = metrics(subset, "adaptive_hit")
+            report[key] = {
+                "baseline": base,
+                "adaptive": adaptive,
+                "hit_rate_delta_pp": round(adaptive["hit_rate_percent"] - base["hit_rate_percent"], 2),
+                "roi_delta_pp": round(adaptive["roi_percent"] - base["roi_percent"], 2),
+            }
+        return report
+
+    by_history_boats = segment_report(
+        "prior_history_boats",
+        lambda value: ("0" if int(value or 0) == 0 else
+                       "1-2" if int(value or 0) <= 2 else
+                       "3-4" if int(value or 0) <= 4 else "5-6")
+    )
+    by_average_prior_starts = segment_report(
+        "average_prior_starts",
+        lambda value: ("0" if float(value or 0) == 0 else
+                       "0-3" if float(value or 0) < 3 else
+                       "3-6" if float(value or 0) < 6 else "6+")
+    )
+    by_race_number = segment_report(
+        "race_number",
+        lambda value: str(int(value or 0))
+    )
     summary = {
         "research_only": True,
         "does_not_change_live_predictions": True,
@@ -227,6 +260,9 @@ def main():
             metrics(evaluated, "adaptive_hit")["roi_percent"] -
             metrics(evaluated, "baseline_hit")["roi_percent"], 2) if evaluated else None,
         "by_date": by_date,
+        "by_prior_history_boats": by_history_boats,
+        "by_average_prior_starts": by_average_prior_starts,
+        "by_race_number": by_race_number,
         "last_run_at": now.strftime("%Y-%m-%d %H:%M:%S"),
         "caveat": "Six tickets x 100 yen are simulated. This shadow stream does not alter production picks and must accumulate a larger prospective sample before adoption.",
     }
