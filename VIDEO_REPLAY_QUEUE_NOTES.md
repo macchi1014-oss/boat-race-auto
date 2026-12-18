@@ -112,3 +112,12 @@ Updated: 2026-12-18
 - Corrected `data/boatcast_archive_sample_20261218.csv` statuses and notes. Do not use the detail-page publication date as the race date in future archive matching.
 - Evidence URLs: `https://boatcast.jp/live/index.html`, `https://boatcast.jp/live/020646.html`, `https://boatcast.jp/live/020514.html`, `https://boatcast.jp/live/020539.html`, official race calendar `https://www.boatrace.jp/owpc/pc/race/raceindex?hd=20261214&jcd=02`, official Amagasaki results `https://www.boatrace-amagasaki.jp/modules/raceinfo/?page=index_resultlist&resultday=20261213`.
 - Video observation count remains 0; no model changes.
+
+
+## User-provided clip review — 2026-12-19
+- The user supplied two clips: `1000002245.mp4` (BOATCAST phone screen recording, Omura 1R, 2026-12-18) and `1000002246.mp4` (landscape replay footage, Omura 2R, 2026-12-18).
+- Both race identities were matched to `data/20261218.json` (venue 24, Omura). First-pass visual review was performed on the uploaded clips; 11 timestamped observation rows were added to `data/video_review_observations.csv`.
+- R1 clip is about 55 seconds and ends with the phone notification shade; R2 clip is about 121 seconds and has camera cuts / incomplete continuous tracking. The exact start is not fully observable in R2; finish sequence is not reliably captured in either clip.
+- Observations are intentionally cautious: boat 1's inside/leading line is visible in both clips; the chasing group includes boats 2 and 6 in the sampled R2 views, but no definite contact, obstruction, or wake-caused loss is established. R1 boat 6's route to second place is not explained by the partial footage.
+- Detailed first-pass note: `docs/video_review_20261218_omura_r1_r2.md`.
+- This updates the earlier count: visual review now covers 2 races / 11 annotation rows. These are preliminary observations, not validated racer tendencies and not a basis for live-model changes.
