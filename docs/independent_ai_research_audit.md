@@ -356,3 +356,12 @@ These are retrospective descriptive slices, with overlapping groups and small co
 
 ### Next predeclared test
 Run a provenance-aware shrinkage experiment with no outcome-derived thresholds: compare base, current t5, and t5 contributions shrunk toward base according to source tier and sample count. Use strictly prior-date source labels and sample counts; define tiers before scoring; report all races plus provenance strata and date folds. Do not promote until a genuinely later untouched holdout confirms the gain and ROI improves without relying on a few payouts. Production unchanged.
+
+
+## 2026-12-19 provenance-aware ticket-rank fusion probe (research only)
+
+Using the 1,934 paired races in `data/second_gen_hierarchical_st_combo.csv` joined by date/venue/race to all six entrant rows in `data/second_gen_hierarchical_st_features.csv`, a ticket-level rank-fusion probe was run. For each race, candidate trifectas from base and t5-combined were unioned; each model contributed reciprocal rank (1/rank) and the six highest weighted-sum tickets were selected. This is a ticket-list fusion probe, not a rerun of the underlying entrant scoring model.
+
+Tested t5 weights 0.25/0.50/0.75 globally. Global results respectively: hit 19.70/22.08/22.54%, ROI 70.52/72.49/75.29%; all were below the base-only 18.72% / 77.24% ROI. A source-tier rule was then tested: if all six t5 sources were `racer_all`, set t5 rank weight to 0; otherwise set it to 0.75 (thus population-only and any-course-specific/mixed-source races received 0.75). This retrospective rule yielded 22.80% hit / 77.53% ROI / -¥260,770 over 1,934 races, versus base 18.72% / 77.24% / -¥264,120 and t5 21.72% / 74.02% / -¥301,450. Recent 10 dates (434 races): base 19.59% / 57.26%, rule 19.59% / 64.72%. Recent 7 dates (356): base 17.70% / 52.89%, rule 17.98% / 62.38%.
+
+Interpretation: suppressing broad `racer_all`-only t5 rankings while retaining t5 influence elsewhere is a plausible direction; aggregate ROI lift is only +0.29 percentage points and remains deeply unprofitable. The source rule was selected after examining these same data, so this is explicitly retrospective and subject to selection bias. It is NOT a promotion candidate. Next required test: freeze the rule and evaluate only on future untouched dates, while also testing a continuous source/sample-count shrinkage (not a hard all-six source switch). Production remains unchanged.
