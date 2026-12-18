@@ -490,3 +490,5 @@ prospective rank-fusion monitorの対象CSVを独立に点検。
 - Main-branch Precision Research workflow run #180 for commit `c857a20121e5fb0d615a41d86d956417a9fef696` completed successfully; all 106 listed steps completed successfully.
 - The frozen provenance-aware rank-fusion monitor ran and reported `awaiting_future_dates`, `evaluated_races: 0`. Its safety validation passed and confirmed production unchanged.
 - Interpretation: the automation is wired and executing, but there are not yet any settled race rows dated after the frozen cutoff (2026-12-18) in the generated research data. No prospective hit-rate or ROI evidence exists yet; this is not a model improvement result.
+
+- Follow-up scheduled run #181 (`schedule`, run ID `50362979352`) also completed successfully. The prospective monitor again passed validation but remained `awaiting_future_dates` with 0 evaluated races. The latest run therefore confirms repeatable execution, not a measured improvement; new post-cutoff settled race data is still the gating input.
