@@ -484,3 +484,9 @@ prospective rank-fusion monitorの対象CSVを独立に点検。
 そのため、mainブランチに研究専用スクリプト `provenance_rank_fusion_prospective.py` を追加（commit `bc3ca0df48885ec579fcd61da038e59f5eed5583`）。また `.github/workflows/precision-research.yml` に、階層ST候補生成直後のmonitor実行と出力安全性/件数整合チェックを追加（commit `c857a20121e5fb0d615a41d86d956417a9fef696`）。スクリプトはcutoff 2026-12-18より後の日付だけを評価し、研究JSONのみを生成する。予想本番ファイル/ロジックへの書き込みはない。
 
 これはワークフローへの接続まで完了した状態であり、今回のGitHub API確認では当該commitのActions runをまだ確認できていない。したがって「実行成功」とは扱わない。次の定期研究実行で実際のrunと `data/provenance_rank_fusion_prospective.json` の出力を確認して初めて運用開始とする。将来対象データがなければ `awaiting_future_dates` のまま安全に通過する想定。
+
+
+## 2026-12-19 prospective monitor execution check
+- Main-branch Precision Research workflow run #180 for commit `c857a20121e5fb0d615a41d86d956417a9fef696` completed successfully; all 106 listed steps completed successfully.
+- The frozen provenance-aware rank-fusion monitor ran and reported `awaiting_future_dates`, `evaluated_races: 0`. Its safety validation passed and confirmed production unchanged.
+- Interpretation: the automation is wired and executing, but there are not yet any settled race rows dated after the frozen cutoff (2026-12-18) in the generated research data. No prospective hit-rate or ROI evidence exists yet; this is not a model improvement result.
