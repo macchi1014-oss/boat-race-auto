@@ -31,7 +31,7 @@ PREDICTION_SNAPSHOTS = DATA / "race_snapshots.jsonl"
 HISTORY = DATA / "official_beforeinfo_8_12_ablation_v2_history.csv"
 REPORT = DATA / "official_beforeinfo_8_12_ablation_v2.json"
 JST = timezone(timedelta(hours=9))
-VARIANTS = ("baseline", "exhibition_only", "course_only", "both")
+VARIANTS = ("baseline", "exhibition_only", "course_only", "both", "exhibition_weight_1", "exhibition_weight_3", "exhibition_weight_4")
 FIELDS = [
     "date", "stadium_number", "race_number", "baseline_generated_at",
     "snapshot_at", "minutes_left", "baseline_main", "baseline_backup",
@@ -60,7 +60,7 @@ def summarize(rows, variant):
     }
 
 
-def variant_picks(prediction_input, snapshot, fields):
+def variant_picks(prediction_input, snapshot, fields, exhibition_weight=2):
     # Start from the exact racers/preview archived alongside the baseline
     # prediction, not the latest daily JSON (which may contain later updates).
     filtered = {"boats": {}}
@@ -76,7 +76,7 @@ def variant_picks(prediction_input, snapshot, fields):
         "preview": preview,
     }
     refreshed = engine.race_with_official_beforeinfo(model_race, filtered)
-    result = engine.predict_race(refreshed)
+    result = engine.predict_race(refreshed, exhibition_weight=exhibition_weight)
     if result is None:
         return None
     main, backup = result[0], result[1]
@@ -171,7 +171,8 @@ def main():
     for key, versions in prediction_map.items():
         if key in history and all(
                 history[key].get(f"official_exhibition_{lane}") not in ("", None)
-                for lane in range(1, 7)):
+                for lane in range(1, 7)
+        ) and all(history[key].get(f"exhibition_weight_{weight}_main") for weight in (1, 3, 4)):
             continue
         deadline = next((parse_time(r.get("closed_at")) for _, r, _ in reversed(versions)
                          if parse_time(r.get("closed_at")) is not None), None)
@@ -219,7 +220,14 @@ def main():
             if picks[variant] is None:
                 scorer_unavailable += 1
                 break
-        if len(picks) != 3:
+        if len(picks) == 3:
+            for weight in (1, 3, 4):
+                name = f"exhibition_weight_{weight}"
+                picks[name] = variant_picks(prediction_input, snapshot, ("exhibition_time",), exhibition_weight=weight)
+                if picks[name] is None:
+                    scorer_unavailable += 1
+                    break
+        if len(picks) != 6:
             continue
         row = {
             "date": key[0], "stadium_number": key[1], "race_number": key[2],
@@ -284,6 +292,9 @@ def main():
             "exhibition_only": "Official exhibition time only; course remains at saved preview value.",
             "course_only": "Official course number only; exhibition time remains at saved preview value.",
             "both": "Official exhibition time and course number.",
+            "exhibition_weight_1": "Official exhibition time with rank weight 1.",
+            "exhibition_weight_3": "Official exhibition time with rank weight 3.",
+            "exhibition_weight_4": "Official exhibition time with rank weight 4.",
         },
         "counts": {
             "saved_prediction_races": len(prediction_map),
