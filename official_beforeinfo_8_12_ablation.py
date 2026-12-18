@@ -288,6 +288,10 @@ def main():
 
     settled = [r for r in ordered if r.get("winning_combination") and r.get("payout_yen") not in ("", None)]
     summaries = {v: summarize(ordered, v) for v in VARIANTS}
+    # Independent validation begins after the retrospective rule-discovery window.
+    forward_start = "2026-12-19"
+    forward_rows = [r for r in ordered if str(r.get("date", "")) >= forward_start]
+    forward_summaries = {v: summarize(forward_rows, v) for v in VARIANTS}
     report = {
         "research_only": True,
         "does_not_change_live_predictions": True,
@@ -316,6 +320,12 @@ def main():
             "scorer_unavailable": scorer_unavailable,
         },
         "summary": summaries,
+        "independent_forward_validation": {
+            "start_date": forward_start,
+            "races": len(forward_rows),
+            "rule_status": "adaptive_lane1_weight is exploratory until enough post-start races settle",
+            "summary": forward_summaries,
+        },
         "paired_diagnostics": paired_diagnostics(ordered),
         "limitations": [
             "Only archived prediction snapshots with full racers/preview inputs are eligible; the latest daily JSON and CSV fallback are not used.",
