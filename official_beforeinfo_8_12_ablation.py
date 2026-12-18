@@ -41,6 +41,8 @@ FIELDS = [
 ]
 for name in VARIANTS:
     FIELDS.extend((f"{name}_hit", f"{name}_return_yen"))
+for lane in range(1, 7):
+    FIELDS.extend((f"baseline_exhibition_{lane}", f"official_exhibition_{lane}", f"official_course_{lane}"))
 
 
 def summarize(rows, variant):
@@ -167,7 +169,9 @@ def main():
     baseline_reconstruction_mismatch = 0
 
     for key, versions in prediction_map.items():
-        if key in history:
+        if key in history and all(
+                history[key].get(f"official_exhibition_{lane}") not in ("", None)
+                for lane in range(1, 7)):
             continue
         deadline = next((parse_time(r.get("closed_at")) for _, r, _ in reversed(versions)
                          if parse_time(r.get("closed_at")) is not None), None)
@@ -226,6 +230,13 @@ def main():
             "baseline_backup": prediction.get("backup_candidates", ""),
             "winning_combination": "", "payout_yen": "",
         }
+        baseline_preview = (prediction_input.get("preview") or {}).get("racers") or {}
+        official_boats = snapshot.get("boats") or {}
+        for lane in range(1, 7):
+            lane_key = str(lane)
+            row[f"baseline_exhibition_{lane}"] = (baseline_preview.get(lane_key) or {}).get("exhibition_time", "")
+            row[f"official_exhibition_{lane}"] = (official_boats.get(lane_key) or {}).get("exhibition_time", "")
+            row[f"official_course_{lane}"] = (official_boats.get(lane_key) or {}).get("course_number", "")
         for variant, (main, backup) in picks.items():
             row[f"{variant}_main"] = main
             row[f"{variant}_backup"] = backup
