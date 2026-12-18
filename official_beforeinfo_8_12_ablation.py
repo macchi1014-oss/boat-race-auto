@@ -83,6 +83,49 @@ def variant_picks(prediction_input, snapshot, fields):
     return main, backup
 
 
+
+def paired_diagnostics(rows):
+    """Explain paired wins/losses and payout sensitivity without tuning picks."""
+    settled = [
+        r for r in rows
+        if r.get("winning_combination")
+        and r.get("payout_yen") not in ("", None)
+    ]
+    pairs = {}
+    for left, right in (
+        ("baseline", "exhibition_only"),
+        ("baseline", "both"),
+        ("exhibition_only", "both"),
+    ):
+        left_only = [r for r in settled if r.get(f"{left}_hit") == "1" and r.get(f"{right}_hit") != "1"]
+        right_only = [r for r in settled if r.get(f"{right}_hit") == "1" and r.get(f"{left}_hit") != "1"]
+        shared = [r for r in settled if r.get(f"{left}_hit") == "1" and r.get(f"{right}_hit") == "1"]
+        neither = [r for r in settled if r.get(f"{left}_hit") != "1" and r.get(f"{right}_hit") != "1"]
+        pairs[f"{left}_vs_{right}"] = {
+            "left_only_hits": len(left_only),
+            "right_only_hits": len(right_only),
+            "shared_hits": len(shared),
+            "neither": len(neither),
+            "left_only_return_yen": sum(int(r.get("payout_yen") or 0) for r in left_only),
+            "right_only_return_yen": sum(int(r.get("payout_yen") or 0) for r in right_only),
+            "left_only_races": [
+                f'{r["date"]}-{r["stadium_number"]}-{r["race_number"]}'
+                for r in left_only
+            ],
+            "right_only_races": [
+                f'{r["date"]}-{r["stadium_number"]}-{r["race_number"]}'
+                for r in right_only
+            ],
+        }
+    sensitivity = {}
+    for cap in (5000, 10000):
+        subset = [r for r in settled if int(r.get("payout_yen") or 0) <= cap]
+        sensitivity[str(cap)] = {
+            "races": len(subset),
+            "variants": {v: summarize(subset, v) for v in VARIANTS},
+        }
+    return {"paired_hit_comparison": pairs, "payout_cap_sensitivity": sensitivity}
+
 def main():
     results = {race_key(r): r for r in read_csv(RESULTS)}
     prediction_map = defaultdict(list)
@@ -240,7 +283,7 @@ def main():
             "baseline_reconstruction_mismatch": baseline_reconstruction_mismatch,
             "scorer_unavailable": scorer_unavailable,
         },
-        "summary": summaries,
+        "summary": summaries,\n        "paired_diagnostics": paired_diagnostics(ordered),
         "limitations": [
             "Only archived prediction snapshots with full racers/preview inputs are eligible; the latest daily JSON and CSV fallback are not used.",
             "The archived baseline must be exactly reproducible by the current scorer or the race is excluded.",
@@ -253,7 +296,7 @@ def main():
     }
     REPORT.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(report["counts"], ensure_ascii=False))
-    print(json.dumps(report["summary"], ensure_ascii=False))
+    print(json.dumps(report["summary"], ensure_ascii=False))\n    print(json.dumps(report["paired_diagnostics"], ensure_ascii=False))
 
 
 if __name__ == "__main__":
