@@ -226,3 +226,18 @@ Compared fixed `base_plus_hier_t5_combined` with `base_only` by date, excluding 
 ```
 
 The t5 variant does not win on every date: daily hit counts are better on some dates and worse on others. It improves the average daily ROI in this sample, but both remain below break-even. This reinforces research-only status; do not deploy until a genuinely later untouched block and stability checks are available.
+
+
+## Where t5 combined helps / hurts (2026-12-18)
+
+Paired retrospective breakdown of the same 1,884 races, comparing fixed `base_only` and `base_plus_hier_t5_combined`:
+
+| Group | Races | Base hit | t5 hit | Base ROI | t5 ROI |
+|---|---:|---:|---:|---:|---:|
+| All | 1,884 | 18.95% | 22.08% | 77.04% | 74.75% |
+| Same first-axis lane | 1,230 | 19.84% | 22.28% | 72.60% | 72.99% |
+| First-axis lane changed | 654 | 17.28% | 21.71% | 85.39% | 78.06% |
+
+When the first-axis lane changes, t5 raises hit rate by 4.43 percentage points and first-place accuracy from 24.16% to 32.72%, but ROI drops 7.33 points. When the axis stays the same, hit rate rises 2.44 points and ROI is nearly unchanged (+0.39 points). This suggests the ST feature's main contribution is changing the axis more successfully, but its changed-axis payout profile is weaker. It may be improving selection frequency without enough payout calibration.
+
+Important diagnostic only: subgroups defined by whether the predicted axis matched the actual winner are outcome-conditioned and must not be treated as deployable filters. The actionable next research is to score the *strength/conflict* of the base-vs-ST axis change using only pre-race inputs, then test whether a confidence gate can retain the hit-rate gain while reducing ROI loss. Need reconstruct per-race feature margins and perform date-ordered walk-forward; no production change.
