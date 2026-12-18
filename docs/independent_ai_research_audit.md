@@ -90,3 +90,18 @@ Priority for the next research cycle:
 2. Segment high-payout / chaotic races using only pre-race information, and test whether expanding or changing the top-four candidate pool improves recall without hurting ordinary-race performance.
 3. Re-test one-axis vs two-axis backup construction over multiple forward folds, with baseline included as an eligible training policy and exact paired samples.
 4. Keep second/third-place ordering work secondary until first-axis and top-four recall improve.
+
+
+## Existing top-four candidate variants: additional signal
+
+The paired retrospective comparison in `data/second_gen_hierarchical_st_combo.json` shows a potentially useful lead:
+
+| Variant | Winner top-1 | Winner in top-4 | Six-ticket hit | ROI |
+|---|---:|---:|---:|---:|
+| base_only | 36.68% | 86.46% | 18.95% | 77.04% |
+| hierarchical ST t5 mean | 39.28% | 89.38% | 20.91% | 71.78% |
+| hierarchical ST t5 combined | 39.65% | 90.07% | 22.08% | 74.75% |
+
+The t5 combined variant improves top-four winner recall by 3.61 percentage points and top1 accuracy by 2.97 points on the same 1,884 races. Six-ticket hit rate rises by 3.13 points, while ROI falls by 2.29 points (and remains below break-even). This is a promising candidate-ranking signal, not a promotion decision: these aggregate figures are retrospective and do not prove the variant was selected without outcome-informed tuning.
+
+Next required test: a strict expanding-window comparison where, for each target date, the variant is selected using only earlier dates; compare top1 accuracy, winner-in-top4 recall, six-ticket hit rate, ROI, and day-level variance against base_only on exactly the same races. Keep a separate final untouched date block if enough data remains. Also audit whether the t5 hierarchical feature is sufficiently populated and whether its prior-date history is truly available at prediction time.
