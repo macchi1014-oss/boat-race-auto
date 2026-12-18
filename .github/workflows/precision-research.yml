@@ -10,6 +10,7 @@ on:
     paths:
       - '.github/workflows/precision-research.yml'
       - 'second_gen_*.py'
+      - 'provenance_rank_fusion_prospective.py'
       - 'first_axis_*.py'
       - 'racer_history.py'
       - 'requirements.txt'
@@ -548,6 +549,29 @@ jobs:
 
       - name: Compare hierarchical ST with motor and exhibition metrics
         run: python second_gen_hierarchical_st_combo.py
+
+      - name: Evaluate frozen provenance-aware ST rank fusion on future dates
+        run: python provenance_rank_fusion_prospective.py
+
+      - name: Validate prospective rank-fusion monitor safeguards
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          path = Path("data/provenance_rank_fusion_prospective.json")
+          if not path.exists():
+              raise SystemExit("Prospective rank-fusion output is missing")
+          d = json.loads(path.read_text(encoding="utf-8"))
+          if d.get("research_only") is not True or d.get("production_changed") is not False:
+              raise SystemExit("Prospective monitor safety flags are invalid")
+          if d.get("frozen_after_date") != "2026-12-18":
+              raise SystemExit("Unexpected prospective monitor cutoff")
+          if d.get("status") not in ("awaiting_future_dates", "prospective_results_available"):
+              raise SystemExit("Unexpected prospective monitor status")
+          if d.get("evaluated_races", 0) != d.get("overall", {}).get("adaptive", {}).get("races", -1):
+              raise SystemExit("Prospective evaluated-race count does not reconcile")
+          print(f"Validated frozen prospective fusion monitor: {d['evaluated_races']} future races; production unchanged.")
+          PY
 
       - name: Isolate prior ST dispersion from its mean
         run: python second_gen_st_dispersion_ablation.py
