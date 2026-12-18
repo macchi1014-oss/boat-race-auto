@@ -1,0 +1,115 @@
+{
+  "status": "completed",
+  "research_only": true,
+  "live_model_changed": false,
+  "strict_prior_calendar_date_features": true,
+  "whole_date_chronological_split": true,
+  "target_course_from_pre_deadline_snapshot_only": true,
+  "prior_course_history_fallback": "historical snapshot_course_number, otherwise historical entry_number",
+  "target_race_actual_course_or_finish_not_used_as_predictor": true,
+  "training_dates": [
+    "2026-12-02",
+    "2026-12-03",
+    "2026-12-04",
+    "2026-12-05",
+    "2026-12-06",
+    "2026-12-07",
+    "2026-12-08",
+    "2026-12-09",
+    "2026-12-10",
+    "2026-12-11",
+    "2026-12-12"
+  ],
+  "test_dates": [
+    "2026-12-13",
+    "2026-12-14",
+    "2026-12-15",
+    "2026-12-16",
+    "2026-12-17",
+    "2026-12-18"
+  ],
+  "train_complete_course_races": 253,
+  "test_complete_course_races": 273,
+  "test_missing_or_incomplete_course_races": 54,
+  "test_course_coverage_percent": 83.49,
+  "training_selected_course_order_weight": 2.0,
+  "training_selected_combined_weights": {
+    "course_order": 0.0,
+    "prior_course_rate": 0.5
+  },
+  "training_best_course_order_metrics": {
+    "races": 253,
+    "hits": 82,
+    "hit_rate_percent": 32.41,
+    "stake_yen": 151800,
+    "return_yen": 132340,
+    "profit_yen": -19460,
+    "roi_percent": 87.18,
+    "high_payout_hits": 1
+  },
+  "training_best_combined_metrics": {
+    "races": 253,
+    "hits": 61,
+    "hit_rate_percent": 24.11,
+    "stake_yen": 151800,
+    "return_yen": 137290,
+    "profit_yen": -14510,
+    "roi_percent": 90.44,
+    "high_payout_hits": 2
+  },
+  "test_metrics": {
+    "baseline": {
+      "races": 273,
+      "hits": 45,
+      "hit_rate_percent": 16.48,
+      "stake_yen": 163800,
+      "return_yen": 91240,
+      "profit_yen": -72560,
+      "roi_percent": 55.7,
+      "high_payout_hits": 2,
+      "course_order_weight": 0.0,
+      "prior_course_rate_weight": 0.0
+    },
+    "course_order": {
+      "races": 273,
+      "hits": 58,
+      "hit_rate_percent": 21.25,
+      "stake_yen": 163800,
+      "return_yen": 98240,
+      "profit_yen": -65560,
+      "roi_percent": 59.98,
+      "high_payout_hits": 1,
+      "course_order_weight": 2.0,
+      "prior_course_rate_weight": 0.0
+    },
+    "course_order_plus_prior_course_rate": {
+      "races": 273,
+      "hits": 43,
+      "hit_rate_percent": 15.75,
+      "stake_yen": 163800,
+      "return_yen": 103390,
+      "profit_yen": -60410,
+      "roi_percent": 63.12,
+      "high_payout_hits": 3,
+      "course_order_weight": 0.0,
+      "prior_course_rate_weight": 0.5
+    },
+    "missing_course_baseline_only": {
+      "races": 54,
+      "hits": 12,
+      "hit_rate_percent": 22.22,
+      "stake_yen": 32400,
+      "return_yen": 14210,
+      "profit_yen": -18190,
+      "roi_percent": 43.86,
+      "high_payout_hits": 0
+    }
+  },
+  "caveats": [
+    "Exact six-ticket comparison; 6 x 100 yen per race, payout counted once per winning ticket.",
+    "Weights are selected on training dates only and frozen on the later holdout.",
+    "Complete-course subset is selected and may not represent all races.",
+    "Small holdout is exploratory; no production adoption until a larger independent sample.",
+    "Course-rate prior is smoothed (wins+2)/(starts+12); historical missing snapshot courses fall back to historical entry number."
+  ]
+}
