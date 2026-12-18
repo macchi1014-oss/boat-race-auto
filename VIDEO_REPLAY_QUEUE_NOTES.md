@@ -1,6 +1,13 @@
 # JLC Replay Review Queue — operating notes
 
-Updated: 2026-12-18
+Updated: 2026-12-19
+
+## Current authoritative status (2026-12-19)
+- Actual visual review is complete for 2 user-provided races (Omura 2026-12-18 R1 and R2), with 11 timestamped annotation rows in `data/video_review_observations.csv`.
+- Detailed review: `docs/video_review_20261218_omura_r1_r2.md`.
+- The earlier historical notes below that say the observation log is empty or the review count is 0 describe the state at the time they were written; they are superseded by the 2026-12-19 user-provided clip review entry at the end of this file.
+- These two same-venue/same-day clips are a pilot only. No validated racer tendency or live-model feature has been established; production predictions remain unchanged.
+- Continue only with permitted public footage or user-provided clips that are allowed to be shared. Do not scrape, download, bypass DRM/player controls, or redistribute protected footage.
 
 ## What is confirmed
 - The user confirmed that a JLC smartphone replay URL using the pattern
