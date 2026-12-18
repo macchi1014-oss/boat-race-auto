@@ -31,7 +31,7 @@ PREDICTION_SNAPSHOTS = DATA / "race_snapshots.jsonl"
 HISTORY = DATA / "official_beforeinfo_8_12_ablation_v2_history.csv"
 REPORT = DATA / "official_beforeinfo_8_12_ablation_v2.json"
 JST = timezone(timedelta(hours=9))
-VARIANTS = ("baseline", "exhibition_only", "course_only", "both", "exhibition_weight_1", "exhibition_weight_3", "exhibition_weight_4")
+VARIANTS = ("baseline", "exhibition_only", "course_only", "both", "exhibition_weight_1", "exhibition_weight_3", "exhibition_weight_4", "adaptive_lane1_weight")
 FIELDS = [
     "date", "stadium_number", "race_number", "baseline_generated_at",
     "snapshot_at", "minutes_left", "baseline_main", "baseline_backup",
@@ -40,6 +40,8 @@ FIELDS = [
     "winning_combination", "payout_yen",
 ]
 for name in VARIANTS:
+    if name.startswith("exhibition_weight_") or name == "adaptive_lane1_weight":
+        FIELDS.extend((f"{name}_main", f"{name}_backup"))
     FIELDS.extend((f"{name}_hit", f"{name}_return_yen"))
 for lane in range(1, 7):
     FIELDS.extend((f"baseline_exhibition_{lane}", f"official_exhibition_{lane}", f"official_course_{lane}"))
@@ -172,7 +174,7 @@ def main():
         if key in history and all(
                 history[key].get(f"official_exhibition_{lane}") not in ("", None)
                 for lane in range(1, 7)
-        ) and all(history[key].get(f"exhibition_weight_{weight}_main") for weight in (1, 3, 4)):
+        ) and all(history[key].get(f"exhibition_weight_{weight}_main") for weight in (1, 3, 4)) and history[key].get("adaptive_lane1_weight_main"):
             continue
         deadline = next((parse_time(r.get("closed_at")) for _, r, _ in reversed(versions)
                          if parse_time(r.get("closed_at")) is not None), None)
@@ -227,7 +229,14 @@ def main():
                 if picks[name] is None:
                     scorer_unavailable += 1
                     break
-        if len(picks) != 6 or any(value is None for value in picks.values()):
+        if len(picks) == 6 and all(value is not None for value in picks.values()):
+            official_boats = snapshot.get("boats") or {}
+            times = {lane: engine.number((official_boats.get(str(lane)) or {}).get("exhibition_time")) for lane in range(1, 7)}
+            lane1_time = times.get(1)
+            other_times = [value for lane, value in times.items() if lane != 1 and value is not None]
+            adaptive_weight = 3 if lane1_time is not None and other_times and lane1_time <= min(other_times) else 1
+            picks["adaptive_lane1_weight"] = variant_picks(prediction_input, snapshot, ("exhibition_time",), exhibition_weight=adaptive_weight)
+        if len(picks) != 7 or any(value is None for value in picks.values()):
             continue
         row = {
             "date": key[0], "stadium_number": key[1], "race_number": key[2],
@@ -295,6 +304,7 @@ def main():
             "exhibition_weight_1": "Official exhibition time with rank weight 1.",
             "exhibition_weight_3": "Official exhibition time with rank weight 3.",
             "exhibition_weight_4": "Official exhibition time with rank weight 4.",
+            "adaptive_lane1_weight": "Research-only rule: weight 3 when lane 1 has the fastest official exhibition time (ties included), otherwise weight 1.",
         },
         "counts": {
             "saved_prediction_races": len(prediction_map),
@@ -311,7 +321,8 @@ def main():
             "Only archived prediction snapshots with full racers/preview inputs are eligible; the latest daily JSON and CSV fallback are not used.",
             "The archived baseline must be exactly reproducible by the current scorer or the race is excluded.",
             "All three ablations start from the exact archived baseline input and replace only the requested official fields.",
-            "The saved live prediction is the baseline; three ablations are rescored from the same pre-race program and snapshot.",
+            "The saved live prediction is the baseline; all research variants are rescored from the same pre-race program and snapshot.",
+            "The adaptive lane-1 rule was discovered during retrospective exploration and is not an independent test; only later unseen races can validate it."
             "All four conditions use six distinct trifecta tickets at a hypothetical 600 yen per race.",
             "This is a research comparison, not a real wager or proof of future profitability.",
             "Official exhibition start timing is not used as a model feature.",
