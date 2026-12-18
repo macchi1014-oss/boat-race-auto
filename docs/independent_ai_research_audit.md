@@ -402,3 +402,17 @@ Inspected `course_st_multiplier_research.json` and its source design. The artifa
 On those 187 holdout races, raw ST multiplier 0.5 gives 34 hits (18.18%) and 59.80% ROI versus multiplier 0.0 at 31 hits (16.58%) / 57.53% ROI. Shrunk ST multiplier 1.0 shows 31 hits / 104.55% ROI and multiplier 1.25 shows 33 hits / 107.33% ROI; however, these values are among many tested combinations, are based on only two dates, and remain a post-hoc best-of-grid result. The JSON's top-one/top-two payout-exclusion sensitivities remain above 100% for these two rows, but that does not remove the multiple-testing or two-date instability problem.
 
 Decision: do not select or promote any multiplier from this artifact. Treat the entire grid as exploratory, freeze a single future candidate only after a training-only selection protocol is defined, and assess it on new untouched dates. The existing course-ST shadow work remains research-only; production unchanged.
+
+
+## 2026-12-19: course-ST × hierarchical racer-ST overlap audit
+
+Inspected `second_gen_hierarchical_st_combo.py`, `course_st_live_shadow.py`, `second_gen_venue_course_st_validation.py`, and joined the current research-branch feature/evaluation CSVs by date, venue, race, and pre-race feature course.
+
+- Hierarchical t5 uses prior-date ST means/stddevs with source fallback: venue-course → racer-course across venues → racer-all → population; it adds the t5 mean and (combined variant) t5 standard deviation to a base score that already includes `average_start_timing`.
+- Course-ST shadow separately ranks each racer's prior ST at the predicted course (with sparse course observations shrunk toward the racer's overall ST mean). Both features therefore encode overlapping historical start-timing behavior, though their scopes and shrinkage differ.
+- Across 2,916 matched entrant-feature rows from the 539 course-ST shadow rows that had persisted lane components, Pearson correlation between hierarchical t5 ST mean and raw course-ST rank points was -0.350; against shrunk course-ST rank points it was -0.551. For t5 ST stddev the corresponding correlations were -0.157 and -0.242. Negative sign is expected because lower ST is better and higher rank points are better.
+- Matched hierarchical source counts: racer_all 2,620; racer_course_all_venues 170; racer_venue_course 32; population 94. Counts are entrant rows, not independent races.
+
+Interpretation: there is measurable overlap, especially between t5 mean and the shrunk course-ST rank. This is evidence of correlated inputs / possible double-counting, not proof that combined predictions are worse or that the signals are interchangeable. The join is limited to the 539 shadow races with persisted lane components and is retrospective. Do not add both at full weight or promote a combined score from this correlation alone.
+
+Next validation: on a future frozen prospective ledger, compare base, hierarchical-ST-only, course-ST-only, and a capped/shrunk combined model on the same eligible races and six-ticket budget. Keep source tier, sample count, missingness, and date-level results; select weights only on earlier dates and report untouched later dates separately. Production remains unchanged.
