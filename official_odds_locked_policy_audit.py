@@ -129,6 +129,41 @@ def paired_bootstrap(rows: list[dict], replacement_count: int, iterations: int =
     return result
 
 
+def high_payout_capture(rows: list[dict], replacement_count: int, threshold_yen: int) -> dict:
+    """Measure whether favorite replacements retain or discard large-payout winners."""
+    high = [item for item in rows if item["payout"] >= threshold_yen]
+    baseline_captured = replacement_captured = newly_captured = dropped = 0
+    baseline_return = replacement_return = 0
+    for item in high:
+        winner = item["winner"]
+        original = item["tickets"]
+        changed = original[:]
+        if replacement_count:
+            favorites = sorted(item["odds"].items(), key=lambda pair: pair[1])
+            additions = [combo for combo, _ in favorites if combo not in original][:replacement_count]
+            changed = original[:3] + original[3:6-replacement_count] + additions
+        in_baseline = winner in original
+        in_replacement = winner in changed
+        baseline_captured += int(in_baseline)
+        replacement_captured += int(in_replacement)
+        newly_captured += int(not in_baseline and in_replacement)
+        dropped += int(in_baseline and not in_replacement)
+        if in_baseline:
+            baseline_return += item["payout"]
+        if in_replacement:
+            replacement_return += item["payout"]
+    return {
+        "threshold_payout_yen": threshold_yen,
+        "high_payout_races": len(high),
+        "baseline_captured": baseline_captured,
+        "replacement_captured": replacement_captured,
+        "newly_captured": newly_captured,
+        "dropped": dropped,
+        "baseline_captured_payout_yen": baseline_return,
+        "replacement_captured_payout_yen": replacement_return,
+    }
+
+
 def main() -> None:
     predictions = read_csv(PREDICTIONS)
     results = read_csv(RESULTS)
@@ -206,6 +241,10 @@ def main() -> None:
             "baseline": evaluate(eligible, 0),
             "locked_replace_2": evaluate(eligible, REPLACED_BACKUPS),
             "paired_bootstrap_replace_2_vs_baseline": paired_bootstrap(eligible, REPLACED_BACKUPS),
+        },
+        "high_payout_capture": {
+            str(threshold): high_payout_capture(eligible, REPLACED_BACKUPS, threshold)
+            for threshold in (10000, 30000)
         },
         "replacement_count_sensitivity": {
             str(count): {
