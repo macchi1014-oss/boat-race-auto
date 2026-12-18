@@ -241,3 +241,36 @@ Paired retrospective breakdown of the same 1,884 races, comparing fixed `base_on
 When the first-axis lane changes, t5 raises hit rate by 4.43 percentage points and first-place accuracy from 24.16% to 32.72%, but ROI drops 7.33 points. When the axis stays the same, hit rate rises 2.44 points and ROI is nearly unchanged (+0.39 points). This suggests the ST feature's main contribution is changing the axis more successfully, but its changed-axis payout profile is weaker. It may be improving selection frequency without enough payout calibration.
 
 Important diagnostic only: subgroups defined by whether the predicted axis matched the actual winner are outcome-conditioned and must not be treated as deployable filters. The actionable next research is to score the *strength/conflict* of the base-vs-ST axis change using only pre-race inputs, then test whether a confidence gate can retain the hit-rate gain while reducing ROI loss. Need reconstruct per-race feature margins and perform date-ordered walk-forward; no production change.
+
+
+## Axis-change gate and model-disagreement hybrid (2026-12-19)
+
+Re-read the current main-branch artifact `data/second_gen_hierarchical_st_combo.csv` rather than relying on the earlier 1,884-row snapshot. The current file contains 13,538 variant rows and 1,934 fully paired races. This supersedes the older subgroup counts above for any comparison against the current artifact. Fixed-policy totals on these 1,934 races:
+
+| Policy | Hit rate | ROI | Simulated P/L |
+|---|---:|---:|---:|
+| base_only | 18.72% | 77.24% | -¥264,120 |
+| t5 combined | 21.72% | 74.02% | -¥301,450 |
+| t5 only when first-axis lane is unchanged; otherwise base | 20.27% | 77.98% | -¥255,500 |
+| t5 only when the two top-four pools fully agree (4/4); otherwise base | 20.17% | 79.34% | -¥239,700 |
+| t5 only when axis is unchanged AND top-four pools agree 4/4; otherwise base | 19.29% | 79.84% | -¥233,880 |
+
+The top-four overlap and first-axis agreement are available from the two pre-race model outputs, so these gates are not outcome-conditioned. They are still retrospective policy tests on the same historical sample used to discover the candidate variants, and are not forward validation.
+
+Detailed subgroup signal:
+- First-axis changed: 666 races; base 17.27% hit / 88.76% ROI; t5 21.47% / 77.26%. Hit count rises, but payout return deteriorates.
+- First-axis unchanged: 1,268 races; base 19.48% / 71.19%; t5 21.85% / 72.32%.
+- Top-four pool overlap 4/4: 993 races; base 20.54% / 72.34%; t5 23.36% / 76.44%.
+- Top-four overlap 3/4: 901 races; base 17.20% / 85.42%; t5 20.31% / 73.26%.
+- Top-four overlap <=2: only 40 races; too small for a reliable rule.
+
+Interpretation: the broad t5 switch is not optimal for return. Its strongest apparent use is where the two rankings agree on the full candidate pool; in that subset, t5 improves both hit rate and ROI versus base. Where the candidate pool differs by one lane, t5 still improves hit rate but has a materially worse payout profile. A conservative candidate for further forward testing is therefore: use t5 only when base and t5 top-four pools match exactly; otherwise retain base. A stricter axis-unchanged + full-pool-agreement gate improves retrospective ROI further but reduces the hit-rate gain and may be too selective.
+
+Critical caveats:
+1. All policies above are evaluated retrospectively on the same 1,934 races; do not treat the best-looking gate as validated or promote it.
+2. ROI is still below 100% for every policy. The best gate only reduces simulated loss; it does not establish profitability.
+3. The 40-race <=2-overlap subgroup is too small for inference.
+4. The next test must freeze the exact gate now, apply it on a later untouched date block, and report paired hit/ROI, daily variance, and confidence intervals. Do not tune thresholds on that holdout.
+5. The prior 1,884-race figures and 654/1,230 subgroup counts in earlier sections refer to an earlier artifact snapshot; current artifact now has 1,934 races and 666/1,268 axis-change split. Preserve both as dated snapshots, but use the latest counts above for current conclusions.
+
+No production files or live prediction logic were changed.
