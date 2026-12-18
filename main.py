@@ -151,7 +151,7 @@ def rank_scores(boats, field, higher, weight):
 
 
 
-def predict_race(race):
+def predict_race(race, exhibition_weight=2):
     racers = race.get("racers") or {}
     preview = race.get("preview") or {}
     preview_racers = preview.get("racers") or {}
@@ -183,7 +183,7 @@ def predict_race(race):
         ("local_win_rate", True, 1),
         ("motor_top_2_percent", True, 2),
         ("average_start_timing", False, 1),
-        ("exhibition_time", False, 2),
+        ("exhibition_time", False, exhibition_weight),
     ]
 
     for field, higher, weight in metrics:
