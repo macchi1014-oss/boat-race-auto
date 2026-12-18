@@ -381,3 +381,15 @@ Important limitation: this is rank fusion of the two existing six-ticket lists, 
 Added `provenance_rank_fusion_prospective.py` on the research branch. It freezes the candidate rule after 2026-12-18: per-entrant weight is 0.75 for population fallback and otherwise (0.75*n/(n+3)); the race weight is the six-entrant mean; the final six tickets are selected by weighted reciprocal-rank fusion of the base and t5-combined candidate lists. It only evaluates dates strictly later than the cutoff, requires paired settled base/t5 rows, six feature rows, and the explicit strictly-before-target-date feature cutoff flag; it reports daily and cumulative hit/ROI/P&L and exclusions. It writes a research JSON only and never touches production prediction files.
 
 At preparation time, main-branch source data ended on 2026-12-18 (1,934 paired races / 22,110 feature rows), so there are zero post-cutoff races to score yet. The monitor is therefore prepared but has no prospective result; it must not be represented as a successful forward test. Next evaluation begins when the normal data pipeline publishes settled races dated 2026-12-19 or later.
+
+
+## 2026-12-19 re-audit: chronological course-ST venue gate
+
+Re-read the saved `second_gen_course_st_venue_gate_validation.json` rather than relying on the earlier segment summaries. This is a single chronological split: 14 train dates / 1,011 races and 10 later test dates / 243 R1-R8 races. The per-venue gate was chosen on training dates only (minimum 25 races per venue, requiring both at least +1 hit and better ROI).
+
+Held-out test results, same 243 race IDs and six tickets / ¥600 per race:
+- Baseline: 55/243 hits (22.63%), ROI 57.53%, P/L -¥61,920.
+- Raw course-ST at all venues: 60/243 (24.69%), ROI 63.35%, P/L -¥53,440.
+- Training-selected venue gate: 55/243 (22.63%), ROI 58.06%, P/L -¥61,150.
+
+Interpretation: raw course-ST gained 5 test hits and +5.82 ROI points vs baseline, while the more complicated venue gate gained zero hits and only +0.53 ROI points. Even raw course-ST remained deeply unprofitable, and the test contains only 243 races over 10 dates. This supports continued broad shadow evaluation of course-ST, not enabling it in production; it does not support the per-venue gate. The one-split result is preliminary and must be checked on additional untouched dates.
