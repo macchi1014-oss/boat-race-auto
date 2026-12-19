@@ -922,8 +922,17 @@ jobs:
               raise SystemExit("Backup-axis train/test date split is invalid")
           if d.get("train_races", 0) < d.get("minimum_training_races", 1) or d.get("test_races", 0) <= 0:
               raise SystemExit("Backup-axis validation sample is insufficient")
-          if d.get("selected_axis_count") not in (1, 2, 3):
-              raise SystemExit("Invalid selected backup-axis count")
+          selected_policy = d.get("selected_policy")
+          selected_axis_count = d.get("selected_axis_count")
+          if selected_policy == "baseline":
+              if selected_axis_count is not None:
+                  raise SystemExit("Baseline selection must not claim an axis count")
+          elif selected_policy in ("axes_1", "axes_2", "axes_3"):
+              expected_count = int(selected_policy.split("_")[1])
+              if selected_axis_count != expected_count:
+                  raise SystemExit("Selected backup-axis count does not match policy")
+          else:
+              raise SystemExit("Invalid selected backup-axis policy")
           print(f"Validated {d['train_races']} train / {d['test_races']} test races; selected {d['selected_axis_count']} axes on train only.")
           PY
 
