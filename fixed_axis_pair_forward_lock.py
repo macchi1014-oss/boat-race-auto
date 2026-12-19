@@ -213,7 +213,7 @@ def main():
             new_rows.append({
                 "date": date, "stadium_number": venue, "race_number": race_no,
                 "snapshot_at": captured,
-                "baseline_generated_at": event.get("baseline_generated_at", ""),
+                "baseline_generated_at": event.get("generated_at", ""),
                 "fixed_axis": fixed_axis, "pair_rank": rank,
                 "second_lane": second, "third_lane": third,
                 "second_third_score": round(score, 6),
