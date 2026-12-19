@@ -64,7 +64,8 @@ def build():
   top4=[x.strip() for x in (p.get("top4_candidates") or "").split(";") if x.strip()]
   main=[x.strip() for x in (p.get("main_candidates") or "").split(";") if x.strip()]
   backup=[x.strip() for x in (p.get("backup_candidates") or "").split(";") if x.strip()]
-  if len(winner_rows)!=1 or payout is None or len(top4)!=4 or len(set(top4))!=4 or len(main)!=3 or len(backup)!=3: continue
+  winning_combo=(p.get("winning_combination") or "").strip()
+  if len(winner_rows)!=1 or payout is None or len(top4)!=4 or len(set(top4))!=4 or len(main)!=3 or len(backup)!=3 or not winning_combo: continue
   lanes=[str(int(num(r["entry_number"]))) for r in entrants if num(r.get("entry_number")) is not None]
   if len(lanes)!=6 or len(set(lanes))!=6: continue
   winner=str(int(num(winner_rows[0]["entry_number"])))
@@ -75,8 +76,8 @@ def build():
    if scores is None: rules[rule]=None; continue
    ranked=sorted(zip(lanes,scores),key=lambda x:(x[1],int(x[0])))
    rules[rule]=next((lane for lane,_ in ranked if lane not in top4),None)
-  races.append({"key":k,"date":k[0],"winner":winner,"payout":int(payout),"high":int(payout>=HIGH),
-                "top4":top4,"lanes":lanes,"main":main,"backup":backup,"base_hit":int(winner in main+backup),"rules":rules})
+  races.append({"key":k,"date":k[0],"winner":winner,"winning_combo":winning_combo,"payout":int(payout),"high":int(payout>=HIGH),
+                "top4":top4,"lanes":lanes,"main":main,"backup":backup,"base_hit":int(winning_combo in main+backup),"rules":rules})
  return sorted(races,key=lambda r:(r["date"],int(r["key"][1]),int(r["key"][2])))
 
 def combo_score(combo,rank):
@@ -134,7 +135,7 @@ def main():
   day=[]
   for r in test:
    proposal=add_rescue_ticket(r,chosen)
-   item={**r,"baseline_hit":r["base_hit"],"rescue_hit":int(r["winner"] in (proposal["tickets"] if proposal is not None else r["main"]+r["backup"])),
+   item={**r,"baseline_hit":r["base_hit"],"rescue_hit":int(r["winning_combo"] in (proposal["tickets"] if proposal is not None else r["main"]+r["backup"])),
          "proposal":proposal}
    day.append(item); oos.append(item)
   folds.append({"test_date":dates[i],"train_end":dates[i-1],"train_misses":len(misses),
