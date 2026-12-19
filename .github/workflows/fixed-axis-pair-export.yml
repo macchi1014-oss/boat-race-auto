@@ -45,10 +45,10 @@ jobs:
           with path.open(encoding="utf-8-sig", newline="") as f:
               rows = list(csv.DictReader(f))
           counts = Counter((r["date"], r["stadium_number"], r["race_number"], r["snapshot_at"]) for r in rows)
-          bad = {k: n for k, n in counts.items() if n != 30}
+          bad = {k: n for k, n in counts.items() if n != 20}
           print(f"candidate_rows={len(rows)} events={len(counts)} malformed_events={len(bad)}")
           if bad:
-              raise SystemExit(f"Expected exactly 30 conditional pairs per event: {list(bad.items())[:5]}")
+              raise SystemExit(f"Expected exactly 20 conditional pairs per event: {list(bad.items())[:5]}")
           if not rows:
               raise SystemExit("No candidate rows exported")
           PY
