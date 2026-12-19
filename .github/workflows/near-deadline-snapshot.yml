@@ -1,6 +1,8 @@
 name: Near Deadline Snapshot Capture
 
 on:
+  schedule:
+    - cron: '3-58/5 * * * *' # Keep the proven five-minute GitHub schedule until an external relay is verified.
   workflow_dispatch:
   push:
     branches:
