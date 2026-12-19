@@ -4,11 +4,6 @@ on:
   schedule:
     - cron: '3-58/5 * * * *' # Offset from common hour/five-minute boundaries to reduce schedule congestion.
   workflow_dispatch:
-  workflow_run:
-    workflows:
-      - Boat Race Auto
-    types:
-      - completed
   push:
     branches:
       - main
@@ -37,7 +32,6 @@ concurrency:
 
 jobs:
   capture:
-    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'workflow_run')
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
