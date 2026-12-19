@@ -64,6 +64,12 @@ def load_races():
 
 
 def load_snapshots():
+    """Return the latest official pre-race snapshot for each race.
+
+    predictions.csv has generated_at, not snapshot_at. Therefore the snapshot
+    must be joined by race identity, and its own captured_at is stored in the
+    immutable lock record.
+    """
     found = {}
     if not SNAPSHOTS.exists():
         return found
@@ -74,8 +80,13 @@ def load_snapshots():
             except json.JSONDecodeError:
                 continue
             key = (str(item.get("date", "")), str(item.get("stadium_number", "")),
-                   str(item.get("race_number", "")), str(item.get("captured_at", "")))
-            found[key] = item
+                   str(item.get("race_number", "")))
+            captured = str(item.get("captured_at", ""))
+            if not all(key) or not captured:
+                continue
+            previous = found.get(key)
+            if previous is None or captured > str(previous.get("captured_at", "")):
+                found[key] = item
     return found
 
 
@@ -156,14 +167,19 @@ def main():
         date = str(event.get("date", ""))
         venue = str(event.get("stadium_number", ""))
         race_no = str(event.get("race_number", ""))
-        captured = str(event.get("snapshot_at", ""))
         key = (date, venue, race_no)
-        event_key = (*key, captured)
-        if event_key in existing_keys:
+        if any(existing_key[:3] == key for existing_key in existing_keys):
             continue
-        snapshot = snapshots.get(event_key)
+        snapshot = snapshots.get(key)
         if snapshot is None:
             missing_snapshot += 1
+            continue
+        captured = str(snapshot.get("captured_at", ""))
+        if not captured:
+            missing_snapshot += 1
+            continue
+        event_key = (*key, captured)
+        if event_key in existing_keys:
             continue
         race = races.get(key)
         if race is None:
