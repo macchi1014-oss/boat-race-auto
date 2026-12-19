@@ -51,6 +51,10 @@ jobs:
           python-version: '3.11'
       - name: Install Python dependencies
         run: python -m pip install -r requirements.txt
+
+      # Prioritize the official pre-race fields before slower optional/research tasks.
+      - name: Capture official BOAT RACE pre-race information
+        run: python official_beforeinfo_snapshot.py
       - name: Capture official trifecta odds
         continue-on-error: true # Odds collection is research-only and must not block other snapshots.
         run: |
@@ -67,8 +71,6 @@ jobs:
       - name: Capture direct Boatcast preview snapshots
         continue-on-error: true # Boatcast 403 must not block official BOAT RACE capture.
         run: python direct_boatcast_preview_capture.py
-      - name: Capture official BOAT RACE pre-race information
-        run: python official_beforeinfo_snapshot.py
       - name: Audit exhibition and actual start timing
         run: python official_beforeinfo_st_audit.py
       - name: Build prediction-time-safe late official preview shadow
