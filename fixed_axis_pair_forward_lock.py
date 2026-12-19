@@ -64,11 +64,11 @@ def load_races():
 
 
 def load_snapshots():
-    """Return the latest official pre-race snapshot for each race.
+    """Return chronologically ordered official snapshots grouped by race.
 
-    predictions.csv has generated_at, not snapshot_at. Therefore the snapshot
-    must be joined by race identity, and its own captured_at is stored in the
-    immutable lock record.
+    The forward comparison must use the same first complete 12-20 minute
+    snapshot window as the frozen historical shadow protocol. Locking the
+    first snapshot within 120 minutes would create a timing mismatch.
     """
     found = {}
     if not SNAPSHOTS.exists():
@@ -84,10 +84,23 @@ def load_snapshots():
             captured = str(item.get("captured_at", ""))
             if not all(key) or not captured:
                 continue
-            previous = found.get(key)
-            if previous is None or captured > str(previous.get("captured_at", "")):
-                found[key] = item
+            found.setdefault(key, []).append(item)
+    for items in found.values():
+        items.sort(key=lambda item: str(item.get("captured_at", "")))
     return found
+
+
+def complete_normal_snapshot(snapshot):
+    boats = snapshot.get("boats") or {}
+    if set(boats) != set("123456"):
+        return False
+    return all(
+        str(boat.get("start_timing_flag") or "").upper() == "NORMAL"
+        and number(boat.get("start_timing_value")) is not None
+        and number(boat.get("exhibition_time")) is not None
+        and number(boat.get("course_number")) is not None
+        for boat in boats.values()
+    )
 
 
 def build_boats(race, snapshot):
@@ -170,15 +183,26 @@ def main():
         key = (date, venue, race_no)
         if any(existing_key[:3] == key for existing_key in existing_keys):
             continue
-        snapshot = snapshots.get(key)
-        if snapshot is None:
+        generated_at = str(event.get("generated_at", ""))
+        eligible = []
+        for candidate in snapshots.get(key, []):
+            captured_at = str(candidate.get("captured_at", ""))
+            minutes_left = number(candidate.get("minutes_left"))
+            if not captured_at or captured_at <= generated_at:
+                continue
+            if minutes_left is None or not 12.0 <= minutes_left <= 20.0:
+                continue
+            if not complete_normal_snapshot(candidate):
+                continue
+            eligible.append(candidate)
+        if not eligible:
             missing_snapshot += 1
             continue
+        snapshot = eligible[0]
         captured = str(snapshot.get("captured_at", ""))
-        if not captured:
-            missing_snapshot += 1
-            continue
         event_key = (*key, captured)
+        if any(existing_key[:3] == key for existing_key in existing_keys):
+            continue
         if event_key in existing_keys:
             continue
         race = races.get(key)
