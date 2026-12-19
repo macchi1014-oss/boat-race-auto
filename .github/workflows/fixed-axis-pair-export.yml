@@ -1,0 +1,66 @@
+name: Fixed Axis Pair Candidate Export
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'fixed_axis_pair_candidate_export.py'
+      - '.github/workflows/fixed-axis-pair-export.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fixed-axis-pair-export
+  cancel-in-progress: false
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Validate and run exporter
+        run: |
+          python -m py_compile fixed_axis_pair_candidate_export.py
+          python fixed_axis_pair_candidate_export.py
+          python - <<'PY'
+          import csv
+          from collections import Counter
+          from pathlib import Path
+          path = Path("data/fixed_axis_pair_candidates.csv")
+          with path.open(encoding="utf-8-sig", newline="") as f:
+              rows = list(csv.DictReader(f))
+          counts = Counter((r["date"], r["stadium_number"], r["race_number"], r["snapshot_at"]) for r in rows)
+          bad = {k: n for k, n in counts.items() if n != 30}
+          print(f"candidate_rows={len(rows)} events={len(counts)} malformed_events={len(bad)}")
+          if bad:
+              raise SystemExit(f"Expected exactly 30 conditional pairs per event: {list(bad.items())[:5]}")
+          if not rows:
+              raise SystemExit("No candidate rows exported")
+          PY
+
+      - name: Commit research output
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/fixed_axis_pair_candidates.csv
+          if git diff --cached --quiet; then
+            echo "No candidate export changes"
+            exit 0
+          fi
+          git commit -m "Update fixed-axis conditional pair candidates"
+          git push
