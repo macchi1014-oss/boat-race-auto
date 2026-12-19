@@ -65,14 +65,15 @@ def rank_values(rows, field, lower_is_better=True):
 
 def baseline_order(prediction):
     ordered = []
-    for ticket in (prediction.get("main_candidates") or "").split(";"):
-        lane = ticket.split("-")[0].strip()
-        if lane in LANES and lane not in ordered:
-            ordered.append(lane)
-    # top4_candidates is the explicit candidate set; retain its order for
-    # candidates not already represented in the main ticket sequence.
+    # top4_candidates is the model's explicit ranked candidate list; use it
+    # first so ticket repetition cannot distort the baseline rank.
     for lane in (prediction.get("top4_candidates") or "").split(";"):
         lane = lane.strip()
+        if lane in LANES and lane not in ordered:
+            ordered.append(lane)
+    # If the explicit list is incomplete, fill from main-ticket first axes.
+    for ticket in (prediction.get("main_candidates") or "").split(";"):
+        lane = ticket.split("-")[0].strip()
         if lane in LANES and lane not in ordered:
             ordered.append(lane)
     for lane in LANES:
