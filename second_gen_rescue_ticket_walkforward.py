@@ -132,7 +132,7 @@ def main():
   day=[]
   for r in test:
    proposal=add_rescue_ticket(r,chosen)
-   item={**r,"baseline_hit":r["base_hit"],"rescue_hit":int(proposal is not None and r["winner"] in proposal["tickets"]),
+   item={**r,"baseline_hit":r["base_hit"],"rescue_hit":int(r["winner"] in (proposal["tickets"] if proposal is not None else r["main"]+r["backup"])),
          "proposal":proposal}
    day.append(item); oos.append(item)
   folds.append({"test_date":dates[i],"train_end":dates[i-1],"train_misses":len(misses),
