@@ -95,10 +95,18 @@ def main():
 
     train_metrics = {f"axes_{a}": score(train, f"axes_{a}") for a in (1, 2, 3)}
     train_metrics["baseline"] = score(train, "baseline")
-    # Select solely on training ROI; ties prefer fewer axis changes (2, then 1, then 3).
-    selected = max((1, 2, 3), key=lambda a: (
-        train_metrics[f"axes_{a}"]["roi_percent"] if train_metrics[f"axes_{a}"]["roi_percent"] is not None else -1,
-        -abs(a - 2)))
+    # Compare the unchanged baseline against every axis-count policy.
+    # Training ROI is the only selection signal; ties prefer the baseline,
+    # then the two-axis policy, then one and three axes (stable conservative order).
+    policy_order = ("baseline", "axes_2", "axes_1", "axes_3")
+    selected_policy = max(
+        policy_order,
+        key=lambda policy: (
+            train_metrics[policy]["roi_percent"]
+            if train_metrics[policy]["roi_percent"] is not None else -1,
+            -policy_order.index(policy),
+        ),
+    )
     test_metrics = {f"axes_{a}": score(test, f"axes_{a}") for a in (1, 2, 3)}
     test_metrics["baseline"] = score(test, "baseline")
     result = {
@@ -106,16 +114,20 @@ def main():
         "strict_chronological_split": True, "whole_calendar_dates_only": True,
         "pre_race_ticket_inputs_only": True, "payout_used_only_as_outcome_label": True,
         "policy_selected_on_train_only": True, "selected_policy_frozen_before_test": True,
+        "baseline_included_in_policy_selection": True,
+        "selection_candidates": list(policy_order),
         "variant": VARIANT, "train_date_range": [min(r["date"] for r in train), TRAIN_END],
         "test_date_range": [TEST_START, max(r["date"] for r in test)],
         "train_races": len(train), "test_races": len(test),
         "minimum_training_races": MIN_TRAIN_RACES,
-        "train_metrics": train_metrics, "selected_axis_count": selected,
-        "selected_train_metrics": train_metrics[f"axes_{selected}"],
+        "train_metrics": train_metrics, "selected_policy": selected_policy,
+        "selected_axis_count": int(selected_policy.replace("axes_", "")) if selected_policy.startswith("axes_") else None,
+        "selected_train_metrics": train_metrics[selected_policy],
         "test_metrics": test_metrics,
-        "selected_policy_test_metrics": test_metrics[f"axes_{selected}"],
+        "selected_policy_test_metrics": test_metrics[selected_policy],
         "test_roi_delta_vs_baseline_points": round(
-            test_metrics[f"axes_{selected}"]["roi_percent"] - test_metrics["baseline"]["roi_percent"], 2),
+            test_metrics[selected_policy]["roi_percent"] - test_metrics["baseline"]["roi_percent"], 2)
+            if test_metrics[selected_policy]["roi_percent"] is not None and test_metrics["baseline"]["roi_percent"] is not None else None,
         "caveats": [
             "Single chronological holdout with a short date window; uncertainty remains high.",
             "ROI is hypothetical at six tickets x 100 yen per settled race.",
