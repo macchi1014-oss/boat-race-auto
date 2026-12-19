@@ -89,10 +89,7 @@ def add_rescue_ticket(race,rule):
  top4=race["top4"]
  rank={lane:i for i,lane in enumerate(top4)}
  rank[rescue]=4
- for lane in race["lanes"]:
-  if lane not in rank: rank[lane]=5+int(lane not in race["lanes"][:0])
- # Stable tie-break for any remaining outsider lanes.
- outsider_order=[lane for lane in race["lanes"] if lane not in rank or lane != rescue and lane not in top4]
+ # Rank the other outsiders behind the selected rescue lane for stable backup sorting.
  for i,lane in enumerate([x for x in race["lanes"] if x not in top4 and x != rescue],5): rank[lane]=i
  # Preserve main three and the two strongest original backups; replace only the weakest backup.
  backups=sorted(race["backup"],key=lambda c:(combo_score(c,rank),c))
