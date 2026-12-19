@@ -76,7 +76,7 @@ def build():
    ranked=sorted(zip(lanes,scores),key=lambda x:(x[1],int(x[0])))
    rules[rule]=next((lane for lane,_ in ranked if lane not in top4),None)
   races.append({"key":k,"date":k[0],"winner":winner,"payout":int(payout),"high":int(payout>=HIGH),
-                "top4":top4,"main":main,"backup":backup,"base_hit":int(winner in main+backup),"rules":rules})
+                "top4":top4,"lanes":lanes,"main":main,"backup":backup,"base_hit":int(winner in main+backup),"rules":rules})
  return sorted(races,key=lambda r:(r["date"],int(r["key"][1]),int(r["key"][2])))
 
 def combo_score(combo,rank):
@@ -89,6 +89,11 @@ def add_rescue_ticket(race,rule):
  top4=race["top4"]
  rank={lane:i for i,lane in enumerate(top4)}
  rank[rescue]=4
+ for lane in race["lanes"]:
+  if lane not in rank: rank[lane]=5+int(lane not in race["lanes"][:0])
+ # Stable tie-break for any remaining outsider lanes.
+ outsider_order=[lane for lane in race["lanes"] if lane not in rank or lane != rescue and lane not in top4]
+ for i,lane in enumerate([x for x in race["lanes"] if x not in top4 and x != rescue],5): rank[lane]=i
  # Preserve main three and the two strongest original backups; replace only the weakest backup.
  backups=sorted(race["backup"],key=lambda c:(combo_score(c,rank),c))
  kept=backups[:2]
