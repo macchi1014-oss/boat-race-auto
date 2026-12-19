@@ -1,0 +1,82 @@
+name: Fixed Axis Pair Prospective Lock (Research Only)
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_run:
+    workflows:
+      - Near Deadline Snapshot Capture
+    types:
+      - completed
+  push:
+    branches: [main]
+    paths:
+      - 'fixed_axis_pair_forward_lock.py'
+      - 'fixed_axis_pair_forward_evaluation.py'
+      - '.github/workflows/fixed-axis-pair-forward-lock.yml'
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: boat-race-auto-${{ github.ref }}
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  lock:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Generate append-only forward candidates and evaluate settled races
+        run: |
+          python -m py_compile fixed_axis_pair_forward_lock.py fixed_axis_pair_forward_evaluation.py
+          python fixed_axis_pair_forward_lock.py
+          python fixed_axis_pair_forward_evaluation.py
+      - name: Validate prospective lock safeguards
+        run: |
+          python - <<'PY'
+          import csv, json
+          from pathlib import Path
+          candidate_path = Path('data/fixed_axis_pair_forward_lock.csv')
+          report_path = Path('data/fixed_axis_pair_forward_evaluation.json')
+          if not candidate_path.exists() or not report_path.exists():
+              raise SystemExit('Forward-lock output missing')
+          with candidate_path.open(encoding='utf-8-sig', newline='') as f:
+              rows = list(csv.DictReader(f))
+          groups = {}
+          for row in rows:
+              key = (row['date'], row['stadium_number'], row['race_number'], row['snapshot_at'])
+              groups[key] = groups.get(key, 0) + 1
+              if row['date'] < '2026-12-20':
+                  raise SystemExit('Pre-lock retrospective event entered forward file')
+          if any(count != 20 for count in groups.values()):
+              raise SystemExit('Each prospective event must have exactly 20 ordered pairs')
+          report = json.loads(report_path.read_text(encoding='utf-8'))
+          if report.get('research_only') is not True or report.get('live_logic_changed') is not False:
+              raise SystemExit('Research-only safeguard missing')
+          if report.get('forward_start_date') != '2026-12-20':
+              raise SystemExit('Unexpected prospective start date')
+          if report.get('outcomes_used_only_for_evaluation') is not True:
+              raise SystemExit('Outcome separation safeguard missing')
+          print(json.dumps(report.get('counts', {}), ensure_ascii=False))
+          PY
+      - name: Commit forward-lock outputs
+        run: |
+          if [[ -n "$(git status --porcelain data/fixed_axis_pair_forward_lock.csv data/fixed_axis_pair_forward_evaluation.json)" ]]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add data/fixed_axis_pair_forward_lock.csv data/fixed_axis_pair_forward_evaluation.json
+            git commit -m "Update fixed-axis prospective pair validation"
+            git push origin main
+          fi
