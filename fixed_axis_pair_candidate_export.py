@@ -177,7 +177,7 @@ def main():
     print(json.dumps({
         "events_in_history": len(read_csv(HISTORY)),
         "candidate_rows": len(output),
-        "expected_rows_per_scored_event": 30,
+        "expected_rows_per_scored_event": 20,
         "missing_snapshot": missing_snapshot,
         "missing_race": missing_race,
         "scorer_unavailable": unavailable,
