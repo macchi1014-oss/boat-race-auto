@@ -867,6 +867,38 @@ jobs:
           print(f"Validated boat top-two rescue audit on {d['paired_races']} races; production unchanged.")
           PY
 
+      - name: Run prior-date rescue candidate walk-forward
+        run: python second_gen_rescue_candidate_walkforward.py
+
+      - name: Validate prior-date rescue candidate safeguards
+        run: |
+          python - <<'PY'
+          import csv
+          import json
+          from pathlib import Path
+          jp = Path("data/second_gen_rescue_candidate_walkforward.json")
+          cp = Path("data/second_gen_rescue_candidate_walkforward.csv")
+          if not jp.exists() or not cp.exists() or cp.stat().st_size == 0:
+              raise SystemExit("Rescue candidate walk-forward outputs are missing")
+          d = json.loads(jp.read_text(encoding="utf-8"))
+          for flag in ("research_only", "does_not_change_live_predictions",
+                       "strict_expanding_window_prior_dates_only",
+                       "same_day_results_excluded_from_rule_selection",
+                       "whole_calendar_dates_only",
+                       "selected_rule_by_prior_missed_winner_recovery_rate"):
+              if d.get(flag) is not True:
+                  raise SystemExit(f"Rescue candidate safeguard missing: {flag}")
+          if d.get("out_of_sample_races", 0) <= 0 or d.get("fold_count", 0) <= 0:
+              raise SystemExit("Rescue candidate walk-forward has no OOS sample")
+          if d.get("expanded_top5_winner_coverage_percent", 0) < d.get("baseline_top4_winner_coverage_percent", 0):
+              raise SystemExit("Expanded candidate coverage cannot be below baseline coverage")
+          with cp.open(newline="", encoding="utf-8-sig") as f:
+              rows = list(csv.DictReader(f))
+          if len(rows) != d["fold_count"]:
+              raise SystemExit("Rescue candidate walk-forward CSV fold count mismatch")
+          print(f"Validated prior-date rescue walk-forward: {d['out_of_sample_races']} OOS races; production unchanged.")
+          PY
+
       - name: Validate backup first-place-axis breadth on chronological holdout
         run: python second_gen_ticket_axis_forward_validation.py
 
