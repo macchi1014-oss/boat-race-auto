@@ -7,11 +7,13 @@ intentionally does not import main.py, read results, or read payout fields.
 """
 import csv
 import json
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 DATA = Path("data")
 START_DATE = "2026-12-20"
 PREDICTIONS = DATA / "predictions.csv"
+PREDICTION_SNAPSHOTS = DATA / "race_snapshots.jsonl"
 SNAPSHOTS = DATA / "official_beforeinfo_snapshots.jsonl"
 OUT = DATA / "fixed_axis_pair_forward_lock.csv"
 WEIGHTS = (
@@ -43,6 +45,59 @@ def read_csv(path):
         return []
     with path.open(encoding="utf-8-sig", newline="") as f:
         return list(csv.DictReader(f))
+
+
+def parse_timestamp(value):
+    if not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(str(value).strip().replace("Z", "+00:00"))
+        return parsed.replace(tzinfo=timezone(timedelta(hours=9))) if parsed.tzinfo is None else parsed
+    except ValueError:
+        return None
+
+
+def load_prediction_timeline():
+    """Rebuild the prediction version that existed immediately before each preview.
+
+    The append-only race_snapshots ledger is authoritative. predictions.csv is
+    only a fallback for events whose archived prediction snapshots are absent.
+    Use main_candidates because that is the contemporaneous six-ticket baseline
+    stored by the historical shadow protocol.
+    """
+    versions = {}
+    if PREDICTION_SNAPSHOTS.exists():
+        with PREDICTION_SNAPSHOTS.open(encoding="utf-8") as stream:
+            for line in stream:
+                try:
+                    item = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                key = (str(item.get("date", "")), str(item.get("stadium_number", "")),
+                       str(item.get("race_number", "")))
+                captured = parse_timestamp(item.get("captured_at"))
+                prediction = item.get("prediction") or {}
+                if (key[0] >= START_DATE and captured
+                        and prediction.get("main_candidates")
+                        and prediction.get("backup_candidates")):
+                    versions.setdefault(key, []).append((captured, prediction))
+    # Fallback only where an archived prediction version is unavailable.
+    for row in read_csv(PREDICTIONS):
+        key = (str(row.get("date", "")), str(row.get("stadium_number", "")),
+               str(row.get("race_number", "")))
+        captured = parse_timestamp(row.get("generated_at"))
+        if (key[0] >= START_DATE and captured and row.get("main_candidates")
+                and row.get("backup_candidates")):
+            versions.setdefault(key, []).append((captured, row))
+    for key, items in versions.items():
+        unique = {}
+        for captured, prediction in items:
+            signature = (captured.isoformat(),
+                         prediction.get("main_candidates", ""),
+                         prediction.get("backup_candidates", ""))
+            unique[signature] = (captured, prediction)
+        versions[key] = sorted(unique.values(), key=lambda pair: pair[0])
+    return versions
 
 
 def load_races():
@@ -165,7 +220,7 @@ def score_lanes(boats):
 
 
 def main():
-    predictions = [r for r in read_csv(PREDICTIONS) if str(r.get("date", "")) >= START_DATE]
+    prediction_timeline = load_prediction_timeline()
     existing = read_csv(OUT)
     existing_keys = {
         (r["date"], r["stadium_number"], r["race_number"], r["snapshot_at"])
@@ -176,29 +231,31 @@ def main():
     new_rows = []
     missing_snapshot = missing_race = unavailable = invalid_axis = 0
 
-    for event in predictions:
-        date = str(event.get("date", ""))
-        venue = str(event.get("stadium_number", ""))
-        race_no = str(event.get("race_number", ""))
-        key = (date, venue, race_no)
+    for key, prediction_versions in prediction_timeline.items():
+        date, venue, race_no = key
         if any(existing_key[:3] == key for existing_key in existing_keys):
             continue
-        generated_at = str(event.get("generated_at", ""))
         eligible = []
         for candidate in snapshots.get(key, []):
             captured_at = str(candidate.get("captured_at", ""))
             minutes_left = number(candidate.get("minutes_left"))
-            if not captured_at or captured_at <= generated_at:
+            captured_dt = parse_timestamp(captured_at)
+            if not captured_dt:
                 continue
             if minutes_left is None or not 12.0 <= minutes_left <= 20.0:
                 continue
             if not complete_normal_snapshot(candidate):
                 continue
-            eligible.append(candidate)
+            prior_predictions = [(generated, prediction) for generated, prediction in prediction_versions
+                                 if generated < captured_dt]
+            if not prior_predictions:
+                continue
+            generated_dt, prediction = prior_predictions[-1]
+            eligible.append((captured_dt, candidate, generated_dt, prediction))
         if not eligible:
             missing_snapshot += 1
             continue
-        snapshot = eligible[0]
+        captured_dt, snapshot, generated_dt, prediction = eligible[0]
         captured = str(snapshot.get("captured_at", ""))
         event_key = (*key, captured)
         if any(existing_key[:3] == key for existing_key in existing_keys):
@@ -218,7 +275,7 @@ def main():
             unavailable += 1
             continue
         scores, metric_count, metric_weight = result
-        baseline_main = [x for x in (event.get("baseline_main_candidates") or "").split(";") if x]
+        baseline_main = [x for x in (prediction.get("main_candidates") or "").split(";") if x]
         fixed_axis = baseline_main[0].split("-")[0] if baseline_main else ""
         if fixed_axis not in "123456" or len(fixed_axis) != 1:
             invalid_axis += 1
@@ -237,7 +294,7 @@ def main():
             new_rows.append({
                 "date": date, "stadium_number": venue, "race_number": race_no,
                 "snapshot_at": captured,
-                "baseline_generated_at": event.get("generated_at", ""),
+                "baseline_generated_at": generated_dt.isoformat(),
                 "fixed_axis": fixed_axis, "pair_rank": rank,
                 "second_lane": second, "third_lane": third,
                 "second_third_score": round(score, 6),
