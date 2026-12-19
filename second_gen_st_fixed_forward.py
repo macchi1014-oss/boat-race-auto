@@ -112,6 +112,10 @@ def main():
         for row in today:
             races[(str(row.get("stadium_number", "")), str(row.get("race_number", "")))].append(row)
         daily_rows = []
+        # Population history is unchanged throughout this target date. Compute
+        # its prior-only moments once per date rather than once per racer.
+        pop_mean = statistics.mean(population) if population else 0.17
+        pop_std = statistics.pstdev(population) if len(population) >= 2 else 0.04
         for (venue, race_no), rows in sorted(races.items()):
             actual = engine.winning_combo(rows)
             if not actual:
@@ -138,8 +142,6 @@ def main():
                             chosen = values
                             break
                     n = len(chosen)
-                    pop_mean = statistics.mean(population) if population else 0.17
-                    pop_std = statistics.pstdev(population) if len(population) >= 2 else 0.04
                     mean = (sum(chosen) + PRIOR_STRENGTH*pop_mean)/(n+PRIOR_STRENGTH)
                     std = statistics.pstdev(chosen) if n >= 2 else pop_std
                     std = (std*n + PRIOR_STRENGTH*pop_std)/(n+PRIOR_STRENGTH)
