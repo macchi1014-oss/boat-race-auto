@@ -135,8 +135,14 @@ def main():
         if not race:
             continue
 
-        baseline_main = model.split(prediction.get("main_candidates"))
-        baseline_backup = model.split(prediction.get("backup_candidates"))
+        # The active production selector may be a probability model. For this
+        # score-based course-ST ablation, anchor the comparison to the explicit
+        # legacy score baseline when it is present; do not compare score-derived
+        # candidates against the probability-selected live tickets.
+        baseline_main_source = prediction.get("baseline_main_candidates") or prediction.get("main_candidates")
+        baseline_backup_source = prediction.get("baseline_backup_candidates") or prediction.get("backup_candidates")
+        baseline_main = model.split(baseline_main_source)
+        baseline_backup = model.split(baseline_backup_source)
         baseline_tickets = baseline_main + baseline_backup
         if len(baseline_main) != 3 or len(baseline_backup) != 3 or len(set(baseline_tickets)) != 6:
             continue
