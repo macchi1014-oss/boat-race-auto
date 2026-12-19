@@ -11,7 +11,7 @@ from pathlib import Path
 
 DATA = Path("data")
 START_DATE = "2026-12-20"
-HISTORY = DATA / "official_beforeinfo_12_20_shadow_history.csv"
+PREDICTIONS = DATA / "predictions.csv"
 SNAPSHOTS = DATA / "official_beforeinfo_snapshots.jsonl"
 OUT = DATA / "fixed_axis_pair_forward_lock.csv"
 WEIGHTS = (
@@ -141,7 +141,7 @@ def score_lanes(boats):
 
 
 def main():
-    history = [r for r in read_csv(HISTORY) if str(r.get("date", "")) >= START_DATE]
+    predictions = [r for r in read_csv(PREDICTIONS) if str(r.get("date", "")) >= START_DATE]
     existing = read_csv(OUT)
     existing_keys = {
         (r["date"], r["stadium_number"], r["race_number"], r["snapshot_at"])
@@ -152,7 +152,7 @@ def main():
     new_rows = []
     missing_snapshot = missing_race = unavailable = invalid_axis = 0
 
-    for event in history:
+    for event in predictions:
         date = str(event.get("date", ""))
         venue = str(event.get("stadium_number", ""))
         race_no = str(event.get("race_number", ""))
@@ -223,6 +223,8 @@ def main():
     malformed = sum(n != 20 for n in counts.values())
     print(json.dumps({
         "forward_start_date": START_DATE,
+        "prediction_source": str(PREDICTIONS),
+        "results_or_payouts_used_for_generation": False,
         "candidate_events": len(counts),
         "candidate_rows": len(combined),
         "new_events_this_run": len(new_rows) // 20,
