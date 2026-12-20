@@ -178,7 +178,10 @@ def main():
         for kind in SOURCES:
             staged = STAGING / kind
             if staged.exists():
-                shutil.move(str(staged), str(ROOT / kind))
+                destination = ROOT / kind
+                destination.mkdir(parents=True, exist_ok=True)
+                for part in sorted(staged.glob("*.jsonl")):
+                    shutil.move(str(part), str(destination / part.name))
 
         # Verify installed partitions before deleting any legacy source.
         for kind, (source, expected) in summaries.items():
