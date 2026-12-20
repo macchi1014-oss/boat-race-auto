@@ -12,15 +12,10 @@ from collections import defaultdict
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+from snapshot_storage import iter_snapshot_rows
+
 JST = ZoneInfo("Asia/Tokyo")
 DATA_DIR = "data"
-SNAPSHOT_FILES = [
-    os.path.join(DATA_DIR, "race_snapshots.jsonl"),
-    # High-frequency Open API and official BOAT RACE pre-race captures;
-    # merge by race key and retain the latest timestamp-valid observation.
-    os.path.join(DATA_DIR, "race_snapshots_fast.jsonl"),
-    os.path.join(DATA_DIR, "official_beforeinfo_snapshots.jsonl"),
-]
 HISTORY_FILE = os.path.join(DATA_DIR, "racer_history.csv")
 PROFILE_FILE = os.path.join(DATA_DIR, "racer_profiles.csv")
 
@@ -75,42 +70,35 @@ def parse_datetime(value):
 
 def load_snapshots():
     snapshots = {}
-    for snapshot_file in SNAPSHOT_FILES:
-        if not os.path.exists(snapshot_file):
-            continue
-        with open(snapshot_file, encoding="utf-8") as handle:
-            for line in handle:
-                try:
-                    item = json.loads(line)
-                    if item.get("source") == "boatrace.jp/owpc/pc/race/beforeinfo":
-                        official_boats = item.get("boats") or {}
-                        preview_racers = {}
-                        for entry, boat in official_boats.items():
-                            preview_racers[str(entry)] = {
-                                "course_number": boat.get("course_number"),
-                                "start_timing": boat.get("start_timing"),
-                                "start_timing_source": boat.get("start_timing_source"),
-                                "exhibition_time": boat.get("exhibition_time"),
-                                "weight": boat.get("weight"),
-                                "tilt_adjustment": boat.get("tilt_adjustment"),
-                            }
-                        item = dict(item)
-                        item["preview"] = {"racers": preview_racers}
-                    key = (
-                        str(item.get("date", "")),
-                        str(item.get("stadium_number", "")),
-                        str(item.get("race_number", ""))
-                    )
-                    deadline = parse_datetime(item.get("closed_at"))
-                    captured = parse_datetime(item.get("captured_at"))
-                    # Require both timestamps and a capture strictly before deadline.
-                    if not deadline or not captured or captured >= deadline:
-                        continue
-                    previous = snapshots.get(key)
-                    if not previous or captured > previous[0]:
-                        snapshots[key] = (captured, item)
-                except (json.JSONDecodeError, TypeError):
-                    continue
+    for kind, is_official in (("race", False), ("race_fast", False), ("official", True)):
+        for original in iter_snapshot_rows(kind):
+            item = original
+            if is_official and item.get("source") == "boatrace.jp/owpc/pc/race/beforeinfo":
+                official_boats = item.get("boats") or {}
+                preview_racers = {}
+                for entry, boat in official_boats.items():
+                    preview_racers[str(entry)] = {
+                        "course_number": boat.get("course_number"),
+                        "start_timing": boat.get("start_timing"),
+                        "start_timing_source": boat.get("start_timing_source"),
+                        "exhibition_time": boat.get("exhibition_time"),
+                        "weight": boat.get("weight"),
+                        "tilt_adjustment": boat.get("tilt_adjustment"),
+                    }
+                item = dict(item)
+                item["preview"] = {"racers": preview_racers}
+            key = (
+                str(item.get("date", "")),
+                str(item.get("stadium_number", "")),
+                str(item.get("race_number", ""))
+            )
+            deadline = parse_datetime(item.get("closed_at"))
+            captured = parse_datetime(item.get("captured_at"))
+            if not deadline or not captured or captured >= deadline:
+                continue
+            previous = snapshots.get(key)
+            if not previous or captured > previous[0]:
+                snapshots[key] = (captured, item)
     return snapshots
 
 
