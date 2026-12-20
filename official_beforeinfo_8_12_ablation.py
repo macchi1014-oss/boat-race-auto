@@ -315,7 +315,7 @@ def main():
         "same_race_same_snapshot_paired": True,
         "ablation_overlays_only_requested_official_fields_on_archived_input": True,
         "variants": {
-            "baseline": "Saved prediction before the selected official snapshot.",
+            "baseline": "Rank-points baseline reconstructed from the exact archived prediction-time racers/preview input.",
             "exhibition_only": "Official exhibition time only; course remains at saved preview value.",
             "course_only": "Official course number only; exhibition time remains at saved preview value.",
             "both": "Official exhibition time and course number.",
@@ -349,10 +349,10 @@ def main():
         "limitations": [
             "Only archived prediction snapshots with full racers/preview inputs are eligible; the latest daily JSON and CSV fallback are not used.",
             "The rank-points baseline is reconstructed from archived prediction-time inputs; differences from saved selected picks are tracked as possible probability-model overlays, not excluded.",
-            "All three ablations start from the exact archived baseline input and replace only the requested official fields.",
-            "The saved live prediction is the baseline; all research variants are rescored from the same pre-race program and snapshot.",
-            "The adaptive lane-1 rule was discovered during retrospective exploration and is not an independent test; only later unseen races can validate it."
-            "All four conditions use six distinct trifecta tickets at a hypothetical 600 yen per race.",
+            "Every research variant starts from the exact archived prediction-time input and changes only the specified official fields or exhibition weight.",
+            "The rank-points baseline is reconstructed with the same production scoring function; saved selected picks may differ when the probability model overlays them.",
+            "The adaptive lane-1 rule was discovered during retrospective exploration and is not an independent test; only later unseen races can validate it.",
+            "Every condition uses six distinct trifecta tickets at a hypothetical 600 yen per race.",
             "This is a research comparison, not a real wager or proof of future profitability.",
             "Official exhibition start timing is not used as a model feature.",
         ],
