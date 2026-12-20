@@ -69,7 +69,7 @@ jobs:
           ):
               if not path.is_file() or path.stat().st_size == 0:
                   raise SystemExit(f"Missing or empty provenance artifact: {path}")
-          if manifest.get("reproducibility", {}).get("inputs_unchanged_before_and_after_backtest") is not True:
+          if manifest.get("reproducibility", {}).get("frozen_input_hashes_match") is not True:
               raise SystemExit("Manifest does not confirm unchanged backtest inputs")
           print("Manifest and all frozen input/output files validated.")
           print(json.dumps(manifest.get("model_summaries", {}), ensure_ascii=False, indent=2))
