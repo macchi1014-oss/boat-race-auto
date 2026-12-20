@@ -37,7 +37,13 @@ def iter_snapshot_files(kind: str, include_legacy: bool = True) -> Iterator[Path
         raise ValueError(f"Unknown snapshot kind: {kind}")
     folder = SNAPSHOT_ROOT / kind
     if folder.exists():
-        yield from sorted(folder.glob("*.jsonl"))
+        yield from sorted(
+            folder.glob("*.jsonl"),
+            key=lambda path: (
+                path.name.split(".part", 1)[0],
+                int(path.stem.rsplit("part", 1)[1]),
+            ),
+        )
     legacy = DATA_DIR / KINDS[kind]
     if include_legacy and legacy.exists():
         yield legacy
