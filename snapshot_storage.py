@@ -32,13 +32,15 @@ def _safe_date(value: object) -> str:
     return "_undated"
 
 
-def iter_snapshot_files(kind: str, include_legacy: bool = True) -> Iterator[Path]:
+def iter_snapshot_files(kind: str, include_legacy: bool = True, date_filter: str | None = None) -> Iterator[Path]:
     if kind not in KINDS:
         raise ValueError(f"Unknown snapshot kind: {kind}")
     folder = SNAPSHOT_ROOT / kind
+    day = _safe_date(date_filter) if date_filter else None
     if folder.exists():
+        candidates = folder.glob(f"{day}.part*.jsonl") if day else folder.glob("*.jsonl")
         yield from sorted(
-            folder.glob("*.jsonl"),
+            candidates,
             key=lambda path: (
                 path.name.split(".part", 1)[0],
                 int(path.stem.rsplit("part", 1)[1]),
@@ -49,15 +51,16 @@ def iter_snapshot_files(kind: str, include_legacy: bool = True) -> Iterator[Path
         yield legacy
 
 
-def iter_snapshot_rows(kind: str, include_legacy: bool = True) -> Iterator[dict]:
-    for path in iter_snapshot_files(kind, include_legacy=include_legacy):
+def iter_snapshot_rows(kind: str, include_legacy: bool = True, date_filter: str | None = None) -> Iterator[dict]:
+    day = _safe_date(date_filter) if date_filter else None
+    for path in iter_snapshot_files(kind, include_legacy=include_legacy, date_filter=date_filter):
         with path.open(encoding="utf-8") as stream:
             for line in stream:
                 try:
                     item = json.loads(line)
                 except json.JSONDecodeError:
                     continue
-                if isinstance(item, dict):
+                if isinstance(item, dict) and (day is None or _safe_date(item.get("date")) == day):
                     yield item
 
 
@@ -94,10 +97,10 @@ def append_snapshot_rows(kind: str, rows: Iterable[dict]) -> int:
     return written
 
 
-def latest_by_race(kind: str, include_legacy: bool = True) -> dict:
+def latest_by_race(kind: str, include_legacy: bool = True, date_filter: str | None = None) -> dict:
     """Return latest row per (date, stadium_number, race_number) by captured_at."""
     latest = {}
-    for item in iter_snapshot_rows(kind, include_legacy=include_legacy):
+    for item in iter_snapshot_rows(kind, include_legacy=include_legacy, date_filter=date_filter):
         key = (
             str(item.get("date", "")),
             str(item.get("stadium_number", "")),
