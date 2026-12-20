@@ -334,7 +334,7 @@ def write_csv(path, fields, records):
 
 def record_prediction_snapshots(stadiums, prediction_map, now):
     last_snapshots = {}
-    for key, old in latest_by_race("race").items():
+    for key, old in latest_by_race("race", date_filter=now.strftime("%Y%m%d")).items():
         last_snapshots[key] = {
             "signature": old.get("signature"),
             "captured_at": old.get("captured_at")
