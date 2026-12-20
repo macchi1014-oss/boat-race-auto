@@ -10,6 +10,7 @@ import json
 from pathlib import Path
 
 import main as engine
+from snapshot_storage import iter_snapshot_rows
 
 DATA = Path("data")
 HISTORY = DATA / "official_beforeinfo_12_20_shadow_history.csv"
@@ -57,17 +58,10 @@ def load_races():
 
 def load_snapshots():
     found = {}
-    if not SNAPSHOTS.exists():
-        return found
-    with SNAPSHOTS.open(encoding="utf-8") as handle:
-        for line in handle:
-            try:
-                item = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            key = (str(item.get("date", "")), str(item.get("stadium_number", "")),
-                   str(item.get("race_number", "")), str(item.get("captured_at", "")))
-            found[key] = item
+    for item in iter_snapshot_rows("official"):
+        key = (str(item.get("date", "")), str(item.get("stadium_number", "")),
+               str(item.get("race_number", "")), str(item.get("captured_at", "")))
+        found[key] = item
     return found
 
 
