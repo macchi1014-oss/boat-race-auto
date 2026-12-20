@@ -16,6 +16,7 @@ on:
       - '.github/workflows/near-deadline-snapshot.yml'
       - '.github/workflows/official-trifecta-odds-snapshot.yml'
       - 'second_gen_near_deadline_snapshot.py'
+      - 'snapshot_storage.py'
       - 'direct_boatcast_preview_capture.py'
       - 'official_beforeinfo_snapshot.py'
       - 'official_beforeinfo_st_audit.py'
@@ -214,6 +215,12 @@ jobs:
               git add "$file"
             fi
           done
+          # New partitioned snapshot streams replace the monolithic JSONL logs.
+          for directory in data/snapshots/race_fast data/snapshots/official; do
+            if [ -d "$directory" ]; then
+              git add -A "$directory"
+            fi
+          done
           if ! git diff --cached --quiet; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -235,6 +242,11 @@ jobs:
                     continue
                   fi
                   git add "$file"
+                fi
+              done
+              for directory in data/snapshots/race_fast data/snapshots/official; do
+                if [ -d "$directory" ]; then
+                  git add -A "$directory"
                 fi
               done
             }
