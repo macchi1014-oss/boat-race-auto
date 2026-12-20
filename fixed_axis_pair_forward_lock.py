@@ -15,8 +15,6 @@ from snapshot_storage import iter_snapshot_rows
 DATA = Path("data")
 START_DATE = "2026-12-20"
 PREDICTIONS = DATA / "predictions.csv"
-PREDICTION_SNAPSHOTS = DATA / "race_snapshots.jsonl"
-SNAPSHOTS = DATA / "official_beforeinfo_snapshots.jsonl"
 OUT = DATA / "fixed_axis_pair_forward_lock.csv"
 WEIGHTS = (
     ("national_win_rate", True, 2),
