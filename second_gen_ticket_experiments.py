@@ -81,6 +81,33 @@ def strategies(row):
     force_any = current.copy()
     force_any[weakest_index] = "-".join(best_fifth_any)
 
+    # Position-aware fifth-candidate policies. Keep all three main tickets,
+    # replace only the weakest backup ticket, and choose the fifth-ranked
+    # boat's finishing position from a fixed lane-based rule.
+    backup_scores = [score_combo(tuple(ticket.split("-")), scores) for ticket in current[3:]]
+    weakest_backup = min(range(3), key=lambda i: (backup_scores[i], i))
+
+    def position_policy(position_by_lane):
+        position = position_by_lane[int(fifth)]
+        candidates = []
+        for first, second in itertools.permutations(rank4, 2):
+            combo = [None, None, None]
+            combo[position - 1] = fifth
+            remaining = [i for i in range(3) if combo[i] is None]
+            combo[remaining[0]] = first
+            combo[remaining[1]] = second
+            candidates.append(tuple(combo))
+        best = sorted(
+            candidates,
+            key=lambda c: (-score_combo(c, scores), tuple(map(int, c)))
+        )[0]
+        tickets = current.copy()
+        tickets[3 + weakest_backup] = "-".join(best)
+        return tickets
+
+    lane1_second_others_third = position_policy({1: 2, 2: 3, 3: 3, 4: 3, 5: 3, 6: 3})
+    inner_lanes_first_outer_third = position_policy({1: 1, 2: 1, 3: 1, 4: 3, 5: 3, 6: 3})
+
     # Six highest weighted combinations from five candidates, without
     # imposing an axis-diversity rule.
     top5_six = ["-".join(c) for c in ranked5[:6]]
@@ -104,6 +131,8 @@ def strategies(row):
         "top5_six_highest_score": top5_six,
         "top5_force_third": force_third,
         "top5_force_any": force_any,
+        "lane1_second_others_third": lane1_second_others_third,
+        "inner_lanes_first_outer_third": inner_lanes_first_outer_third,
         **allocations,
     }
 
