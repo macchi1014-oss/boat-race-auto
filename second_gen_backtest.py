@@ -195,6 +195,8 @@ def make_picks(boats, use_history):
         "backup": ";".join("-".join(item[1:]) for item in backup),
         "top1": top_boats[0],
         "top4": ";".join(top_boats),
+        "all_boats": ";".join(sorted(scores, key=lambda lane: (-scores[lane], int(lane)))),
+        "all_scores": json.dumps(scores, sort_keys=True),
         "score_gap": scores[top_boats[0]] - scores[top_boats[1]],
         "metrics_used": used,
     }
@@ -349,7 +351,8 @@ def main():
                     "date": date, "stadium_number": key[1], "race_number": key[2],
                     "model": model_name, "main_candidates": picks["main"],
                     "backup_candidates": picks["backup"], "top1_candidate": picks["top1"],
-                    "top4_candidates": picks["top4"], "score_gap": picks["score_gap"],
+                    "top4_candidates": picks["top4"], "all_boat_ranking": picks["all_boats"],
+                    "all_boat_scores": picks["all_scores"], "score_gap": picks["score_gap"],
                     "metrics_used": picks["metrics_used"], "winning_combination": actual,
                     "winner_top1": "1" if picks["top1"] == winner_lane else "0",
                     "winner_in_top4": "1" if winner_lane in picks["top4"].split(";") else "0",
@@ -373,7 +376,7 @@ def main():
     fields = [
         "date", "stadium_number", "race_number", "model",
         "main_candidates", "backup_candidates", "top1_candidate", "top4_candidates",
-        "score_gap", "metrics_used", "winning_combination",
+        "all_boat_ranking", "all_boat_scores", "score_gap", "metrics_used", "winning_combination",
         "winner_top1", "winner_in_top4", "combo_hit", "payout_yen",
         "prior_history_rows",
     ]
