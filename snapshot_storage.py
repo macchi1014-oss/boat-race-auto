@@ -15,9 +15,9 @@ SNAPSHOT_ROOT = DATA_DIR / "snapshots"
 MAX_PART_BYTES = 40 * 1024 * 1024
 
 KINDS = {
-    "race": DATA_DIR / "race_snapshots.jsonl",
-    "race_fast": DATA_DIR / "race_snapshots_fast.jsonl",
-    "official": DATA_DIR / "official_beforeinfo_snapshots.jsonl",
+    "race": "race_snapshots.jsonl",
+    "race_fast": "race_snapshots_fast.jsonl",
+    "official": "official_beforeinfo_snapshots.jsonl",
 }
 
 
@@ -38,7 +38,7 @@ def iter_snapshot_files(kind: str, include_legacy: bool = True) -> Iterator[Path
     folder = SNAPSHOT_ROOT / kind
     if folder.exists():
         yield from sorted(folder.glob("*.jsonl"))
-    legacy = KINDS[kind]
+    legacy = DATA_DIR / KINDS[kind]
     if include_legacy and legacy.exists():
         yield legacy
 
@@ -58,7 +58,7 @@ def iter_snapshot_rows(kind: str, include_legacy: bool = True) -> Iterator[dict]
 def _next_part_path(kind: str, day: str) -> Path:
     folder = SNAPSHOT_ROOT / kind
     folder.mkdir(parents=True, exist_ok=True)
-    parts = sorted(folder.glob(f"{day}.part*.jsonl"))
+    parts = sorted(folder.glob(f"{day}.part*.jsonl"), key=lambda p: int(p.stem.rsplit("part", 1)[1]))
     if not parts:
         return folder / f"{day}.part000.jsonl"
     current = parts[-1]
