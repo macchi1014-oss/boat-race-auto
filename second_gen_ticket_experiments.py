@@ -125,6 +125,17 @@ def strategies(row):
             "-".join(c) for c in selected
         ]
 
+    # Conditional activation experiments: only use the lane-aware fifth-boat
+    # ticket when its score is close to the fourth-ranked boat. Thresholds are
+    # fixed in advance here for diagnostics, not tuned on the full sample.
+    gap = scores[lanes[3]] - scores[fifth]
+    conditional_all_lanes = current.copy()
+    if gap <= 3:
+        conditional_all_lanes[3 + weakest_backup] = "-".join(best_fifth_third)
+    conditional_inner_lanes = current.copy()
+    if int(fifth) <= 3 and gap <= 3:
+        conditional_inner_lanes[3 + weakest_backup] = "-".join(best_fifth_third)
+
     return {
         "current": current,
         "top4_six_highest_score": ["-".join(c) for c in ranked4[:6]],
@@ -133,6 +144,8 @@ def strategies(row):
         "top5_force_any": force_any,
         "lane1_second_others_third": lane1_second_others_third,
         "inner_lanes_first_outer_third": inner_lanes_first_outer_third,
+        "conditional_gap_le_3_all_lanes": conditional_all_lanes,
+        "conditional_inner_lane_gap_le_3": conditional_inner_lanes,
         **allocations,
     }
 
