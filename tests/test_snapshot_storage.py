@@ -47,17 +47,17 @@ class SnapshotStorageTests(unittest.TestCase):
 
 
     def test_partition_rotation_keeps_each_part_below_limit(self):
-        snapshot_storage.MAX_PART_BYTES = 100
+        snapshot_storage.MAX_PART_BYTES = 300
         try:
             rows = [
                 {"date": "20261221", "stadium_number": "1", "race_number": str(i),
-                 "captured_at": f"2026-12-21T10:{i:02d}:00+09:00", "payload": "x" * 65}
+                 "captured_at": f"2026-12-21T10:{i:02d}:00+09:00", "payload": "x" * 70}
                 for i in range(4)
             ]
             self.assertEqual(snapshot_storage.append_snapshot_rows("race", rows), 4)
             files = sorted((self.data / "snapshots" / "race").glob("*.jsonl"))
             self.assertGreater(len(files), 1)
-            self.assertTrue(all(path.stat().st_size <= 100 for path in files))
+            self.assertTrue(all(path.stat().st_size <= 300 for path in files))
             self.assertEqual(len(list(snapshot_storage.iter_snapshot_rows("race", include_legacy=False))), 4)
         finally:
             snapshot_storage.MAX_PART_BYTES = 40 * 1024 * 1024
