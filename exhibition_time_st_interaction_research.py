@@ -4,6 +4,7 @@ import csv,json,os
 from collections import defaultdict
 from datetime import datetime,timezone,timedelta
 from itertools import permutations
+from snapshot_storage import iter_snapshot_rows
 DATA="data"; JST=timezone(timedelta(hours=9)); STAKE=600
 
 def dt(v):
@@ -138,14 +139,10 @@ def main():
     for p in rows(DATA+"/predictions.csv"):
         k=key(p);g=dt(p.get("generated_at"));deadline=dt(p.get("closed_at"))
         if g and deadline and g<deadline and (k not in pred or g>pred[k][0]):pred[k]=(g,p)
-    snaps=defaultdict(list);path=DATA+"/official_beforeinfo_snapshots.jsonl"
-    if os.path.exists(path):
-        with open(path,encoding="utf-8") as f:
-            for line in f:
-                try:
-                    s=json.loads(line);t=dt(s.get("captured_at"))
-                    if t:snaps[key(s)].append((t,s))
-                except (ValueError,TypeError,json.JSONDecodeError):pass
+    snaps=defaultdict(list)
+    for s in iter_snapshot_rows("official"):
+        t=dt(s.get("captured_at"))
+        if t:snaps[key(s)].append((t,s))
     for v in snaps.values():v.sort(key=lambda x:x[0])
     # Freeze prospective tickets before consulting settled outcomes.
     frozen_ledger=build_frozen_forecasts(pred,snaps)
