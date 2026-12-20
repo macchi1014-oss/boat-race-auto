@@ -53,6 +53,9 @@ jobs:
             echo "No course-ST multiplier research changes."
           else
             git commit -m "Update course ST multiplier shadow research"
+            # Other research scripts may leave unrelated generated files in the
+            # worktree. Preserve them outside this commit so rebase can proceed.
+            git stash push --include-untracked -m "preserve unrelated research outputs before multiplier rebase"
             git pull --rebase origin main
             git push
           fi
