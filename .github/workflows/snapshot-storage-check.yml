@@ -36,5 +36,7 @@ jobs:
             official_exhibition_st_forward_shadow.py \
             official_beforeinfo_12_20_shadow.py \
             official_beforeinfo_ablation.py
+      - name: Dry-run migration and scan all Python readers
+        run: python migrate_snapshot_storage.py
       - name: Test snapshot storage helper
         run: python -m unittest discover -s tests -p "test_snapshot_storage.py"
