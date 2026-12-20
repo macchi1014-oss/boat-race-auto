@@ -8,6 +8,8 @@ saved live baseline, exhibition-time-only, course-only, and both fields.
 No result or payout is passed to the predictor. This script never changes live picks.
 """
 import csv
+import hashlib
+import inspect
 import json
 import os
 from collections import defaultdict
@@ -35,7 +37,7 @@ JST = timezone(timedelta(hours=9))
 VARIANTS = ("baseline", "exhibition_only", "course_only", "both", "exhibition_weight_1", "exhibition_weight_3", "exhibition_weight_4", "adaptive_lane1_weight")
 FIELDS = [
     "date", "stadium_number", "race_number", "baseline_generated_at",
-    "snapshot_at", "minutes_left", "baseline_main", "baseline_backup",
+    "prediction_input_captured_at", "snapshot_at", "minutes_left", "baseline_main", "baseline_backup",
     "exhibition_only_main", "exhibition_only_backup",
     "course_only_main", "course_only_backup", "both_main", "both_backup",
     "winning_combination", "payout_yen",
@@ -159,11 +161,14 @@ def main():
         prediction_map[key] = sorted(unique.values(), key=lambda x: x[0])
 
     snapshots = read_snapshots()
-    history = {race_key(r): r for r in read_csv(HISTORY) if race_key(r)[0] >= START_DATE}
+    # Rebuild from source snapshots every run. Never retain rows produced by an
+    # older scorer/script version in the paired comparison.
+    history = {}
     new_events = 0
     missing_races = 0
     scorer_unavailable = 0
     baseline_reconstruction_mismatch = 0
+    mismatch_examples = []
 
     for key, versions in prediction_map.items():
         if key in history and all(
@@ -202,6 +207,16 @@ def main():
         reconstructed = engine.predict_race(baseline_input)
         if reconstructed is None or reconstructed[0] != prediction.get("main_candidates") or reconstructed[1] != prediction.get("backup_candidates"):
             baseline_reconstruction_mismatch += 1
+            if len(mismatch_examples) < 25:
+                mismatch_examples.append({
+                    "race": "-".join(key),
+                    "saved_main": prediction.get("main_candidates", ""),
+                    "reconstructed_main": reconstructed[0] if reconstructed else None,
+                    "saved_backup": prediction.get("backup_candidates", ""),
+                    "reconstructed_backup": reconstructed[1] if reconstructed else None,
+                    "prediction_input_captured_at": prediction_input.get("captured_at", ""),
+                    "prediction_snapshot_captured_at": generated.isoformat(),
+                })
             continue
 
         picks = {}
@@ -313,7 +328,12 @@ def main():
             "missing_daily_race_data": missing_races,
             "baseline_reconstruction_mismatch": baseline_reconstruction_mismatch,
             "scorer_unavailable": scorer_unavailable,
+            "clean_reconstructed_races": len(ordered),
+            "baseline_reconstruction_mismatch_examples": mismatch_examples,
         },
+        "scorer_fingerprint": hashlib.sha256((
+            inspect.getsource(engine.predict_race) + inspect.getsource(engine.rank_scores)
+        ).encode("utf-8")).hexdigest(),
         "summary": summaries,
         "independent_forward_validation": {
             "start_date": forward_start,
