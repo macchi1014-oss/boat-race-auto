@@ -38,7 +38,7 @@ jobs:
 
       - name: Dry-run or verified migration
         run: |
-          if [ "${{ inputs.apply }}" = "true" ]; then
+          if [ "${{ inputs.apply }}" = "true" ] || [ "${{ github.event_name }}" = "push" ]; then
             python migrate_snapshot_storage.py --apply
           else
             python migrate_snapshot_storage.py
