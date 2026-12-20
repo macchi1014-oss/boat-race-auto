@@ -113,6 +113,8 @@ def check_reader_coverage():
     )
     leftovers = []
     for source in Path(".").rglob("*.py"):
+        if "tests" in source.parts:
+            continue  # Tests intentionally mention legacy names to verify backward compatibility.
         if source.name in MIGRATED_READERS or source.name in {
             "snapshot_storage.py", "migrate_snapshot_storage.py"
         }:
