@@ -11,9 +11,10 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from snapshot_storage import iter_snapshot_rows
+
 JST = ZoneInfo("Asia/Tokyo")
 DATA = Path("data")
-SOURCES = (DATA / "race_snapshots.jsonl", DATA / "race_snapshots_fast.jsonl")
 START_DATE = "2026-12-02"
 CSV_OUT = DATA / "second_gen_course_snapshot_coverage.csv"
 JSON_OUT = DATA / "second_gen_course_snapshot_coverage.json"
@@ -114,38 +115,31 @@ def main():
     raw_bucket_counts = Counter()
     invalid_timestamp_rows = 0
 
-    for source in SOURCES:
-        if not source.exists():
-            continue
-        with source.open(encoding="utf-8") as handle:
-            for line in handle:
-                try:
-                    item = json.loads(line)
-                except json.JSONDecodeError:
-                    continue
-                date = str(item.get("date", ""))
-                if date < START_DATE:
-                    continue
-                deadline = parse_dt(item.get("closed_at"))
-                captured = parse_dt(item.get("captured_at"))
-                if not deadline or not captured or captured >= deadline:
-                    invalid_timestamp_rows += 1
-                    continue
-                key = (date, str(item.get("stadium_number", "")),
-                       str(item.get("race_number", "")))
-                if not all(key):
-                    continue
+    for kind in ("race", "race_fast"):
+        for item in iter_snapshot_rows(kind):
+            date = str(item.get("date", ""))
+            if date < START_DATE:
+                continue
+            deadline = parse_dt(item.get("closed_at"))
+            captured = parse_dt(item.get("captured_at"))
+            if not deadline or not captured or captured >= deadline:
+                invalid_timestamp_rows += 1
+                continue
+            key = (date, str(item.get("stadium_number", "")),
+                   str(item.get("race_number", "")))
+            if not all(key):
+                continue
 
-                row = measure(item, captured, deadline)
-                bucket = row["timing_bucket"]
-                raw_bucket_counts[bucket] += 1
-                current = latest_by_bucket[bucket].get(key)
-                if current is None or captured > current[0]:
-                    latest_by_bucket[bucket][key] = (captured, row)
+            row = measure(item, captured, deadline)
+            bucket = row["timing_bucket"]
+            raw_bucket_counts[bucket] += 1
+            current = latest_by_bucket[bucket].get(key)
+            if current is None or captured > current[0]:
+                latest_by_bucket[bucket][key] = (captured, row)
 
-                current_latest = latest.get(key)
-                if current_latest is None or captured > current_latest[0]:
-                    latest[key] = (captured, row)
+            current_latest = latest.get(key)
+            if current_latest is None or captured > current_latest[0]:
+                latest[key] = (captured, row)
 
     latest_rows = [value[1] for _, value in sorted(latest.items())]
     timing_rows = []

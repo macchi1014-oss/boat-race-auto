@@ -9,6 +9,8 @@ from itertools import permutations
 
 import requests
 
+from snapshot_storage import iter_snapshot_rows, append_snapshot_rows, latest_by_race
+
 try:
     from trifecta_live_model import load_model, predict_probability_race
 except Exception:
@@ -68,29 +70,20 @@ def number(value):
         return None
 
 
-def load_official_beforeinfo_map():
-    path = os.path.join(DATA_DIR, "official_beforeinfo_snapshots.jsonl")
+def load_official_beforeinfo_map(date_filter=None):
     snapshots = {}
-    if not os.path.exists(path):
-        return snapshots
-    with open(path, encoding="utf-8") as stream:
-        for line in stream:
-            try:
-                item = json.loads(line)
-                key = (
-                    str(item.get("date", "")),
-                    str(item.get("stadium_number", "")),
-                    str(item.get("race_number", ""))
-                )
-                captured = str(item.get("captured_at", ""))
-                if key[0] and key[1] and key[2] and captured:
-                    previous = snapshots.get(key)
-                    if previous is None or captured > str(previous.get("captured_at", "")):
-                        snapshots[key] = item
-            except (json.JSONDecodeError, TypeError):
-                continue
+    for item in iter_snapshot_rows("official", date_filter=date_filter):
+        key = (
+            str(item.get("date", "")),
+            str(item.get("stadium_number", "")),
+            str(item.get("race_number", ""))
+        )
+        captured = str(item.get("captured_at", ""))
+        if key[0] and key[1] and key[2] and captured:
+            previous = snapshots.get(key)
+            if previous is None or captured > str(previous.get("captured_at", "")):
+                snapshots[key] = item
     return snapshots
-
 
 def race_with_official_beforeinfo(race, snapshot):
     if not snapshot:
@@ -341,23 +334,11 @@ def write_csv(path, fields, records):
 
 def record_prediction_snapshots(stadiums, prediction_map, now):
     last_snapshots = {}
-
-    if os.path.exists(SNAPSHOT_FILE):
-        with open(SNAPSHOT_FILE, encoding="utf-8") as f:
-            for line in f:
-                try:
-                    old = json.loads(line)
-                    key = (
-                        old["date"],
-                        str(old["stadium_number"]),
-                        str(old["race_number"])
-                    )
-                    last_snapshots[key] = {
-                        "signature": old.get("signature"),
-                        "captured_at": old.get("captured_at")
-                    }
-                except (json.JSONDecodeError, KeyError):
-                    continue
+    for key, old in latest_by_race("race", date_filter=now.strftime("%Y%m%d")).items():
+        last_snapshots[key] = {
+            "signature": old.get("signature"),
+            "captured_at": old.get("captured_at")
+        }
 
     records = []
 
@@ -434,11 +415,7 @@ def record_prediction_snapshots(stadiums, prediction_map, now):
             }
 
     if records:
-        with open(SNAPSHOT_FILE, "a", encoding="utf-8") as f:
-            for record in records:
-                f.write(
-                    json.dumps(record, ensure_ascii=False) + "\n"
-                )
+        append_snapshot_rows("race", records)
 
     print(f"予想時点スナップショット記録: {len(records)}件")
 def get_winning_result(race):
@@ -860,7 +837,7 @@ def main():
         (row["date"], row["stadium_number"], row["race_number"]): row
         for row in probability_predictions
     }
-    official_beforeinfo_map = load_official_beforeinfo_map()
+    official_beforeinfo_map = load_official_beforeinfo_map(today)
     probability_model = None
     probability_model_error = ""
     if load_model is not None:

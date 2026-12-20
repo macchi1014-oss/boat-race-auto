@@ -8,6 +8,8 @@ import csv
 import json
 import os
 from collections import defaultdict
+
+from snapshot_storage import iter_snapshot_rows
 from datetime import datetime, timezone, timedelta
 
 DATA_DIR = "data"
@@ -395,17 +397,11 @@ def main():
             prediction_map[k] = (generated, prediction)
 
     snapshots = defaultdict(list)
-    if os.path.exists(SNAPSHOT_FILE):
-        with open(SNAPSHOT_FILE, encoding="utf-8") as stream:
-            for line in stream:
-                try:
-                    item = json.loads(line)
-                    k = key(item.get("date"), item.get("stadium_number"), item.get("race_number"))
-                    captured = parse_time(item.get("captured_at"))
-                    if captured:
-                        snapshots[k].append((captured, item))
-                except (json.JSONDecodeError, TypeError):
-                    continue
+    for item in iter_snapshot_rows("official"):
+        k = key(item.get("date"), item.get("stadium_number"), item.get("race_number"))
+        captured = parse_time(item.get("captured_at"))
+        if captured:
+            snapshots[k].append((captured, item))
 
     races = load_races()
     matched = 0

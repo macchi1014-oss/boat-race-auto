@@ -14,6 +14,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import main as engine
+from snapshot_storage import iter_snapshot_rows
 
 DATA = Path("data")
 PREDICTIONS = DATA / "predictions.csv"
@@ -87,17 +88,10 @@ def read_races():
 
 def read_snapshots():
     grouped = defaultdict(list)
-    if not SNAPSHOTS.exists():
-        return grouped
-    with SNAPSHOTS.open(encoding="utf-8") as handle:
-        for line in handle:
-            try:
-                item = json.loads(line)
-                captured = parse_time(item.get("captured_at"))
-                if captured:
-                    grouped[race_key(item)].append((captured, item))
-            except (json.JSONDecodeError, TypeError):
-                continue
+    for item in iter_snapshot_rows("official"):
+        captured = parse_time(item.get("captured_at"))
+        if captured:
+            grouped[race_key(item)].append((captured, item))
     for values in grouped.values():
         values.sort(key=lambda pair: pair[0])
     return grouped
@@ -160,25 +154,18 @@ def main():
     # predictions.csv is overwritten by each live run. Rebuild the full
     # prediction timeline from the append-only race_snapshots.jsonl so a
     # later live run cannot erase the baseline that existed at snapshot time.
-    prediction_snapshots = DATA / "race_snapshots.jsonl"
-    if prediction_snapshots.exists():
-        with prediction_snapshots.open(encoding="utf-8") as stream:
-            for line in stream:
-                try:
-                    item = json.loads(line)
-                except json.JSONDecodeError:
-                    continue
-                key = race_key(item)
-                captured = parse_time(item.get("captured_at"))
-                saved = item.get("prediction") or {}
-                if (key[0] >= START_DATE and captured
-                        and saved.get("main_candidates") and saved.get("backup_candidates")):
-                    version = {
-                        "closed_at": item.get("closed_at", ""),
-                        "main_candidates": saved.get("main_candidates", ""),
-                        "backup_candidates": saved.get("backup_candidates", ""),
-                    }
-                    prediction_map[key].append((captured, version))
+    for item in iter_snapshot_rows("race"):
+        key = race_key(item)
+        captured = parse_time(item.get("captured_at"))
+        saved = item.get("prediction") or {}
+        if (key[0] >= START_DATE and captured
+                and saved.get("main_candidates") and saved.get("backup_candidates")):
+            version = {
+                "closed_at": item.get("closed_at", ""),
+                "main_candidates": saved.get("main_candidates", ""),
+                "backup_candidates": saved.get("backup_candidates", ""),
+            }
+            prediction_map[key].append((captured, version))
 
     # Keep predictions.csv as a fallback for races without archived snapshots.
     for row in predictions:

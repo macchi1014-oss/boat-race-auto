@@ -10,6 +10,8 @@ from zoneinfo import ZoneInfo
 import requests
 from bs4 import BeautifulSoup
 
+from snapshot_storage import latest_by_race, append_snapshot_rows
+
 from exhibition_time_st_interaction_research import (
     DATA as AUDIT_DATA, build_frozen_forecasts, dt as audit_dt,
     key as audit_key, rows as audit_rows,
@@ -261,20 +263,12 @@ def field_counts(boats):
     }
 
 
-def load_latest():
+def load_latest(date_filter=None):
     latest = {}
-    if not OUT.exists():
-        return latest
-    with OUT.open(encoding="utf-8") as handle:
-        for line in handle:
-            try:
-                item = json.loads(line)
-                key = (item["date"], str(item["stadium_number"]), str(item["race_number"]))
-                captured = parse_dt(item.get("captured_at"))
-                if captured and (key not in latest or captured > latest[key]):
-                    latest[key] = captured
-            except (ValueError, KeyError, TypeError):
-                continue
+    for key, item in latest_by_race("official", date_filter=date_filter).items():
+        captured = parse_dt(item.get("captured_at"))
+        if captured:
+            latest[key] = captured
     return latest
 
 
@@ -334,7 +328,7 @@ def main():
         print(json.dumps(diagnostics, ensure_ascii=False))
         return
 
-    latest = load_latest()
+    latest = load_latest(now.strftime("%Y%m%d"))
     attempts, saved, complete = 0, 0, 0
     errors, not_ready, counts_total = [], [], {
         "exhibition_time": 0, "course_number": 0, "start_timing": 0,
@@ -419,9 +413,7 @@ def main():
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
     if records:
-        with OUT.open("a", encoding="utf-8") as handle:
-            for record in records:
-                handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+        append_snapshot_rows("official", records)
 
     # Freeze the exhibition-time x official-ST shadow at capture time,
     # while the race is still ahead. The ledger is append-only and research-only.

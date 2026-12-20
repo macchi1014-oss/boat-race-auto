@@ -10,11 +10,11 @@ import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from snapshot_storage import iter_snapshot_rows
+
 DATA = Path("data")
 START_DATE = "2026-12-20"
 PREDICTIONS = DATA / "predictions.csv"
-PREDICTION_SNAPSHOTS = DATA / "race_snapshots.jsonl"
-SNAPSHOTS = DATA / "official_beforeinfo_snapshots.jsonl"
 OUT = DATA / "fixed_axis_pair_forward_lock.csv"
 WEIGHTS = (
     ("national_win_rate", True, 2),
@@ -66,21 +66,15 @@ def load_prediction_timeline():
     stored by the historical shadow protocol.
     """
     versions = {}
-    if PREDICTION_SNAPSHOTS.exists():
-        with PREDICTION_SNAPSHOTS.open(encoding="utf-8") as stream:
-            for line in stream:
-                try:
-                    item = json.loads(line)
-                except json.JSONDecodeError:
-                    continue
-                key = (str(item.get("date", "")), str(item.get("stadium_number", "")),
-                       str(item.get("race_number", "")))
-                captured = parse_timestamp(item.get("captured_at"))
-                prediction = item.get("prediction") or {}
-                if (key[0] >= START_DATE and captured
-                        and prediction.get("main_candidates")
-                        and prediction.get("backup_candidates")):
-                    versions.setdefault(key, []).append((captured, prediction))
+    for item in iter_snapshot_rows("race"):
+        key = (str(item.get("date", "")), str(item.get("stadium_number", "")),
+               str(item.get("race_number", "")))
+        captured = parse_timestamp(item.get("captured_at"))
+        prediction = item.get("prediction") or {}
+        if (key[0] >= START_DATE and captured
+                and prediction.get("main_candidates")
+                and prediction.get("backup_candidates")):
+            versions.setdefault(key, []).append((captured, prediction))
     # Fallback only where an archived prediction version is unavailable.
     for row in read_csv(PREDICTIONS):
         key = (str(row.get("date", "")), str(row.get("stadium_number", "")),
@@ -126,19 +120,11 @@ def load_snapshots():
     first snapshot within 120 minutes would create a timing mismatch.
     """
     found = {}
-    if not SNAPSHOTS.exists():
-        return found
-    with SNAPSHOTS.open(encoding="utf-8") as f:
-        for line in f:
-            try:
-                item = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            key = (str(item.get("date", "")), str(item.get("stadium_number", "")),
-                   str(item.get("race_number", "")))
-            captured = str(item.get("captured_at", ""))
-            if not all(key) or not captured:
-                continue
+    for item in iter_snapshot_rows("official"):
+        key = (str(item.get("date", "")), str(item.get("stadium_number", "")),
+               str(item.get("race_number", "")))
+        captured = str(item.get("captured_at", ""))
+        if all(key) and captured:
             found.setdefault(key, []).append(item)
     for items in found.values():
         items.sort(key=lambda item: str(item.get("captured_at", "")))

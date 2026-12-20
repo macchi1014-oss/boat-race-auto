@@ -13,6 +13,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import main as engine
+from snapshot_storage import iter_snapshot_rows
 from official_beforeinfo_12_20_shadow import (
     START_DATE, PREDICTIONS, RESULTS, SNAPSHOTS, race_key, read_csv,
     read_races, read_snapshots, parse_time, complete_normal_snapshot, tickets,
@@ -77,24 +78,18 @@ def main():
     # predictions.csv is overwritten by each live run, so it cannot preserve
     # the prediction that existed before a later official snapshot. Rebuild
     # the timeline from the append-only race_snapshots.jsonl first.
-    if PREDICTION_SNAPSHOTS.exists():
-        with PREDICTION_SNAPSHOTS.open(encoding="utf-8") as stream:
-            for line in stream:
-                try:
-                    item = json.loads(line)
-                except json.JSONDecodeError:
-                    continue
-                key = race_key(item)
-                captured = parse_time(item.get("captured_at"))
-                saved = item.get("prediction") or {}
-                if (key[0] >= START_DATE and captured
-                        and saved.get("main_candidates") and saved.get("backup_candidates")):
-                    version = {
-                        "closed_at": item.get("closed_at", ""),
-                        "main_candidates": saved.get("main_candidates", ""),
-                        "backup_candidates": saved.get("backup_candidates", ""),
-                    }
-                    prediction_map[key].append((captured, version))
+    for item in iter_snapshot_rows("race"):
+        key = race_key(item)
+        captured = parse_time(item.get("captured_at"))
+        saved = item.get("prediction") or {}
+        if (key[0] >= START_DATE and captured
+                and saved.get("main_candidates") and saved.get("backup_candidates")):
+            version = {
+                "closed_at": item.get("closed_at", ""),
+                "main_candidates": saved.get("main_candidates", ""),
+                "backup_candidates": saved.get("backup_candidates", ""),
+            }
+            prediction_map[key].append((captured, version))
 
     # Keep the current CSV row as a fallback for races without an archived
     # prediction snapshot. Its own generated_at is the availability time.

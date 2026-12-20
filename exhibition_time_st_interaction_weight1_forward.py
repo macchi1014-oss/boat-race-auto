@@ -6,6 +6,7 @@ from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
 from exhibition_time_st_interaction_research import DATA, dt, rows, key, ranks, combos, summary
+from snapshot_storage import iter_snapshot_rows
 
 JST = timezone(timedelta(hours=9))
 DATA_PATH = Path(DATA)
@@ -119,17 +120,10 @@ def main():
         if generated and deadline and generated < deadline and (k not in predictions or generated > predictions[k][0]):
             predictions[k] = (generated, p)
     snapshots = defaultdict(list)
-    path = DATA_PATH / "official_beforeinfo_snapshots.jsonl"
-    if path.exists():
-        with path.open(encoding="utf-8") as f:
-            for line in f:
-                try:
-                    snap = json.loads(line)
-                    captured = dt(snap.get("captured_at"))
-                    if captured:
-                        snapshots[key(snap)].append((captured, snap))
-                except (ValueError, TypeError, json.JSONDecodeError):
-                    continue
+    for snap in iter_snapshot_rows("official"):
+        captured = dt(snap.get("captured_at"))
+        if captured:
+            snapshots[key(snap)].append((captured, snap))
     for values in snapshots.values():
         values.sort(key=lambda x: x[0])
     ledger, added = freeze_new(predictions, snapshots, now)

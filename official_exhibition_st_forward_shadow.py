@@ -13,6 +13,7 @@ import os
 from collections import defaultdict
 from datetime import datetime, timezone, timedelta
 from itertools import permutations
+from snapshot_storage import iter_snapshot_rows
 
 DATA = "data"
 PRED = os.path.join(DATA, "predictions.csv")
@@ -108,16 +109,10 @@ def main():
             predictions[k] = (generated, row)
 
     snapshots = defaultdict(list)
-    if os.path.exists(SNAP):
-        with open(SNAP, encoding="utf-8") as f:
-            for line in f:
-                try:
-                    item = json.loads(line)
-                    captured = parse_time(item.get("captured_at"))
-                    if captured:
-                        snapshots[key(item)].append((captured, item))
-                except (json.JSONDecodeError, TypeError):
-                    continue
+    for item in iter_snapshot_rows("official"):
+        captured = parse_time(item.get("captured_at"))
+        if captured:
+            snapshots[key(item)].append((captured, item))
     for values in snapshots.values():
         values.sort(key=lambda x: x[0])
 

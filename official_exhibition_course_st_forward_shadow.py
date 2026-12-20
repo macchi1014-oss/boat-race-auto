@@ -10,6 +10,7 @@ import csv, json, os
 from collections import defaultdict
 from datetime import datetime, timezone, timedelta
 from itertools import permutations
+from snapshot_storage import iter_snapshot_rows
 
 DATA="data"
 JST=timezone(timedelta(hours=9))
@@ -77,17 +78,12 @@ def summary(items,prefix):
 
 
 def load_snapshots():
-    out=defaultdict(list); path=DATA+"/official_beforeinfo_snapshots.jsonl"
-    if os.path.exists(path):
-        with open(path,encoding="utf-8") as f:
-            for line in f:
-                try:
-                    s=json.loads(line); t=parse_dt(s.get("captured_at"))
-                    if t: out[key(s)].append((t,s))
-                except (ValueError,TypeError,json.JSONDecodeError): pass
+    out=defaultdict(list)
+    for s in iter_snapshot_rows("official"):
+        t=parse_dt(s.get("captured_at"))
+        if t: out[key(s)].append((t,s))
     for v in out.values(): v.sort(key=lambda x:x[0])
     return out
-
 
 def get_asof_st(snapshots,k,generated):
     eligible=[(t,s) for t,s in snapshots.get(k,[]) if t<=generated]
