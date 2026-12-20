@@ -1,0 +1,71 @@
+name: Hourly Official Exhibition ST Audit
+
+on:
+  schedule:
+    - cron: '0 * * * *'
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/official-beforeinfo-st-audit.yml'
+      - 'official_beforeinfo_st_audit.py'
+      - 'snapshot_storage.py'
+
+permissions:
+  contents: write
+
+# Keep writes serialized with prediction and snapshot commits to avoid push races.
+concurrency:
+  group: boat-race-auto-${{ github.ref }}
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: Run research-only official exhibition ST audit
+        run: python official_beforeinfo_st_audit.py
+      - name: Commit audit report
+        run: |
+          if [ ! -s data/official_beforeinfo_st_audit.json ]; then
+            echo "No official audit report was generated; no snapshots may be available yet."
+            exit 0
+          fi
+          git add data/official_beforeinfo_st_audit.json
+          if git diff --cached --quiet; then
+            echo "Official exhibition ST audit report is unchanged."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update hourly official exhibition ST audit"
+          pushed=false
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            if ! git -c rebase.autoStash=true rebase origin/main; then
+              git rebase --abort || true
+              echo "Could not rebase audit report onto the latest main."
+              exit 1
+            fi
+            if git push; then
+              pushed=true
+              break
+            fi
+            echo "Push race detected (attempt $attempt); retrying."
+            sleep 2
+          done
+          if [ "$pushed" != true ]; then
+            echo "Could not push the audit report after 5 attempts."
+            exit 1
+          fi
