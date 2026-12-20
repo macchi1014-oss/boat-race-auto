@@ -9,6 +9,8 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from snapshot_storage import latest_by_race, append_snapshot_rows
+
 JST = ZoneInfo("Asia/Tokyo")
 API_URL = "https://boatraceopenapi.github.io/api/v1/today.json"
 OUT = Path("data/race_snapshots_fast.jsonl")
@@ -148,18 +150,10 @@ def main():
     stadiums = programs.get("stadiums") or {}
 
     latest = {}
-    if OUT.exists():
-        with OUT.open(encoding="utf-8") as handle:
-            for line in handle:
-                try:
-                    old = json.loads(line)
-                    key = (str(old["date"]), str(old["stadium_number"]), str(old["race_number"]))
-                    previous = latest.get(key)
-                    captured = parse_dt(old.get("captured_at"))
-                    if captured and (previous is None or captured > previous[0]):
-                        latest[key] = (captured, old.get("signature", ""))
-                except (json.JSONDecodeError, KeyError):
-                    continue
+    for key, old in latest_by_race("race_fast").items():
+        captured = parse_dt(old.get("captured_at"))
+        if captured:
+            latest[key] = (captured, old.get("signature", ""))
 
     records = []
     race_count = 0
@@ -258,16 +252,7 @@ def main():
 
     OUT.parent.mkdir(exist_ok=True)
     if records:
-        OUT.parent.mkdir(exist_ok=True)
-        if OUT.exists() and OUT.stat().st_size > 0:
-            with OUT.open("rb+") as handle:
-                handle.seek(-1, 2)
-                if handle.read(1) not in (b"\n", b"\r"):
-                    handle.seek(0, 2)
-                    handle.write(b"\n")
-        with OUT.open("a", encoding="utf-8") as handle:
-            for record in records:
-                handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+        append_snapshot_rows("race_fast", records)
 
     schedule_audit = audit_schedule_runs()
 
