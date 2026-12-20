@@ -86,11 +86,57 @@ def comparable(state):
     return {day: (v["count"], v["bytes"], v["hash"].hexdigest()) for day, v in state.items()}
 
 
+MIGRATED_READERS = {
+    "main.py",
+    "race_snapshot_history_collector.py",
+    "racer_history_collector.py",
+    "second_gen_near_deadline_snapshot.py",
+    "official_beforeinfo_snapshot.py",
+    "second_gen_course_snapshot_coverage.py",
+    "official_beforeinfo_asof_audit.py",
+    "official_beforeinfo_late_shadow.py",
+    "official_beforeinfo_st_audit.py",
+    "exhibition_time_st_interaction_research.py",
+    "official_exhibition_actual_course_st_forward_shadow.py",
+    "official_exhibition_course_st_forward_shadow.py",
+    "official_exhibition_st_forward_shadow.py",
+    "official_beforeinfo_12_20_shadow.py",
+    "official_beforeinfo_ablation.py",
+}
+
+
+def check_reader_coverage():
+    legacy_names = (
+        "race_snapshots.jsonl",
+        "race_snapshots_fast.jsonl",
+        "official_beforeinfo_snapshots.jsonl",
+    )
+    leftovers = []
+    for source in Path(".").rglob("*.py"):
+        if source.name in MIGRATED_READERS or source.name in {
+            "snapshot_storage.py", "migrate_snapshot_storage.py"
+        }:
+            continue
+        try:
+            content = source.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        if any(name in content for name in legacy_names):
+            leftovers.append(str(source))
+    if leftovers:
+        raise SystemExit(
+            "Unreviewed legacy snapshot path references remain; refusing migration: "
+            + ", ".join(sorted(leftovers))
+        )
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--apply", action="store_true", help="write, verify, install, then remove legacy logs")
     args = parser.parse_args()
 
+    if args.apply:
+        check_reader_coverage()
     summaries = scan_sources()
     print("MODE:", "APPLY" if args.apply else "DRY-RUN")
     for kind, (source, state) in summaries.items():
