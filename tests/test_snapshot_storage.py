@@ -2,7 +2,6 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
 
 import snapshot_storage
 
@@ -45,6 +44,33 @@ class SnapshotStorageTests(unittest.TestCase):
         files = list((self.data / "snapshots" / "official").glob("*.jsonl"))
         self.assertEqual(len(files), 1)
         self.assertTrue(files[0].name.startswith("_undated."))
+
+
+    def test_partition_rotation_keeps_each_part_below_limit(self):
+        snapshot_storage.MAX_PART_BYTES = 100
+        try:
+            rows = [
+                {"date": "20261221", "stadium_number": "1", "race_number": str(i),
+                 "captured_at": f"2026-12-21T10:{i:02d}:00+09:00", "payload": "x" * 65}
+                for i in range(4)
+            ]
+            self.assertEqual(snapshot_storage.append_snapshot_rows("race", rows), 4)
+            files = sorted((self.data / "snapshots" / "race").glob("*.jsonl"))
+            self.assertGreater(len(files), 1)
+            self.assertTrue(all(path.stat().st_size <= 100 for path in files))
+            self.assertEqual(len(list(snapshot_storage.iter_snapshot_rows("race", include_legacy=False))), 4)
+        finally:
+            snapshot_storage.MAX_PART_BYTES = 40 * 1024 * 1024
+
+    def test_latest_by_race_uses_newest_capture(self):
+        snapshot_storage.append_snapshot_rows("race", [
+            {"date": "20261221", "stadium_number": "1", "race_number": "1",
+             "captured_at": "2026-12-21T10:00:00+09:00", "value": "old"},
+            {"date": "20261221", "stadium_number": "1", "race_number": "1",
+             "captured_at": "2026-12-21T10:05:00+09:00", "value": "new"},
+        ])
+        latest = snapshot_storage.latest_by_race("race", include_legacy=False)
+        self.assertEqual(latest[("20261221", "1", "1")]["value"], "new")
 
 
 if __name__ == "__main__":
