@@ -8,6 +8,7 @@ on:
       - ".github/workflows/precision-research.yml"
       - ".github/workflows/provenance-validation.yml"
       - "second_gen_backtest.py"
+      - "second_gen_ticket_experiments.py"
       - "data/racer_history.csv"
       - "data/race_results.csv"
 
@@ -29,8 +30,8 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Compile backtest script
-        run: python -m py_compile second_gen_backtest.py
+      - name: Compile research scripts
+        run: python -m py_compile second_gen_backtest.py second_gen_ticket_experiments.py
 
       - name: Freeze committed backtest inputs
         run: |
@@ -53,6 +54,9 @@ jobs:
       - name: Run provenance-guarded backtest
         run: python second_gen_backtest.py
 
+      - name: Run six-ticket allocation experiments
+        run: python second_gen_ticket_experiments.py
+
       - name: Validate manifest and output files
         run: |
           python - <<'PY'
@@ -66,6 +70,7 @@ jobs:
               root / "inputs/race_results.csv",
               root / "outputs/second_gen_backtest.csv",
               root / "outputs/second_gen_backtest_summary.json",
+              root / "outputs/ticket_experiments.json",
           ):
               if not path.is_file() or path.stat().st_size == 0:
                   raise SystemExit(f"Missing or empty provenance artifact: {path}")
