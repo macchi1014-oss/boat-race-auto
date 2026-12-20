@@ -73,5 +73,14 @@ class SnapshotStorageTests(unittest.TestCase):
         self.assertEqual(latest[("20261221", "1", "1")]["value"], "new")
 
 
+    def test_date_filter_reads_only_requested_day(self):
+        snapshot_storage.append_snapshot_rows("race", [
+            {"date": "20261220", "stadium_number": "1", "race_number": "1", "value": "yesterday"},
+            {"date": "20261221", "stadium_number": "1", "race_number": "1", "value": "today"},
+        ])
+        rows = list(snapshot_storage.iter_snapshot_rows("race", date_filter="2026-12-21"))
+        self.assertEqual([row["value"] for row in rows], ["today"])
+
+
 if __name__ == "__main__":
     unittest.main()
