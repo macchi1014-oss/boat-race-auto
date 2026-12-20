@@ -63,4 +63,30 @@ jobs:
             exit 0
           fi
           git commit -m "Update fixed-axis conditional pair candidates"
-          git push
+          # Another workflow may update main after checkout. Rebase the
+          # generated research output and retry rather than losing this export.
+          git fetch origin main
+          if ! git rebase origin/main; then
+            git rebase --abort || true
+            echo "Could not rebase fixed-axis export onto the latest main."
+            exit 1
+          fi
+          pushed=false
+          for attempt in 1 2 3 4 5; do
+            if git push; then
+              pushed=true
+              break
+            fi
+            echo "Push race detected (attempt $attempt); refreshing main and retrying."
+            git fetch origin main
+            if ! git rebase origin/main; then
+              git rebase --abort || true
+              echo "Rebase conflict while retrying fixed-axis export push."
+              exit 1
+            fi
+            sleep 2
+          done
+          if [ "$pushed" != true ]; then
+            echo "Could not push fixed-axis export after 5 attempts."
+            exit 1
+          fi
