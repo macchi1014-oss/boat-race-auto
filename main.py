@@ -70,9 +70,9 @@ def number(value):
         return None
 
 
-def load_official_beforeinfo_map():
+def load_official_beforeinfo_map(date_filter=None):
     snapshots = {}
-    for item in iter_snapshot_rows("official"):
+    for item in iter_snapshot_rows("official", date_filter=date_filter):
         key = (
             str(item.get("date", "")),
             str(item.get("stadium_number", "")),
@@ -837,7 +837,7 @@ def main():
         (row["date"], row["stadium_number"], row["race_number"]): row
         for row in probability_predictions
     }
-    official_beforeinfo_map = load_official_beforeinfo_map()
+    official_beforeinfo_map = load_official_beforeinfo_map(today)
     probability_model = None
     probability_model_error = ""
     if load_model is not None:
