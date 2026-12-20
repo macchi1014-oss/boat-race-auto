@@ -9,6 +9,7 @@ import csv, json, os
 from collections import defaultdict
 from datetime import datetime, timezone, timedelta
 from itertools import permutations
+from snapshot_storage import iter_snapshot_rows
 
 DATA="data"
 JST=timezone(timedelta(hours=9))
@@ -79,14 +80,9 @@ def main():
         if k not in pred or g>pred[k][0]: pred[k]=(g,p)
     result={key(r):r for r in rows(DATA+"/race_results.csv")}
     snapshots=defaultdict(list)
-    path=DATA+"/official_beforeinfo_snapshots.jsonl"
-    if os.path.exists(path):
-        with open(path,encoding="utf-8") as f:
-            for line in f:
-                try:
-                    s=json.loads(line); captured=dt(s.get("captured_at"))
-                    if captured: snapshots[key(s)].append((captured,s))
-                except (ValueError,TypeError,json.JSONDecodeError): pass
+    for s in iter_snapshot_rows("official"):
+        captured=dt(s.get("captured_at"))
+        if captured: snapshots[key(s)].append((captured,s))
     for v in snapshots.values(): v.sort(key=lambda x:x[0])
 
     audit=[]; skips=defaultdict(int); mismatch_examples=[]
