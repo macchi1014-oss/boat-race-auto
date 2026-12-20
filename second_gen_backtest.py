@@ -6,10 +6,14 @@ The first-generation-style baseline and second-generation scores are evaluated
 on the same races and with the same six-ticket structure.
 """
 import csv
+import hashlib
 import json
 import math
 import os
+import platform
+import shutil
 import statistics
+from datetime import datetime, timezone
 from collections import defaultdict, deque
 from itertools import permutations
 
@@ -218,6 +222,7 @@ def summarize(model_rows, model_name):
     stake = len(settled) * STAKE_PER_RACE
     returned = sum(number(row["payout_yen"]) or 0
                    for row in settled if row["combo_hit"] == "1")
+    matched_hits = sum(row["combo_hit"] == "1" for row in settled)
     return {
         "model": model_name,
         "races": total,
@@ -228,6 +233,11 @@ def summarize(model_rows, model_name):
         "six_ticket_hits": combo_hits,
         "six_ticket_hit_rate_percent": round(combo_hits / total * 100, 2) if total else 0,
         "payout_matched_races": len(settled),
+        "payout_coverage_percent": round(len(settled) / total * 100, 2) if total else 0,
+        "six_ticket_hits_on_payout_matched_races": matched_hits,
+        "six_ticket_hit_rate_on_payout_matched_races_percent": round(
+            matched_hits / len(settled) * 100, 2
+        ) if settled else 0,
         "assumed_stake_yen": stake,
         "assumed_return_yen": int(returned),
         "assumed_profit_yen": int(returned - stake),
@@ -235,11 +245,56 @@ def summarize(model_rows, model_name):
     }
 
 
+def file_sha256(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def csv_data_rows(path):
+    with open(path, newline="", encoding="utf-8-sig") as handle:
+        return max(sum(1 for _ in csv.reader(handle)) - 1, 0)
+
+
 def main():
+    provenance_dir = "research_provenance"
+    frozen_history = os.path.join(provenance_dir, "inputs", "racer_history.csv")
+    frozen_results = os.path.join(provenance_dir, "inputs", "race_results.csv")
+    for path in (HISTORY_FILE, RESULT_FILE, frozen_history, frozen_results):
+        if not os.path.exists(path) or os.path.getsize(path) == 0:
+            raise SystemExit(f"再現性検査に必要な入力ファイルがありません: {path}")
+
+    # Verify that the exact inputs about to be evaluated match the immutable
+    # copies captured by the workflow at checkout/history-generation time.
+    input_hashes = {
+        "racer_history": file_sha256(HISTORY_FILE),
+        "race_results": file_sha256(RESULT_FILE),
+    }
+    frozen_hashes = {
+        "racer_history": file_sha256(frozen_history),
+        "race_results": file_sha256(frozen_results),
+    }
+    if input_hashes != frozen_hashes:
+        raise SystemExit(
+            "バックテスト入力が保存済みスナップショットと一致しません。"
+            f" current={input_hashes}; frozen={frozen_hashes}"
+        )
+
     history = read_csv(HISTORY_FILE)
     if not history:
         raise SystemExit("racer_history.csv が空か、読み込めません。")
     result_rows = read_csv(RESULT_FILE)
+    result_keys = [
+        (r.get("date", ""), str(r.get("stadium_number", "")),
+         str(r.get("race_number", "")))
+        for r in result_rows
+    ]
+    nonempty_result_keys = [key for key in result_keys if all(key)]
+    if len(nonempty_result_keys) != len(set(nonempty_result_keys)):
+        raise SystemExit("race_results.csv に重複したレースキーがあります。払戻の上書きを防ぐため中止します。")
+
     payout_map = {
         (r.get("date", ""), str(r.get("stadium_number", "")),
          str(r.get("race_number", ""))): number(r.get("payout_yen"))
@@ -341,6 +396,66 @@ def main():
     }
     with open(SUMMARY_FILE, "w", encoding="utf-8") as handle:
         json.dump(summary, handle, ensure_ascii=False, indent=2)
+
+    # Preserve the evaluated outputs alongside the exact, hash-verified inputs.
+    output_dir = os.path.join(provenance_dir, "outputs")
+    os.makedirs(output_dir, exist_ok=True)
+    shutil.copy2(OUTPUT_FILE, os.path.join(output_dir, os.path.basename(OUTPUT_FILE)))
+    shutil.copy2(SUMMARY_FILE, os.path.join(output_dir, os.path.basename(SUMMARY_FILE)))
+
+    history_groups = len(races_by_date)
+    unique_result_keys = len(set(nonempty_result_keys))
+    payout_rows = sum(number(row.get("payout_yen")) is not None for row in result_rows)
+    input_manifest = {
+        "racer_history": {
+            "path": "data/racer_history.csv",
+            "frozen_path": "research_provenance/inputs/racer_history.csv",
+            "sha256": input_hashes["racer_history"],
+            "size_bytes": os.path.getsize(HISTORY_FILE),
+            "data_rows": len(history),
+            "race_groups": history_groups,
+        },
+        "race_results": {
+            "path": "data/race_results.csv",
+            "frozen_path": "research_provenance/inputs/race_results.csv",
+            "sha256": input_hashes["race_results"],
+            "size_bytes": os.path.getsize(RESULT_FILE),
+            "data_rows": len(result_rows),
+            "unique_nonempty_race_keys": unique_result_keys,
+            "rows_with_numeric_payout": payout_rows,
+        },
+    }
+    manifest = {
+        "schema_version": 1,
+        "purpose": "reproduce_second_generation_chronological_backtest",
+        "created_at_utc": datetime.now(timezone.utc).isoformat(),
+        "workflow": os.environ.get("GITHUB_WORKFLOW", "Precision Research"),
+        "run_id": os.environ.get("GITHUB_RUN_ID"),
+        "run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT"),
+        "run_number": os.environ.get("GITHUB_RUN_NUMBER"),
+        "ref": os.environ.get("GITHUB_REF"),
+        "source_commit_sha": os.environ.get("GITHUB_SHA"),
+        "python_version": platform.python_version(),
+        "inputs": input_manifest,
+        "outputs": {
+            "backtest_csv": "research_provenance/outputs/second_gen_backtest.csv",
+            "summary_json": "research_provenance/outputs/second_gen_backtest_summary.json",
+        },
+        "backtest": {
+            "paired_races": len(output) // 2,
+            "evaluated_model_rows": len(output),
+            "baseline": summary["baseline"],
+            "second_gen": summary["second_gen"],
+        },
+        "reproducibility": {
+            "frozen_input_hashes_match": True,
+            "duplicate_result_keys": 0,
+            "same_day_history_excluded": True,
+        },
+    }
+    with open(os.path.join(provenance_dir, "manifest.json"), "w", encoding="utf-8") as handle:
+        json.dump(manifest, handle, ensure_ascii=False, indent=2)
+
     print("第2世代 時系列バックテスト完了")
     print(json.dumps(summary, ensure_ascii=False, indent=2))
 
