@@ -167,8 +167,8 @@ def main():
     new_events = 0
     missing_races = 0
     scorer_unavailable = 0
-    baseline_reconstruction_mismatch = 0
-    mismatch_examples = []
+    selected_model_overlay_diff = 0
+    overlay_examples = []
 
     for key, versions in prediction_map.items():
         if key in history and all(
@@ -194,30 +194,34 @@ def main():
         if selected is None:
             continue
         captured, snapshot, left, generated, prediction, prediction_input = selected
-        baseline = tickets(prediction.get("main_candidates"), prediction.get("backup_candidates"))
-        if baseline is None:
-            continue
-
-        # Strictly verify that the current scorer reproduces the saved baseline
-        # from its archived input. Exclude code/data mismatches from the paired test.
+        # The production selector may replace rank-points picks with the
+        # probability model. Reconstruct the rank-points baseline from the exact
+        # archived input; do not mistake a legitimate model overlay for bad data.
         baseline_input = {
             "racers": prediction_input.get("racers") or {},
             "preview": prediction_input.get("preview") or {},
         }
         reconstructed = engine.predict_race(baseline_input)
-        if reconstructed is None or reconstructed[0] != prediction.get("main_candidates") or reconstructed[1] != prediction.get("backup_candidates"):
-            baseline_reconstruction_mismatch += 1
-            if len(mismatch_examples) < 25:
-                mismatch_examples.append({
+        if reconstructed is None:
+            scorer_unavailable += 1
+            continue
+        baseline = tickets(reconstructed[0], reconstructed[1])
+        if baseline is None:
+            scorer_unavailable += 1
+            continue
+        if (reconstructed[0] != prediction.get("main_candidates")
+                or reconstructed[1] != prediction.get("backup_candidates")):
+            selected_model_overlay_diff += 1
+            if len(overlay_examples) < 25:
+                overlay_examples.append({
                     "race": "-".join(key),
-                    "saved_main": prediction.get("main_candidates", ""),
-                    "reconstructed_main": reconstructed[0] if reconstructed else None,
-                    "saved_backup": prediction.get("backup_candidates", ""),
-                    "reconstructed_backup": reconstructed[1] if reconstructed else None,
+                    "saved_selected_main": prediction.get("main_candidates", ""),
+                    "rank_baseline_main": reconstructed[0],
+                    "saved_selected_backup": prediction.get("backup_candidates", ""),
+                    "rank_baseline_backup": reconstructed[1],
                     "prediction_input_captured_at": prediction_input.get("captured_at", ""),
                     "prediction_snapshot_captured_at": generated.isoformat(),
                 })
-            continue
 
         picks = {}
         for variant, fields in (
@@ -253,8 +257,8 @@ def main():
             "baseline_generated_at": generated.isoformat(),
             "prediction_input_captured_at": str(prediction_input.get("captured_at", "")),
             "snapshot_at": captured.isoformat(), "minutes_left": round(left, 2),
-            "baseline_main": prediction.get("main_candidates", ""),
-            "baseline_backup": prediction.get("backup_candidates", ""),
+            "baseline_main": reconstructed[0],
+            "baseline_backup": reconstructed[1],
             "winning_combination": "", "payout_yen": "",
         }
         baseline_preview = (prediction_input.get("preview") or {}).get("racers") or {}
@@ -326,10 +330,10 @@ def main():
             "new_events_this_run": new_events,
             "settled_races": len(settled),
             "missing_daily_race_data": missing_races,
-            "baseline_reconstruction_mismatch": baseline_reconstruction_mismatch,
+            "selected_model_overlay_diff": selected_model_overlay_diff,
             "scorer_unavailable": scorer_unavailable,
             "clean_reconstructed_races": len(ordered),
-            "baseline_reconstruction_mismatch_examples": mismatch_examples,
+            "selected_model_overlay_examples": overlay_examples,
         },
         "scorer_fingerprint": hashlib.sha256((
             inspect.getsource(engine.predict_race) + inspect.getsource(engine.rank_scores)
@@ -344,7 +348,7 @@ def main():
         "paired_diagnostics": paired_diagnostics(ordered),
         "limitations": [
             "Only archived prediction snapshots with full racers/preview inputs are eligible; the latest daily JSON and CSV fallback are not used.",
-            "The archived baseline must be exactly reproducible by the current scorer or the race is excluded.",
+            "The rank-points baseline is reconstructed from archived prediction-time inputs; differences from saved selected picks are tracked as possible probability-model overlays, not excluded.",
             "All three ablations start from the exact archived baseline input and replace only the requested official fields.",
             "The saved live prediction is the baseline; all research variants are rescored from the same pre-race program and snapshot.",
             "The adaptive lane-1 rule was discovered during retrospective exploration and is not an independent test; only later unseen races can validate it."
