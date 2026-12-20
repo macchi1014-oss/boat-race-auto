@@ -15,6 +15,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import main as engine
+from snapshot_storage import iter_snapshot_rows
 from official_beforeinfo_12_20_shadow import (
     PREDICTIONS, RESULTS, SNAPSHOTS, race_key, read_csv,
     read_races, read_snapshots, parse_time, complete_normal_snapshot, tickets,
@@ -136,25 +137,19 @@ def main():
 
     # Use only append-only snapshots that contain the exact prediction-time
     # input. CSV fallback is intentionally disabled: it has no archived input.
-    if PREDICTION_SNAPSHOTS.exists():
-        with PREDICTION_SNAPSHOTS.open(encoding="utf-8") as stream:
-            for line in stream:
-                try:
-                    item = json.loads(line)
-                except json.JSONDecodeError:
-                    continue
-                key = race_key(item)
-                captured = parse_time(item.get("captured_at"))
-                saved = item.get("prediction") or {}
-                if (key[0] >= START_DATE and captured
-                        and len(item.get("racers") or {}) == 6
-                        and saved.get("main_candidates") and saved.get("backup_candidates")):
-                    version = {
-                        "closed_at": item.get("closed_at", ""),
-                        "main_candidates": saved.get("main_candidates", ""),
-                        "backup_candidates": saved.get("backup_candidates", ""),
-                    }
-                    prediction_map[key].append((captured, version, item))
+    for item in iter_snapshot_rows("race"):
+        key = race_key(item)
+        captured = parse_time(item.get("captured_at"))
+        saved = item.get("prediction") or {}
+        if (key[0] >= START_DATE and captured
+                and len(item.get("racers") or {}) == 6
+                and saved.get("main_candidates") and saved.get("backup_candidates")):
+            version = {
+                "closed_at": item.get("closed_at", ""),
+                "main_candidates": saved.get("main_candidates", ""),
+                "backup_candidates": saved.get("backup_candidates", ""),
+            }
+            prediction_map[key].append((captured, version, item))
 
     for key, values in prediction_map.items():
         unique = {}
