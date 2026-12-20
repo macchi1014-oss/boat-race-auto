@@ -263,9 +263,9 @@ def field_counts(boats):
     }
 
 
-def load_latest():
+def load_latest(date_filter=None):
     latest = {}
-    for key, item in latest_by_race("official").items():
+    for key, item in latest_by_race("official", date_filter=date_filter).items():
         captured = parse_dt(item.get("captured_at"))
         if captured:
             latest[key] = captured
@@ -328,7 +328,7 @@ def main():
         print(json.dumps(diagnostics, ensure_ascii=False))
         return
 
-    latest = load_latest()
+    latest = load_latest(now.strftime("%Y%m%d"))
     attempts, saved, complete = 0, 0, 0
     errors, not_ready, counts_total = [], [], {
         "exhibition_time": 0, "course_number": 0, "start_timing": 0,
