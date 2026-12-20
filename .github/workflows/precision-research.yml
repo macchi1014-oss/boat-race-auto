@@ -40,6 +40,10 @@ jobs:
           import shutil
           from pathlib import Path
 
+          # Keep run-local provenance files out of the later git add -A save step.
+          with open(".git/info/exclude", "a", encoding="utf-8") as exclude:
+              exclude.write("\nresearch_provenance/\n")
+
           source = Path("data/race_results.csv")
           target = Path("research_provenance/inputs/race_results.csv")
           if not source.exists() or source.stat().st_size == 0:
