@@ -13,6 +13,7 @@ import os
 import platform
 import shutil
 import statistics
+import subprocess
 from datetime import datetime, timezone
 from collections import defaultdict, deque
 from itertools import permutations
@@ -253,11 +254,6 @@ def file_sha256(path):
     return digest.hexdigest()
 
 
-def csv_data_rows(path):
-    with open(path, newline="", encoding="utf-8-sig") as handle:
-        return max(sum(1 for _ in csv.reader(handle)) - 1, 0)
-
-
 def main():
     provenance_dir = "research_provenance"
     frozen_history = os.path.join(provenance_dir, "inputs", "racer_history.csv")
@@ -397,6 +393,17 @@ def main():
     with open(SUMMARY_FILE, "w", encoding="utf-8") as handle:
         json.dump(summary, handle, ensure_ascii=False, indent=2)
 
+    # Verify that neither input changed while the backtest was running.
+    post_hashes = {
+        "racer_history": file_sha256(HISTORY_FILE),
+        "race_results": file_sha256(RESULT_FILE),
+    }
+    if post_hashes != input_hashes:
+        raise SystemExit(
+            "バックテスト実行中に入力データが変更されました。成果物の保存を中止します。"
+            f" before={input_hashes}; after={post_hashes}"
+        )
+
     # Preserve the evaluated outputs alongside the exact, hash-verified inputs.
     output_dir = os.path.join(provenance_dir, "outputs")
     os.makedirs(output_dir, exist_ok=True)
@@ -434,7 +441,10 @@ def main():
         "run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT"),
         "run_number": os.environ.get("GITHUB_RUN_NUMBER"),
         "ref": os.environ.get("GITHUB_REF"),
-        "source_commit_sha": os.environ.get("GITHUB_SHA"),
+        "source_commit_sha": subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], text=True
+        ).strip(),
+        "github_event_sha": os.environ.get("GITHUB_SHA"),
         "python_version": platform.python_version(),
         "inputs": input_manifest,
         "outputs": {
