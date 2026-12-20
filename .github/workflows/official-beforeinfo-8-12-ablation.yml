@@ -11,8 +11,8 @@ on:
       - 'official_beforeinfo_8_12_ablation.py'
       - 'official_beforeinfo_12_20_shadow.py'
       - 'main.py'
-      - 'data/official_beforeinfo_snapshots.jsonl'
-      - 'data/race_snapshots.jsonl'
+      - 'snapshot_storage.py'
+      - 'data/snapshots/**'
       - 'data/race_results.csv'
       - '.github/workflows/official-beforeinfo-8-12-ablation.yml'
 
@@ -36,7 +36,7 @@ jobs:
       - name: Refresh input data from main without changing research code
         run: |
           git fetch origin main --depth=1
-          git checkout FETCH_HEAD -- 'data/202*.json' data/race_snapshots.jsonl data/official_beforeinfo_snapshots.jsonl data/race_results.csv data/predictions.csv
+          git checkout FETCH_HEAD -- 'data/202*.json' data/snapshots snapshot_storage.py data/race_results.csv data/predictions.csv
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
