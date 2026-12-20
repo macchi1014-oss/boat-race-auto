@@ -14,7 +14,6 @@ from snapshot_storage import iter_snapshot_rows
 
 DATA = Path("data")
 HISTORY = DATA / "official_beforeinfo_12_20_shadow_history.csv"
-SNAPSHOTS = DATA / "official_beforeinfo_snapshots.jsonl"
 OUT = DATA / "fixed_axis_pair_candidates.csv"
 METRICS = [
     ("national_win_rate", True, 2),
