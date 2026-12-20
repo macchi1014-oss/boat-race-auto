@@ -123,11 +123,7 @@ def check_reader_coverage():
             continue
         if any(name in content for name in legacy_names):
             leftovers.append(str(source))
-    if leftovers:
-        raise SystemExit(
-            "Unreviewed legacy snapshot path references remain; refusing migration: "
-            + ", ".join(sorted(leftovers))
-        )
+    return sorted(leftovers)
 
 
 def main():
@@ -135,8 +131,18 @@ def main():
     parser.add_argument("--apply", action="store_true", help="write, verify, install, then remove legacy logs")
     args = parser.parse_args()
 
-    if args.apply:
-        check_reader_coverage()
+    leftovers = check_reader_coverage()
+    if leftovers:
+        message = (
+            "Unreviewed legacy snapshot path references remain: "
+            + ", ".join(leftovers)
+        )
+        if args.apply:
+            raise SystemExit(message + "; refusing migration.")
+        print("PREFLIGHT WARNING:", message)
+    else:
+        print("PREFLIGHT: no unreviewed legacy snapshot readers found.")
+
     summaries = scan_sources()
     print("MODE:", "APPLY" if args.apply else "DRY-RUN")
     for kind, (source, state) in summaries.items():
