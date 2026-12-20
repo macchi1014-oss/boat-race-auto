@@ -189,6 +189,13 @@ def main():
                 [r for r in records if r["date"][:7] == month], name
             )
 
+        stadiums = sorted({r["stadium_number"] for r in records}, key=int)
+        summary[name]["by_stadium"] = {}
+        for stadium in stadiums:
+            summary[name]["by_stadium"][stadium] = summarize(
+                [r for r in records if r["stadium_number"] == stadium], name
+            )
+
     payload = {
         "purpose": "exploratory_ticket_allocation_only_no_prediction_score_changes",
         "paired_races": len(rows),
