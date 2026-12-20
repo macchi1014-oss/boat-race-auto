@@ -1,0 +1,40 @@
+name: Snapshot Storage Migration Checks
+
+on:
+  push:
+    branches:
+      - snapshot-storage-migration-draft
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile changed Python modules
+        run: |
+          python -m py_compile \
+            snapshot_storage.py \
+            migrate_snapshot_storage.py \
+            main.py \
+            race_snapshot_history_collector.py \
+            racer_history_collector.py \
+            second_gen_near_deadline_snapshot.py \
+            official_beforeinfo_snapshot.py \
+            second_gen_course_snapshot_coverage.py \
+            official_beforeinfo_asof_audit.py \
+            official_beforeinfo_late_shadow.py \
+            official_beforeinfo_st_audit.py \
+            exhibition_time_st_interaction_research.py \
+            official_exhibition_actual_course_st_forward_shadow.py \
+            official_exhibition_course_st_forward_shadow.py \
+            official_exhibition_st_forward_shadow.py \
+            official_beforeinfo_12_20_shadow.py \
+            official_beforeinfo_ablation.py
+      - name: Test snapshot storage helper
+        run: python -m unittest discover -s tests -p "test_snapshot_storage.py"
