@@ -12,6 +12,8 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from snapshot_storage import iter_snapshot_rows, iter_snapshot_files
+
 DATA = Path("data")
 SOURCES = [
     DATA / "race_snapshots.jsonl",
@@ -67,8 +69,8 @@ def race_key(item):
 
 def main():
     DATA.mkdir(exist_ok=True)
-    if not SOURCES[0].exists():
-        raise SystemExit(f"Snapshot source is missing: {SOURCES[0]}")
+    if not any(iter_snapshot_files("race")):
+        raise SystemExit("Snapshot source is missing: data/race_snapshots.jsonl and data/snapshots/race/")
 
     known = set()
     if OUTPUT.exists():
@@ -83,17 +85,17 @@ def main():
     snapshots = []
     source_counts = Counter()
     base_by_race = {}
-    for path in SOURCES:
-        rows = read_jsonl(path)
-        source_counts[path.name] = len(rows)
+    for kind, source_name in (("race", SOURCES[0].name), ("race_fast", SOURCES[1].name)):
+        rows = list(iter_snapshot_rows(kind))
+        source_counts[source_name] = len(rows)
         for item in rows:
-            snapshots.append((item, path.name))
+            snapshots.append((item, source_name))
             key = race_key(item)
             racers = item.get("racers") or {}
             if len(racers) == 6 and key not in base_by_race:
                 base_by_race[key] = racers
 
-    official_rows = read_jsonl(OFFICIAL_SOURCE)
+    official_rows = list(iter_snapshot_rows("official"))
     source_counts[OFFICIAL_SOURCE.name] = len(official_rows)
     for item in official_rows:
         # Official before-info stores the six lane-specific preview values as
