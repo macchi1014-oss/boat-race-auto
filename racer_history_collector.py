@@ -10,6 +10,8 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from snapshot_storage import iter_snapshot_rows
+
 DATA = Path("data")
 HISTORY = DATA / "racer_history.csv"
 SNAPSHOT_SOURCES = (DATA / "race_snapshots.jsonl", DATA / "race_snapshots_fast.jsonl")
@@ -90,31 +92,24 @@ def read_snapshots():
     latest = {}
     # Merge both regular and five-minute snapshots. The course-coverage audit
     # already uses both sources; history collection must use the same evidence.
-    for source in SNAPSHOT_SOURCES:
-        if not source.exists():
-            continue
-        with source.open(encoding="utf-8") as f:
-            for line in f:
-                try:
-                    item = json.loads(line)
-                except json.JSONDecodeError:
-                    continue
-                key = (str(item.get("date", "")), str(item.get("stadium_number", "")),
-                       str(item.get("race_number", "")))
-                captured = parse_dt(item.get("captured_at"))
-                deadline = parse_dt(item.get("closed_at"))
-                if not captured or (deadline and captured >= deadline):
-                    continue
-                previous = latest.get(key)
-                if previous is None:
-                    latest[key] = (captured, item)
-                elif captured > previous[0]:
-                    latest[key] = (captured, merge_missing_fields(item, previous[1]))
-                else:
-                    # A lower-frequency source may carry fields missing from
-                    # the newest fast capture. Merge it without changing the
-                    # timestamp used for deadline alignment.
-                    latest[key] = (previous[0], merge_missing_fields(previous[1], item))
+    for kind in ("race", "race_fast"):
+        for item in iter_snapshot_rows(kind):
+            key = (str(item.get("date", "")), str(item.get("stadium_number", "")),
+                   str(item.get("race_number", "")))
+            captured = parse_dt(item.get("captured_at"))
+            deadline = parse_dt(item.get("closed_at"))
+            if not captured or (deadline and captured >= deadline):
+                continue
+            previous = latest.get(key)
+            if previous is None:
+                latest[key] = (captured, item)
+            elif captured > previous[0]:
+                latest[key] = (captured, merge_missing_fields(item, previous[1]))
+            else:
+                # A lower-frequency source may carry fields missing from
+                # the newest fast capture. Merge it without changing the
+                # timestamp used for deadline alignment.
+                latest[key] = (previous[0], merge_missing_fields(previous[1], item))
     return latest
 
 
