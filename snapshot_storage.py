@@ -22,7 +22,7 @@ KINDS = {
 
 
 def _safe_date(value: object) -> str:
-    raw = str(value or "")
+    raw = str(value or "").replace("-", "")
     if len(raw) == 8 and raw.isdigit():
         try:
             date(int(raw[:4]), int(raw[4:6]), int(raw[6:8]))
