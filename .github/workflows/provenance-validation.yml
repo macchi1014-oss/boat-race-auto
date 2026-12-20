@@ -1,0 +1,89 @@
+name: Backtest Provenance Validation
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/precision-research.yml"
+      - ".github/workflows/provenance-validation.yml"
+      - "second_gen_backtest.py"
+      - "second_gen_ticket_experiments.py"
+      - "data/racer_history.csv"
+      - "data/race_results.csv"
+
+permissions:
+  contents: read
+
+jobs:
+  validate-provenance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout pull request commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Compile research scripts
+        run: python -m py_compile second_gen_backtest.py second_gen_ticket_experiments.py
+
+      - name: Freeze committed backtest inputs
+        run: |
+          python - <<'PY'
+          import hashlib
+          import shutil
+          from pathlib import Path
+
+          root = Path("research_provenance/inputs")
+          root.mkdir(parents=True, exist_ok=True)
+          for source in (Path("data/racer_history.csv"), Path("data/race_results.csv")):
+              if not source.is_file() or source.stat().st_size == 0:
+                  raise SystemExit(f"Missing or empty input: {source}")
+              target = root / source.name
+              shutil.copy2(source, target)
+              digest = hashlib.sha256(target.read_bytes()).hexdigest()
+              print(f"{source}: {target.stat().st_size} bytes sha256={digest}")
+          PY
+
+      - name: Run provenance-guarded backtest
+        run: python second_gen_backtest.py
+
+      - name: Run six-ticket allocation experiments
+        run: python second_gen_ticket_experiments.py
+
+      - name: Validate manifest and output files
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          root = Path("research_provenance")
+          manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+          for path in (
+              root / "inputs/racer_history.csv",
+              root / "inputs/race_results.csv",
+              root / "outputs/second_gen_backtest.csv",
+              root / "outputs/second_gen_backtest_summary.json",
+              root / "outputs/ticket_experiments.json",
+          ):
+              if not path.is_file() or path.stat().st_size == 0:
+                  raise SystemExit(f"Missing or empty provenance artifact: {path}")
+          if manifest.get("reproducibility", {}).get("frozen_input_hashes_match") is not True:
+              raise SystemExit("Manifest does not confirm unchanged backtest inputs")
+          print("Manifest and all frozen input/output files validated.")
+          print(json.dumps(manifest.get("model_summaries", {}), ensure_ascii=False, indent=2))
+          PY
+
+      - name: Upload validation artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: provenance-validation-${{ github.event.pull_request.number }}-${{ github.run_id }}
+          path: research_provenance/
+          if-no-files-found: error
+          retention-days: 30
