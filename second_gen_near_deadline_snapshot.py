@@ -150,7 +150,7 @@ def main():
     stadiums = programs.get("stadiums") or {}
 
     latest = {}
-    for key, old in latest_by_race("race_fast").items():
+    for key, old in latest_by_race("race_fast", date_filter=now.strftime("%Y%m%d")).items():
         captured = parse_dt(old.get("captured_at"))
         if captured:
             latest[key] = (captured, old.get("signature", ""))
