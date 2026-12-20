@@ -132,9 +132,13 @@ def strategies(row):
     conditional_all_lanes = current.copy()
     if gap <= 3:
         conditional_all_lanes[3 + weakest_backup] = "-".join(best_fifth_third)
+    fifth_as_first = [(fifth, a, b) for a, b in itertools.permutations(rank4, 2)]
+    best_fifth_first = sorted(
+        fifth_as_first, key=lambda c: (-score_combo(c, scores), tuple(map(int, c)))
+    )[0]
     conditional_inner_lanes = current.copy()
     if int(fifth) <= 3 and gap <= 3:
-        conditional_inner_lanes[3 + weakest_backup] = "-".join(best_fifth_third)
+        conditional_inner_lanes[3 + weakest_backup] = "-".join(best_fifth_first)
 
     return {
         "current": current,
