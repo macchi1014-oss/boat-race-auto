@@ -13,6 +13,8 @@ from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from snapshot_storage import iter_snapshot_rows
+
 import main as engine
 
 DATA = Path("data")
@@ -86,17 +88,10 @@ def read_races():
 
 def read_snapshots():
     grouped = defaultdict(list)
-    if not SNAPSHOTS.exists():
-        return grouped
-    with SNAPSHOTS.open(encoding="utf-8") as handle:
-        for line in handle:
-            try:
-                item = json.loads(line)
-                captured = parse_time(item.get("captured_at"))
-                if captured:
-                    grouped[race_key(item)].append((captured, item))
-            except (json.JSONDecodeError, TypeError):
-                continue
+    for item in iter_snapshot_rows("official"):
+        captured = parse_time(item.get("captured_at"))
+        if captured:
+            grouped[race_key(item)].append((captured, item))
     for values in grouped.values():
         values.sort(key=lambda pair: pair[0])
     return grouped
