@@ -9,13 +9,14 @@ on:
     paths:
       - 'course_st_live_shadow.py'
       - 'course_st_multiplier_research.py'
+      - 'course_st_multiplier_forward_lock.py'
+      - 'course_st_multiplier_1x_forward_lock.py'
       - 'adaptive_profile_shadow.py'
       - '.github/workflows/course-st-multiplier-shadow.yml'
 
 permissions:
   contents: write
 
-# Share the repository-wide write queue with every other data-writing workflow.
 concurrency:
   group: boat-race-auto-${{ github.ref }}
   cancel-in-progress: false
@@ -33,28 +34,34 @@ jobs:
         with:
           python-version: '3.11'
       - name: Compile research scripts
-        run: python -m py_compile course_st_live_shadow.py course_st_multiplier_research.py adaptive_profile_shadow.py
+        run: python -m py_compile course_st_live_shadow.py course_st_multiplier_research.py course_st_multiplier_forward_lock.py course_st_multiplier_1x_forward_lock.py adaptive_profile_shadow.py
       - name: Generate frozen pre-race ST shadow candidates
         run: python course_st_live_shadow.py
       - name: Evaluate settled races and multiplier sweep
         run: python course_st_multiplier_research.py
+      - name: Lock and score prospective 1.25x and 1.00x candidates
+        run: |
+          python course_st_multiplier_forward_lock.py
+          python course_st_multiplier_1x_forward_lock.py
       - name: Commit research-only outputs
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # The shared live-shadow ledger is committed by its own workflow.
-          # Avoid racing that writer; this workflow owns only multiplier outputs.
           for file in \
             data/course_st_multiplier_research.csv \
-            data/course_st_multiplier_research.json; do
+            data/course_st_multiplier_research.json \
+            data/course_st_multiplier_forward_lock.csv \
+            data/course_st_multiplier_forward_scored.csv \
+            data/course_st_multiplier_forward.json \
+            data/course_st_multiplier_1x_forward_lock.csv \
+            data/course_st_multiplier_1x_forward_scored.csv \
+            data/course_st_multiplier_1x_forward.json; do
             if [ -f "$file" ]; then git add -A -- "$file"; fi
           done
           if git diff --cached --quiet; then
             echo "No course-ST multiplier research changes."
           else
-            git commit -m "Update course ST multiplier shadow research"
-            # Other research scripts may leave unrelated generated files in the
-            # worktree. Preserve them outside this commit so rebase can proceed.
+            git commit -m "Update course ST multiplier forward shadows"
             git stash push --include-untracked -m "preserve unrelated research outputs before multiplier rebase"
             git pull --rebase origin main
             git push
