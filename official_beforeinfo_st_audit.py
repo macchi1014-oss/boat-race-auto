@@ -7,6 +7,8 @@ from collections import defaultdict
 from datetime import datetime
 from statistics import median, pstdev
 
+from snapshot_storage import iter_snapshot_rows, iter_snapshot_files
+
 DATA_DIR = "data"
 SNAPSHOT_FILE = os.path.join(DATA_DIR, "official_beforeinfo_snapshots.jsonl")
 OUTPUT_FILE = os.path.join(DATA_DIR, "official_beforeinfo_st_audit.json")
@@ -484,19 +486,14 @@ def exhibition_st_gap_stadium_outcomes(rows, close_max=0.01, moderate_max=0.03):
 
 
 def main():
-    if not os.path.exists(SNAPSHOT_FILE):
+    if not any(iter_snapshot_files("official")):
         print("No official snapshots; skipping audit.")
         return
     latest = {}
-    with open(SNAPSHOT_FILE, encoding="utf-8") as stream:
-        for line in stream:
-            try:
-                item = json.loads(line)
-                key = (item.get("date"), str(item.get("stadium_number")), str(item.get("race_number")))
-                if all(key) and (key not in latest or item.get("captured_at", "") > latest[key].get("captured_at", "")):
-                    latest[key] = item
-            except (json.JSONDecodeError, TypeError):
-                continue
+    for item in iter_snapshot_rows("official"):
+        key = (item.get("date"), str(item.get("stadium_number")), str(item.get("race_number")))
+        if all(key) and (key not in latest or item.get("captured_at", "") > latest[key].get("captured_at", "")):
+            latest[key] = item
 
     rows = []
     flag_observations = []
