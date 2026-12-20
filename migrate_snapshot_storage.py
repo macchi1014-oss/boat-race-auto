@@ -27,7 +27,7 @@ SOURCES = {
 def day_for(line: bytes) -> str:
     try:
         item = json.loads(line)
-        raw = str(item.get("date", "")) if isinstance(item, dict) else ""
+        raw = str(item.get("date", "")).replace("-", "") if isinstance(item, dict) else ""
         if len(raw) == 8 and raw.isdigit():
             date(int(raw[:4]), int(raw[4:6]), int(raw[6:8]))
             return raw
