@@ -1,0 +1,150 @@
+"""Safely split the three legacy snapshot logs into <=40 MiB date parts.
+
+Default mode is read-only. Pass --apply to stage, verify, install partitions,
+and only then remove the oversized legacy files from the working tree.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import shutil
+from collections import defaultdict
+from datetime import date
+from pathlib import Path
+
+DATA = Path("data")
+ROOT = DATA / "snapshots"
+STAGING = DATA / ".snapshots_migration_staging"
+LIMIT = 40 * 1024 * 1024
+SOURCES = {
+    "race": DATA / "race_snapshots.jsonl",
+    "race_fast": DATA / "race_snapshots_fast.jsonl",
+    "official": DATA / "official_beforeinfo_snapshots.jsonl",
+}
+
+
+def day_for(line: bytes) -> str:
+    try:
+        item = json.loads(line)
+        raw = str(item.get("date", "")) if isinstance(item, dict) else ""
+        if len(raw) == 8 and raw.isdigit():
+            date(int(raw[:4]), int(raw[4:6]), int(raw[6:8]))
+            return raw
+    except (ValueError, TypeError, json.JSONDecodeError):
+        pass
+    return "_undated"
+
+
+def digest_add(state, day: str, line: bytes) -> None:
+    state[day]["count"] += 1
+    state[day]["bytes"] += len(line)
+    state[day]["hash"].update(line)
+
+
+def scan_sources():
+    summaries = {}
+    for kind, source in SOURCES.items():
+        state = defaultdict(lambda: {"count": 0, "bytes": 0, "hash": hashlib.sha256()})
+        if not source.exists():
+            summaries[kind] = (source, state)
+            continue
+        with source.open("rb") as stream:
+            for line in stream:
+                digest_add(state, day_for(line), line)
+        summaries[kind] = (source, state)
+    return summaries
+
+
+def write_staged(kind, source, expected):
+    folder = STAGING / kind
+    folder.mkdir(parents=True, exist_ok=True)
+    sizes = defaultdict(int)
+    parts = defaultdict(int)
+    actual = defaultdict(lambda: {"count": 0, "bytes": 0, "hash": hashlib.sha256()})
+    if not source.exists():
+        return actual
+    with source.open("rb") as stream:
+        for line in stream:
+            day = day_for(line)
+            part = parts[day]
+            name = f"{day}.part{part:03d}.jsonl"
+            target = folder / name
+            if sizes[day] and sizes[day] + len(line) > LIMIT:
+                part += 1
+                parts[day] = part
+                name = f"{day}.part{part:03d}.jsonl"
+                target = folder / name
+            with target.open("ab") as out:
+                out.write(line)
+            sizes[day] += len(line)
+            digest_add(actual, day, line)
+    return actual
+
+
+def comparable(state):
+    return {day: (v["count"], v["bytes"], v["hash"].hexdigest()) for day, v in state.items()}
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--apply", action="store_true", help="write, verify, install, then remove legacy logs")
+    args = parser.parse_args()
+
+    summaries = scan_sources()
+    print("MODE:", "APPLY" if args.apply else "DRY-RUN")
+    for kind, (source, state) in summaries.items():
+        total = sum(v["count"] for v in state.values())
+        size = source.stat().st_size if source.exists() else 0
+        print(f"{kind}: source={source} bytes={size} rows={total} dates={len(state)}")
+        for day, v in sorted(state.items()):
+            print(f"  {day}: rows={v['count']} bytes={v['bytes']}")
+
+    if not args.apply:
+        print("Dry run only. No files changed.")
+        return
+
+    if ROOT.exists() and any(ROOT.glob("*/*.jsonl")):
+        raise SystemExit(f"Destination already contains partitions; refusing to overwrite: {ROOT}")
+    if STAGING.exists():
+        shutil.rmtree(STAGING)
+    STAGING.mkdir(parents=True, exist_ok=True)
+
+    try:
+        for kind, (source, expected) in summaries.items():
+            actual = write_staged(kind, source, expected)
+            if comparable(actual) != comparable(expected):
+                raise RuntimeError(f"Verification failed for {kind}: source and staged partitions differ")
+            # Check every generated part is below the per-file size limit.
+            for part in (STAGING / kind).glob("*.jsonl"):
+                if part.stat().st_size > LIMIT:
+                    raise RuntimeError(f"Partition exceeds size limit: {part}")
+
+        ROOT.mkdir(parents=True, exist_ok=True)
+        for kind in SOURCES:
+            staged = STAGING / kind
+            if staged.exists():
+                shutil.move(str(staged), str(ROOT / kind))
+
+        # Verify installed partitions before deleting any legacy source.
+        for kind, (source, expected) in summaries.items():
+            installed = defaultdict(lambda: {"count": 0, "bytes": 0, "hash": hashlib.sha256()})
+            for part in sorted((ROOT / kind).glob("*.jsonl")):
+                with part.open("rb") as stream:
+                    for line in stream:
+                        digest_add(installed, part.name.split(".part", 1)[0], line)
+            if comparable(installed) != comparable(expected):
+                raise RuntimeError(f"Installed partition verification failed for {kind}")
+
+        for source, _ in summaries.values():
+            if source.exists():
+                source.unlink()
+        shutil.rmtree(STAGING, ignore_errors=True)
+        print("Migration verified. Legacy files removed from working tree.")
+    except Exception:
+        # Keep both source files and staging data for diagnosis; do not delete legacy inputs.
+        raise
+
+
+if __name__ == "__main__":
+    main()
