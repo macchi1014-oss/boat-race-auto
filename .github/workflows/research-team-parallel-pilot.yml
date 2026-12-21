@@ -1,6 +1,15 @@
 name: Research Team Parallel Pilot
 
 on:
+  push:
+    branches:
+      - research/multi-team-pilot
+    paths:
+      - '.github/workflows/research-team-parallel-pilot.yml'
+      - 'racer_term_feature_audit.py'
+      - 'second_gen_race_flow_analysis.py'
+      - 'first_axis_reliability_research.py'
+      - 'second_gen_risk_audit.py'
   workflow_dispatch:
   schedule:
     # 05:15 JST daily; research-only and artifact-based.
