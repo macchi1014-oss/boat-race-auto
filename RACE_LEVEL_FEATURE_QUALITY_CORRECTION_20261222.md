@@ -20,12 +20,15 @@ A rebuilt matrix is stored at:
 |---|---:|
 | Racer-history join | 446/446 |
 | Prior-date ST feature join by racer | 446/446 |
-| Feature course equals official course | 436/446 |
+| Feature-course concordance | NOT VALIDATED — comparison column failed raw-source reconciliation |
 | Six normal numeric exhibition-start ST values | 162/446 |
 | Six valid exhibition times | 435/446 |
 | Six nonblank motor top-2 values | 127/446 |
 
-The 10 course mismatches are retained as visible provenance/mismatch counts and should be audited before any course-specific interaction is modeled. The ST sample is much sparser than the original matrix suggested: only 162 races have six normal numeric ST observations. F/L flags must not be mixed into continuous ST ranges.
+The matrix's course-match count and the derived 10-race/34-boat mismatch summary are withdrawn. A raw-source audit found that the matrix's `actual_course_by_entry` field does not reconcile with the official daily JSON or the result course values stored by `racer_history_collector.py`. Do not use that concordance count until its one-off construction is traced and rebuilt. The ST sample is much sparser than the original matrix suggested: only 162 races have six normal numeric ST observations. F/L flags must not be mixed into continuous ST ranges.
+
+## Subsequent correction
+The course comparison is invalidated by `COURSE_PROVENANCE_EXCEPTION_AUDIT_20261222.md` (corrected version). This does not invalidate the racer identity join, categorical ST handling, exhibition-time validation, or motor-value missingness checks; it specifically withdraws the course-concordance metric pending a raw-source rebuild.
 
 ## Decision
 - Retire the original `race_level_pre_race_features_20261219_21.csv` from ST analysis.
