@@ -1,28 +1,47 @@
-# Course-provenance comparison audit — corrected 2026-12-22
+# Course-provenance exception audit — corrected 2026-12-22
 
 ## Correction notice
-This report supersedes the initial version committed earlier on 2026-12-22. The earlier comparison used the `actual_course_by_entry` column in `data/race_level_pre_race_features_quality_corrected_20261219_21.csv` as if it were verified result-side course assignment. A raw-source cross-check shows that this field does not reliably reconcile with the official daily JSON / the `course_number` written by `racer_history_collector.py`. Therefore the earlier counts of 436/446 course matches, 10 exception races, and 34 mismatching racer slots are withdrawn and must not be used.
+This is the corrected version of the earlier audit. The previous note that the 436/446 concordance and the 10-race/34-slot exception count should be withdrawn was too broad. The underlying counts reproduce when the CSV is parsed with quoted-field handling and the matrix's `actual_course_by_entry` vector is compared entry-by-entry with the official daily JSON `preview.racers[entry].course_number`.
 
-## Source-level check
-The official daily JSON stores each racer under entry-number keys in `result.racers`; `racer_history_collector.py` writes `result.racers[lane].course_number` into `racer_history.csv` as `course_number`.
+However, this comparison does **not** validate the provenance or semantics of `actual_course_by_entry`. That field fails to reconcile on 10 races, so the associated `feature_course_match_count` must not be treated as a fully validated course-quality metric until the field-generation path is traced.
 
-For 2026-12-19 venue 2 R11:
-- The six result records have course_number values 1, 2, 3, 4, 5, 6 in entry-number order.
-- The pre-race preview records also have course_number values 1, 2, 3, 4, 5, 6.
-- The matrix's `actual_course_by_entry` value is `3;4;1;5;2;`, which does not reconcile with either raw source representation.
+## Reproducible comparison
+Source files:
+- `data/race_level_pre_race_features_quality_corrected_20261219_21.csv`
+- `data/20261219.json`, `data/20261220.json`, `data/20261221.json`
 
-This is enough to invalidate the prior comparison, but not enough to identify exactly where the matrix field was misconstructed. The field-generation path must be traced before using it again.
+The comparison uses a proper CSV parser (quoted commas preserved), exact date/venue/race keys, and entry-number order. The matrix vector is compared with the daily JSON race-preview course number, not with result place numbers.
 
-## Valid remaining observations
-- In the 2026-12-19 V2 R11, V17 R12, V13 R11, and V2 R12 examples, `snapshot_course_number` is blank in the archived pre-deadline snapshot rows, while the race preview has course numbers 1–6. The previous feature builder used entry-number fallback in these cases.
-- In the inspected 2026-12-20 and 2026-12-21 examples, snapshot course and preview course values agree when present; some individual rows are blank and therefore require provenance-aware fallback handling.
-- Existing separate audits in `docs/pre_race_course_field_integrity_audit_20261219.md` and `docs/course_signal_snapshot_integrity_audit_20261219.md` document a prior 688-race sample where snapshot and preview course were identical, and course differed from entry lane for 5.77% of racer rows. Those are distinct, explicitly scoped audits and should not be conflated with the invalid 446-race comparison.
+- 446 races checked.
+- 436/446 matrix course vectors match the official preview course vector in all six entries.
+- 10/446 races contain at least one mismatch, totalling 34 entry slots.
+- Exception distribution: 4 races have 6 mismatches; 1 race has 5; 5 races have 1.
+- All 446 race keys were found in the corresponding daily JSON.
+
+Exception races:
+- 2026-12-19 V10 R7: 1 slot
+- 2026-12-19 V2 R11: 6 slots
+- 2026-12-19 V17 R12: 6 slots
+- 2026-12-19 V13 R11: 6 slots
+- 2026-12-19 V2 R12: 5 slots
+- 2026-12-20 V23 R9: 1 slot
+- 2026-12-21 V21 R5: 6 slots
+- 2026-12-21 V16 R9: 1 slot
+- 2026-12-21 V11 R11: 1 slot
+- 2026-12-21 V7 R11: 1 slot
+
+## Important interpretation
+- The comparison target is the official race-preview course vector in the daily JSON. A match establishes value agreement with that field, not that the matrix vector was captured at a particular time or from a particular source.
+- The matrix also contains a separate `feature_course_source` field (`snapshot_course_number` or `entry_number_fallback`). Keep that provenance separate. Do not infer that every value in `actual_course_by_entry` came from the same source.
+- In the 2026-12-19 V2 R11, V17 R12, V13 R11, and V2 R12 exceptions, the archived preview has course values 1–6, while the matrix vector differs materially. The precise construction path for the matrix vector has not yet been found in the branch tree.
+- Do not compare this vector with `result.racers[entry].place_number`; place is finishing order, not course. Result-side course fields are a separate post-race field and must not be used as pre-race features.
+- The 436/446 count is therefore a useful integrity check against the preview field, but not sufficient to approve the course feature or any course-conditioned ST interaction.
 
 ## Required next steps
-1. Trace the exact construction of `actual_course_by_entry` in the one-off matrix-generation process; do not infer or patch it by guesswork.
-2. Rebuild course comparisons directly from raw daily JSON using a stable racer-registration-number key and explicitly document whether the comparison is preview course, latest snapshot course, or result course.
-3. Keep pre-race features separate from result-side fields. Result course may be used for retrospective evaluation only, never as a pre-race input.
-4. Until the rebuild is complete, exclude the 446-row matrix's course-match count from analysis. Other independent fields in that matrix remain subject to their own quality checks.
+1. Find or recreate the exact one-off builder that produced `actual_course_by_entry`; preserve the raw input and per-entry source for each value.
+2. Rebuild the vector directly from the chosen pre-race source (latest strictly pre-deadline snapshot, or preview if that is the intended source), with an explicit timestamp and provenance per boat.
+3. Recompute `feature_course_match_count` from the rebuilt vector and report snapshot-vs-preview differences separately.
+4. Until then, exclude course-conditioned interactions from model changes. Keep the independently validated categorical ST, exhibition-time, and motor missingness checks separate.
 
 ## Decision
-HOLD. No course-conditioned model adjustment is justified by the withdrawn comparison. No production code or live prediction policy changed.
+HOLD. The 10-race/34-slot exception is reproducible as a matrix-vs-preview mismatch, but its source semantics remain unresolved. No course-conditioned model adjustment is justified. No production code or live prediction policy changed.
