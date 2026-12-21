@@ -8,20 +8,11 @@
         "workflow_file": "main.yml",
         "runs_checked": 100,
         "event_counts": {
-          "workflow_dispatch": 81,
-          "schedule": 19
+          "schedule": 20,
+          "workflow_dispatch": 80
         },
-        "workflow_dispatch_count": 81,
+        "workflow_dispatch_count": 80,
         "latest_runs": [
-          {
-            "run_id": 50846650089,
-            "event": "workflow_dispatch",
-            "created_at": "2026-12-21T16:30:16+00:00",
-            "run_started_at": "2026-12-21T16:30:16+00:00",
-            "queue_delay_seconds": 0.0,
-            "status": "completed",
-            "conclusion": "success"
-          },
           {
             "run_id": 50849610589,
             "event": "workflow_dispatch",
@@ -192,10 +183,19 @@
             "queue_delay_seconds": 0.0,
             "status": "completed",
             "conclusion": "success"
+          },
+          {
+            "run_id": 50890082570,
+            "event": "schedule",
+            "created_at": "2026-12-21T20:18:44+00:00",
+            "run_started_at": "2026-12-21T20:18:44+00:00",
+            "queue_delay_seconds": 0.0,
+            "status": "pending",
+            "conclusion": null
           }
         ],
-        "schedule_run_count": 19,
-        "latest_schedule_run": "2026-12-21T19:36:01+00:00",
+        "schedule_run_count": 20,
+        "latest_schedule_run": "2026-12-21T20:18:44+00:00",
         "max_schedule_gap_minutes": 82.72,
         "schedule_gaps_over_7_minutes": [
           {
@@ -359,9 +359,18 @@
             "current_run_id": 50882157600,
             "previous_event": "schedule",
             "current_event": "schedule"
+          },
+          {
+            "from": "2026-12-21T19:36:01+00:00",
+            "to": "2026-12-21T20:18:44+00:00",
+            "gap_minutes": 42.72,
+            "previous_run_id": 50882157600,
+            "current_run_id": 50890082570,
+            "previous_event": "schedule",
+            "current_event": "schedule"
           }
         ],
-        "successful_run_count": 99,
+        "successful_run_count": 98,
         "max_successful_run_gap_minutes": 29.98,
         "successful_run_gaps_over_7_minutes": [
           {
@@ -1091,8 +1100,8 @@
             "created_at": "2026-12-21T20:16:19+00:00",
             "run_started_at": "2026-12-21T20:16:19+00:00",
             "queue_delay_seconds": 0.0,
-            "status": "in_progress",
-            "conclusion": null
+            "status": "completed",
+            "conclusion": "success"
           },
           {
             "run_id": 50889886888,
@@ -1100,7 +1109,7 @@
             "created_at": "2026-12-21T20:17:41+00:00",
             "run_started_at": "2026-12-21T20:17:41+00:00",
             "queue_delay_seconds": 0.0,
-            "status": "pending",
+            "status": "in_progress",
             "conclusion": null
           }
         ],
@@ -1262,18 +1271,9 @@
             "current_event": "schedule"
           }
         ],
-        "successful_run_count": 98,
+        "successful_run_count": 99,
         "max_successful_run_gap_minutes": 15.88,
         "successful_run_gaps_over_7_minutes": [
-          {
-            "from": "2026-12-21T12:17:33+00:00",
-            "to": "2026-12-21T12:24:56+00:00",
-            "gap_minutes": 7.38,
-            "previous_run_id": 50798806717,
-            "current_run_id": 50800080521,
-            "previous_event": "workflow_run",
-            "current_event": "workflow_run"
-          },
           {
             "from": "2026-12-21T12:24:56+00:00",
             "to": "2026-12-21T12:32:40+00:00",
@@ -1534,6 +1534,15 @@
             "current_run_id": 50886988085,
             "previous_event": "workflow_run",
             "current_event": "workflow_run"
+          },
+          {
+            "from": "2026-12-21T20:02:18+00:00",
+            "to": "2026-12-21T20:16:19+00:00",
+            "gap_minutes": 14.02,
+            "previous_run_id": 50886988085,
+            "current_run_id": 50889631610,
+            "previous_event": "workflow_run",
+            "current_event": "schedule"
           }
         ],
         "max_any_run_gap_minutes": 15.88,
