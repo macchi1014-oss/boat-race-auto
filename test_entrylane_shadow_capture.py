@@ -41,6 +41,18 @@ class EntryLaneShadowTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             shadow.validate_model(broken)
 
+    def test_jsonl_reader_fails_closed_on_malformed_records(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "records.jsonl"
+            path.write_text('{"ok": true}\\nnot-json\\n', encoding="utf-8")
+            with self.assertRaisesRegex(RuntimeError, "line 2"):
+                shadow.read_jsonl(path)
+            path.write_text('{"ok": true}\\n[]\\n', encoding="utf-8")
+            with self.assertRaisesRegex(RuntimeError, "line 2"):
+                shadow.read_jsonl(path)
+
     def test_capture_window_covers_observed_15_88_minute_max_gap(self):
         self.assertEqual(shadow.MINUTES_MIN, 8.0)
         self.assertEqual(shadow.MINUTES_MAX, 35.0)
