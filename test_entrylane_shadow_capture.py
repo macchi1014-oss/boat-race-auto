@@ -65,6 +65,26 @@ class EntryLaneShadowTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "no matching prior forecast"):
             shadow.validate_history([], [settlement])
 
+    def test_history_rejects_invalid_forecast_score_and_feature_schema(self):
+        forecast = {
+            "record_type": "frozen_forecast",
+            "model_id": "hp_entrylane_ridge_v1_frozen_20261222",
+            "date": "2026-12-22", "stadium_number": "1", "race_number": "1",
+            "closed_at": "2026-12-22T10:00:00+09:00",
+            "captured_at": "2026-12-22T09:50:00+09:00",
+            "prediction_created_before_deadline": True,
+            "result_fields_excluded_from_forecast": True,
+            "features": {name: 0.0 for name in shadow.FEATURES},
+            "score": 1.5,
+            "score_is_calibrated_probability": False,
+        }
+        with self.assertRaisesRegex(RuntimeError, "score is outside"):
+            shadow.validate_history([forecast], [])
+        forecast["score"] = 0.5
+        forecast["features"] = {"unexpected": 0.0}
+        with self.assertRaisesRegex(RuntimeError, "feature schema"):
+            shadow.validate_history([forecast], [])
+
     def test_history_rejects_forecast_after_deadline(self):
         forecast = {
             "record_type": "frozen_forecast",
