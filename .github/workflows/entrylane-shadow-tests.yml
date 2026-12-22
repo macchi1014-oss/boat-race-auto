@@ -37,3 +37,7 @@ jobs:
         run: |
           python -m py_compile official_beforeinfo_ablation.py entrylane_shadow_capture.py test_entrylane_shadow_capture.py test_official_beforeinfo_ablation.py
           python -m unittest -v test_entrylane_shadow_capture.py test_official_beforeinfo_ablation.py
+      - name: Recompute paired official-beforeinfo ablation on archived data
+        run: |
+          python official_beforeinfo_ablation.py
+          cat data/official_beforeinfo_ablation.json
