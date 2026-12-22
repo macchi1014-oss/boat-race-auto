@@ -117,11 +117,11 @@ def build_history_index(rows, before_date):
     return index
 
 
-def infer_course_distribution_from_index(index, racer, venue, entry):
+def infer_course_distributions_from_index(index, racer, venue, entry):
     lane_change, lane_total = index["entry_change"][entry]
     p_lane_change = (lane_change + CHANGE_ALPHA) / (lane_total + CHANGE_ALPHA + CHANGE_BETA)
     racer_change, racer_total = index["racer_entry_change"][(racer, entry)]
-    p_change = (racer_change + CHANGE_PRIOR_STRENGTH * p_lane_change) / (racer_total + CHANGE_PRIOR_STRENGTH)
+    p_racer_change = (racer_change + CHANGE_PRIOR_STRENGTH * p_lane_change) / (racer_total + CHANGE_PRIOR_STRENGTH)
 
     venue_counts = index["venue_entry_dest"][(venue, entry)]
     if sum(venue_counts) == 0:
@@ -129,15 +129,27 @@ def infer_course_distribution_from_index(index, racer, venue, entry):
     base = norm_changed(venue_counts, entry)
     racer_global = index["racer_dest"][racer]
     n_global = sum(racer_global)
-    conditional = [(racer_global[i] + SHRINK_STRENGTH * base[i]) /
-                   (n_global + SHRINK_STRENGTH) for i in range(6)]
-    conditional = norm_changed([x * 100000 for x in conditional], entry)
+    racer_dest = [(racer_global[i] + SHRINK_STRENGTH * base[i]) /
+                  (n_global + SHRINK_STRENGTH) for i in range(6)]
+    racer_dest = norm_changed([x * 100000 for x in racer_dest], entry)
 
-    probs = [p_change * conditional[i] for i in range(6)]
-    probs[entry - 1] += 1.0 - p_change
-    total = sum(probs)
-    return [x / total for x in probs], p_change, n_global
+    def mix(p_change, conditional):
+        probs = [p_change * conditional[i] for i in range(6)]
+        probs[entry - 1] += 1.0 - p_change
+        total = sum(probs)
+        return [x / total for x in probs]
 
+    return {
+        "venue_only": mix(p_lane_change, base),
+        "racer_change_only": mix(p_racer_change, base),
+        "racer_destination_only": mix(p_lane_change, racer_dest),
+        "candidate": mix(p_racer_change, racer_dest),
+    }, p_racer_change, n_global
+
+
+def infer_course_distribution_from_index(index, racer, venue, entry):
+    variants, p_change, n_global = infer_course_distributions_from_index(index, racer, venue, entry)
+    return variants["candidate"], p_change, n_global
 
 def infer_course_distribution(history, racer, venue, entry):
     """Small convenience wrapper used by unit tests."""
@@ -297,7 +309,7 @@ def main():
         age_minutes.append(delta)
         history_index = history_indices[key[0]]
         base_vectors = {}
-        candidate_vectors = {}
+        variant_vectors = {name: {} for name in ("venue_only", "racer_change_only", "racer_destination_only", "candidate")}
         race_unknown_count = 0
         race_prior_history_count = 0
         for lane_id in LANES:
@@ -314,20 +326,24 @@ def main():
                 race_unknown_count += 1
             base_vectors[lane_id] = vector_from_snapshot(row, dist, known)
             if known:
-                cand_dist = dist
+                distributions = {name: dist for name in variant_vectors}
             else:
-                cand_dist, p_change, prior_n = infer_course_distribution_from_index(
+                distributions, p_change, prior_n = infer_course_distributions_from_index(
                     history_index, str(row.get("racer_number", "")), key[1], entry)
                 imputed_boats += 1
                 if prior_n == 0:
                     no_prior_racer_history += 1
                 else:
                     race_prior_history_count += 1
-            candidate_vectors[lane_id] = vector_from_snapshot(row, cand_dist, True)
-        if any(v is None for v in base_vectors.values()) or any(v is None for v in candidate_vectors.values()):
+            for name in variant_vectors:
+                variant_vectors[name][lane_id] = vector_from_snapshot(row, distributions[name], True)
+        if any(v is None for v in base_vectors.values()) or any(
+            v is None for vectors in variant_vectors.values() for v in vectors.values()
+        ):
             continue
         reconstructed_main, reconstructed_backup = rank_tickets(base_vectors, model)
-        cand_main, cand_backup = rank_tickets(candidate_vectors, model)
+        ranked_variants = {name: rank_tickets(vectors, model) for name, vectors in variant_vectors.items()}
+        cand_main, cand_backup = ranked_variants["candidate"]
         original_main = (pred.get("main_candidates") or "").split(";")
         original_backup = (pred.get("backup_candidates") or "").split(";")
         baseline_reproduced = int(reconstructed_main == original_main and reconstructed_backup == original_backup)
@@ -339,7 +355,7 @@ def main():
             payout = int(float(result.get("payout_yen", 0)))
         except (TypeError, ValueError):
             continue
-        scored.append({
+        record = {
             "baseline_reproduced": baseline_reproduced,
             "unknown_course_boats": race_unknown_count,
             "imputed_with_prior_history": race_prior_history_count,
@@ -353,7 +369,12 @@ def main():
             "candidate_hit": int(winning in cand_main + cand_backup),
             "original_shadow_main": original_main,
             "original_shadow_backup": original_backup,
-        })
+        }
+        for name, (main, backup) in ranked_variants.items():
+            record[name + "_main"] = main
+            record[name + "_backup"] = backup
+            record[name + "_hit"] = int(winning in main + backup)
+        scored.append(record)
 
     baseline = score(scored, "baseline")
     candidate = score(scored, "candidate")
@@ -367,6 +388,25 @@ def main():
         }
     reproduced_baseline = score(reproduced, "baseline")
     reproduced_candidate = score(reproduced, "candidate")
+    ablation_metrics = {}
+    for name in ("venue_only", "racer_change_only", "racer_destination_only", "candidate"):
+        ablation_metrics[name] = {
+            "all": score(scored, name),
+            "exact_reproduction_subset": score(reproduced, name),
+            "paired_hit_transitions_all": {
+                "candidate_only": sum(r[name + "_hit"] and not r["baseline_hit"] for r in scored),
+                "baseline_only": sum(r["baseline_hit"] and not r[name + "_hit"] for r in scored),
+            },
+            "paired_hit_transitions_exact": {
+                "candidate_only": sum(r[name + "_hit"] and not r["baseline_hit"] for r in reproduced),
+                "baseline_only": sum(r["baseline_hit"] and not r[name + "_hit"] for r in reproduced),
+            },
+        }
+    reproduced_no_missing = [r for r in reproduced if r["unknown_course_boats"] == 0]
+    reproduced_missing = [r for r in reproduced if r["unknown_course_boats"] > 0]
+    for name, metrics in ablation_metrics.items():
+        metrics["exact_no_missing_course"] = score(reproduced_no_missing, name)
+        metrics["exact_with_missing_course"] = score(reproduced_missing, name)
     by_date = []
     for day in sorted({r["date"] for r in reproduced}):
         subset = [r for r in reproduced if r["date"] == day]
@@ -384,6 +424,7 @@ def main():
         "snapshot_delta_minutes_median": round(sorted(age_minutes)[len(age_minutes)//2], 3) if age_minutes else None,
         "baseline": baseline,
         "candidate": candidate,
+        "ablation_metrics": ablation_metrics,
         "paired_hit_transitions_all": paired_transitions(scored),
         "exact_reproduction_subset": {
             "races": len(reproduced),
