@@ -38,7 +38,7 @@ for name in VARIANTS:
 
 
 def summarize(rows, variant):
-    settled = [r for r in rows if r.get("winning_combination") and r.get("payout_yen") not in ("", None)]
+    settled = [r for r in rows if r.get("winning_combination") and r.get("payout_yen") not in ("", None) and r.get(f"{variant}_main") and r.get(f"{variant}_backup")]
     n = len(settled)
     hits = sum(r.get(f"{variant}_hit") == "1" for r in settled)
     returned = sum(int(r.get(f"{variant}_return_yen") or 0) for r in settled)
@@ -215,6 +215,10 @@ def main():
         for variant in VARIANTS:
             picks = tickets(row.get(f"{variant}_main"), row.get(f"{variant}_backup"))
             if picks is None:
+                if variant == "recomputed_control":
+                    row[f"{variant}_hit"] = ""
+                    row[f"{variant}_return_yen"] = ""
+                    continue
                 raise SystemExit(f"Malformed stored ticket set: {variant}")
             hit = winning in picks
             row[f"{variant}_hit"] = str(int(hit))
@@ -252,6 +256,7 @@ def main():
             "scorer_unavailable": scorer_unavailable,
             "recomputed_control_backfilled": control_backfilled,
             "recomputed_control_unavailable": control_unavailable,
+            "recomputed_control_coverage": sum(bool(r.get("recomputed_control_main") and r.get("recomputed_control_backup")) for r in ordered),
         },
         "summary": summaries,
         "limitations": [
