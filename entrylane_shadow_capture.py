@@ -82,6 +82,55 @@ def append_jsonl(path, rows):
             f.write(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n")
 
 
+
+def record_key(record):
+    required = ("date", "stadium_number", "race_number")
+    if any(not str(record.get(field) or "").strip() for field in required):
+        raise RuntimeError("Shadow record is missing a race identity field.")
+    return tuple(str(record[field]) for field in required)
+
+
+def validate_history(predictions, settlements):
+    prediction_keys = set()
+    for record in predictions:
+        if record.get("record_type") != "frozen_forecast":
+            raise RuntimeError("Unexpected record type in forecast history.")
+        if record.get("model_id") != "hp_entrylane_ridge_v1_frozen_20261222":
+            raise RuntimeError("Unexpected model ID in forecast history.")
+        key = record_key(record)
+        if key in prediction_keys:
+            raise RuntimeError(f"Duplicate forecast history record: {key}")
+        prediction_keys.add(key)
+        deadline = parse_dt(record.get("closed_at"))
+        captured = parse_dt(record.get("captured_at"))
+        if deadline is None or captured is None or captured >= deadline:
+            raise RuntimeError(f"Invalid forecast timestamp ordering: {key}")
+        if record.get("prediction_created_before_deadline") is not True:
+            raise RuntimeError(f"Forecast lacks pre-deadline confirmation: {key}")
+        if record.get("result_fields_excluded_from_forecast") is not True:
+            raise RuntimeError(f"Forecast result-isolation flag is invalid: {key}")
+
+    settled_keys = set()
+    for record in settlements:
+        if record.get("record_type") != "settlement":
+            raise RuntimeError("Unexpected record type in settlement history.")
+        if record.get("model_id") != "hp_entrylane_ridge_v1_frozen_20261222":
+            raise RuntimeError("Unexpected model ID in settlement history.")
+        key = record_key(record)
+        if key not in prediction_keys:
+            raise RuntimeError(f"Settlement has no matching prior forecast: {key}")
+        if key in settled_keys:
+            raise RuntimeError(f"Duplicate settlement history record: {key}")
+        settled_keys.add(key)
+        deadline = parse_dt(record.get("closed_at"))
+        settled = parse_dt(record.get("settled_at"))
+        if deadline is None or settled is None or settled < deadline:
+            raise RuntimeError(f"Invalid settlement timestamp ordering: {key}")
+        if record.get("result_observed_after_deadline") is not True:
+            raise RuntimeError(f"Settlement lacks post-deadline confirmation: {key}")
+    return prediction_keys, settled_keys
+
+
 def extract_features(racers):
     values_by_field = {
         "national_win_rate": [], "local_win_rate": [],
@@ -187,14 +236,7 @@ def main():
 
     existing_predictions = read_jsonl(PREDICTIONS)
     existing_settlements = read_jsonl(SETTLEMENTS)
-    prediction_keys = {
-        (str(r.get("date")), str(r.get("stadium_number")), str(r.get("race_number")))
-        for r in existing_predictions
-    }
-    settled_keys = {
-        (str(r.get("date")), str(r.get("stadium_number")), str(r.get("race_number")))
-        for r in existing_settlements
-    }
+    prediction_keys, settled_keys = validate_history(existing_predictions, existing_settlements)
 
     programs = data.get("programs") or {}
     stadiums = programs.get("stadiums") or {}
