@@ -1,0 +1,34 @@
+import unittest
+from entry_course_trifecta_shadow import infer_course_distribution, norm_changed, vector_from_snapshot
+
+class EntryCourseTrifectaShadowTests(unittest.TestCase):
+    def test_conditional_distribution_excludes_entry(self):
+        p = norm_changed([10, 0, 2, 0, 0, 0], 1)
+        self.assertEqual(p[0], 0.0)
+        self.assertAlmostEqual(sum(p), 1.0)
+
+    def test_full_course_distribution_is_normalized(self):
+        hist = [
+            {"date":"2026-01-01","racer":"1000","venue":"1","entry":4,"course":3,"changed":1},
+            {"date":"2026-01-02","racer":"1000","venue":"2","entry":4,"course":2,"changed":1},
+            {"date":"2026-01-03","racer":"2000","venue":"1","entry":4,"course":4,"changed":0},
+        ]
+        p, change, n = infer_course_distribution(hist, "1000", "1", 4)
+        self.assertAlmostEqual(sum(p), 1.0)
+        self.assertTrue(0 <= change <= 1)
+        self.assertEqual(p[3] > 0, True)
+        self.assertEqual(n, 2)
+
+    def test_expected_course_vector(self):
+        row = {"entry_number":"3","national_win_rate":"6","local_win_rate":"5",
+               "motor_top_2_percent":"40","average_start_timing":"0.15",
+               "exhibition_time":"6.8","age":"35"}
+        p = [0, 0.25, 0.5, 0.25, 0, 0]
+        v = vector_from_snapshot(row, p, True)
+        self.assertEqual(len(v), 26)
+        self.assertAlmostEqual(v[12], 0.25)
+        self.assertAlmostEqual(v[13], 0.5)
+        self.assertAlmostEqual(v[24], 0.0)
+
+def test_placeholder():
+    return
