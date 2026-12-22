@@ -220,7 +220,10 @@ def winning_result(race):
     if len(set(lanes)) != 3 or any(lane not in {"1", "2", "3", "4", "5", "6"} for lane in lanes):
         return None
     combination = "-".join(lanes)
-    payouts = (result.get("payouts") or {}).get("trifecta")
+    payout_data = result.get("payouts")
+    if not isinstance(payout_data, dict):
+        return None
+    payouts = payout_data.get("trifecta")
     if not isinstance(payouts, list):
         return None
     payout = None
