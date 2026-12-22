@@ -104,7 +104,11 @@ def build_races():
                 "course_top2_change": course_top2,
                 "course_st_improvement": course_st,
             }
-            boats.append({"racer": racer, "finish": finish,
+            try:
+                lane = int(float(row.get("feature_course", "")))
+            except (TypeError, ValueError):
+                lane = 99
+            boats.append({"racer": racer, "lane": lane, "finish": finish,
                           "base": base, "term": term})
         if valid and sorted(b["finish"] for b in boats) == [1, 2, 3, 4, 5, 6]:
             races.append({"date": key[0], "stadium": key[1], "race": key[2],
@@ -186,16 +190,16 @@ def pair_metrics(races, features, scaler, weights):
         scored = []
         for boat in race["boats"]:
             x = vector(boat, features, scaler)
-            scored.append((sum(w * v for w, v in zip(weights, x)), boat["finish"]))
-        scored.sort(key=lambda item: -item[0])
-        winner_pos = next(i for i, (_, finish) in enumerate(scored) if finish == 1)
+            scored.append((sum(w * v for w, v in zip(weights, x)), boat["lane"], boat["finish"]))
+        scored.sort(key=lambda item: (-item[0], item[1]))
+        winner_pos = next(i for i, (_, _lane, finish) in enumerate(scored) if finish == 1)
         top1 += winner_pos == 0
         top3 += winner_pos < 3
         for i in range(6):
             for j in range(i + 1, 6):
                 # Correctly ranked earlier finisher should have higher score.
-                a_score, a_finish = scored[i]
-                b_score, b_finish = scored[j]
+                a_score, _a_lane, a_finish = scored[i]
+                b_score, _b_lane, b_finish = scored[j]
                 if a_finish < b_finish:
                     z = a_score - b_score
                 else:
