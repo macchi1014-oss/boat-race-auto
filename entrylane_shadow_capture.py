@@ -56,13 +56,20 @@ def read_jsonl(path):
         return []
     rows = []
     with path.open(encoding="utf-8") as f:
-        for line in f:
+        for line_number, line in enumerate(f, start=1):
+            if not line.strip():
+                continue
             try:
                 item = json.loads(line)
-                if isinstance(item, dict):
-                    rows.append(item)
-            except json.JSONDecodeError:
-                continue
+            except json.JSONDecodeError as exc:
+                raise RuntimeError(
+                    f"Malformed JSONL in {path} at line {line_number}; refusing to continue."
+                ) from exc
+            if not isinstance(item, dict):
+                raise RuntimeError(
+                    f"Non-object JSONL record in {path} at line {line_number}; refusing to continue."
+                )
+            rows.append(item)
     return rows
 
 
