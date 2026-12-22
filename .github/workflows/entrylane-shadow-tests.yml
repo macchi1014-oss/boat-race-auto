@@ -41,3 +41,13 @@ jobs:
         run: |
           python official_beforeinfo_ablation.py
           cat data/official_beforeinfo_ablation.json
+
+      - name: Preserve recomputed ablation outputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: official-beforeinfo-ablation-output
+          path: |
+            data/official_beforeinfo_ablation_history.csv
+            data/official_beforeinfo_ablation.json
+          if-no-files-found: error
+          retention-days: 7
