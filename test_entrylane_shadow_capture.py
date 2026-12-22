@@ -38,6 +38,7 @@ class EntryLaneShadowTests(unittest.TestCase):
         self.assertEqual(shadow.MINUTES_MIN, 8.0)
         self.assertEqual(shadow.MINUTES_MAX, 35.0)
         self.assertGreater(shadow.MINUTES_MAX - shadow.MINUTES_MIN, 15.88)
+        self.assertEqual([shadow.MINUTES_MIN, shadow.MINUTES_MAX], [8.0, 35.0])
 
     def test_deadline_parser_handles_naive_jst_and_utc(self):
         naive = shadow.parse_dt("2026-12-22 14:15:00")
