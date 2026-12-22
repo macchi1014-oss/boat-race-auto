@@ -35,15 +35,17 @@ def norm(counts, entry):
     return [x/total for x in vals]
 
 def fit(history):
-    ve=defaultdict(lambda:[0]*6); eg=defaultdict(lambda:[0]*6); rve=defaultdict(lambda:[0]*6)
+    ve=defaultdict(lambda:[0]*6); eg=defaultdict(lambda:[0]*6); rve=defaultdict(lambda:[0]*6); re=defaultdict(lambda:[0]*6); rg=defaultdict(lambda:[0]*6)
     for r in history:
         ve[(r["venue"],r["entry"])][r["course"]-1]+=1
         eg[r["entry"]][r["course"]-1]+=1
         rve[(r["racer"],r["venue"],r["entry"])][r["course"]-1]+=1
-    return ve,eg,rve
+        re[(r["racer"],r["entry"])][r["course"]-1]+=1
+        rg[r["racer"]][r["course"]-1]+=1
+    return ve,eg,rve,re,rg
 
 def predict(history, day_rows):
-    ve,eg,rve=fit(history); out=[]
+    ve,eg,rve,re,rg=fit(history); out=[]
     for r in day_rows:
         bc=ve[(r["venue"],r["entry"])]
         if sum(bc)==0: bc=eg[r["entry"]]
@@ -54,7 +56,17 @@ def predict(history, day_rows):
         cand=[(rc[i]+SHRINK_STRENGTH*base[i])/(n+SHRINK_STRENGTH) for i in range(6)]
         # Re-normalize after excluding the registered entry lane.
         cand=norm([cand[i]*100000 for i in range(6)],r["entry"])
-        out.append({**r,"baseline":base,"candidate":cand,"prior_racer_changes":n})
+        re_counts=re[(r["racer"],r["entry"])]
+        re_n=sum(re_counts)
+        cand_entry=[(re_counts[i]+SHRINK_STRENGTH*base[i])/(re_n+SHRINK_STRENGTH) for i in range(6)]
+        cand_entry=norm([cand_entry[i]*100000 for i in range(6)],r["entry"])
+        rg_counts=rg[r["racer"]]
+        rg_n=sum(rg_counts)
+        cand_global=[(rg_counts[i]+SHRINK_STRENGTH*base[i])/(rg_n+SHRINK_STRENGTH) for i in range(6)]
+        cand_global=norm([cand_global[i]*100000 for i in range(6)],r["entry"])
+        out.append({**r,"baseline":base,"candidate":cand,"candidate_entry":cand_entry,
+                    "candidate_global":cand_global,"prior_racer_changes":n,
+                    "prior_racer_entry_changes":re_n,"prior_racer_global_changes":rg_n})
     return out
 
 def score(rows, field):
@@ -79,6 +91,7 @@ def main():
         if d in holdout: scored.extend(predict(hist,today))
         hist.extend(today)
     base=score(scored,"baseline"); cand=score(scored,"candidate")
+    cand_entry=score(scored,"candidate_entry"); cand_global=score(scored,"candidate_global")
     bydate=[]
     for d in holdout:
         x=[r for r in scored if r["date"]==d]
@@ -90,21 +103,33 @@ def main():
       "target":"actual_course_conditional_on_entry_change","source_rows":len(raw),"changed_observations":len(obs),
       "holdout_dates":holdout,"strict_prior_date_only":True,
       "baseline_venue_entry_changed_only":base,"candidate_racer_venue_entry_shrunk":cand,
+      "candidate_racer_entry_shrunk":cand_entry,
+      "candidate_racer_global_shrunk":cand_global,
       "delta_candidate_minus_baseline":{"top1_pp":round(cand["top1_percent"]-base["top1_percent"],3),
        "top2_pp":round(cand["top2_percent"]-base["top2_percent"],3),
        "logloss":round(cand["logloss"]-base["logloss"],6),"brier":round(cand["brier"]-base["brier"],6)},
+      "racer_entry_delta":{"top1_pp":round(cand_entry["top1_percent"]-base["top1_percent"],3),
+       "top2_pp":round(cand_entry["top2_percent"]-base["top2_percent"],3),
+       "logloss":round(cand_entry["logloss"]-base["logloss"],6),
+       "brier":round(cand_entry["brier"]-base["brier"],6)},
+      "racer_global_delta":{"top1_pp":round(cand_global["top1_percent"]-base["top1_percent"],3),
+       "top2_pp":round(cand_global["top2_percent"]-base["top2_percent"],3),
+       "logloss":round(cand_global["logloss"]-base["logloss"],6),
+       "brier":round(cand_global["brier"]-base["brier"],6)},
       "by_date":bydate,
       "decision":"Research only. Compare conditional destination accuracy; this is not trifecta ROI and cannot be deployed without a frozen ticket backtest."}
     OUT_JSON.parent.mkdir(exist_ok=True)
     OUT_JSON.write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
-    fields=["date","venue","racer","entry","course","prior_racer_changes"]
+    fields=["date","venue","racer","entry","course","prior_racer_changes","prior_racer_entry_changes","prior_racer_global_changes"]
     with OUT_CSV.open("w",newline="",encoding="utf-8-sig") as f:
-        w=csv.DictWriter(f,fieldnames=fields+[f"baseline_p{i}" for i in range(1,7)]+[f"candidate_p{i}" for i in range(1,7)])
+        w=csv.DictWriter(f,fieldnames=fields+[f"baseline_p{i}" for i in range(1,7)]+[f"candidate_p{i}" for i in range(1,7)]+[f"candidate_entry_p{i}" for i in range(1,7)]+[f"candidate_global_p{i}" for i in range(1,7)])
         w.writeheader()
         for r in scored:
             row={k:r[k] for k in fields}
             row.update({f"baseline_p{i+1}":r["baseline"][i] for i in range(6)})
             row.update({f"candidate_p{i+1}":r["candidate"][i] for i in range(6)})
+            row.update({f"candidate_entry_p{i+1}":r["candidate_entry"][i] for i in range(6)})
+            row.update({f"candidate_global_p{i+1}":r["candidate_global"][i] for i in range(6)})
             w.writerow(row)
     print(json.dumps(report,ensure_ascii=False,indent=2))
 
