@@ -85,13 +85,29 @@ def main():
     with SOURCE.open(newline="",encoding="utf-8-sig") as f: raw=list(csv.DictReader(f))
     obs=observations(raw); dates=sorted({r["date"] for r in obs})
     if len(dates)<=HOLDOUT_DATES: raise SystemExit("Not enough dates")
-    holdout=dates[-HOLDOUT_DATES:]; hist=[]; scored=[]
+    holdout=dates[-HOLDOUT_DATES:]; rolling_dates=set(dates[-15:]); hist=[]; scored=[]; rolling=[]
     for d in dates:
         today=[r for r in obs if r["date"]==d]
-        if d in holdout: scored.extend(predict(hist,today))
+        if d in rolling_dates:
+            day_predictions=predict(hist,today)
+            rolling.extend(day_predictions)
+            if d in holdout: scored.extend(day_predictions)
         hist.extend(today)
     base=score(scored,"baseline"); cand=score(scored,"candidate")
     cand_entry=score(scored,"candidate_entry"); cand_global=score(scored,"candidate_global")
+    rolling_report={"n":len(rolling),"baseline":score(rolling,"baseline"),
+      "racer_global":score(rolling,"candidate_global"),"racer_entry":score(rolling,"candidate_entry")}
+    rolling_report["racer_global_delta"]={
+      "top1_pp":round(rolling_report["racer_global"]["top1_percent"]-rolling_report["baseline"]["top1_percent"],3),
+      "top2_pp":round(rolling_report["racer_global"]["top2_percent"]-rolling_report["baseline"]["top2_percent"],3),
+      "logloss":round(rolling_report["racer_global"]["logloss"]-rolling_report["baseline"]["logloss"],6),
+      "brier":round(rolling_report["racer_global"]["brier"]-rolling_report["baseline"]["brier"],6)}
+    rolling_report["folds"]=[]
+    for start in range(0,15,5):
+        block_dates=dates[-15+start:-15+start+5]
+        block=[r for r in rolling if r["date"] in block_dates]
+        rolling_report["folds"].append({"dates":block_dates,"n":len(block),
+          "baseline":score(block,"baseline"),"racer_global":score(block,"candidate_global")})
     bydate=[]
     for d in holdout:
         x=[r for r in scored if r["date"]==d]
@@ -116,7 +132,7 @@ def main():
        "top2_pp":round(cand_global["top2_percent"]-base["top2_percent"],3),
        "logloss":round(cand_global["logloss"]-base["logloss"],6),
        "brier":round(cand_global["brier"]-base["brier"],6)},
-      "by_date":bydate,
+      "by_date":bydate,"rolling_15day_walk_forward":rolling_report,
       "decision":"Research only. Compare conditional destination accuracy; this is not trifecta ROI and cannot be deployed without a frozen ticket backtest."}
     OUT_JSON.parent.mkdir(exist_ok=True)
     OUT_JSON.write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
