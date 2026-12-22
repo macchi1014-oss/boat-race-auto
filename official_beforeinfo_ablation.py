@@ -24,10 +24,11 @@ PREDICTION_SNAPSHOTS = DATA / "race_snapshots.jsonl"
 HISTORY = DATA / "official_beforeinfo_ablation_history.csv"
 REPORT = DATA / "official_beforeinfo_ablation.json"
 JST = timezone(timedelta(hours=9))
-VARIANTS = ("baseline", "exhibition_only", "course_only", "both")
+VARIANTS = ("baseline", "recomputed_control", "exhibition_only", "course_only", "both")
 FIELDS = [
     "date", "stadium_number", "race_number", "baseline_generated_at",
     "snapshot_at", "minutes_left", "baseline_main", "baseline_backup",
+    "recomputed_control_main", "recomputed_control_backup",
     "exhibition_only_main", "exhibition_only_backup",
     "course_only_main", "course_only_backup", "both_main", "both_backup",
     "winning_combination", "payout_yen",
@@ -145,6 +146,7 @@ def main():
             continue
         picks = {}
         for variant, fields in (
+            ("recomputed_control", ()),
             ("exhibition_only", ("exhibition_time",)),
             ("course_only", ("course_number",)),
             ("both", ("course_number", "exhibition_time")),
@@ -156,7 +158,7 @@ def main():
             if picks[variant] is None:
                 scorer_unavailable += 1
                 break
-        if len(picks) != 3:
+        if len(picks) != 4:
             continue
         row = {
             "date": key[0], "stadium_number": key[1], "race_number": key[2],
@@ -174,6 +176,33 @@ def main():
             row[f"{variant}_return_yen"] = ""
         history[key] = row
         new_events += 1
+
+    # Backfill a recomputed control for legacy history rows.
+    # It uses the same reconstructed race and exact official snapshot as treatments,
+    # but injects no official fields. Saved live picks remain a separate comparator.
+    control_backfilled = 0
+    control_unavailable = 0
+    for row in history.values():
+        if row.get("recomputed_control_main") and row.get("recomputed_control_backup"):
+            continue
+        key = race_key(row)
+        race = race_map.get(key)
+        snapshot_time = parse_time(row.get("snapshot_at"))
+        snapshot = None
+        if snapshot_time is not None:
+            for candidate_time, candidate in snapshots.get(key, []):
+                if candidate_time == snapshot_time:
+                    snapshot = candidate
+                    break
+        if not race or snapshot is None:
+            control_unavailable += 1
+            continue
+        control = variant_picks(race, snapshot, ())
+        if control is None:
+            control_unavailable += 1
+            continue
+        row["recomputed_control_main"], row["recomputed_control_backup"] = control
+        control_backfilled += 1
 
     for row in history.values():
         result = results.get(race_key(row)) or {}
@@ -208,10 +237,11 @@ def main():
         "window_minutes_before_deadline": [12.0, 20.0],
         "same_race_same_snapshot_paired": True,
         "variants": {
-            "baseline": "Saved prediction before the selected official snapshot.",
-            "exhibition_only": "Official exhibition time only; course remains at saved preview value.",
-            "course_only": "Official course number only; exhibition time remains at saved preview value.",
-            "both": "Official exhibition time and course number.",
+            "baseline": "Saved live prediction before the selected official snapshot; descriptive comparator only.",
+            "recomputed_control": "Fresh prediction recomputed from the same race data and exact snapshot, with no official fields injected.",
+            "exhibition_only": "Same recomputation as control, with official exhibition time injected.",
+            "course_only": "Same recomputation as control, with official course number injected.",
+            "both": "Same recomputation as control, with official exhibition time and course number injected.",
         },
         "counts": {
             "saved_prediction_races": len(prediction_map),
@@ -220,11 +250,15 @@ def main():
             "settled_races": len(settled),
             "missing_daily_race_data": missing_races,
             "scorer_unavailable": scorer_unavailable,
+            "recomputed_control_backfilled": control_backfilled,
+            "recomputed_control_unavailable": control_unavailable,
         },
         "summary": summaries,
         "limitations": [
-            "The saved live prediction is the baseline; three ablations are rescored from the same pre-race program and snapshot.",
-            "All four conditions use six distinct trifecta tickets at a hypothetical 600 yen per race.",
+            "Causal feature comparisons must use recomputed_control versus the three treatments; saved baseline is reported separately because its original input path may differ.",
+            "The recomputed control and all three treatments use the same reconstructed race and exact official snapshot.",
+            "The current live scorer does not include course_number in its metrics; course-only and both are therefore expected to match control and exhibition-only respectively until a research-only course-aware scorer is implemented.",
+            "All variants use six distinct trifecta tickets at a hypothetical 600 yen per race.",
             "This is a research comparison, not a real wager or proof of future profitability.",
             "Official exhibition start timing is not used as a model feature.",
         ],
