@@ -83,6 +83,23 @@ def variant_picks(race, snapshot, fields):
     return main, backup
 
 
+def recompute_variants(race, snapshot):
+    """Rebuild every ablation arm from the same clean race and exact snapshot."""
+    specifications = (
+        ("recomputed_control", ()),
+        ("exhibition_only", ("exhibition_time",)),
+        ("course_only", ("course_number",)),
+        ("both", ("course_number", "exhibition_time")),
+    )
+    output = {}
+    for variant, fields in specifications:
+        picks = variant_picks(race, snapshot, fields)
+        if picks is None:
+            return None
+        output[variant] = picks
+    return output
+
+
 def main():
     predictions = read_csv(PREDICTIONS)
     results = {race_key(r): r for r in read_csv(RESULTS)}
@@ -156,21 +173,9 @@ def main():
         if not race or len(race.get("racers") or {}) != 6:
             missing_races += 1
             continue
-        picks = {}
-        for variant, fields in (
-            ("recomputed_control", ()),
-            ("exhibition_only", ("exhibition_time",)),
-            ("course_only", ("course_number",)),
-            ("both", ("course_number", "exhibition_time")),
-        ):
-            try:
-                picks[variant] = variant_picks(race, snapshot, fields)
-            except ValueError:
-                raise
-            if picks[variant] is None:
-                scorer_unavailable += 1
-                break
-        if len(picks) != 4:
+        picks = recompute_variants(race, snapshot)
+        if picks is None:
+            scorer_unavailable += 1
             continue
         row = {
             "date": key[0], "stadium_number": key[1], "race_number": key[2],
@@ -189,14 +194,13 @@ def main():
         history[key] = row
         new_events += 1
 
-    # Backfill a recomputed control for legacy history rows.
-    # It uses the same reconstructed race and exact official snapshot as treatments,
-    # but injects no official fields. Saved live picks remain a separate comparator.
-    control_backfilled = 0
-    control_unavailable = 0
+    # Recompute ALL four arms for every historical row. Earlier versions only
+    # backfilled the control, leaving treatment picks generated from preview data
+    # that could already contain official fields. Mixing those generations would
+    # invalidate the paired comparison even if the new control were clean.
+    variants_recomputed = 0
+    variant_recompute_unavailable = 0
     for row in history.values():
-        if row.get("recomputed_control_main") and row.get("recomputed_control_backup"):
-            continue
         key = race_key(row)
         race = race_map.get(key)
         snapshot_time = parse_time(row.get("snapshot_at"))
@@ -206,15 +210,19 @@ def main():
                 if candidate_time == snapshot_time:
                     snapshot = candidate
                     break
-        if not race or snapshot is None:
-            control_unavailable += 1
+        picks = recompute_variants(race, snapshot) if race and snapshot is not None else None
+        if picks is None:
+            variant_recompute_unavailable += 1
+            for variant in ("recomputed_control", "exhibition_only", "course_only", "both"):
+                row[f"{variant}_main"] = ""
+                row[f"{variant}_backup"] = ""
+                row[f"{variant}_hit"] = ""
+                row[f"{variant}_return_yen"] = ""
             continue
-        control = variant_picks(race, snapshot, ())
-        if control is None:
-            control_unavailable += 1
-            continue
-        row["recomputed_control_main"], row["recomputed_control_backup"] = control
-        control_backfilled += 1
+        for variant, (main, backup) in picks.items():
+            row[f"{variant}_main"] = main
+            row[f"{variant}_backup"] = backup
+        variants_recomputed += 1
 
     for row in history.values():
         result = results.get(race_key(row)) or {}
@@ -227,7 +235,7 @@ def main():
         for variant in VARIANTS:
             picks = tickets(row.get(f"{variant}_main"), row.get(f"{variant}_backup"))
             if picks is None:
-                if variant == "recomputed_control":
+                if variant != "baseline":
                     row[f"{variant}_hit"] = ""
                     row[f"{variant}_return_yen"] = ""
                     continue
@@ -266,9 +274,9 @@ def main():
             "settled_races": len(settled),
             "missing_daily_race_data": missing_races,
             "scorer_unavailable": scorer_unavailable,
-            "recomputed_control_backfilled": control_backfilled,
-            "recomputed_control_unavailable": control_unavailable,
-            "recomputed_control_coverage": sum(bool(r.get("recomputed_control_main") and r.get("recomputed_control_backup")) for r in ordered),
+            "all_variants_recomputed": variants_recomputed,
+            "variant_recompute_unavailable": variant_recompute_unavailable,
+            "paired_variant_coverage": sum(all(bool(r.get(f"{v}_main") and r.get(f"{v}_backup")) for v in ("recomputed_control", "exhibition_only", "course_only", "both")) for r in ordered),
         },
         "summary": summaries,
         "limitations": [
