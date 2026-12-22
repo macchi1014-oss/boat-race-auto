@@ -1,0 +1,37 @@
+name: Entry Lane Shadow Tests
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'entrylane_shadow_capture.py'
+      - 'test_entrylane_shadow_capture.py'
+      - 'research_models/hp_entrylane_ridge_v1_frozen_20261222.json'
+      - '.github/workflows/entrylane-shadow-tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: entrylane-shadow-tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout tested branch
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Compile and run isolated tests
+        run: |
+          python -m py_compile entrylane_shadow_capture.py test_entrylane_shadow_capture.py
+          python -m unittest -v test_entrylane_shadow_capture.py
