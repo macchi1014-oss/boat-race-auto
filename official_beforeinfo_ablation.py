@@ -57,10 +57,22 @@ def variant_picks(race, snapshot, fields):
     filtered = {"boats": {}}
     for lane, boat in (snapshot.get("boats") or {}).items():
         filtered["boats"][str(lane)] = {field: boat.get(field) for field in fields}
+    # Strip both target fields from the reconstructed race first. Otherwise
+    # preview data may already contain exhibition_time/course_number and leak
+    # into the nominal no-official-fields control condition.
     model_race = {
         "racers": race.get("racers") or {},
-        "preview": race.get("preview") or {},
+        "preview": dict(race.get("preview") or {}),
     }
+    clean_preview = dict(model_race["preview"])
+    clean_racers = {}
+    for lane, boat in (clean_preview.get("racers") or {}).items():
+        clean_boat = dict(boat or {})
+        clean_boat.pop("exhibition_time", None)
+        clean_boat.pop("course_number", None)
+        clean_racers[str(lane)] = clean_boat
+    clean_preview["racers"] = clean_racers
+    model_race["preview"] = clean_preview
     refreshed = engine.race_with_official_beforeinfo(model_race, filtered)
     result = engine.predict_race(refreshed)
     if result is None:
