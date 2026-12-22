@@ -17,8 +17,10 @@ class FirstAxisSwapPortfolioTests(unittest.TestCase):
         self.assertIsNone(axis.parse_tickets("1-2-3;1-3-2;1-2-4", "1-4-2;2-1-3;2-3-1"))
         self.assertIsNone(axis.parse_tickets("1-2-3;1-3-2;1-2-4", "2-1-3;2-3-1;2-1-4"))
 
-    def test_lane_one_rule_keeps_existing_axis(self):
-        self.assertEqual("1", "1")
+    def test_lane_one_rule_keeps_axis_and_other_lanes_switch_to_runner_up(self):
+        ranked = ["3", "1", "2", "4", "5", "6"]
+        self.assertEqual("3", axis.selected_axis_for_rule("1", ranked))
+        self.assertEqual("1", axis.selected_axis_for_rule("3", ranked))
 
 
 if __name__ == "__main__":
