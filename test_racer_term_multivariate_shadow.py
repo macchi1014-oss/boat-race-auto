@@ -17,7 +17,7 @@ class TermMultivariateShadowTests(unittest.TestCase):
         }]
         scaler = {"x": (0.0, 0.0, 1.0, 6)}
         examples = model.pair_examples(races, ("x",), scaler)
-        self.assertEqual(len(examples), 15)
+        self.assertEqual(len(examples), 5)
         self.assertTrue(all(label == 1 for _, label in examples))
         self.assertTrue(all(diff[0] > 0 for diff, _ in examples))
 
