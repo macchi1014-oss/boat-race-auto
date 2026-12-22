@@ -404,9 +404,20 @@ def main():
         }
     reproduced_no_missing = [r for r in reproduced if r["unknown_course_boats"] == 0]
     reproduced_missing = [r for r in reproduced if r["unknown_course_boats"] > 0]
+    def transitions_against_baseline(rows, prefix):
+        return {
+            "candidate_only": sum(r[prefix + "_hit"] and not r["baseline_hit"] for r in rows),
+            "baseline_only": sum(r["baseline_hit"] and not r[prefix + "_hit"] for r in rows),
+        }
     for name, metrics in ablation_metrics.items():
         metrics["exact_no_missing_course"] = score(reproduced_no_missing, name)
         metrics["exact_with_missing_course"] = score(reproduced_missing, name)
+        metrics["paired_hit_transitions_exact_with_missing"] = transitions_against_baseline(reproduced_missing, name)
+        metrics["paired_hit_transitions_exact_no_missing"] = transitions_against_baseline(reproduced_no_missing, name)
+        metrics["same_six_tickets_as_full_candidate"] = sum(
+            r[name + "_main"] == r["candidate_main"] and r[name + "_backup"] == r["candidate_backup"]
+            for r in scored
+        )
     by_date = []
     for day in sorted({r["date"] for r in reproduced}):
         subset = [r for r in reproduced if r["date"] == day]
