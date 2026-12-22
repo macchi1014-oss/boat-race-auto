@@ -252,9 +252,12 @@ def main():
     models = {
         "baseline_only": evaluate_model(train_races, valid_races, test_races, BASE_FEATURES),
         "term_only": evaluate_model(train_races, valid_races, test_races, TERM_FEATURES),
-        "baseline_plus_ability_only": evaluate_model(
-            train_races, valid_races, test_races, BASE_FEATURES + ("term_ability_change",)
-        ),
+        **{
+            "baseline_plus_" + feature: evaluate_model(
+                train_races, valid_races, test_races, BASE_FEATURES + (feature,)
+            )
+            for feature in TERM_FEATURES
+        },
         "baseline_plus_term": evaluate_model(train_races, valid_races, test_races, BASE_FEATURES + TERM_FEATURES),
     }
     report = {
