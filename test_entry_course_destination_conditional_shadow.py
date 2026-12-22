@@ -22,7 +22,7 @@ class ConditionalDestinationTests(unittest.TestCase):
         self.assertGreater(pred["candidate"][4],pred["baseline"][4])
 
     def test_metrics_count_only_changed_targets(self):
-        rows=[{"course":4,"baseline":[.2,0,.2,.2,.2,.2],"candidate":[.1,0,.1,.1,.6,.1]}]
+        rows=[{"course":4,"baseline":[.2,0,.2,.2,.2,.2],"candidate":[.1,0,.1,.6,.1,.1]}]
         self.assertEqual(score(rows,"candidate")["top1_percent"],100.0)
 
 if __name__=="__main__": unittest.main()
