@@ -112,7 +112,10 @@ def validate_history(predictions, settlements):
         features = record.get("features")
         if not isinstance(features, dict) or set(features) != set(FEATURES):
             raise RuntimeError(f"Forecast feature schema is invalid: {key}")
-        if any(num(features.get(name)) is None for name in FEATURES):
+        if any(
+            value is not None and num(value) is None
+            for value in (features.get(name) for name in FEATURES)
+        ):
             raise RuntimeError(f"Forecast contains non-finite feature values: {key}")
         score_value = num(record.get("score"))
         if score_value is None or not 0.0 <= score_value <= 1.0:
