@@ -15,7 +15,7 @@ class FirstAxisSwapPortfolioTests(unittest.TestCase):
 
     def test_ticket_parser_rejects_duplicate_or_malformed_tickets(self):
         self.assertIsNone(axis.parse_tickets("1-2-3;1-3-2;1-2-4", "1-2-3;2-3-1;2-1-4"))
-        self.assertIsNone(axis.parse_tickets("1-2-3;1-3-2;1-2-4", "2-1-3;2-3-1;2-1-4"))
+        self.assertIsNone(axis.parse_tickets("1-2-3;1-3-2;1-2-4", "2-1-3;2-3-1;2-1-1"))
 
     def test_ticket_hit_uses_exact_trifecta_string(self):
         self.assertTrue(axis.ticket_hits(["1-2-3", "1-3-2"], ["1", "2", "3"]))
