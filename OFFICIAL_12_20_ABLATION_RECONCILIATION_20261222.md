@@ -1,44 +1,56 @@
-# Official 12–20 Minute Ablation Reconciliation — 2026-12-22
+# Official 12–20 Minute Ablation — Corrected Paired Recalculation (2026-12-22)
 
-## Source and scope
+## Correction notice
 
-Read the current `main` branch files:
-- `data/official_beforeinfo_ablation_history.csv`
-- `data/official_beforeinfo_ablation.json`
+This replaces the earlier interpretation of this report. The prior CSV/JSON count discrepancy was due to reading a stale checked-in CSV instead of the latest workflow output. A later CI run regenerated all rows from archived snapshots and saved the outputs as artifact `official-beforeinfo-ablation-output` (artifact ID `17559378358`, seven-day retention).
 
-The CSV currently contains 344 unique race keys: 343 settled and 1 unsettled. The JSON summary currently reports 315 unique ablation races and 314 settled. These counts do not reconcile. The figures below are recomputed directly from the CSV's settled rows; the JSON summary should not be treated as current until the generator is rerun and both files reconcile.
+A further audit found that earlier history rows retained treatment picks produced before the preview-field leakage fix. Recomputing only the control arm was insufficient. The generator has now been corrected to rebuild **all four paired arms for every historical row** from the same clean race input and exact saved snapshot. All 19 ablation/capture tests passed on the corrected revision.
 
-## Recomputed settled results from CSV
+## Verified data integrity
 
-All four variants use the same 343 settled race rows and six distinct tickets per race.
+- Saved prediction races: 2,328
+- Unique ablation races: 344
+- Settled races: 343
+- All four ablation arms recomputed: 344
+- Missing race data: 0
+- Scorer unavailable: 0
+- Recompute unavailable: 0
+- Paired variant coverage: 344
+- Evaluation window: 12–20 minutes before deadline
+- Six distinct trifecta tickets per race; hypothetical stake ¥600
 
-| Variant | Hits | Hit rate | Stake | Return | ROI | Net |
+## Corrected results
+
+| Variant | Races | Hits | Hit rate | Return | ROI | Net |
 |---|---:|---:|---:|---:|---:|---:|
-| Saved baseline | 59 | 17.20% | ¥205,800 | ¥88,710 | 43.10% | -¥117,090 |
-| Exhibition time only | 54 | 15.74% | ¥205,800 | ¥153,730 | **74.70%** | -¥52,070 |
-| Course number only | 51 | 14.87% | ¥205,800 | ¥86,600 | 42.08% | -¥119,200 |
-| Both fields | 54 | 15.74% | ¥205,800 | ¥153,730 | **74.70%** | -¥52,070 |
+| Saved live baseline (descriptive only) | 343 | 59 | 17.20% | ¥88,710 | 43.11% | -¥117,090 |
+| Recomputed control (no official fields) | 343 | 50 | 14.58% | ¥85,880 | 41.73% | -¥119,920 |
+| Exhibition time only | 343 | 54 | 15.74% | ¥153,730 | 74.70% | -¥52,070 |
+| Course number only | 343 | 50 | 14.58% | ¥85,880 | 41.73% | -¥119,920 |
+| Both fields | 343 | 54 | 15.74% | ¥153,730 | 74.70% | -¥52,070 |
 
-Exhibition-time-only and both-fields are identical in these saved picks and returns. Exhibition-only improves ROI relative to baseline in this retrospective sample, but remains substantially below break-even. It also has fewer hits than baseline. Do not interpret the result as a stable or causal benefit.
+The saved live baseline is reported separately because it follows the original live input path; causal feature comparisons use the recomputed control against the treatments.
 
-## 2026-12-22 rows only
+## Paired ticket-set changes
 
-The CSV contains 29 settled rows for Dec 22.
+- Recomputed control vs exhibition-only: 335 of 343 ticket sets changed; 8 were identical.
+- Both variants hit in 31 races.
+- Control-only hits: 19.
+- Exhibition-only hits: 23.
+- Net hit difference: +4 for exhibition-only.
+- Exhibition-only returned ¥67,850 more than recomputed control on the same 343 races.
+- The three largest exhibition-only returns accounted for 49.8% of its total return.
 
-| Variant | Hits | Hit rate | Stake | Return | ROI | Net |
-|---|---:|---:|---:|---:|---:|---:|
-| Saved baseline | 7 | 24.14% | ¥17,400 | ¥8,430 | 48.45% | -¥8,970 |
-| Exhibition time only | 6 | 20.69% | ¥17,400 | ¥25,130 | **144.43%** | +¥7,730 |
-| Course number only | 5 | 17.24% | ¥17,400 | ¥12,710 | 73.05% | -¥4,690 |
-| Both fields | 6 | 20.69% | ¥17,400 | ¥25,130 | **144.43%** | +¥7,730 |
+This is a promising signal for continued shadow testing, but the ROI remains below break-even and is materially payout-concentrated.
 
-Today's exhibition-only return is concentrated in the ¥16,440 winning ticket; the ¥23,820 winning payout race was not captured by any of the four variants. A single day's positive result is not evidence of persistent profitability.
+## Interpretation limits
 
-## Data-integrity action
+- Course-only exactly matches recomputed control across all 343 settled races; both exactly matches exhibition-only. This is expected because the current scorer does not use `course_number` as a scoring metric.
+- The earlier course-only result that differed from control is superseded; it came from stale treatment picks and must not be interpreted.
+- The exhibition-only improvement is a retrospective paired result, not proof of future profitability or a reason to alter live predictions.
+- Exhibition start timing is not used as a model feature.
+- No production prediction logic, live scoring, or staking policy changed.
 
-The mismatch between the CSV (344 unique rows, 343 settled) and JSON (315 unique, 314 settled) is a reproducibility/integrity issue. The next run should regenerate the JSON from the CSV and verify:
-- report unique race count equals CSV unique race-key count;
-- report settled count equals CSV settled-row count;
-- per-variant hit counts, stake, return, and ROI match recomputation from CSV.
+## Next step
 
-No model or production prediction logic was changed by this audit.
+Continue a prospective, frozen shadow comparison for exhibition time, with payout concentration and daily dispersion reported alongside hit rate and ROI. Do not promote the feature until a materially larger out-of-sample sample demonstrates stable improvement.
