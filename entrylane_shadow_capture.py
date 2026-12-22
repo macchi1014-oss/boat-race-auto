@@ -2,7 +2,7 @@
 """Frozen entry-lane high-payout shadow capture and delayed settlement.
 
 Research-only. A forecast is written only from a live API response while the
-race is 12-20 minutes before its published closing time. Results are recorded
+race is 8-35 minutes before its published closing time. Results are recorded
 in a separate append-only file only after the closing time.
 """
 import hashlib
@@ -139,11 +139,13 @@ def winning_result(race):
 
 
 def main():
-    now = datetime.now(JST)
     response = requests.get(API_URL, timeout=25)
     response.raise_for_status()
     data = response.json()
     source_sha = hashlib.sha256(response.content).hexdigest()
+    # Timestamp after the live response is received: never let network latency
+    # make a post-deadline capture look like a pre-deadline forecast.
+    now = datetime.now(JST)
     model = json.loads(MODEL_PATH.read_text(encoding="utf-8"))
     if model.get("model_id") != "hp_entrylane_ridge_v1_frozen_20261222":
         raise RuntimeError("Unexpected model ID; refusing to score.")
