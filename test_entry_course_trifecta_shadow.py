@@ -26,8 +26,8 @@ class EntryCourseTrifectaShadowTests(unittest.TestCase):
         p = [0, 0.25, 0.5, 0.25, 0, 0]
         v = vector_from_snapshot(row, p, True)
         self.assertEqual(len(v), 26)
-        self.assertAlmostEqual(v[12], 0.25)
-        self.assertAlmostEqual(v[13], 0.5)
+        self.assertAlmostEqual(v[13], 0.25)
+        self.assertAlmostEqual(v[14], 0.5)
         self.assertAlmostEqual(v[24], 0.0)
 
 def test_placeholder():
