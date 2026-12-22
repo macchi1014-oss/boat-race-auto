@@ -104,7 +104,7 @@ def main():
       "brier":round(rolling_report["racer_global"]["brier"]-rolling_report["baseline"]["brier"],6)}
     rolling_report["folds"]=[]
     for start in range(0,15,5):
-        block_dates=dates[-15+start:-15+start+5]
+        block_dates=dates[len(dates)-15+start:len(dates)-15+start+5]
         block=[r for r in rolling if r["date"] in block_dates]
         rolling_report["folds"].append({"dates":block_dates,"n":len(block),
           "baseline":score(block,"baseline"),"racer_global":score(block,"candidate_global")})
