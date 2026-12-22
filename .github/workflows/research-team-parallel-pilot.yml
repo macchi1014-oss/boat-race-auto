@@ -11,6 +11,8 @@ on:
       - 'racer_term_multivariate_shadow.py'
       - 'test_racer_term_multivariate_shadow.py'
       - 'second_gen_race_flow_analysis.py'
+      - 'entry_course_change_shadow.py'
+      - 'test_entry_course_change_shadow.py'
       - 'first_axis_reliability_research.py'
       - 'first_axis_swap_portfolio.py'
       - 'test_first_axis_swap_portfolio.py'
@@ -52,6 +54,8 @@ jobs:
               data/second_gen_race_flow_summary.json
               data/second_gen_race_flow_tendencies.csv
               data/second_gen_racer_technique_profiles.csv
+              data/entry_course_change_shadow.json
+              data/entry_course_change_shadow_predictions.csv
           - team: First-axis reliability analysis
             id: axis-reliability
             script: first_axis_reliability_research.py
@@ -88,6 +92,11 @@ jobs:
         run: |
           python -m py_compile "${{ matrix.script }}"
           python "${{ matrix.script }}"
+          if [ "${{ matrix.id }}" = "race-flow" ]; then
+            python -m py_compile entry_course_change_shadow.py
+            python entry_course_change_shadow.py
+            python -m unittest -v test_entry_course_change_shadow.py
+          fi
           if [ "${{ matrix.id }}" = "racer-form" ]; then
             python -m py_compile racer_term_multivariate_shadow.py
             python racer_term_multivariate_shadow.py
