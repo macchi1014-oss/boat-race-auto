@@ -8,8 +8,12 @@ on:
     paths:
       - '.github/workflows/research-team-parallel-pilot.yml'
       - 'racer_term_feature_audit.py'
+      - 'racer_term_multivariate_shadow.py'
+      - 'test_racer_term_multivariate_shadow.py'
       - 'second_gen_race_flow_analysis.py'
       - 'first_axis_reliability_research.py'
+      - 'first_axis_swap_portfolio.py'
+      - 'test_first_axis_swap_portfolio.py'
       - 'second_gen_risk_audit.py'
   workflow_dispatch:
   schedule:
@@ -39,6 +43,8 @@ jobs:
             outputs: |
               data/racer_term_feature_audit.json
               data/racer_term_feature_audit.csv
+              data/racer_term_multivariate_shadow.json
+              data/racer_term_multivariate_shadow_holdout.csv
           - team: Race-flow analysis
             id: race-flow
             script: second_gen_race_flow_analysis.py
@@ -51,6 +57,8 @@ jobs:
             script: first_axis_reliability_research.py
             outputs: |
               data/first_axis_reliability_audit.csv
+              data/first_axis_swap_portfolio.json
+              data/first_axis_swap_portfolio_daily.csv
           - team: Risk and robustness analysis
             id: risk-robustness
             script: second_gen_risk_audit.py
@@ -80,6 +88,16 @@ jobs:
         run: |
           python -m py_compile "${{ matrix.script }}"
           python "${{ matrix.script }}"
+          if [ "${{ matrix.id }}" = "racer-form" ]; then
+            python -m py_compile racer_term_multivariate_shadow.py
+            python racer_term_multivariate_shadow.py
+            python -m unittest -v test_racer_term_multivariate_shadow.py
+          fi
+          if [ "${{ matrix.id }}" = "axis-reliability" ]; then
+            python -m py_compile first_axis_swap_portfolio.py
+            python first_axis_swap_portfolio.py
+            python -m unittest -v test_first_axis_swap_portfolio.py
+          fi
 
       - name: Verify expected outputs
         env:
