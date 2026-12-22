@@ -7,16 +7,17 @@ class TermMultivariateShadowTests(unittest.TestCase):
     def test_pairwise_examples_follow_finish_order(self):
         races = [{
             "boats": [
-                {"finish": 1, "base": {"x": 2.0}, "term": {}},
-                {"finish": 2, "base": {"x": 1.0}, "term": {}},
-                {"finish": 3, "base": {"x": 0.0}, "term": {}},
-                {"finish": 4, "base": {"x": -1.0}, "term": {}},
-                {"finish": 5, "base": {"x": -2.0}, "term": {}},
-                {"finish": 6, "base": {"x": -3.0}, "term": {}},
+                {"finish": 1, "base": {"prior_overall_win_rate_shrunk": 2.0}, "term": {}},
+                {"finish": 2, "base": {"prior_overall_win_rate_shrunk": 1.0}, "term": {}},
+                {"finish": 3, "base": {"prior_overall_win_rate_shrunk": 0.0}, "term": {}},
+                {"finish": 4, "base": {"prior_overall_win_rate_shrunk": -1.0}, "term": {}},
+                {"finish": 5, "base": {"prior_overall_win_rate_shrunk": -2.0}, "term": {}},
+                {"finish": 6, "base": {"prior_overall_win_rate_shrunk": -3.0}, "term": {}},
             ]
         }]
-        scaler = {"x": (0.0, 0.0, 1.0, 6)}
-        examples = model.pair_examples(races, ("x",), scaler)
+        feature = "prior_overall_win_rate_shrunk"
+        scaler = {feature: (0.0, 0.0, 1.0, 6)}
+        examples = model.pair_examples(races, (feature,), scaler)
         self.assertEqual(len(examples), 5)
         self.assertTrue(all(label == 1 for _, label in examples))
         self.assertTrue(all(diff[0] > 0 for diff, _ in examples))
