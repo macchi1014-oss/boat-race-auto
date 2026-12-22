@@ -426,6 +426,49 @@ def main():
                         "candidate_hits": sum(r["candidate_hit"] for r in subset),
                         "baseline_roi": score(subset, "baseline")["roi_percent"],
                         "candidate_roi": score(subset, "candidate")["roi_percent"]})
+    def payout_bucket_metrics(rows, prefix):
+        buckets = [
+            ("le_2000", 0, 2000),
+            ("2001_5000", 2001, 5000),
+            ("5001_10000", 5001, 10000),
+            ("gt_10000", 10001, float("inf")),
+        ]
+        out = {}
+        for label, low, high in buckets:
+            subset = [r for r in rows if low <= r["payout"] <= high]
+            hits = sum(r[prefix + "_hit"] for r in subset)
+            returned = sum(r["payout"] for r in subset if r[prefix + "_hit"])
+            out[label] = {
+                "races": len(subset),
+                "hits": hits,
+                "hit_rate_percent": round(100 * hits / len(subset), 3) if subset else 0,
+                "return_yen": returned,
+                "roi_percent": round(100 * returned / (600 * len(subset)), 3) if subset else 0,
+            }
+        high = [r for r in rows if r["payout"] > 10000]
+        out["high_payout_summary"] = {
+            "races": len(high),
+            "hits": sum(r[prefix + "_hit"] for r in high),
+            "return_yen": sum(r["payout"] for r in high if r[prefix + "_hit"]),
+            "largest_hit_yen": max((r["payout"] for r in high if r[prefix + "_hit"]), default=0),
+        }
+        return out
+
+    payout_audit = {
+        "all_races": {
+            "baseline": payout_bucket_metrics(scored, "baseline"),
+            "candidate": payout_bucket_metrics(scored, "candidate"),
+        },
+        "exact_reproduction_subset": {
+            "baseline": payout_bucket_metrics(reproduced, "baseline"),
+            "candidate": payout_bucket_metrics(reproduced, "candidate"),
+        },
+        "exact_subset_with_missing_course": {
+            "baseline": payout_bucket_metrics(reproduced_missing, "baseline"),
+            "candidate": payout_bucket_metrics(reproduced_missing, "candidate"),
+        },
+    }
+
     report = {
         "research_only": True,
         "does_not_change_live_predictions": True,
@@ -436,6 +479,7 @@ def main():
         "baseline": baseline,
         "candidate": candidate,
         "ablation_metrics": ablation_metrics,
+        "payout_bucket_audit": payout_audit,
         "paired_hit_transitions_all": paired_transitions(scored),
         "exact_reproduction_subset": {
             "races": len(reproduced),
