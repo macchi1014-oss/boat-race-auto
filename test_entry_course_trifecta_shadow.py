@@ -40,5 +40,16 @@ class EntryCourseTrifectaShadowTests(unittest.TestCase):
         self.assertAlmostEqual(v[14], 0.5)
         self.assertAlmostEqual(v[24], 0.0)
 
+    def test_imputed_course_keeps_missing_indicator(self):
+        row = {"entry_number":"3","national_win_rate":"6","local_win_rate":"5",
+               "motor_top_2_percent":"40","average_start_timing":"0.15",
+               "exhibition_time":"6.8","age":"35"}
+        p = [0, 0.25, 0.5, 0.25, 0, 0]
+        v = vector_from_snapshot(row, p, False)
+        self.assertEqual(len(v), 26)
+        self.assertAlmostEqual(sum(v[12:18]), 1.0)
+        self.assertAlmostEqual(v[24], 0.0)
+        self.assertAlmostEqual(v[25], 1.0)
+
 def test_placeholder():
     return
