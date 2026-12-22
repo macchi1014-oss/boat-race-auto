@@ -14,8 +14,12 @@ class FirstAxisSwapPortfolioTests(unittest.TestCase):
         self.assertTrue(all(x.split("-")[0] != "2" for x in tickets[3:]))
 
     def test_ticket_parser_rejects_duplicate_or_malformed_tickets(self):
-        self.assertIsNone(axis.parse_tickets("1-2-3;1-3-2;1-2-4", "1-4-2;2-1-3;2-3-1"))
+        self.assertIsNone(axis.parse_tickets("1-2-3;1-3-2;1-2-4", "1-2-3;2-3-1;2-1-4"))
         self.assertIsNone(axis.parse_tickets("1-2-3;1-3-2;1-2-4", "2-1-3;2-3-1;2-1-4"))
+
+    def test_ticket_hit_uses_exact_trifecta_string(self):
+        self.assertTrue(axis.ticket_hits(["1-2-3", "1-3-2"], ["1", "2", "3"]))
+        self.assertFalse(axis.ticket_hits(["1-2-3"], ["2", "1", "3"]))
 
     def test_lane_one_rule_keeps_axis_and_other_lanes_switch_to_runner_up(self):
         ranked = ["3", "1", "2", "4", "5", "6"]
