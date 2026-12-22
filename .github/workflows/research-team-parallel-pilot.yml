@@ -55,7 +55,7 @@ jobs:
               data/second_gen_race_flow_tendencies.csv
               data/second_gen_racer_technique_profiles.csv
               data/entry_course_change_shadow.json
-              data/entry_course_change_shadow_predictions.csv
+              data/entry_course_change_shadow_predictions.csv\n              data/entry_course_destination_shadow.json\n              data/entry_course_destination_shadow_predictions.csv
           - team: First-axis reliability analysis
             id: axis-reliability
             script: first_axis_reliability_research.py
@@ -95,7 +95,7 @@ jobs:
           if [ "${{ matrix.id }}" = "race-flow" ]; then
             python -m py_compile entry_course_change_shadow.py
             python entry_course_change_shadow.py
-            python -m unittest -v test_entry_course_change_shadow.py
+            python -m unittest -v test_entry_course_change_shadow.py\n            python -m py_compile entry_course_destination_shadow.py\n            python entry_course_destination_shadow.py\n            python -m unittest -v test_entry_course_destination_shadow.py
           fi
           if [ "${{ matrix.id }}" = "racer-form" ]; then
             python -m py_compile racer_term_multivariate_shadow.py
