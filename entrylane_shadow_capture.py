@@ -19,8 +19,8 @@ API_URL = "https://boatraceopenapi.github.io/api/v1/today.json"
 MODEL_PATH = Path("research_models/hp_entrylane_ridge_v1_frozen_20261222.json")
 PREDICTIONS = Path("data/hp_entrylane_shadow_predictions.jsonl")
 SETTLEMENTS = Path("data/hp_entrylane_shadow_settlements.jsonl")
-MINUTES_MIN = 12.0
-MINUTES_MAX = 20.0
+MINUTES_MIN = 8.0
+MINUTES_MAX = 35.0
 FEATURES = [
     "field_mean_national_win_rate", "field_range_national_win_rate", "entry_1_national_win_rate",
     "field_mean_local_win_rate", "field_range_local_win_rate", "entry_1_local_win_rate",
@@ -238,6 +238,7 @@ def main():
         "new_settlements": len(settlements),
         "settlement_records_ready": result_ready,
         "forecast_window_minutes": [MINUTES_MIN, MINUTES_MAX],
+        "window_basis": "Observed successful near-deadline workflow cadence: max gap 15.88 min; 27-minute capture window provides one-or-more opportunities under observed cadence, subject to source availability.",
         "forecast_scores_are_calibrated_probabilities": False,
         "prediction_records_append_only": True,
         "settlement_records_append_only": True,
