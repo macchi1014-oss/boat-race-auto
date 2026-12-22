@@ -58,6 +58,10 @@ def candidate_tickets(scores, ranked, selected_axis):
     return tickets
 
 
+def ticket_hits(tickets, winner):
+    return "-".join(winner) in tickets
+
+
 def summarize(records, field):
     n = len(records)
     if not n:
@@ -127,8 +131,8 @@ def main():
         if candidate is None:
             exclusions["candidate_generation_failed"] += 1
             continue
-        base_hit = winner in baseline
-        candidate_hit = winner[0] in {x.split("-")[0] for x in candidate} and winner in candidate
+        base_hit = ticket_hits(baseline, winner)
+        candidate_hit = ticket_hits(candidate, winner)
         evaluated.append({
             "date": k[0], "stadium_number": k[1], "race_number": k[2],
             "axis_lane": current_axis, "runner_up_lane": ranked[1],
