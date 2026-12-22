@@ -100,6 +100,24 @@ def extract_features(racers):
     return features
 
 
+def validate_model(model):
+    validate_model(model)
+    expected = len(FEATURES)
+    for field in ("medians", "means", "sds"):
+        values = model.get(field)
+        if not isinstance(values, list) or len(values) != expected:
+            raise RuntimeError(f"Invalid frozen model vector: {field}")
+        if any(num(v) is None for v in values):
+            raise RuntimeError(f"Non-finite frozen model vector: {field}")
+    coefficients = model.get("coefficients")
+    if not isinstance(coefficients, list) or len(coefficients) != expected + 1:
+        raise RuntimeError("Invalid frozen model coefficient count")
+    if any(num(v) is None for v in coefficients):
+        raise RuntimeError("Non-finite frozen model coefficients")
+    if any(float(v) == 0 for v in model["sds"]):
+        raise RuntimeError("Zero standard deviation in frozen model")
+
+
 def score(features, model):
     x = []
     for i, name in enumerate(model["features"]):
