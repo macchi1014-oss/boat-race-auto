@@ -1,0 +1,56 @@
+import json
+import unittest
+from pathlib import Path
+
+import entrylane_shadow_capture as shadow
+
+
+class EntryLaneShadowTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.model = json.loads(
+            Path("research_models/hp_entrylane_ridge_v1_frozen_20261222.json").read_text(encoding="utf-8")
+        )
+
+    def test_feature_schema_matches_frozen_model(self):
+        self.assertEqual(shadow.FEATURES, self.model["features"])
+
+    def test_entry_one_is_selected_by_entry_number_not_dict_position(self):
+        racers = {
+            "6": {"entry_number": 6, "national_win_rate": 6.0},
+            "1": {"entry_number": 1, "national_win_rate": 5.0},
+            "2": {"entry_number": 2, "national_win_rate": 4.0},
+            "3": {"entry_number": 3, "national_win_rate": 3.0},
+            "4": {"entry_number": 4, "national_win_rate": 2.0},
+            "5": {"entry_number": 5, "national_win_rate": 1.0},
+        }
+        features = shadow.extract_features(racers)
+        self.assertEqual(features["entry_1_national_win_rate"], 5.0)
+        self.assertAlmostEqual(features["field_mean_national_win_rate"], 3.5)
+        self.assertEqual(features["field_range_national_win_rate"], 5.0)
+
+    def test_missing_features_use_frozen_training_medians(self):
+        probability = shadow.score({}, self.model)
+        self.assertGreater(probability, 0.0)
+        self.assertLess(probability, 1.0)
+
+    def test_deadline_parser_handles_naive_jst_and_utc(self):
+        naive = shadow.parse_dt("2026-12-22 14:15:00")
+        utc = shadow.parse_dt("2026-12-22T05:15:00Z")
+        self.assertEqual(naive, utc)
+
+    def test_result_extraction_requires_all_three_places_and_trifecta_payout(self):
+        race = {"result": {
+            "racers": {
+                "1": {"place_number": 1}, "2": {"place_number": 2},
+                "3": {"place_number": 3}, "4": {"place_number": 4},
+            },
+            "payouts": {"trifecta": [{"combination": "1-2-3", "amount": 1230}]}
+        }}
+        self.assertEqual(shadow.winning_result(race), ("1-2-3", 1230))
+        race["result"]["payouts"]["trifecta"] = []
+        self.assertIsNone(shadow.winning_result(race))
+
+
+if __name__ == "__main__":
+    unittest.main()
