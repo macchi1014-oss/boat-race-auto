@@ -109,6 +109,16 @@ def validate_history(predictions, settlements):
             raise RuntimeError(f"Forecast lacks pre-deadline confirmation: {key}")
         if record.get("result_fields_excluded_from_forecast") is not True:
             raise RuntimeError(f"Forecast result-isolation flag is invalid: {key}")
+        features = record.get("features")
+        if not isinstance(features, dict) or set(features) != set(FEATURES):
+            raise RuntimeError(f"Forecast feature schema is invalid: {key}")
+        if any(num(features.get(name)) is None for name in FEATURES):
+            raise RuntimeError(f"Forecast contains non-finite feature values: {key}")
+        score_value = num(record.get("score"))
+        if score_value is None or not 0.0 <= score_value <= 1.0:
+            raise RuntimeError(f"Forecast score is outside the valid range: {key}")
+        if record.get("score_is_calibrated_probability") is not False:
+            raise RuntimeError(f"Forecast calibration label is invalid: {key}")
 
     settled_keys = set()
     for record in settlements:
