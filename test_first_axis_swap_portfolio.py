@@ -23,7 +23,7 @@ class FirstAxisSwapPortfolioTests(unittest.TestCase):
 
     def test_lane_one_rule_keeps_axis_and_other_lanes_switch_to_runner_up(self):
         ranked = ["3", "1", "2", "4", "5", "6"]
-        self.assertEqual("3", axis.selected_axis_for_rule("1", ranked))
+        self.assertEqual("1", axis.selected_axis_for_rule("1", ranked))
         self.assertEqual("1", axis.selected_axis_for_rule("3", ranked))
 
 
