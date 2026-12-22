@@ -298,6 +298,8 @@ def main():
         history_index = history_indices[key[0]]
         base_vectors = {}
         candidate_vectors = {}
+        race_unknown_count = 0
+        race_prior_history_count = 0
         for lane_id in LANES:
             row = boats[lane_id]
             entry = lane(row.get("entry_number"))
@@ -309,6 +311,7 @@ def main():
                 dist = [0.0] * 6
                 known = False
                 course_unknown_boats += 1
+                race_unknown_count += 1
             base_vectors[lane_id] = vector_from_snapshot(row, dist, known)
             if known:
                 cand_dist = dist
@@ -318,6 +321,8 @@ def main():
                 imputed_boats += 1
                 if prior_n == 0:
                     no_prior_racer_history += 1
+                else:
+                    race_prior_history_count += 1
             candidate_vectors[lane_id] = vector_from_snapshot(row, cand_dist, True)
         if any(v is None for v in base_vectors.values()) or any(v is None for v in candidate_vectors.values()):
             continue
@@ -334,6 +339,8 @@ def main():
             continue
         scored.append({
             "baseline_reproduced": int(base_main == original_main and base_backup == original_backup),
+            "unknown_course_boats": race_unknown_count,
+            "imputed_with_prior_history": race_prior_history_count,
             "date": key[0], "venue": key[1], "race": key[2],
             "closed_at": pred.get("closed_at", ""), "captured_at": captured,
             "snapshot_delta_minutes": round(delta, 3),
@@ -349,6 +356,13 @@ def main():
     baseline = score(scored, "baseline")
     candidate = score(scored, "candidate")
     reproduced = [r for r in scored if r["baseline_reproduced"]]
+    def paired_transitions(rows):
+        return {
+            "both_hit": sum(r["baseline_hit"] and r["candidate_hit"] for r in rows),
+            "baseline_only_hit": sum(r["baseline_hit"] and not r["candidate_hit"] for r in rows),
+            "candidate_only_hit": sum(r["candidate_hit"] and not r["baseline_hit"] for r in rows),
+            "neither_hit": sum(not r["baseline_hit"] and not r["candidate_hit"] for r in rows),
+        }
     reproduced_baseline = score(reproduced, "baseline")
     reproduced_candidate = score(reproduced, "candidate")
     by_date = []
@@ -368,8 +382,10 @@ def main():
         "snapshot_delta_minutes_median": round(sorted(age_minutes)[len(age_minutes)//2], 3) if age_minutes else None,
         "baseline": baseline,
         "candidate": candidate,
+        "paired_hit_transitions_all": paired_transitions(scored),
         "exact_reproduction_subset": {
             "races": len(reproduced),
+            "paired_hit_transitions": paired_transitions(reproduced),
             "baseline": reproduced_baseline,
             "candidate": reproduced_candidate,
             "delta_candidate_minus_baseline": {
@@ -399,7 +415,8 @@ def main():
     }
     OUT_JSON.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     fields = ["date", "venue", "race", "closed_at", "captured_at", "snapshot_delta_minutes",
-              "winning", "payout", "baseline_main", "baseline_backup", "candidate_main",
+              "winning", "payout", "baseline_reproduced", "unknown_course_boats",
+              "imputed_with_prior_history", "baseline_main", "baseline_backup", "candidate_main",
               "candidate_backup", "baseline_hit", "candidate_hit"]
     with OUT_CSV.open("w", newline="", encoding="utf-8-sig") as f:
         w = csv.DictWriter(f, fieldnames=fields)
