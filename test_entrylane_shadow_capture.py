@@ -64,6 +64,26 @@ class EntryLaneShadowTests(unittest.TestCase):
         race["result"]["payouts"]["trifecta"] = []
         self.assertIsNone(shadow.winning_result(race))
 
+    def test_result_extraction_rejects_duplicate_or_missing_places(self):
+        race = {"result": {
+            "racers": {
+                "1": {"place_number": 1}, "2": {"place_number": 1},
+                "3": {"place_number": 3}, "4": {"place_number": 4},
+            },
+            "payouts": {"trifecta": [{"combination": "1-2-3", "amount": 1230}]}
+        }}
+        self.assertIsNone(shadow.winning_result(race))
+
+    def test_result_extraction_rejects_invalid_lane_identifier(self):
+        race = {"result": {
+            "racers": {
+                "7": {"place_number": 1}, "2": {"place_number": 2},
+                "3": {"place_number": 3},
+            },
+            "payouts": {"trifecta": [{"combination": "7-2-3", "amount": 1230}]}
+        }}
+        self.assertIsNone(shadow.winning_result(race))
+
 
 if __name__ == "__main__":
     unittest.main()
