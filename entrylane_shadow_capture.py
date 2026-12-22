@@ -196,10 +196,17 @@ def score(features, model):
 
 
 def winning_result(race):
-    result = race.get("result") or {}
+    result = race.get("result")
+    if not isinstance(result, dict):
+        return None
+    racers = result.get("racers")
+    if not isinstance(racers, dict):
+        return None
     places = []
-    for lane, boat in (result.get("racers") or {}).items():
-        place = num((boat or {}).get("place_number"))
+    for lane, boat in racers.items():
+        if not isinstance(boat, dict):
+            continue
+        place = num(boat.get("place_number"))
         if place in (1, 2, 3):
             places.append((int(place), str(lane)))
     if len(places) != 3:
@@ -213,15 +220,21 @@ def winning_result(race):
     if len(set(lanes)) != 3 or any(lane not in {"1", "2", "3", "4", "5", "6"} for lane in lanes):
         return None
     combination = "-".join(lanes)
+    payouts = (result.get("payouts") or {}).get("trifecta")
+    if not isinstance(payouts, list):
+        return None
     payout = None
-    for item in ((result.get("payouts") or {}).get("trifecta") or []):
-        if str(item.get("combination", "")) == combination:
-            payout = num(item.get("amount"))
-            break
+    for item in payouts:
+        if not isinstance(item, dict) or str(item.get("combination", "")) != combination:
+            continue
+        amount = num(item.get("amount"))
+        if amount is None or amount <= 0 or not amount.is_integer():
+            return None
+        payout = int(amount)
+        break
     if payout is None:
         return None
-    return combination, int(payout)
-
+    return combination, payout
 
 def main():
     response = requests.get(API_URL, timeout=25)
