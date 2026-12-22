@@ -101,7 +101,12 @@ def extract_features(racers):
 
 
 def validate_model(model):
-    validate_model(model)
+    if model.get("model_id") != "hp_entrylane_ridge_v1_frozen_20261222":
+        raise RuntimeError("Unexpected model ID; refusing to score.")
+    if model.get("research_only") is not True or model.get("live_logic_changed") is not False:
+        raise RuntimeError("Model safety flags are invalid.")
+    if model.get("features") != FEATURES:
+        raise RuntimeError("Frozen feature schema mismatch.")
     expected = len(FEATURES)
     for field in ("medians", "means", "sds"):
         values = model.get(field)
@@ -116,7 +121,6 @@ def validate_model(model):
         raise RuntimeError("Non-finite frozen model coefficients")
     if any(float(v) == 0 for v in model["sds"]):
         raise RuntimeError("Zero standard deviation in frozen model")
-
 
 def score(features, model):
     x = []
@@ -172,12 +176,7 @@ def main():
     # make a post-deadline capture look like a pre-deadline forecast.
     now = datetime.now(JST)
     model = json.loads(MODEL_PATH.read_text(encoding="utf-8"))
-    if model.get("model_id") != "hp_entrylane_ridge_v1_frozen_20261222":
-        raise RuntimeError("Unexpected model ID; refusing to score.")
-    if model.get("research_only") is not True or model.get("live_logic_changed") is not False:
-        raise RuntimeError("Model safety flags are invalid.")
-    if model.get("features") != FEATURES:
-        raise RuntimeError("Frozen feature schema mismatch.")
+    validate_model(model)
 
     existing_predictions = read_jsonl(PREDICTIONS)
     existing_settlements = read_jsonl(SETTLEMENTS)
