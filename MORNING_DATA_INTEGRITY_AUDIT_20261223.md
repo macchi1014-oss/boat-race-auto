@@ -42,3 +42,7 @@ Current public documentation for the successor Boatrace Open API says it provide
 1. Locate the actual term-ability code/data paths in the branch tree, then validate effective dates and strict prior-date-only feature construction.
 2. Build a reproducible train/holdout manifest keyed by date/venue/race and compare term-ability features against the contemporaneous base prediction on identical settled races.
 3. Continue the frozen fixed-axis prospective lock without tuning; keep partial dates separate.
+
+## Team-count clarification from repository configuration
+
+The draft PR #44 is still open, draft, and unmerged. Its description and `.github/workflows/research-team-parallel-pilot.yml` define **four** isolated specialist jobs with `max-parallel: 4`: racer/recent-form, race-flow, first-axis reliability, and risk/robustness. This is a GitHub Actions research workflow, not the same thing as the three scheduled ChatGPT task slots discussed in chat. Therefore the earlier shorthand “three scheduled tasks plus conversational integration” must not be used to describe the repository's four-team pilot. The four-team workflow is a deterministic Python research matrix, not four autonomous LLM agents. No run status was inferred from configuration alone.
