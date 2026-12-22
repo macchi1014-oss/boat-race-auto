@@ -34,6 +34,11 @@ class EntryLaneShadowTests(unittest.TestCase):
         self.assertGreater(probability, 0.0)
         self.assertLess(probability, 1.0)
 
+    def test_capture_window_covers_observed_15_88_minute_max_gap(self):
+        self.assertEqual(shadow.MINUTES_MIN, 8.0)
+        self.assertEqual(shadow.MINUTES_MAX, 35.0)
+        self.assertGreater(shadow.MINUTES_MAX - shadow.MINUTES_MIN, 15.88)
+
     def test_deadline_parser_handles_naive_jst_and_utc(self):
         naive = shadow.parse_dt("2026-12-22 14:15:00")
         utc = shadow.parse_dt("2026-12-22T05:15:00Z")
