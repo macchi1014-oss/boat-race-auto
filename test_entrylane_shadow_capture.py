@@ -123,6 +123,16 @@ class EntryLaneShadowTests(unittest.TestCase):
         race["result"]["payouts"]["trifecta"][0]["amount"] = 1230.5
         self.assertIsNone(shadow.winning_result(race))
 
+    def test_result_extraction_rejects_malformed_payout_container(self):
+        race = {"result": {
+            "racers": {
+                "1": {"place_number": 1}, "2": {"place_number": 2},
+                "3": {"place_number": 3},
+            },
+            "payouts": ["unexpected"]
+        }}
+        self.assertIsNone(shadow.winning_result(race))
+
     def test_result_extraction_rejects_malformed_payout_rows(self):
         race = {"result": {
             "racers": {
