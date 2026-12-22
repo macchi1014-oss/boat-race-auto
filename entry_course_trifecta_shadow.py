@@ -363,7 +363,7 @@ def main():
         },
         "audit": {
             "snapshot_history_rows": len(snapshots),
-            "matched_original_predictions_reproduced_exactly": exact_reproductions,
+            "matched_original_predictions_reproduced_exactly": exact_reproductions,\n            "baseline_reproduction_rate_percent": round(100 * exact_reproductions / len(scored), 3) if scored else 0,
             "unknown_course_boats": course_unknown_boats,
             "imputed_unknown_course_boats": imputed_boats,
             "imputed_boats_without_prior_racer_change_history": no_prior_racer_history,
