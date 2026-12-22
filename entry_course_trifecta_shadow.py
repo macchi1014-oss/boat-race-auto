@@ -326,19 +326,21 @@ def main():
             candidate_vectors[lane_id] = vector_from_snapshot(row, cand_dist, True)
         if any(v is None for v in base_vectors.values()) or any(v is None for v in candidate_vectors.values()):
             continue
-        base_main, base_backup = rank_tickets(base_vectors, model)
+        reconstructed_main, reconstructed_backup = rank_tickets(base_vectors, model)
         cand_main, cand_backup = rank_tickets(candidate_vectors, model)
         original_main = (pred.get("main_candidates") or "").split(";")
         original_backup = (pred.get("backup_candidates") or "").split(";")
-        if base_main == original_main and base_backup == original_backup:
-            exact_reproductions += 1
+        baseline_reproduced = int(reconstructed_main == original_main and reconstructed_backup == original_backup)
+        exact_reproductions += baseline_reproduced
+        # Use the actual frozen shadow tickets as baseline, including its partial-course fallback.
+        base_main, base_backup = original_main, original_backup
         winning = result.get("winning_combination", "")
         try:
             payout = int(float(result.get("payout_yen", 0)))
         except (TypeError, ValueError):
             continue
         scored.append({
-            "baseline_reproduced": int(base_main == original_main and base_backup == original_backup),
+            "baseline_reproduced": baseline_reproduced,
             "unknown_course_boats": race_unknown_count,
             "imputed_with_prior_history": race_prior_history_count,
             "date": key[0], "venue": key[1], "race": key[2],
@@ -376,7 +378,7 @@ def main():
     report = {
         "research_only": True,
         "does_not_change_live_predictions": True,
-        "method": "Same six-boat pre-deadline snapshot; baseline treats unknown course as missing; candidate imputes a full course distribution from strictly prior-date racer history and an entry-change prior.",
+        "method": "Baseline uses the saved frozen probability-shadow tickets, including its existing partial-course fallback. Candidate reranks the same six-boat pre-deadline snapshot after imputing unknown course distributions from strictly prior-date racer history and an entry-change prior.",
         "snapshot_match_window_minutes": MAX_SNAPSHOT_DELTA_MINUTES,
         "matched_settled_races": len(scored),
         "snapshot_delta_minutes_median": round(sorted(age_minutes)[len(age_minutes)//2], 3) if age_minutes else None,
