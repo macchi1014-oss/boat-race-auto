@@ -68,6 +68,18 @@ class OfficialBeforeinfoControlTests(unittest.TestCase):
         self.assertNotIn("exhibition_time", captured["race"]["preview"]["racers"]["1"])
         self.assertNotIn("course_number", captured["race"]["preview"]["racers"]["1"])
 
+    def test_recompute_variants_rebuilds_all_four_arms_in_paired_order(self):
+        picks = ("1-2-3;1-3-2;1-2-4", "2-1-3;2-3-1;2-1-4")
+        with patch.object(ablation, "variant_picks", return_value=picks) as scorer:
+            result = ablation.recompute_variants({"racers": {}}, {"boats": {}})
+
+        self.assertEqual(
+            [call.args[2] for call in scorer.call_args_list],
+            [(), ("exhibition_time",), ("course_number",), ("course_number", "exhibition_time")],
+        )
+        self.assertEqual(set(result), {"recomputed_control", "exhibition_only", "course_only", "both"})
+        self.assertTrue(all(value == picks for value in result.values()))
+
 
 if __name__ == "__main__":
     unittest.main()
