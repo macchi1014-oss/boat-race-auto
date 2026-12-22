@@ -34,6 +34,13 @@ class EntryLaneShadowTests(unittest.TestCase):
         self.assertGreater(probability, 0.0)
         self.assertLess(probability, 1.0)
 
+    def test_frozen_model_vector_dimensions_are_validated(self):
+        shadow.validate_model(self.model)
+        broken = dict(self.model)
+        broken["coefficients"] = broken["coefficients"][:-1]
+        with self.assertRaises(RuntimeError):
+            shadow.validate_model(broken)
+
     def test_capture_window_covers_observed_15_88_minute_max_gap(self):
         self.assertEqual(shadow.MINUTES_MIN, 8.0)
         self.assertEqual(shadow.MINUTES_MAX, 35.0)
