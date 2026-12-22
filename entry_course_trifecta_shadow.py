@@ -80,31 +80,54 @@ def norm_changed(counts, entry):
     return [x / total for x in vals]
 
 
-def infer_course_distribution(history, racer, venue, entry):
-    """Mixture of staying in the entry lane and the racer-global changed destination."""
-    lane_rows = [r for r in history if r["entry"] == entry]
-    lane_changed = sum(r["changed"] for r in lane_rows)
-    lane_total = len(lane_rows)
-    p_lane_change = (lane_changed + CHANGE_ALPHA) / (lane_total + CHANGE_ALPHA + CHANGE_BETA)
+def empty_history_index():
+    return {"entry_change": defaultdict(lambda: [0, 0]),
+            "racer_entry_change": defaultdict(lambda: [0, 0]),
+            "venue_entry_dest": defaultdict(lambda: [0] * 6),
+            "entry_dest": defaultdict(lambda: [0] * 6),
+            "racer_dest": defaultdict(lambda: [0] * 6)}
 
-    racer_entry = [r for r in history if r["racer"] == racer and r["entry"] == entry]
-    racer_changed = sum(r["changed"] for r in racer_entry)
-    p_change = (racer_changed + CHANGE_PRIOR_STRENGTH * p_lane_change) / (len(racer_entry) + CHANGE_PRIOR_STRENGTH)
 
-    changed_rows = [r for r in history if r["entry"] == entry and r["changed"]]
-    venue_counts = [0] * 6
-    for r in changed_rows:
-        if r["venue"] == venue:
-            venue_counts[r["course"] - 1] += 1
+def add_history_row(index, row):
+    entry, course = row["entry"], row["course"]
+    changed = row["changed"]
+    index["entry_change"][entry][0] += changed
+    index["entry_change"][entry][1] += 1
+    index["racer_entry_change"][(row["racer"], entry)][0] += changed
+    index["racer_entry_change"][(row["racer"], entry)][1] += 1
+    if changed:
+        index["venue_entry_dest"][(row["venue"], entry)][course - 1] += 1
+        index["entry_dest"][entry][course - 1] += 1
+        index["racer_dest"][row["racer"]][course - 1] += 1
+
+
+def build_history_index(rows, before_date):
+    index = empty_history_index()
+    for row in rows:
+        if str(row.get("date", "")).strip() >= before_date:
+            continue
+        racer = str(row.get("racer_number", "")).strip()
+        venue = str(row.get("stadium_number", "")).strip()
+        entry, course = lane(row.get("entry_number")), lane(row.get("course_number"))
+        if not racer or not venue or not entry or not course:
+            continue
+        add_history_row(index, {"racer": racer, "venue": venue,
+                                "entry": entry, "course": course,
+                                "changed": int(entry != course)})
+    return index
+
+
+def infer_course_distribution_from_index(index, racer, venue, entry):
+    lane_change, lane_total = index["entry_change"][entry]
+    p_lane_change = (lane_change + CHANGE_ALPHA) / (lane_total + CHANGE_ALPHA + CHANGE_BETA)
+    racer_change, racer_total = index["racer_entry_change"][(racer, entry)]
+    p_change = (racer_change + CHANGE_PRIOR_STRENGTH * p_lane_change) / (racer_total + CHANGE_PRIOR_STRENGTH)
+
+    venue_counts = index["venue_entry_dest"][(venue, entry)]
     if sum(venue_counts) == 0:
-        for r in changed_rows:
-            venue_counts[r["course"] - 1] += 1
+        venue_counts = index["entry_dest"][entry]
     base = norm_changed(venue_counts, entry)
-
-    racer_global = [0] * 6
-    for r in history:
-        if r["racer"] == racer and r["changed"]:
-            racer_global[r["course"] - 1] += 1
+    racer_global = index["racer_dest"][racer]
     n_global = sum(racer_global)
     conditional = [(racer_global[i] + SHRINK_STRENGTH * base[i]) /
                    (n_global + SHRINK_STRENGTH) for i in range(6)]
@@ -115,6 +138,13 @@ def infer_course_distribution(history, racer, venue, entry):
     total = sum(probs)
     return [x / total for x in probs], p_change, n_global
 
+
+def infer_course_distribution(history, racer, venue, entry):
+    """Small convenience wrapper used by unit tests."""
+    index = empty_history_index()
+    for row in history:
+        add_history_row(index, row)
+    return infer_course_distribution_from_index(index, racer, venue, entry)
 
 def vector_from_snapshot(row, course_probs, course_known):
     entry = lane(row.get("entry_number"))
@@ -264,7 +294,7 @@ def main():
             continue
         delta, captured, boats = min(choices, key=lambda x: x[0])
         age_minutes.append(delta)
-        history = valid_observations(history_rows, key[0])
+        history_index = history_indices[key[0]]
         base_vectors = {}
         candidate_vectors = {}
         for lane_id in LANES:
