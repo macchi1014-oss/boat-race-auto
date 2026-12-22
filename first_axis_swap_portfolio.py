@@ -39,6 +39,10 @@ def parse_tickets(main, backup):
     return values
 
 
+def selected_axis_for_rule(current_axis, ranked):
+    return current_axis if current_axis == "1" else ranked[1]
+
+
 def candidate_tickets(scores, ranked, selected_axis):
     top = ranked[:4]
     combinations = []
@@ -117,7 +121,7 @@ def main():
             exclusions["invalid_payout"] += 1
             continue
 
-        selected_axis = ranked[1] if current_axis != "1" else current_axis
+        selected_axis = selected_axis_for_rule(current_axis, ranked)
         candidate = (baseline if selected_axis == current_axis
                      else candidate_tickets(scores, ranked, selected_axis))
         if candidate is None:
