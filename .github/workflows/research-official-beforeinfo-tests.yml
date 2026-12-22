@@ -1,0 +1,32 @@
+name: Research Official Beforeinfo Tests
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "official_beforeinfo_snapshot.py"
+      - "official_beforeinfo_st_audit.py"
+      - "official_beforeinfo_asof_audit.py"
+      - "test_official_beforeinfo_snapshot.py"
+      - ".github/workflows/research-official-beforeinfo-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  official-beforeinfo-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install test dependencies
+        run: pip install -r requirements.txt
+      - name: Compile official beforeinfo modules
+        run: python -m py_compile official_beforeinfo_snapshot.py official_beforeinfo_st_audit.py official_beforeinfo_asof_audit.py
+      - name: Run official beforeinfo tests
+        run: python -m unittest -v test_official_beforeinfo_snapshot.py
