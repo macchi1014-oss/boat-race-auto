@@ -1,0 +1,248 @@
+#!/usr/bin/env python3
+"""Frozen entry-lane high-payout shadow capture and delayed settlement.
+
+Research-only. A forecast is written only from a live API response while the
+race is 12-20 minutes before its published closing time. Results are recorded
+in a separate append-only file only after the closing time.
+"""
+import hashlib
+import json
+import math
+from datetime import datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import requests
+
+JST = ZoneInfo("Asia/Tokyo")
+API_URL = "https://boatraceopenapi.github.io/api/v1/today.json"
+MODEL_PATH = Path("research_models/hp_entrylane_ridge_v1_frozen_20261222.json")
+PREDICTIONS = Path("data/hp_entrylane_shadow_predictions.jsonl")
+SETTLEMENTS = Path("data/hp_entrylane_shadow_settlements.jsonl")
+MINUTES_MIN = 12.0
+MINUTES_MAX = 20.0
+FEATURES = [
+    "field_mean_national_win_rate", "field_range_national_win_rate", "entry_1_national_win_rate",
+    "field_mean_local_win_rate", "field_range_local_win_rate", "entry_1_local_win_rate",
+    "field_mean_motor_top_2_percent", "field_range_motor_top_2_percent", "entry_1_motor_top_2_percent",
+    "field_mean_average_start_timing", "field_range_average_start_timing", "entry_1_average_start_timing",
+]
+
+
+def parse_dt(value):
+    if not value:
+        return None
+    try:
+        dt = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=JST)
+        return dt.astimezone(JST)
+    except (TypeError, ValueError):
+        return None
+
+
+def num(value):
+    try:
+        if value is None or value == "":
+            return None
+        v = float(value)
+        return v if math.isfinite(v) else None
+    except (TypeError, ValueError):
+        return None
+
+
+def read_jsonl(path):
+    if not path.exists():
+        return []
+    rows = []
+    with path.open(encoding="utf-8") as f:
+        for line in f:
+            try:
+                item = json.loads(line)
+                if isinstance(item, dict):
+                    rows.append(item)
+            except json.JSONDecodeError:
+                continue
+    return rows
+
+
+def append_jsonl(path, rows):
+    if not rows:
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as f:
+        for row in rows:
+            f.write(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n")
+
+
+def extract_features(racers):
+    values_by_field = {
+        "national_win_rate": [], "local_win_rate": [],
+        "motor_top_2_percent": [], "average_start_timing": [],
+    }
+    entry1 = {}
+    for boat in racers.values():
+        if not isinstance(boat, dict):
+            continue
+        entry = num(boat.get("entry_number"))
+        if entry == 1:
+            entry1 = boat
+        for field in values_by_field:
+            value = num(boat.get(field))
+            if value is not None:
+                values_by_field[field].append(value)
+
+    features = {}
+    for field, values in values_by_field.items():
+        features[f"field_mean_{field}"] = sum(values) / len(values) if values else None
+        features[f"field_range_{field}"] = max(values) - min(values) if values else None
+        features[f"entry_1_{field}"] = num(entry1.get(field))
+    return features
+
+
+def score(features, model):
+    x = []
+    for i, name in enumerate(model["features"]):
+        value = features.get(name)
+        if value is None:
+            value = model["medians"][i]
+        x.append((value - model["means"][i]) / model["sds"][i])
+    z = model["coefficients"][0] + sum(c * v for c, v in zip(model["coefficients"][1:], x))
+    # Numerically stable sigmoid.
+    if z >= 0:
+        p = 1.0 / (1.0 + math.exp(-z))
+    else:
+        ez = math.exp(z)
+        p = ez / (1.0 + ez)
+    return p
+
+
+def winning_result(race):
+    result = race.get("result") or {}
+    places = []
+    for lane, boat in (result.get("racers") or {}).items():
+        place = num((boat or {}).get("place_number"))
+        if place in (1, 2, 3):
+            places.append((int(place), str(lane)))
+    if len(places) != 3:
+        return None
+    places.sort()
+    combination = "-".join(lane for _, lane in places)
+    payout = None
+    for item in ((result.get("payouts") or {}).get("trifecta") or []):
+        if str(item.get("combination", "")) == combination:
+            payout = num(item.get("amount"))
+            break
+    if payout is None:
+        return None
+    return combination, int(payout)
+
+
+def main():
+    now = datetime.now(JST)
+    response = requests.get(API_URL, timeout=25)
+    response.raise_for_status()
+    data = response.json()
+    source_sha = hashlib.sha256(response.content).hexdigest()
+    model = json.loads(MODEL_PATH.read_text(encoding="utf-8"))
+    if model.get("model_id") != "hp_entrylane_ridge_v1_frozen_20261222":
+        raise RuntimeError("Unexpected model ID; refusing to score.")
+    if model.get("research_only") is not True or model.get("live_logic_changed") is not False:
+        raise RuntimeError("Model safety flags are invalid.")
+    if model.get("features") != FEATURES:
+        raise RuntimeError("Frozen feature schema mismatch.")
+
+    existing_predictions = read_jsonl(PREDICTIONS)
+    existing_settlements = read_jsonl(SETTLEMENTS)
+    prediction_keys = {
+        (str(r.get("date")), str(r.get("stadium_number")), str(r.get("race_number")))
+        for r in existing_predictions
+    }
+    settled_keys = {
+        (str(r.get("date")), str(r.get("stadium_number")), str(r.get("race_number")))
+        for r in existing_settlements
+    }
+
+    programs = data.get("programs") or {}
+    stadiums = programs.get("stadiums") or {}
+    forecasts = []
+    settlements = []
+    scanned = 0
+    in_window = 0
+    after_deadline = 0
+    result_ready = 0
+    for stadium_no, stadium in stadiums.items():
+        for race_no, race in (stadium.get("races") or {}).items():
+            scanned += 1
+            date = str(race.get("date") or now.strftime("%Y-%m-%d"))
+            key = (date, str(stadium_no), str(race_no))
+            deadline = parse_dt(race.get("closed_at"))
+            if deadline is None:
+                continue
+            minutes_left = (deadline - now).total_seconds() / 60.0
+            if key not in prediction_keys and MINUTES_MIN <= minutes_left <= MINUTES_MAX:
+                racers = race.get("racers") or {}
+                if len(racers) == 6:
+                    features = extract_features(racers)
+                    probability = score(features, model)
+                    forecasts.append({
+                        "record_type": "frozen_forecast",
+                        "model_id": model["model_id"],
+                        "date": date,
+                        "stadium_number": str(stadium_no),
+                        "race_number": str(race_no),
+                        "closed_at": deadline.isoformat(timespec="seconds"),
+                        "captured_at": now.isoformat(timespec="seconds"),
+                        "minutes_before_deadline": round(minutes_left, 3),
+                        "strict_12_20_minute_window": True,
+                        "score": round(probability, 8),
+                        "score_is_calibrated_probability": False,
+                        "features": features,
+                        "source_sha256": source_sha,
+                        "prediction_created_before_deadline": now < deadline,
+                        "result_fields_excluded_from_forecast": True,
+                    })
+                    prediction_keys.add(key)
+                    in_window += 1
+            elif minutes_left <= 0:
+                after_deadline += 1
+
+            if key in prediction_keys and key not in settled_keys and minutes_left <= 0:
+                actual = winning_result(race)
+                if actual is not None:
+                    combination, payout = actual
+                    settlements.append({
+                        "record_type": "settlement",
+                        "model_id": model["model_id"],
+                        "date": date,
+                        "stadium_number": str(stadium_no),
+                        "race_number": str(race_no),
+                        "closed_at": deadline.isoformat(timespec="seconds"),
+                        "settled_at": now.isoformat(timespec="seconds"),
+                        "winning_combination": combination,
+                        "trifecta_payout_yen": payout,
+                        "result_observed_after_deadline": True,
+                    })
+                    settled_keys.add(key)
+                    result_ready += 1
+
+    append_jsonl(PREDICTIONS, forecasts)
+    append_jsonl(SETTLEMENTS, settlements)
+    print(json.dumps({
+        "research_only": True,
+        "live_logic_changed": False,
+        "model_id": model["model_id"],
+        "api_source_sha256": source_sha,
+        "scanned_races": scanned,
+        "new_frozen_forecasts": len(forecasts),
+        "new_settlements": len(settlements),
+        "settlement_records_ready": result_ready,
+        "forecast_window_minutes": [MINUTES_MIN, MINUTES_MAX],
+        "forecast_scores_are_calibrated_probabilities": False,
+        "prediction_records_append_only": True,
+        "settlement_records_append_only": True,
+    }, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()
