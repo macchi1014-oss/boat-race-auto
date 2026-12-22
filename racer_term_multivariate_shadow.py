@@ -26,7 +26,7 @@ TERM_FEATURES = (
     "term_ability_change", "term_top2_rate_change", "term_st_improvement",
     "course_top2_change", "course_st_improvement",
 )
-LAMBDAS = (0.01, 0.1, 1.0, 10.0)
+LAMBDAS = (0.1, 1.0, 10.0)
 
 
 def read_csv(path):
@@ -151,21 +151,20 @@ def vector(boat, features, scaler):
 
 
 def pair_examples(races, features, scaler):
+    # Winner-vs-five pairwise examples target first-place ordering directly.
     examples = []
     for race in races:
         boats = race["boats"]
         xs = [vector(b, features, scaler) for b in boats]
-        finishes = [b["finish"] for b in boats]
-        for i in range(6):
-            for j in range(i + 1, 6):
-                if finishes[i] < finishes[j]:
-                    examples.append(([a - b for a, b in zip(xs[i], xs[j])], 1))
-                else:
-                    examples.append(([a - b for a, b in zip(xs[j], xs[i])], 1))
+        winner = next(i for i, boat in enumerate(boats) if boat["finish"] == 1)
+        for j in range(6):
+            if j == winner:
+                continue
+            examples.append(([a - b for a, b in zip(xs[winner], xs[j])], 1))
     return examples
 
 
-def train(examples, dimensions, penalty, steps=500, learning_rate=0.06):
+def train(examples, dimensions, penalty, steps=160, learning_rate=0.06):
     weights = [0.0] * dimensions
     if not examples:
         raise SystemExit("No pairwise training examples.")
