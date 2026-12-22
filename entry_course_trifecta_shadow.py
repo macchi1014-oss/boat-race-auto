@@ -277,6 +277,7 @@ def main():
     course_unknown_boats = 0
     imputed_boats = 0
     no_prior_racer_history = 0
+    history_indices = {d: build_history_index(history_rows, d) for d in sorted({k[0] for k in prediction_map})}
     for key, pred in prediction_map.items():
         result = result_map.get(key)
         if not result:
@@ -312,8 +313,8 @@ def main():
             if known:
                 cand_dist = dist
             else:
-                cand_dist, p_change, prior_n = infer_course_distribution(
-                    history, str(row.get("racer_number", "")), key[1], entry)
+                cand_dist, p_change, prior_n = infer_course_distribution_from_index(
+                    history_index, str(row.get("racer_number", "")), key[1], entry)
                 imputed_boats += 1
                 if prior_n == 0:
                     no_prior_racer_history += 1
