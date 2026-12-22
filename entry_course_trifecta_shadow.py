@@ -332,6 +332,7 @@ def main():
         except (TypeError, ValueError):
             continue
         scored.append({
+            "baseline_reproduced": int(base_main == original_main and base_backup == original_backup),
             "date": key[0], "venue": key[1], "race": key[2],
             "closed_at": pred.get("closed_at", ""), "captured_at": captured,
             "snapshot_delta_minutes": round(delta, 3),
@@ -346,6 +347,17 @@ def main():
 
     baseline = score(scored, "baseline")
     candidate = score(scored, "candidate")
+    reproduced = [r for r in scored if r["baseline_reproduced"]]
+    reproduced_baseline = score(reproduced, "baseline")
+    reproduced_candidate = score(reproduced, "candidate")
+    by_date = []
+    for day in sorted({r["date"] for r in reproduced}):
+        subset = [r for r in reproduced if r["date"] == day]
+        by_date.append({"date": day, "n": len(subset),
+                        "baseline_hits": sum(r["baseline_hit"] for r in subset),
+                        "candidate_hits": sum(r["candidate_hit"] for r in subset),
+                        "baseline_roi": score(subset, "baseline")["roi_percent"],
+                        "candidate_roi": score(subset, "candidate")["roi_percent"]})
     report = {
         "research_only": True,
         "does_not_change_live_predictions": True,
@@ -355,6 +367,18 @@ def main():
         "snapshot_delta_minutes_median": round(sorted(age_minutes)[len(age_minutes)//2], 3) if age_minutes else None,
         "baseline": baseline,
         "candidate": candidate,
+        "exact_reproduction_subset": {
+            "races": len(reproduced),
+            "baseline": reproduced_baseline,
+            "candidate": reproduced_candidate,
+            "delta_candidate_minus_baseline": {
+                "hit_rate_pp": round(reproduced_candidate["hit_rate_percent"] - reproduced_baseline["hit_rate_percent"], 3),
+                "roi_pp": round(reproduced_candidate["roi_percent"] - reproduced_baseline["roi_percent"], 3),
+                "net_yen": reproduced_candidate["net_yen"] - reproduced_baseline["net_yen"],
+                "max_drawdown_yen": reproduced_candidate["max_drawdown_yen"] - reproduced_baseline["max_drawdown_yen"],
+            },
+            "by_date": by_date,
+        },
         "delta_candidate_minus_baseline": {
             "hit_rate_pp": round(candidate["hit_rate_percent"] - baseline["hit_rate_percent"], 3),
             "roi_pp": round(candidate["roi_percent"] - baseline["roi_percent"], 3),
@@ -363,7 +387,8 @@ def main():
         },
         "audit": {
             "snapshot_history_rows": len(snapshots),
-            "matched_original_predictions_reproduced_exactly": exact_reproductions,\n            "baseline_reproduction_rate_percent": round(100 * exact_reproductions / len(scored), 3) if scored else 0,
+            "matched_original_predictions_reproduced_exactly": exact_reproductions,
+            "baseline_reproduction_rate_percent": round(100 * exact_reproductions / len(scored), 3) if scored else 0,
             "unknown_course_boats": course_unknown_boats,
             "imputed_unknown_course_boats": imputed_boats,
             "imputed_boats_without_prior_racer_change_history": no_prior_racer_history,
