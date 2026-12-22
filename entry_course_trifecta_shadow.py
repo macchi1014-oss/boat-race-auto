@@ -1,0 +1,357 @@
+#!/usr/bin/env python3
+"""Research-only frozen-ticket backtest for inferred entry-course distributions.
+
+Reconstructs the pairwise model from the latest complete six-boat snapshot within
+five minutes of the saved shadow prediction. Candidate course probabilities use
+strictly prior-date racer history only. No live prediction code is changed.
+"""
+import csv
+import json
+import math
+from collections import defaultdict
+from datetime import datetime
+from itertools import permutations
+from pathlib import Path
+
+from trifecta_live_model import CONTINUOUS, DEFAULTS, LANES, load_model
+
+SNAPSHOTS = Path("data/racer_snapshot_history.csv")
+HISTORY = Path("data/racer_history.csv")
+PREDICTIONS = Path("data/predictions_probability_shadow.csv")
+RESULTS = Path("data/results_probability_shadow.csv")
+OUT_JSON = Path("data/entry_course_trifecta_shadow.json")
+OUT_CSV = Path("data/entry_course_trifecta_shadow_predictions.csv")
+SHRINK_STRENGTH = 8.0
+ALPHA = 0.5
+CHANGE_PRIOR_STRENGTH = 10.0
+CHANGE_ALPHA = 1.0
+CHANGE_BETA = 9.0
+MAX_SNAPSHOT_DELTA_MINUTES = 5.0
+
+
+def read_csv(path):
+    with path.open(newline="", encoding="utf-8-sig") as f:
+        return list(csv.DictReader(f))
+
+
+def dt(value):
+    if not value:
+        return None
+    try:
+        return datetime.fromisoformat(str(value).replace("Z", "+00:00")).replace(tzinfo=None)
+    except ValueError:
+        for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S"):
+            try:
+                return datetime.strptime(str(value), fmt)
+            except ValueError:
+                pass
+    return None
+
+
+def lane(value):
+    try:
+        n = int(float(value))
+        return n if 1 <= n <= 6 else None
+    except (TypeError, ValueError):
+        return None
+
+
+def valid_observations(rows, before_date):
+    out = []
+    for row in rows:
+        date = str(row.get("date", "")).strip()
+        racer = str(row.get("racer_number", "")).strip()
+        venue = str(row.get("stadium_number", "")).strip()
+        entry = lane(row.get("entry_number"))
+        course = lane(row.get("course_number"))
+        if date and date < before_date and racer and venue and entry and course:
+            out.append({"date": date, "racer": racer, "venue": venue,
+                        "entry": entry, "course": course,
+                        "changed": int(entry != course)})
+    return out
+
+
+def norm_changed(counts, entry):
+    vals = [(float(counts[i]) + ALPHA if i + 1 != entry else 0.0) for i in range(6)]
+    total = sum(vals)
+    if total <= 0:
+        vals = [1.0 if i + 1 != entry else 0.0 for i in range(6)]
+        total = sum(vals)
+    return [x / total for x in vals]
+
+
+def infer_course_distribution(history, racer, venue, entry):
+    """Mixture of staying in the entry lane and the racer-global changed destination."""
+    lane_rows = [r for r in history if r["entry"] == entry]
+    lane_changed = sum(r["changed"] for r in lane_rows)
+    lane_total = len(lane_rows)
+    p_lane_change = (lane_changed + CHANGE_ALPHA) / (lane_total + CHANGE_ALPHA + CHANGE_BETA)
+
+    racer_entry = [r for r in history if r["racer"] == racer and r["entry"] == entry]
+    racer_changed = sum(r["changed"] for r in racer_entry)
+    p_change = (racer_changed + CHANGE_PRIOR_STRENGTH * p_lane_change) / (len(racer_entry) + CHANGE_PRIOR_STRENGTH)
+
+    changed_rows = [r for r in history if r["entry"] == entry and r["changed"]]
+    venue_counts = [0] * 6
+    for r in changed_rows:
+        if r["venue"] == venue:
+            venue_counts[r["course"] - 1] += 1
+    if sum(venue_counts) == 0:
+        for r in changed_rows:
+            venue_counts[r["course"] - 1] += 1
+    base = norm_changed(venue_counts, entry)
+
+    racer_global = [0] * 6
+    for r in history:
+        if r["racer"] == racer and r["changed"]:
+            racer_global[r["course"] - 1] += 1
+    n_global = sum(racer_global)
+    conditional = [(racer_global[i] + SHRINK_STRENGTH * base[i]) /
+                   (n_global + SHRINK_STRENGTH) for i in range(6)]
+    conditional = norm_changed([x * 100000 for x in conditional], entry)
+
+    probs = [p_change * conditional[i] for i in range(6)]
+    probs[entry - 1] += 1.0 - p_change
+    total = sum(probs)
+    return [x / total for x in probs], p_change, n_global
+
+
+def vector_from_snapshot(row, course_probs, course_known):
+    entry = lane(row.get("entry_number"))
+    if not entry:
+        return None
+    raw = {
+        "national_win": to_num(row.get("national_win_rate")),
+        "local_win": to_num(row.get("local_win_rate")),
+        "motor_top2": to_num(row.get("motor_top_2_percent")),
+        "avg_st": to_num(row.get("average_start_timing")),
+        "exhibition": to_num(row.get("exhibition_time")),
+        "age": to_num(row.get("age")),
+    }
+    if raw["exhibition"] == 0:
+        raw["exhibition"] = None
+    if raw["avg_st"] is not None and not 0 < raw["avg_st"] <= 1:
+        raw["avg_st"] = None
+    v = []
+    for field in CONTINUOUS:
+        value = raw[field]
+        v.extend((DEFAULTS[field] if value is None else value, float(value is None)))
+    v.extend(float(course_probs[i]) for i in range(6))
+    v.extend(float(entry == i + 1) for i in range(6))
+    expected_course = sum((i + 1) * course_probs[i] for i in range(6))
+    v.append(expected_course - entry if course_known else 0.0)
+    v.append(float(not course_known))
+    return v
+
+
+def to_num(value):
+    try:
+        if value is None or str(value).strip() == "":
+            return None
+        n = float(value)
+        return n if math.isfinite(n) else None
+    except (TypeError, ValueError):
+        return None
+
+
+def rank_tickets(vectors, model):
+    mean, scale = model["scaler_mean"], model["scaler_scale"]
+    coef, intercept = model["coefficient"], float(model["intercept"])
+    utilities = {}
+    pair_logits = {}
+    for i, a in enumerate(LANES):
+        for b in LANES[i + 1:]:
+            diff = [x - y for x, y in zip(vectors[a], vectors[b])]
+            z = intercept + sum(float(w) * ((float(x) - float(mu)) / float(sd))
+                                for x, mu, sd, w in zip(diff, mean, scale, coef))
+            pair_logits[(a, b)] = z
+    for a in LANES:
+        comps = [pair_logits[(a, b)] if (a, b) in pair_logits else -pair_logits[(b, a)]
+                 for b in LANES if b != a]
+        utilities[a] = sum(comps) / len(comps)
+    weights = {k: math.exp(max(-30.0, min(30.0, utilities[k]))) for k in LANES}
+    probs = {}
+    for a, b, c in permutations(LANES, 3):
+        total = sum(weights.values())
+        p1 = weights[a] / total
+        rem = total - weights[a]
+        p2 = weights[b] / rem
+        p3 = weights[c] / (rem - weights[b])
+        probs[f"{a}-{b}-{c}"] = p1 * p2 * p3
+    axis = max(LANES, key=lambda x: (utilities[x], -int(x)))
+    ranked = sorted(probs, key=lambda x: (-probs[x], x))
+    main = [x for x in ranked if x[0] == axis][:3]
+    backup = [x for x in ranked if x[0] != axis][:3]
+    return main, backup
+
+
+def score(rows, prefix):
+    n = len(rows)
+    stake = 600 * n
+    hits = 0
+    returned = 0
+    daily = defaultdict(int)
+    for r in rows:
+        tickets = set(r[prefix + "_main"] + r[prefix + "_backup"])
+        hit = r["winning"] in tickets
+        hits += int(hit)
+        returned += r["payout"] if hit else 0
+        daily[r["date"]] += (r["payout"] if hit else 0) - 600
+    cumulative = 0
+    peak = 0
+    max_dd = 0
+    for r in sorted(rows, key=lambda x: (x["date"], x["closed_at"], x["venue"], x["race"])):
+        hit = r["winning"] in set(r[prefix + "_main"] + r[prefix + "_backup"])
+        cumulative += (r["payout"] if hit else 0) - 600
+        peak = max(peak, cumulative)
+        max_dd = max(max_dd, peak - cumulative)
+    return {
+        "races": n, "hits": hits, "hit_rate_percent": round(100 * hits / n, 3) if n else 0,
+        "stake_yen": stake, "return_yen": returned,
+        "roi_percent": round(100 * returned / stake, 3) if stake else 0,
+        "net_yen": returned - stake, "max_drawdown_yen": max_dd,
+        "positive_days": sum(v > 0 for v in daily.values()),
+        "days": len(daily),
+        "top3_return_share_percent": round(100 * sum(sorted(
+            [(r["payout"] if r[prefix + "_hit"] else 0) for r in rows], reverse=True)[:3]) /
+            returned, 3) if returned else 0,
+    }
+
+
+def main():
+    snapshots = read_csv(SNAPSHOTS)
+    history_rows = read_csv(HISTORY)
+    predictions = read_csv(PREDICTIONS)
+    results = read_csv(RESULTS)
+    prediction_map = {(r["date"], str(r["stadium_number"]), str(r["race_number"])): r for r in predictions}
+    result_map = {(r["date"], str(r["stadium_number"]), str(r["race_number"])): r for r in results}
+
+    groups = defaultdict(list)
+    for row in snapshots:
+        key = (row.get("date", ""), str(row.get("stadium_number", "")), str(row.get("race_number", "")))
+        stamp = dt(row.get("captured_at"))
+        deadline = dt(row.get("closed_at"))
+        if stamp and deadline and stamp < deadline:
+            groups[(key, row.get("captured_at", ""))].append(row)
+
+    by_race = defaultdict(list)
+    for (key, captured), rows in groups.items():
+        unique = {str(lane(r.get("entry_number"))): r for r in rows if lane(r.get("entry_number"))}
+        if len(unique) == 6:
+            by_race[key].append((captured, unique))
+
+    model = load_model()
+    scored = []
+    age_minutes = []
+    exact_reproductions = 0
+    course_unknown_boats = 0
+    imputed_boats = 0
+    no_prior_racer_history = 0
+    for key, pred in prediction_map.items():
+        result = result_map.get(key)
+        if not result:
+            continue
+        generated = dt(pred.get("generated_at"))
+        if not generated:
+            continue
+        choices = []
+        for captured, boats in by_race.get(key, []):
+            stamp = dt(captured)
+            delta = abs((stamp - generated).total_seconds()) / 60
+            if delta <= MAX_SNAPSHOT_DELTA_MINUTES:
+                choices.append((delta, captured, boats))
+        if not choices:
+            continue
+        delta, captured, boats = min(choices, key=lambda x: x[0])
+        age_minutes.append(delta)
+        history = valid_observations(history_rows, key[0])
+        base_vectors = {}
+        candidate_vectors = {}
+        for lane_id in LANES:
+            row = boats[lane_id]
+            entry = lane(row.get("entry_number"))
+            course = lane(row.get("course_number"))
+            if course:
+                dist = [float(i + 1 == course) for i in range(6)]
+                known = True
+            else:
+                dist = [0.0] * 6
+                known = False
+                course_unknown_boats += 1
+            base_vectors[lane_id] = vector_from_snapshot(row, dist, known)
+            if known:
+                cand_dist = dist
+            else:
+                cand_dist, p_change, prior_n = infer_course_distribution(
+                    history, str(row.get("racer_number", "")), key[1], entry)
+                imputed_boats += 1
+                if prior_n == 0:
+                    no_prior_racer_history += 1
+            candidate_vectors[lane_id] = vector_from_snapshot(row, cand_dist, True)
+        if any(v is None for v in base_vectors.values()) or any(v is None for v in candidate_vectors.values()):
+            continue
+        base_main, base_backup = rank_tickets(base_vectors, model)
+        cand_main, cand_backup = rank_tickets(candidate_vectors, model)
+        original_main = (pred.get("main_candidates") or "").split(";")
+        original_backup = (pred.get("backup_candidates") or "").split(";")
+        if base_main == original_main and base_backup == original_backup:
+            exact_reproductions += 1
+        winning = result.get("winning_combination", "")
+        try:
+            payout = int(float(result.get("payout_yen", 0)))
+        except (TypeError, ValueError):
+            continue
+        scored.append({
+            "date": key[0], "venue": key[1], "race": key[2],
+            "closed_at": pred.get("closed_at", ""), "captured_at": captured,
+            "snapshot_delta_minutes": round(delta, 3),
+            "winning": winning, "payout": payout,
+            "baseline_main": base_main, "baseline_backup": base_backup,
+            "candidate_main": cand_main, "candidate_backup": cand_backup,
+            "baseline_hit": int(winning in base_main + base_backup),
+            "candidate_hit": int(winning in cand_main + cand_backup),
+            "original_shadow_main": original_main,
+            "original_shadow_backup": original_backup,
+        })
+
+    baseline = score(scored, "baseline")
+    candidate = score(scored, "candidate")
+    report = {
+        "research_only": True,
+        "does_not_change_live_predictions": True,
+        "method": "Same six-boat pre-deadline snapshot; baseline treats unknown course as missing; candidate imputes a full course distribution from strictly prior-date racer history and an entry-change prior.",
+        "snapshot_match_window_minutes": MAX_SNAPSHOT_DELTA_MINUTES,
+        "matched_settled_races": len(scored),
+        "snapshot_delta_minutes_median": round(sorted(age_minutes)[len(age_minutes)//2], 3) if age_minutes else None,
+        "baseline": baseline,
+        "candidate": candidate,
+        "delta_candidate_minus_baseline": {
+            "hit_rate_pp": round(candidate["hit_rate_percent"] - baseline["hit_rate_percent"], 3),
+            "roi_pp": round(candidate["roi_percent"] - baseline["roi_percent"], 3),
+            "net_yen": candidate["net_yen"] - baseline["net_yen"],
+            "max_drawdown_yen": candidate["max_drawdown_yen"] - baseline["max_drawdown_yen"],
+        },
+        "audit": {
+            "snapshot_history_rows": len(snapshots),
+            "matched_original_predictions_reproduced_exactly": exact_reproductions,
+            "unknown_course_boats": course_unknown_boats,
+            "imputed_unknown_course_boats": imputed_boats,
+            "imputed_boats_without_prior_racer_change_history": no_prior_racer_history,
+            "prior_history_strictly_before_race_date": True,
+        },
+        "decision": "Research only. Do not deploy unless candidate improves frozen-ticket hit rate and recovery across later dates with adequate snapshot coverage.",
+    }
+    OUT_JSON.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    fields = ["date", "venue", "race", "closed_at", "captured_at", "snapshot_delta_minutes",
+              "winning", "payout", "baseline_main", "baseline_backup", "candidate_main",
+              "candidate_backup", "baseline_hit", "candidate_hit"]
+    with OUT_CSV.open("w", newline="", encoding="utf-8-sig") as f:
+        w = csv.DictWriter(f, fieldnames=fields)
+        w.writeheader()
+        for r in scored:
+            w.writerow({k: ";".join(r[k]) if isinstance(r[k], list) else r[k] for k in fields})
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()
