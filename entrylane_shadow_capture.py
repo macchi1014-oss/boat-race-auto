@@ -194,7 +194,7 @@ def main():
                         "closed_at": deadline.isoformat(timespec="seconds"),
                         "captured_at": now.isoformat(timespec="seconds"),
                         "minutes_before_deadline": round(minutes_left, 3),
-                        "strict_12_20_minute_window": True,
+                        "capture_window_minutes": [MINUTES_MIN, MINUTES_MAX],\n                        "strict_12_20_minute_window": False,
                         "score": round(probability, 8),
                         "score_is_calibrated_probability": False,
                         "features": features,
