@@ -46,5 +46,6 @@ jobs:
         run: python migrate_snapshot_storage.py
       - name: Test snapshot storage helper
         run: python -m unittest discover -s tests -p "test_snapshot_storage.py"
+      # Research-branch push trigger retained; PR validation is handled by the isolated workflow on main.
       - name: Test official beforeinfo capture parser and window
         run: python -m unittest -v test_official_beforeinfo_snapshot.py
