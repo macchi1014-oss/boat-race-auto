@@ -145,7 +145,14 @@ def winning_result(race):
     if len(places) != 3:
         return None
     places.sort()
-    combination = "-".join(lane for _, lane in places)
+    # Reject duplicate/missing ranks and malformed lane identifiers rather
+    # than silently recording a potentially incorrect trifecta.
+    if [place for place, _ in places] != [1, 2, 3]:
+        return None
+    lanes = [lane for _, lane in places]
+    if len(set(lanes)) != 3 or any(lane not in {"1", "2", "3", "4", "5", "6"} for lane in lanes):
+        return None
+    combination = "-".join(lanes)
     payout = None
     for item in ((result.get("payouts") or {}).get("trifecta") or []):
         if str(item.get("combination", "")) == combination:
