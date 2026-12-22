@@ -336,7 +336,11 @@ def main():
                 else:
                     race_prior_history_count += 1
             for name in variant_vectors:
-                variant_vectors[name][lane_id] = vector_from_snapshot(row, distributions[name], True)
+                # Keep the model's missing-course indicator active for imputed values.
+                # The probability vector is an expectation, not an observed course.
+                variant_vectors[name][lane_id] = vector_from_snapshot(
+                    row, distributions[name], course is not None
+                )
         if any(v is None for v in base_vectors.values()) or any(
             v is None for vectors in variant_vectors.values() for v in vectors.values()
         ):
