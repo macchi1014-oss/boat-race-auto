@@ -46,10 +46,10 @@ class EntryLaneShadowTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "records.jsonl"
-            path.write_text('{"ok": true}\\nnot-json\\n', encoding="utf-8")
+            path.write_text('{"ok": true}\nnot-json\n', encoding="utf-8")
             with self.assertRaisesRegex(RuntimeError, "line 2"):
                 shadow.read_jsonl(path)
-            path.write_text('{"ok": true}\\n[]\\n', encoding="utf-8")
+            path.write_text('{"ok": true}\n[]\n', encoding="utf-8")
             with self.assertRaisesRegex(RuntimeError, "line 2"):
                 shadow.read_jsonl(path)
 
