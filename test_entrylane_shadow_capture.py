@@ -111,6 +111,28 @@ class EntryLaneShadowTests(unittest.TestCase):
         }}
         self.assertIsNone(shadow.winning_result(race))
 
+    def test_result_extraction_rejects_non_integer_or_non_positive_payout(self):
+        race = {"result": {
+            "racers": {
+                "1": {"place_number": 1}, "2": {"place_number": 2},
+                "3": {"place_number": 3},
+            },
+            "payouts": {"trifecta": [{"combination": "1-2-3", "amount": 0}]}
+        }}
+        self.assertIsNone(shadow.winning_result(race))
+        race["result"]["payouts"]["trifecta"][0]["amount"] = 1230.5
+        self.assertIsNone(shadow.winning_result(race))
+
+    def test_result_extraction_rejects_malformed_payout_rows(self):
+        race = {"result": {
+            "racers": {
+                "1": {"place_number": 1}, "2": {"place_number": 2},
+                "3": {"place_number": 3},
+            },
+            "payouts": {"trifecta": [None, "bad-row"]}
+        }}
+        self.assertIsNone(shadow.winning_result(race))
+
     def test_result_extraction_rejects_invalid_lane_identifier(self):
         race = {"result": {
             "racers": {
