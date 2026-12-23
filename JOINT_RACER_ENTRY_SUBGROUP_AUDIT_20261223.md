@@ -51,7 +51,7 @@ All observations show logloss and Brier improvement in lanes 4–6; lane 1 has a
 - Lanes 1–3 have weaker/mixed results; notably lane 1 changed boats (n=9) has worse logloss, while lane 3 (n=52) has better top-2 but slightly worse logloss.
 
 ## By venue
-Among venues with at least 100 total observations, both logloss and Brier improve in 15 of 20 venues. Five venues are mixed or worse on at least one proper scoring rule. Changed-boat samples are small and uneven by venue; several venues have fewer than 10 changed observations. Therefore venue-specific promotion or suppression is not justified from this holdout.
+Among venues with at least 100 total observations, both logloss and Brier improve in 14 of 19 venues. Five venues are mixed or worse on at least one proper scoring rule. Changed-boat samples are small and uneven by venue; several venues have fewer than 10 changed observations. Therefore venue-specific promotion or suppression is not justified from this holdout.
 
 ## Decision
 - Keep k=8 fixed and shadow-only.
