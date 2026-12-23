@@ -20,6 +20,11 @@ jobs:
         with:
           ref: research/multi-team-pilot
           fetch-depth: 0
+      - name: Refresh live prediction and result inputs from main
+        run: |
+          git fetch origin main
+          git show origin/main:data/predictions.csv > data/predictions.csv
+          git show origin/main:data/race_results.csv > data/race_results.csv
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
