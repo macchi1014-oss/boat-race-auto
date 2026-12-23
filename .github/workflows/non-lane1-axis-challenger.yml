@@ -1,0 +1,39 @@
+name: Non-Lane-1 Axis Challenger
+on:
+  push:
+    branches: [research/multi-team-pilot]
+    paths:
+      - 'non_lane1_axis_challenger.py'
+      - '.github/workflows/non-lane1-axis-challenger.yml'
+  workflow_dispatch:
+  schedule:
+    - cron: '45 20 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: non-lane1-axis-challenger
+  cancel-in-progress: false
+jobs:
+  paired-backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: \${{ github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Run paired six-ticket challenger
+        run: |
+          python -m py_compile non_lane1_axis_challenger.py
+          python non_lane1_axis_challenger.py
+      - name: Upload reproducible results
+        uses: actions/upload-artifact@v4
+        with:
+          name: non-lane1-axis-challenger
+          if-no-files-found: error
+          path: |
+            data/non_lane1_axis_challenger.csv
+            data/non_lane1_axis_challenger_summary.json
+          retention-days: 30

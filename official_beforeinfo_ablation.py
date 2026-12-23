@@ -24,10 +24,11 @@ PREDICTION_SNAPSHOTS = DATA / "race_snapshots.jsonl"
 HISTORY = DATA / "official_beforeinfo_ablation_history.csv"
 REPORT = DATA / "official_beforeinfo_ablation.json"
 JST = timezone(timedelta(hours=9))
-VARIANTS = ("baseline", "exhibition_only", "course_only", "both")
+VARIANTS = ("baseline", "recomputed_control", "exhibition_only", "course_only", "both")
 FIELDS = [
     "date", "stadium_number", "race_number", "baseline_generated_at",
     "snapshot_at", "minutes_left", "baseline_main", "baseline_backup",
+    "recomputed_control_main", "recomputed_control_backup",
     "exhibition_only_main", "exhibition_only_backup",
     "course_only_main", "course_only_backup", "both_main", "both_backup",
     "winning_combination", "payout_yen",
@@ -37,7 +38,7 @@ for name in VARIANTS:
 
 
 def summarize(rows, variant):
-    settled = [r for r in rows if r.get("winning_combination") and r.get("payout_yen") not in ("", None)]
+    settled = [r for r in rows if r.get("winning_combination") and r.get("payout_yen") not in ("", None) and r.get(f"{variant}_main") and r.get(f"{variant}_backup")]
     n = len(settled)
     hits = sum(r.get(f"{variant}_hit") == "1" for r in settled)
     returned = sum(int(r.get(f"{variant}_return_yen") or 0) for r in settled)
@@ -56,10 +57,22 @@ def variant_picks(race, snapshot, fields):
     filtered = {"boats": {}}
     for lane, boat in (snapshot.get("boats") or {}).items():
         filtered["boats"][str(lane)] = {field: boat.get(field) for field in fields}
+    # Strip both target fields from the reconstructed race first. Otherwise
+    # preview data may already contain exhibition_time/course_number and leak
+    # into the nominal no-official-fields control condition.
     model_race = {
         "racers": race.get("racers") or {},
-        "preview": race.get("preview") or {},
+        "preview": dict(race.get("preview") or {}),
     }
+    clean_preview = dict(model_race["preview"])
+    clean_racers = {}
+    for lane, boat in (clean_preview.get("racers") or {}).items():
+        clean_boat = dict(boat or {})
+        clean_boat.pop("exhibition_time", None)
+        clean_boat.pop("course_number", None)
+        clean_racers[str(lane)] = clean_boat
+    clean_preview["racers"] = clean_racers
+    model_race["preview"] = clean_preview
     refreshed = engine.race_with_official_beforeinfo(model_race, filtered)
     result = engine.predict_race(refreshed)
     if result is None:
@@ -68,6 +81,23 @@ def variant_picks(race, snapshot, fields):
     if tickets(main, backup) is None:
         raise ValueError("Ablation scorer returned an invalid six-ticket set")
     return main, backup
+
+
+def recompute_variants(race, snapshot):
+    """Rebuild every ablation arm from the same clean race and exact snapshot."""
+    specifications = (
+        ("recomputed_control", ()),
+        ("exhibition_only", ("exhibition_time",)),
+        ("course_only", ("course_number",)),
+        ("both", ("course_number", "exhibition_time")),
+    )
+    output = {}
+    for variant, fields in specifications:
+        picks = variant_picks(race, snapshot, fields)
+        if picks is None:
+            return None
+        output[variant] = picks
+    return output
 
 
 def main():
@@ -143,20 +173,9 @@ def main():
         if not race or len(race.get("racers") or {}) != 6:
             missing_races += 1
             continue
-        picks = {}
-        for variant, fields in (
-            ("exhibition_only", ("exhibition_time",)),
-            ("course_only", ("course_number",)),
-            ("both", ("course_number", "exhibition_time")),
-        ):
-            try:
-                picks[variant] = variant_picks(race, snapshot, fields)
-            except ValueError:
-                raise
-            if picks[variant] is None:
-                scorer_unavailable += 1
-                break
-        if len(picks) != 3:
+        picks = recompute_variants(race, snapshot)
+        if picks is None:
+            scorer_unavailable += 1
             continue
         row = {
             "date": key[0], "stadium_number": key[1], "race_number": key[2],
@@ -175,6 +194,36 @@ def main():
         history[key] = row
         new_events += 1
 
+    # Recompute ALL four arms for every historical row. Earlier versions only
+    # backfilled the control, leaving treatment picks generated from preview data
+    # that could already contain official fields. Mixing those generations would
+    # invalidate the paired comparison even if the new control were clean.
+    variants_recomputed = 0
+    variant_recompute_unavailable = 0
+    for row in history.values():
+        key = race_key(row)
+        race = race_map.get(key)
+        snapshot_time = parse_time(row.get("snapshot_at"))
+        snapshot = None
+        if snapshot_time is not None:
+            for candidate_time, candidate in snapshots.get(key, []):
+                if candidate_time == snapshot_time:
+                    snapshot = candidate
+                    break
+        picks = recompute_variants(race, snapshot) if race and snapshot is not None else None
+        if picks is None:
+            variant_recompute_unavailable += 1
+            for variant in ("recomputed_control", "exhibition_only", "course_only", "both"):
+                row[f"{variant}_main"] = ""
+                row[f"{variant}_backup"] = ""
+                row[f"{variant}_hit"] = ""
+                row[f"{variant}_return_yen"] = ""
+            continue
+        for variant, (main, backup) in picks.items():
+            row[f"{variant}_main"] = main
+            row[f"{variant}_backup"] = backup
+        variants_recomputed += 1
+
     for row in history.values():
         result = results.get(race_key(row)) or {}
         winning = str(result.get("winning_combination") or "").strip()
@@ -186,6 +235,10 @@ def main():
         for variant in VARIANTS:
             picks = tickets(row.get(f"{variant}_main"), row.get(f"{variant}_backup"))
             if picks is None:
+                if variant != "baseline":
+                    row[f"{variant}_hit"] = ""
+                    row[f"{variant}_return_yen"] = ""
+                    continue
                 raise SystemExit(f"Malformed stored ticket set: {variant}")
             hit = winning in picks
             row[f"{variant}_hit"] = str(int(hit))
@@ -208,10 +261,11 @@ def main():
         "window_minutes_before_deadline": [12.0, 20.0],
         "same_race_same_snapshot_paired": True,
         "variants": {
-            "baseline": "Saved prediction before the selected official snapshot.",
-            "exhibition_only": "Official exhibition time only; course remains at saved preview value.",
-            "course_only": "Official course number only; exhibition time remains at saved preview value.",
-            "both": "Official exhibition time and course number.",
+            "baseline": "Saved live prediction before the selected official snapshot; descriptive comparator only.",
+            "recomputed_control": "Fresh prediction recomputed from the same race data and exact snapshot, with no official fields injected.",
+            "exhibition_only": "Same recomputation as control, with official exhibition time injected.",
+            "course_only": "Same recomputation as control, with official course number injected.",
+            "both": "Same recomputation as control, with official exhibition time and course number injected.",
         },
         "counts": {
             "saved_prediction_races": len(prediction_map),
@@ -220,11 +274,16 @@ def main():
             "settled_races": len(settled),
             "missing_daily_race_data": missing_races,
             "scorer_unavailable": scorer_unavailable,
+            "all_variants_recomputed": variants_recomputed,
+            "variant_recompute_unavailable": variant_recompute_unavailable,
+            "paired_variant_coverage": sum(all(bool(r.get(f"{v}_main") and r.get(f"{v}_backup")) for v in ("recomputed_control", "exhibition_only", "course_only", "both")) for r in ordered),
         },
         "summary": summaries,
         "limitations": [
-            "The saved live prediction is the baseline; three ablations are rescored from the same pre-race program and snapshot.",
-            "All four conditions use six distinct trifecta tickets at a hypothetical 600 yen per race.",
+            "Causal feature comparisons must use recomputed_control versus the three treatments; saved baseline is reported separately because its original input path may differ.",
+            "The recomputed control and all three treatments use the same reconstructed race and exact official snapshot.",
+            "The current live scorer does not include course_number in its metrics; course-only and both are therefore expected to match control and exhibition-only respectively until a research-only course-aware scorer is implemented.",
+            "All variants use six distinct trifecta tickets at a hypothetical 600 yen per race.",
             "This is a research comparison, not a real wager or proof of future profitability.",
             "Official exhibition start timing is not used as a model feature.",
         ],

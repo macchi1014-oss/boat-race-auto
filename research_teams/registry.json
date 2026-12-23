@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "mode": "research_only",
+  "production_changes": false,
+  "ai_api_required": false,
+  "teams": [
+    {
+      "id": "racer_form",
+      "name": "選手・近況分析班",
+      "script": "racer_term_feature_audit.py",
+      "outputs": [
+        "data/racer_term_feature_audit.json",
+        "data/racer_term_feature_audit.csv"
+      ],
+      "question": "選手の期別変化・近況指標は着順との関係を持つか"
+    },
+    {
+      "id": "race_flow",
+      "name": "レース展開分析班",
+      "script": "second_gen_race_flow_analysis.py",
+      "outputs": [
+        "data/second_gen_race_flow_summary.json",
+        "data/second_gen_race_flow_tendencies.csv",
+        "data/second_gen_racer_technique_profiles.csv"
+      ],
+      "question": "勝者のコース・決まり手コード・STにどのような記述的パターンがあるか"
+    },
+    {
+      "id": "axis_reliability",
+      "name": "軸信頼性分析班",
+      "script": "first_axis_reliability_research.py",
+      "outputs": [
+        "data/first_axis_reliability_audit.csv"
+      ],
+      "question": "現行1着軸の成功・失敗はどの条件に偏るか"
+    },
+    {
+      "id": "risk_robustness",
+      "name": "リスク・頑健性分析班",
+      "script": "second_gen_risk_audit.py",
+      "outputs": [
+        "data/second_gen_risk_audit.json",
+        "data/second_gen_risk_audit_daily.csv"
+      ],
+      "question": "候補モデルの収益変動・連敗・ドローダウン・高配当依存はどの程度か"
+    }
+  ],
+  "safeguards": [
+    "strict_prior_information",
+    "same_sample_paired_comparison",
+    "separate_team_artifacts",
+    "no_live_model_changes",
+    "no_auto_promotion",
+    "report_missing_data"
+  ]
+}\n

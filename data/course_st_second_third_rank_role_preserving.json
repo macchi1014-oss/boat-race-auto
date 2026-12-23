@@ -1,0 +1,174 @@
+{
+  "experiment": "course_st_second_third_rank_preserve_main_backup_roles",
+  "branch": "research/multi-team-pilot",
+  "source_files": [
+    "data/course_st_live_shadow_evaluation.csv",
+    "data/course_st_trend_combo_forward_v2_scored.csv"
+  ],
+  "period": {
+    "start": "2026-12-17",
+    "end": "2026-12-21",
+    "races": 574
+  },
+  "method": {
+    "pool": "Top four lanes by baseline score, no course-ST influence on pool or first-place axis.",
+    "main": "Keep baseline top-score lane as the main axis; select its top three permutations by score.",
+    "backup": "Select the top three permutations whose first-place lane differs from the main axis.",
+    "score": "3*baseline(first)+2*baseline(second)+baseline(third)+lambda*(2*raw_course_ST(second)+raw_course_ST(third)); course-ST contributes only to 2nd/3rd-place ordering.",
+    "train": "2026-12-17 through 2026-12-19 (391 races)",
+    "holdout": "2026-12-20 through 2026-12-21 (183 races)",
+    "lambda_grid": [
+      0,
+      0.2,
+      0.5,
+      1,
+      2,
+      3,
+      4,
+      6
+    ],
+    "lambda_selected_for_comparison": 2
+  },
+  "results_lambda_2": {
+    "train": {
+      "n": 391,
+      "policy": {
+        "hits": 61,
+        "hit_rate_pct": 15.6,
+        "return_yen": 193800,
+        "roi_pct": 82.61,
+        "profit_yen": -40800
+      },
+      "baseline": {
+        "hits": 50,
+        "roi_pct": 60.64,
+        "profit_yen": -92350
+      },
+      "full_course_st": {
+        "hits": 57,
+        "roi_pct": 88.47,
+        "profit_yen": -27040
+      }
+    },
+    "holdout": {
+      "n": 183,
+      "policy": {
+        "hits": 37,
+        "hit_rate_pct": 20.22,
+        "return_yen": 97040,
+        "roi_pct": 88.38,
+        "profit_yen": -12760
+      },
+      "baseline": {
+        "hits": 31,
+        "roi_pct": 60.97,
+        "profit_yen": -42850
+      },
+      "full_course_st": {
+        "hits": 37,
+        "roi_pct": 105.63,
+        "profit_yen": 6180
+      }
+    },
+    "all": {
+      "n": 574,
+      "policy": {
+        "hits": 98,
+        "hit_rate_pct": 17.07,
+        "return_yen": 290840,
+        "roi_pct": 84.45,
+        "profit_yen": -53560
+      },
+      "baseline": {
+        "hits": 81,
+        "roi_pct": 60.74,
+        "profit_yen": -135200
+      },
+      "full_course_st": {
+        "hits": 94,
+        "roi_pct": 93.94,
+        "profit_yen": -20860
+      }
+    }
+  },
+  "grid_summary": [
+    {
+      "lambda": 0,
+      "train_hits": 52,
+      "train_roi": 62.4,
+      "holdout_hits": 32,
+      "holdout_roi": 96.46,
+      "all_hits": 84,
+      "all_roi": 73.26
+    },
+    {
+      "lambda": 0.2,
+      "train_hits": 54,
+      "train_roi": 62.65,
+      "holdout_hits": 32,
+      "holdout_roi": 95.56,
+      "all_hits": 86,
+      "all_roi": 73.14
+    },
+    {
+      "lambda": 0.5,
+      "train_hits": 53,
+      "train_roi": 71.13,
+      "holdout_hits": 32,
+      "holdout_roi": 93.35,
+      "all_hits": 85,
+      "all_roi": 78.21
+    },
+    {
+      "lambda": 1,
+      "train_hits": 56,
+      "train_roi": 74.38,
+      "holdout_hits": 34,
+      "holdout_roi": 98.74,
+      "all_hits": 90,
+      "all_roi": 82.15
+    },
+    {
+      "lambda": 2,
+      "train_hits": 61,
+      "train_roi": 82.61,
+      "holdout_hits": 37,
+      "holdout_roi": 88.38,
+      "all_hits": 98,
+      "all_roi": 84.45
+    },
+    {
+      "lambda": 3,
+      "train_hits": 61,
+      "train_roi": 79.19,
+      "holdout_hits": 32,
+      "holdout_roi": 50.67,
+      "all_hits": 93,
+      "all_roi": 70.1
+    },
+    {
+      "lambda": 4,
+      "train_hits": 68,
+      "train_roi": 98.53,
+      "holdout_hits": 28,
+      "holdout_roi": 38.71,
+      "all_hits": 96,
+      "all_roi": 79.46
+    },
+    {
+      "lambda": 6,
+      "train_hits": 61,
+      "train_roi": 91.29,
+      "holdout_hits": 27,
+      "holdout_roi": 37.5,
+      "all_hits": 88,
+      "all_roi": 74.14
+    }
+  ],
+  "decision": "Do not adopt. Lambda 2 has promising holdout hit rate (20.22%, equal to full course-ST) but ROI is lower (88.38% vs 105.63%) and remains loss-making. The full 574-race aggregate is 84.45% ROI. Larger lambda values show severe train/holdout divergence, consistent with overfitting. This is a research signal only.",
+  "caveats": [
+    "Holdout is only 183 races and covers two dates.",
+    "No production files changed.",
+    "ROI is payout-variance-sensitive; no positive robust result established."
+  ]
+}

@@ -1,0 +1,67 @@
+name: Backup Blend Live Shadow (Research Only)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  capture-and-evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout research branch
+        uses: actions/checkout@v4
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Run shadow capture and evaluation
+        run: |
+          python -m py_compile backup_blend_live_shadow.py
+          python backup_blend_live_shadow.py
+      - name: Validate research-only safeguards and ticket integrity
+        run: |
+          python - <<'PY'
+          import csv, json
+          from pathlib import Path
+          summary = json.loads(Path("data/backup_blend_live_shadow_evaluation.json").read_text(encoding="utf-8"))
+          assert summary["research_only"] is True
+          assert summary["does_not_change_live_predictions"] is True
+          assert summary["append_only_shadow"] is True
+          for name in ("data/backup_blend_live_shadow.csv", "data/backup_blend_live_shadow_evaluation.csv"):
+              assert Path(name).exists()
+          with open("data/backup_blend_live_shadow.csv", newline="", encoding="utf-8-sig") as f:
+              rows = list(csv.DictReader(f))
+          keys = [(r["date"], r["stadium_number"], r["race_number"]) for r in rows]
+          assert len(keys) == len(set(keys))
+          for row in rows:
+              main = row["main_fixed"].split(";")
+              for k in (1, 2, 3):
+                  tickets = main + row[f"k{k}_backup"].split(";")
+                  assert len(tickets) == 6 and len(set(tickets)) == 6
+          print(f"Validated {len(rows)} shadow rows; {summary['evaluated_races']} settled.")
+          PY
+      - name: Persist shadow records on research branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/backup_blend_live_shadow.csv data/backup_blend_live_shadow_evaluation.csv data/backup_blend_live_shadow_evaluation.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Persist backup blend shadow evaluation"
+            git push origin HEAD:research/multi-team-pilot
+          else
+            echo "No shadow data changes to persist."
+          fi
+
+      - name: Upload research artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: backup-blend-live-shadow
+          path: |
+            data/backup_blend_live_shadow.csv
+            data/backup_blend_live_shadow_evaluation.csv
+            data/backup_blend_live_shadow_evaluation.json

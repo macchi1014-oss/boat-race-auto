@@ -1,0 +1,134 @@
+{
+  "model_id": "hp_entrylane_ridge_v1_frozen_20261222",
+  "research_only": true,
+  "live_logic_changed": false,
+  "target": "payout_yen >= 10000 for base_only candidate outcome",
+  "training_dates": [
+    "2026-11-25 through 2026-12-10"
+  ],
+  "validation_dates": [
+    "2026-12-11 through 2026-12-15"
+  ],
+  "fit_dates": [
+    "2026-11-25 through 2026-12-15"
+  ],
+  "diagnostic_test_dates": [
+    "2026-12-16 through 2026-12-21"
+  ],
+  "lambda": 10,
+  "features": [
+    "field_mean_national_win_rate",
+    "field_range_national_win_rate",
+    "entry_1_national_win_rate",
+    "field_mean_local_win_rate",
+    "field_range_local_win_rate",
+    "entry_1_local_win_rate",
+    "field_mean_motor_top_2_percent",
+    "field_range_motor_top_2_percent",
+    "entry_1_motor_top_2_percent",
+    "field_mean_average_start_timing",
+    "field_range_average_start_timing",
+    "entry_1_average_start_timing"
+  ],
+  "medians": [
+    5.223333333333334,
+    2.8200000000000003,
+    5.71,
+    4.736666666666666,
+    4.720000000000001,
+    5.5,
+    33.33166666666667,
+    17.599999999999998,
+    33.33,
+    0.16333333333333336,
+    0.06,
+    0.16
+  ],
+  "means": [
+    5.269347732645602,
+    3.034416505480336,
+    5.591495809155379,
+    4.770452396303452,
+    4.760412637008385,
+    5.150464216634438,
+    31.85299914033953,
+    19.452101869761464,
+    32.0036105738234,
+    0.16236406619385277,
+    0.0756028368794326,
+    0.16293359123146223
+  ],
+  "sds": [
+    0.7607302185206157,
+    1.3231165090582642,
+    1.1368219894944152,
+    0.9975100858546316,
+    1.9313014182726604,
+    1.9032160954481565,
+    8.114254432967737,
+    10.683492431795651,
+    11.42755046343343,
+    0.014918854985746695,
+    0.05376964111186077,
+    0.023647859326785203
+  ],
+  "coefficients": [
+    -1.6973547952116843,
+    0.018194858436428426,
+    -0.12325170518122332,
+    -0.06992947948676184,
+    0.11275677160975381,
+    -0.017798682079267245,
+    -0.07906294621981712,
+    0.06488142729398848,
+    0.07146170928371101,
+    -0.05209568698020341,
+    0.08083544542728609,
+    -0.03597173563284224,
+    0.14366479595636578
+  ],
+  "training_races": 1797,
+  "validation_lambda_trials": [
+    {
+      "lambda": 10,
+      "loss": 0.4294114645267712
+    },
+    {
+      "lambda": 1,
+      "loss": 0.4308078184334584
+    },
+    {
+      "lambda": 0.1,
+      "loss": 0.4309998264832666
+    },
+    {
+      "lambda": 0.01,
+      "loss": 0.4310197648735257
+    },
+    {
+      "lambda": 0.001,
+      "loss": 0.43102176640679774
+    }
+  ],
+  "holdout_summary": {
+    "races": 274,
+    "high_payout": 53,
+    "base_rate": 0.1934,
+    "top_quartile_races": 69,
+    "top_quartile_high_payout": 16,
+    "top_quartile_rate": 0.2319,
+    "lift": 1.199,
+    "mean_predicted_probability": 0.1587,
+    "logloss": 0.4923
+  },
+  "current_day_snapshot": {
+    "date": "2026-12-22",
+    "scored_races": 144,
+    "source_file_sha": "7eca66e4446d5ec4c2976f2c6ac13a39388b5c60",
+    "all_results_null": true,
+    "preview_start_and_exhibition_unavailable": true,
+    "ranking_generated_after_scheduled_close_times": true,
+    "top_quartile_n": 36,
+    "top_quartile_mean_score": 0.20538230751712197
+  }
+}

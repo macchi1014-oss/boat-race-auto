@@ -1,0 +1,189 @@
+name: Research Team Parallel Pilot
+run-name: Research Team Parallel Pilot — ${{ github.event_name }}
+
+on:
+  push:
+    branches:
+      - research/multi-team-pilot
+    paths:
+      - '.github/workflows/research-team-parallel-pilot.yml'
+      - 'racer_term_feature_audit.py'
+      - 'racer_term_multivariate_shadow.py'
+      - 'test_racer_term_multivariate_shadow.py'
+      - 'second_gen_race_flow_analysis.py'
+      - 'entry_course_change_shadow.py'
+      - 'test_entry_course_change_shadow.py'
+      - 'entry_course_destination_shadow.py'
+      - 'test_entry_course_destination_shadow.py'
+      - 'entry_course_destination_conditional_shadow.py'
+      - 'test_entry_course_destination_conditional_shadow.py'
+      - 'entry_course_trifecta_shadow.py'
+      - 'test_entry_course_trifecta_shadow.py'
+      - 'first_axis_reliability_research.py'
+      - 'first_axis_swap_portfolio.py'
+      - 'test_first_axis_swap_portfolio.py'
+      - 'second_gen_risk_audit.py'
+  workflow_dispatch:
+  schedule:
+    # 05:15 JST daily; research-only and artifact-based.
+    - cron: '15 20 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: research-team-pilot-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  specialist-teams:
+    name: ${{ matrix.team }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include:
+          - team: Racer and recent-form analysis
+            id: racer-form
+            script: racer_term_feature_audit.py
+            outputs: |
+              data/racer_term_feature_audit.json
+              data/racer_term_feature_audit.csv
+              data/racer_term_multivariate_shadow.json
+              data/racer_term_multivariate_shadow_holdout.csv
+          - team: Race-flow analysis
+            id: race-flow
+            script: second_gen_race_flow_analysis.py
+            outputs: |
+              data/second_gen_race_flow_summary.json
+              data/second_gen_race_flow_tendencies.csv
+              data/second_gen_racer_technique_profiles.csv
+              data/entry_course_change_shadow.json
+              data/entry_course_change_shadow_predictions.csv
+              data/entry_course_destination_shadow.json
+              data/entry_course_destination_shadow_predictions.csv
+              data/entry_course_destination_conditional_shadow.json
+              data/entry_course_destination_conditional_shadow_predictions.csv
+              data/entry_course_trifecta_shadow.json
+              data/entry_course_trifecta_shadow_predictions.csv
+          - team: First-axis reliability analysis
+            id: axis-reliability
+            script: first_axis_reliability_research.py
+            outputs: |
+              data/first_axis_reliability_audit.csv
+              data/first_axis_swap_portfolio.json
+              data/first_axis_swap_portfolio_daily.csv
+          - team: Risk and robustness analysis
+            id: risk-robustness
+            script: second_gen_risk_audit.py
+            outputs: |
+              data/second_gen_risk_audit.json
+              data/second_gen_risk_audit_daily.csv
+
+    steps:
+      - name: Checkout frozen repository revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Record team identity and input revision
+        run: |
+          mkdir -p research_team_meta
+          printf '{"team":"%s","script":"%s","commit":"%s","mode":"research_only"}\n' \
+            "${{ matrix.team }}" "${{ matrix.script }}" "${{ github.sha }}" \
+            > research_team_meta/${{ matrix.id }}.json
+
+      - name: Compile and run independent specialist analysis
+        run: |
+          python -m py_compile "${{ matrix.script }}"
+          python "${{ matrix.script }}"
+          if [ "${{ matrix.id }}" = "race-flow" ]; then
+            python -m py_compile entry_course_change_shadow.py
+            python entry_course_change_shadow.py
+            python -m unittest -v test_entry_course_change_shadow.py
+            python -m py_compile entry_course_destination_shadow.py
+            python entry_course_destination_shadow.py
+            python -m unittest -v test_entry_course_destination_shadow.py
+            python -m py_compile entry_course_destination_conditional_shadow.py
+            python entry_course_destination_conditional_shadow.py
+            python -m unittest -v test_entry_course_destination_conditional_shadow.py
+            python -m py_compile entry_course_trifecta_shadow.py
+            python entry_course_trifecta_shadow.py
+            python -m unittest -v test_entry_course_trifecta_shadow.py
+          fi
+          if [ "${{ matrix.id }}" = "racer-form" ]; then
+            python -m py_compile racer_term_multivariate_shadow.py
+            python racer_term_multivariate_shadow.py
+            python -m unittest -v test_racer_term_multivariate_shadow.py
+          fi
+          if [ "${{ matrix.id }}" = "axis-reliability" ]; then
+            python -m py_compile first_axis_swap_portfolio.py
+            python first_axis_swap_portfolio.py
+            python -m unittest -v test_first_axis_swap_portfolio.py
+          fi
+
+      - name: Verify expected outputs
+        env:
+          EXPECTED_OUTPUTS: ${{ matrix.outputs }}
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          expected = [x.strip() for x in os.environ["EXPECTED_OUTPUTS"].splitlines() if x.strip()]
+          missing = [x for x in expected if not Path(x).is_file() or Path(x).stat().st_size == 0]
+          if missing:
+              raise SystemExit("Missing/empty team outputs: " + ", ".join(missing))
+          print(f"Verified {len(expected)} outputs: " + ", ".join(expected))
+          PY
+
+      - name: Upload isolated team report
+        uses: actions/upload-artifact@v4
+        with:
+          name: research-team-${{ matrix.id }}
+          if-no-files-found: error
+          path: |
+            research_team_meta/${{ matrix.id }}.json
+            ${{ matrix.outputs }}
+          retention-days: 14
+
+  pilot-summary:
+    name: Pilot execution summary
+    if: always()
+    needs: [specialist-teams]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Summarize independent team completion
+        env:
+          JOB_RESULT: ${{ needs.specialist-teams.result }}
+        run: |
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          report = {
+            "workflow": "Research Team Parallel Pilot",
+            "overall_matrix_result": os.environ["JOB_RESULT"],
+            "teams": [
+              {"id":"racer-form","artifact":"research-team-racer-form"},
+              {"id":"race-flow","artifact":"research-team-race-flow"},
+              {"id":"axis-reliability","artifact":"research-team-axis-reliability"},
+              {"id":"risk-robustness","artifact":"research-team-risk-robustness"}
+            ],
+            "interpretation": "Each team is isolated. A failed team is incomplete, not evidence against its hypothesis. This pilot does not automatically combine results or alter production."
+          }
+          Path("research-team-pilot-summary.json").write_text(
+            json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          print(json.dumps(report, ensure_ascii=False, indent=2))
+          PY
+      - name: Upload pilot summary
+        uses: actions/upload-artifact@v4
+        with:
+          name: research-team-pilot-summary
+          path: research-team-pilot-summary.json
+          retention-days: 14

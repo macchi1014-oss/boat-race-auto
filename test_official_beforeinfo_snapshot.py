@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 
 from types import SimpleNamespace
 
-from official_beforeinfo_snapshot import fetch_preview, parse_st_fields
+from official_beforeinfo_snapshot import WINDOW_MINUTES, REPEAT_MINUTES, fetch_preview, parse_st_fields
 from official_beforeinfo_st_audit import (
     actual_flag_stratified_summaries, assign_exhibition_st_ranks,
     flag_observation_counts,
@@ -14,6 +14,10 @@ from official_beforeinfo_st_audit import (
 
 
 class SnapshotCaptureQualityTests(unittest.TestCase):
+    def test_official_preview_capture_window_avoids_early_empty_polling(self):
+        self.assertEqual(WINDOW_MINUTES, 35)
+        self.assertEqual(REPEAT_MINUTES, 4)
+
     def test_capture_quality_tracks_repeat_gaps_and_first_complete_snapshot(self):
         first = datetime(2026, 12, 5, 9, 0, tzinfo=timezone.utc)
         second = datetime(2026, 12, 5, 9, 4, tzinfo=timezone.utc)

@@ -1,0 +1,115 @@
+{
+  "experiment": "course_st_position_order_fixed_baseline_axis",
+  "branch": "research/multi-team-pilot",
+  "source_files": [
+    "data/course_st_live_shadow_evaluation.csv",
+    "data/course_st_trend_combo_forward_v2_scored.csv"
+  ],
+  "period": {
+    "start": "2026-12-17",
+    "end": "2026-12-21",
+    "races": 574
+  },
+  "method": {
+    "description": "Keep the baseline top-score lane as the first-place axis; enumerate all six ordered second/third-place pairs from the other five lanes; rank the six tickets by 2*baseline_score(second)+baseline_score(third)+lambda*(2*raw_course_ST_points(second)+raw_course_ST_points(third)). Buy the top six.",
+    "ticket_count": 6,
+    "axis": "baseline top-score lane, fixed",
+    "train_dates": "2026-12-17 through 2026-12-19",
+    "holdout_dates": "2026-12-20 through 2026-12-21",
+    "lambda_grid": [
+      0,
+      0.1,
+      0.2,
+      0.35,
+      0.5,
+      0.75,
+      1,
+      1.5,
+      2,
+      3,
+      4,
+      6,
+      8,
+      10
+    ],
+    "selected_lambda": 4,
+    "selection_rule": "Highest training ROI among tested lambda values; this did not beat either baseline or full course-ST in training."
+  },
+  "results_lambda_4": {
+    "train_391": {
+      "policy": {
+        "hits": 57,
+        "hit_rate_pct": 14.58,
+        "return_yen": 130720,
+        "roi_pct": 55.72,
+        "profit_yen": -103880
+      },
+      "baseline": {
+        "hits": 50,
+        "hit_rate_pct": 12.79,
+        "return_yen": 142250,
+        "roi_pct": 60.64,
+        "profit_yen": -92350
+      },
+      "full_course_st": {
+        "hits": 57,
+        "hit_rate_pct": 14.58,
+        "return_yen": 207560,
+        "roi_pct": 88.47,
+        "profit_yen": -27040
+      }
+    },
+    "holdout_183": {
+      "policy": {
+        "hits": 29,
+        "hit_rate_pct": 15.85,
+        "return_yen": 112710,
+        "roi_pct": 102.65,
+        "profit_yen": 2910
+      },
+      "baseline": {
+        "hits": 31,
+        "hit_rate_pct": 16.94,
+        "return_yen": 66950,
+        "roi_pct": 60.97,
+        "profit_yen": -42850
+      },
+      "full_course_st": {
+        "hits": 37,
+        "hit_rate_pct": 20.22,
+        "return_yen": 115980,
+        "roi_pct": 105.63,
+        "profit_yen": 6180
+      }
+    },
+    "all_574": {
+      "policy": {
+        "hits": 86,
+        "hit_rate_pct": 14.98,
+        "return_yen": 243430,
+        "roi_pct": 70.68,
+        "profit_yen": -100970
+      },
+      "baseline": {
+        "hits": 81,
+        "hit_rate_pct": 14.11,
+        "return_yen": 209200,
+        "roi_pct": 60.74,
+        "profit_yen": -135200
+      },
+      "full_course_st": {
+        "hits": 94,
+        "hit_rate_pct": 16.38,
+        "return_yen": 323540,
+        "roi_pct": 93.94,
+        "profit_yen": -20860
+      }
+    }
+  },
+  "decision": "Do not adopt. The fixed-axis second/third-place ordering policy underperformed full course-ST on holdout by 8 hits and 2.98 ROI points, and was worse than full course-ST in training ROI. Although it beat baseline ROI on the small holdout, training ROI was lower than baseline and the full 574-race aggregate remained loss-making. This does not establish a reliable improvement.",
+  "caveats": [
+    "Only 183 races in the untouched date holdout.",
+    "All evaluated variants remained exposed to payout variance.",
+    "No production files changed."
+  ]
+}
