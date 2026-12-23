@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   capture-and-evaluate:
@@ -43,6 +43,20 @@ jobs:
                   assert len(tickets) == 6 and len(set(tickets)) == 6
           print(f"Validated {len(rows)} shadow rows; {summary['evaluated_races']} settled.")
           PY
+      - name: Persist shadow records on research branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/backup_blend_live_shadow.csv data/backup_blend_live_shadow_evaluation.csv data/backup_blend_live_shadow_evaluation.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Persist backup blend shadow evaluation"
+            git push origin HEAD:research/multi-team-pilot
+          else
+            echo "No shadow data changes to persist."
+          fi
+
       - name: Upload research artifact
         uses: actions/upload-artifact@v4
         with:
