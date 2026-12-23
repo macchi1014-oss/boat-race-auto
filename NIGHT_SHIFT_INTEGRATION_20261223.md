@@ -46,3 +46,14 @@ These files were read from `main` only as comparison evidence. The branch was no
 - No production/main code changes.
 - No PR merge, no cherry-pick from main, no change to live scoring or stakes.
 - No race video viewed in this run.
+
+
+## Final live-data and cadence check at 2026-12-23 23:18 JST (main)
+A last refresh after the initial integration found:
+- `data/race_snapshot_capture_diagnostics.json`: first 100 runs show 79 manual dispatches and 21 schedule events for `boat_race_auto`; the maximum any-run gap is 15.23 minutes, but the maximum schedule-only gap is 71.65 minutes. The apparent ~15-minute cadence is largely manual dispatch and must not be presented as a reliable scheduled cadence.
+- `data/official_beforeinfo_capture_diagnostics.json`: 14 venues / 168 races with valid deadlines, but 0 races currently inside the 120-minute capture window; attempted=0 and new_records=0. Historical probe succeeded (HTTP 200), so source access is possible, but there was no current eligible capture at this timestamp.
+- `data/boatcast_preview_capture_diagnostics.json`: holding-list request returned HTTP 403; capture was skipped due to recent source error. Boatcast preview capture remains blocked at this run.
+- `data/official_trifecta_odds_capture_diagnostics.json`: attempted=0, saved=0, eligible=0, errors=0. This is no eligible sample, not a successful fresh odds capture.
+- Latest main commit at inspection: `43f2bec02a0e499be1c6b02253a3fe3adfe695b2` (automated diagnostics only). The research branch was not synchronized to it.
+
+These observations supersede any implication that all capture pipelines are currently producing fresh data. Near-deadline capture quality and scheduled cadence remain unresolved.
