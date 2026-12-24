@@ -2416,3 +2416,45 @@ Competitive-event stacking evidence from horse racing is methodologically releva
 
 - Evidence grade: B for competitive-event forecast-combination methodology; C for transfer to Japanese boat racing.
 - Status: research only; not adopted.
+
+
+## Batch 066 — Cluster-aware uncertainty intervals for hit rate, ROI, and model comparisons
+
+### 1. The resampling unit must match the source of dependence
+- Research basis:
+  - https://www.degruyterbrill.com/document/doi/10.1515/jqas-2024-0130/html compares row-wise and game-cluster bootstrap intervals for correlated sports observations; even cluster-aware intervals can undercover in difficult settings.
+  - https://www.degruyterbrill.com/de/document/doi/10.1515/jqas-2026-0103/html reports match-clustered bootstrap intervals for repeated in-match forecasts.
+  - https://journals.ametsoc.org/doi/10.1175/2007WAF2007049.1 derives sampling uncertainty for Brier score and Brier skill score and highlights the effect of event frequency and sample size.
+- Research hypotheses for boat racing:
+  1. Do not treat every race as fully independent when several races share a meeting day, venue conditions, weather, motors, racers, or other common context.
+  2. For a first robustness check, resample meeting-day or venue-day clusters with replacement and retain all eligible races within each selected cluster.
+  3. Where dependence plausibly spans multiple days of one meeting, compare meeting-level resampling with meeting-day resampling; where a weather system spans nearby venues, test broader date-block sensitivity if data support it.
+  4. For model A vs model B, use the same sampled clusters for both models in every replicate (paired cluster bootstrap), then calculate the difference in hit rate, score, profit, and ROI.
+  5. Keep each race's complete six-ticket set, stake, and settled payout together during resampling; never resample individual tickets as if they were independent bets.
+
+### 2. ROI needs special treatment because payouts are skewed and sparse
+- Recompute total return divided by total stake in every bootstrap replicate; do not average race-level ROI percentages.
+- Report the point estimate plus a cluster-bootstrap interval for ROI and net profit, alongside hit rate and probability-score intervals.
+- Show the share of replicates with ROI above break-even, but label it as a bootstrap stability diagnostic, not as the probability that future ROI will be positive.
+- Inspect how much of total profit is contributed by the largest one, three, and five payouts; repeat the summary with those races identified, without silently deleting them.
+- If only a few clusters or a few high-payout wins dominate, mark the interval as unstable and extend the chronological observation period rather than presenting a precise-looking estimate.
+
+### 3. Compare challengers on paired future evidence
+- Freeze predictions and ticket rules before results are known; include only races with valid, fully settled outcomes and matching prediction provenance.
+- For each bootstrap replicate, calculate paired differences between the challenger and unchanged champion on the exact same sampled clusters.
+- Report the interval for the difference, not just two separate model intervals. A challenger is not established as better merely because its point estimate is higher or its interval looks favorable.
+- Keep probability quality (log loss/Brier), hit rate, ROI, drawdown, and high-payout concentration as separate outcomes; a gain in one does not imply a gain in the others.
+- Use multiple chronological holdout blocks in addition to bootstrap intervals; resampling cannot substitute for genuinely later unseen data.
+
+### 4. Validation protocol
+- Pre-register the cluster definition, eligible-race rule, stake/payout calculation, primary metric, and comparison before inspecting the challenger result.
+- Use at least 10,000 paired cluster resamples as a practical starting point, while checking sensitivity to meeting-day versus meeting-level blocks; increase the number if interval quantiles are noisy.
+- Report number of races, number of independent clusters, cluster-size distribution, point estimate, interval, and largest-payout contribution.
+- Check interval stability across block definitions and chronological periods; if conclusions change materially, classify the evidence as inconclusive.
+- Keep the existing champion unchanged unless the challenger demonstrates repeatable out-of-time gains and the uncertainty analysis supports the direction of improvement.
+
+### Batch 066 validation warning
+A cluster bootstrap respects some observed dependence but does not guarantee correctly calibrated intervals. A recent simulation study of correlated sports observations found that even cluster-based intervals could undercover, so intervals must be treated as approximate and checked for sensitivity. Boat-race races can share more than one dependence structure (meeting, venue-day, racer, motor, and weather); no single cluster definition is automatically correct. Sparse extreme payouts make ROI intervals particularly unstable. The cited research supports evaluation methodology, not a claim that any boat-race model has a profitable edge.
+
+- Evidence grade: B for general sports/forecast uncertainty methodology; C for transfer to Japanese boat racing.
+- Status: research only; not adopted.
