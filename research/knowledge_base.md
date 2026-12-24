@@ -1862,3 +1862,45 @@ Six tickets are not six independent chances. Combinations can share the same axi
 4. Require chronological holdout testing; never use random splits that leak future conditions.
 5. Report hit rate, ROI/profit, calibration, and longshot performance separately.
 6. Keep production predictions unchanged until an independently validated improvement is approved.
+
+
+## Batch 052 — Forecast ensemble diversity, disagreement, and recalibration
+
+### Research question
+When several research models or specialist modules disagree, does combining them improve the full race-order probability distribution, or does it merely average correlated errors and create overconfident probabilities?
+
+### Evidence from forecasting research
+- Forecast-combination research identifies diversity of forecast errors—not simply different model names—as a key potential source of combination gains. Highly correlated errors make nominally different models redundant and can make estimated weights unstable.
+- Probability forecasts cannot safely be assumed to remain calibrated after a simple weighted average. Even individually calibrated probability forecasts can become miscalibrated when pooled; post-combination calibration should therefore be tested.
+- Time-varying component skill motivates chronological, rolling evaluation of combination weights rather than permanently fixed weights. Bayesian model averaging and nonlinear recalibration are candidate methods, not guaranteed improvements for boat racing.
+
+### Boat-race application
+1. Preserve separate probability outputs from distinct components: baseline/race-order model, venue-course flow model, racer-form model, motor/exhibition model, and video-derived state model when available.
+2. On identical prediction-time rows, calculate each component's forecast error and pairwise error correlation. Also record how often components make materially different top-three, first-place, and ordered-trifecta forecasts.
+3. Distinguish useful disagreement from random noise: a component is valuable only if its unique information improves chronological holdout scores or captures outcomes missed by the others.
+4. Compare equal-weight pooling, historically skill-weighted pooling, regularized stacking trained only on past out-of-fold predictions, and a simple strongest-component baseline.
+5. Calibrate the combined probabilities on a separate earlier calibration window; evaluate calibration on a later untouched window. Never calibrate on the same outcomes used to report final performance.
+6. Use rolling weights with shrinkage toward equal weights so small samples cannot cause a specialist module to dominate abruptly. Set minimum sample and stability thresholds before testing.
+7. Evaluate full finish-order probabilities with proper scoring rules where possible, plus top-three and trifecta hit rate, ROI, drawdown, and longshot contribution. Report each component and the combined model side by side.
+8. Run ablations: remove one component at a time, and compare the combined forecast with/without it. A component that changes ticket picks but does not improve probability scores or decision value is not automatically useful.
+9. Record model disagreement as an uncertainty flag. If disagreement is high and historical calibration is weak in that subgroup, lower confidence or abstain rather than force a confident six-ticket set.
+10. Do not interpret component disagreement as evidence that one model has spotted a hidden race factor; inspect the input provenance and pre-race availability first.
+
+### Proposed experiment
+- Freeze component predictions for each race before the result is known.
+- Build out-of-fold historical component predictions using chronological folds.
+- Estimate error correlations and compare the four combination strategies above on the same races.
+- Use date-block bootstrap or another time-aware uncertainty estimate for differences in log score/Brier score and downstream ticket performance.
+- Require improvement over the strongest single component on later chronological holdouts, with no material deterioration in calibration, ROI, or drawdown.
+- Keep the user-facing three-main/three-backup format unchanged; ensemble research changes internal probability estimation only.
+
+### Adoption decision
+- **Methodology candidate:** measure error diversity, use leakage-safe out-of-fold stacking, and recalibrate pooled probabilities.
+- **Boat-race hypothesis:** specialist disagreement may add useful information, but its value is unproven until paired chronological tests.
+- **Production:** no ensemble-weight or ticket changes until the experiment passes the predeclared holdout and stability criteria.
+
+### References
+- "Forecast combinations: An over 50-year review" (International Journal of Forecasting, 2023): https://www.sciencedirect.com/science/article/abs/pii/S0169207022001480
+- Ranjan & Gneiting (2010), "Combining probability forecasts": https://academic.oup.com/jrsssb/article/72/1/71/7076442
+- van der Meer et al. (2024), "CRPS-based online learning for nonlinear probabilistic forecast combination": https://www.sciencedirect.com/science/article/pii/S0169207023001371
+- Raftery et al. (2005), "Using Bayesian Model Averaging to Calibrate Forecast Ensembles": https://journals.ametsoc.org/doi/full/10.1175/MWR2906.1
