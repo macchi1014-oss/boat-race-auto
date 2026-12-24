@@ -2133,3 +2133,46 @@ The short-window model may appear superior because it is evaluated on the same r
 
 - Evidence grade: B for the general adaptation/ensemble methodology; C for transfer to boat-race prediction.
 - Status: research only; not adopted.
+
+
+## Batch 059 — Model disagreement as an uncertainty signal and selective contribution
+
+### 1. Disagreement can identify races where the model has weak shared understanding
+- Research basis:
+  - https://pubmed.ncbi.nlm.nih.gov/29994730/ studies ensembles combining a stable learner with dynamic learners under concept drift.
+  - https://www.sciencedirect.com/science/article/pii/S1568494617307238 studies online ensembles whose members may abstain when their confidence is insufficient, especially under noise and drift.
+  - https://pubmed.ncbi.nlm.nih.gov/32217484/ studies diversity and regional disagreement for adapting to changing data.
+- Research hypotheses:
+  1. For each race, compare the full finish-order probabilities produced by independently trained or differently specified models.
+  2. Measure disagreement at multiple levels: winning boat, top-two set, ordered top-three, and the probability assigned to each candidate ticket.
+  3. Distinguish harmless disagreement in low-probability tail orders from consequential disagreement that changes the leading scenarios or the six-ticket set.
+  4. Test whether disagreement predicts worse calibration, lower hit rate, or greater ROI variance on later settled races.
+  5. Compare disagreement with ordinary predictive entropy; the two capture different aspects of uncertainty and should not be treated as interchangeable.
+
+### 2. Let weak specialists abstain rather than forcing every model into every race
+- A model specialized for a venue, course, motor condition, or recent form may have little relevant evidence for a particular race.
+- Research hypotheses:
+  1. Define an eligibility/confidence rule for each specialist using only pre-race sample size, calibration, and relevant-slice coverage.
+  2. If a specialist is weakly supported, allow it to abstain from contributing; do not interpret abstention as evidence for another racer.
+  3. Compare fixed equal-weight averaging, calibrated weighted averaging, and selective specialist participation.
+  4. Measure how often specialists abstain and whether the remaining ensemble becomes better calibrated, rather than merely more confident.
+  5. Keep a stable baseline forecast available even when all specialists abstain.
+
+### 3. Convert disagreement into a transparent uncertainty flag, not an automatic ticket switch
+- If models disagree strongly on the first-place candidate or first-mark scenario, lower confidence and inspect scenario coverage.
+- Do not automatically replace the main ticket with whichever model is most confident; its confidence may be miscalibrated.
+- Evaluate whether disagreement-based flags improve the separation of high- and low-reliability races on chronological holdouts.
+- Keep the user-facing 3 main + 3 backup ticket format unchanged; report uncertainty separately and mark speculative scenario claims explicitly.
+
+### 4. Validation protocol
+- Use paired race inputs and identical prediction cutoffs for every model.
+- Calculate disagreement before outcomes are known; evaluate its relationship to later settled outcomes only afterward.
+- Report log loss/Brier score, calibration, top-three order accuracy, six-ticket hit rate, ROI, and drawdown by disagreement band.
+- Compare against simple baselines (single model, equal-weight ensemble, entropy-only flag).
+- Require minimum sample size and stability across multiple time blocks; preserve a no-change result if evidence is inconclusive.
+
+### Batch 059 validation warning
+High disagreement can arise because models are genuinely uncertain, because one model is poorly trained, or because the models use incompatible probability scales. Calibrate forecasts before comparing them, and test whether disagreement adds information beyond entropy, data-missingness, and known race difficulty. General ensemble research does not establish predictive value for Japanese boat racing.
+
+- Evidence grade: B for general ensemble/abstention methodology; C for boat-race transfer.
+- Status: research only; not adopted.
