@@ -602,6 +602,35 @@ Sources:
 - BOAT RACE Wakamatsu reference book, lane/wake effects and interpretation of one-lap/straight/exhibition time: https://sp.macour.jp/s/kyotei-info/wakamatsu/br20book/pdf/br20book_pc.pdf
 - BOAT log, cautions about time gaps, visual observation and measurement limitations: https://boat-log.com/boatrace-time/
 
+
+## Batch 013 — Racer comments: personal calibration, evidence matching, and time sequence
+
+1. Treat a racer comment as a subjective sensor, not a direct motor-strength label. Phrases such as “伸びが良い”, “出足が弱い”, “乗り心地が良い”, “合っていない” describe different dimensions and should be mapped to a structured vocabulary; do not collapse them into a single positive/negative sentiment score.
+2. Calibrate comments per racer. Some racers use restrained language even when performing well; others use positive language frequently. A public racer-profile example describes classifying pre-race comments into good/ordinary/bad and comparing outcomes against that racer's own recent course-adjusted baseline. This is a useful method concept, but the vendor's sample counts and scoring rules require independent validation before use.
+3. Compare comment content with independent evidence. “伸びが良い” should be checked against straight/exhibition differences and start/straight-line video; “回り足・出足” against turning/one-lap measures and turn-exit acceleration; “乗り心地” against stability, ability to hold a line and repeated-turn consistency. Agreement increases confidence; disagreement is a reason to investigate or mark uncertain, not to force the comment into the model.
+4. Preserve comment timing and author/context: pre-meet/pre-race comment, after previous race, after practice, after parts change, and same-day post-race comments are not interchangeable. Only comments available before the prediction timestamp may be used. A post-race statement cannot be used to predict that same race.
+5. Model change over time rather than one static sentiment: store comment dimension, polarity/intensity, timestamp, whether the comment is before/after adjustment, and the next observable exhibition/race residual. A comment such as “上向き” is only informative if the subsequent measured signal moves in the predicted direction relative to the racer's baseline.
+6. Account for missingness: comments are not published for every racer/race and may be more available for featured races or selected venues. Missing comment must not be treated as neutral sentiment. Include a comment-availability indicator and test whether availability itself is correlated with race type/venue.
+7. Suggested features: racer_comment_dimension_{start,acceleration,straight,turning,rideability,balance}; racer_calibrated_comment_residual; comment_vs_exhibition_agreement; comment_vs_video_agreement; adjustment_since_comment; comment_age_hours; comment_source_and_availability. Avoid raw NLP sentiment as a strong feature until calibrated by racer and time period.
+8. Validation: construct a timestamped corpus and label only comments known before each race; compare (A) baseline without comments, (B) generic sentiment, (C) dimension-specific comments, (D) racer-calibrated dimensions plus objective evidence agreement. Use chronological holdouts and separate venue/race-grade availability effects. Evaluate 1st/2nd/3rd calibration, exact six-ticket hit rate, ROI/profit and incremental value conditional on exhibition/motor inputs. Prevent same-racer future comments from leaking into calibration.
+9. Evidence quality: official venue material confirms comments are published alongside historical performance, motor/boat ratings and adjustment information; provider examples show possible per-racer calibration. However, robust cross-racer predictive value has not been established by the sources reviewed. Research only.
+
+Sources:
+- BOAT RACE Amagasaki official site, dated previous-day/current-day racer comment history: https://www.boatrace-amagasaki.jp/sp/
+- BOAT RACE Tamagawa official research sheet, racer comments alongside recent records, motor/boat assessment and adjustment details: https://www.boatrace-tamagawa.com/uploads/cdn/banner/pr_banner/pc/data/20251003_kenkyu.pdf
+- BOAT RACE Tamagawa official research sheet, comments and racecard data fields: https://www.boatrace-tamagawa.com/uploads/cdn/banner/pr_banner/pc/data/20250603_kenkyu.pdf
+- Kyotei professional newspaper, explanation of racer comment field and previous motor user: https://www.kyotei-n.co.jp/howto.html
+- Catenaccio racer profile, example of per-racer comment calibration against own recent course-adjusted baseline (provider method, needs independent reproduction): https://catenaccio-boatrace.com/racer/3721.html
+- KCBN, subjective comments on rideability/balance and why motor evaluation is not just peak power: https://kcbn.jp/boatrace-motor/
+- KyoteiAI, comment dimensions and need to compare statements with exhibition and race evidence: https://kyoteiai.mi-studio.app/blog/boatrace-motor-boat-chusen
+
+## Batch 013 validation warnings
+- Never use same-race post-race comments or later updates in a pre-race snapshot.
+- Calibrate each racer's language against their own baseline; do not assume identical wording means identical confidence across racers.
+- Keep comment dimensions separate; “乗り心地” is not synonymous with straight-line power.
+- Missing comments are not neutral; test publication/availability bias.
+- Require incremental out-of-sample benefit after controlling for exhibition, motor, course, opponent strength and current series form. No production adoption until verified.
+
 ## Validation rules for future notes
 1. Separate facts available before betting close from post-race facts.
 2. Record source, observation window, sample size, exclusions, and calculation method.
