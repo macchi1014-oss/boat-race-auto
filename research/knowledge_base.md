@@ -581,6 +581,27 @@ Sources:
 - Kyotei Mania, exhibition measurement overview and cautions: https://kyotei-mania.com/exhibition-time
 - BOAT log, straight-time and intermediate acceleration interpretation: https://boat-log.com/boatrace-time/
 
+
+## Batch 012 — Exhibition signal strength, time gaps, and venue-specific reliability
+
+1. Do not encode exhibition rank as a universal fixed bonus. A recent secondary aggregation (KyoteiLab; 99,480 valid races, 2025-01-01 to 2026-12-22, venues with at least two valid timed boats) reports top-ranked one-lap time: 38.1% win / 57.5% top-2 / 71.8% top-3; top-ranked turning time: 31.2% / 50.2% / 65.7%; conventional exhibition time: 27.0% / 45.7% / 61.4%; straight time: 24.4% / 42.2% / 57.9%. These are conditional descriptive rates, not causal effects or calibrated probabilities. The aggregation is provider-produced and should be independently reproduced before use.
+2. Venue-published Kojima research material gives a different but directionally similar ordering in its sample: one-lap-time rank 1 had 37.1% win / 56.3% top-2 / 71.6% top-3; straight-time rank 1 had 33.3% win / 51.5% top-2 / 66.9% top-3; conventional exhibition rank 1 had 25.5% win / 44.7% top-2 / 61.6% top-3. Turning-time rank separated outcomes less clearly by rank. The source says a clearly separated conventional exhibition time (roughly 0.07 sec or more from the next) may matter more than rank alone. Sample period/denominator should be recovered from the full PDF before quantitative reproduction.
+3. The rank is not enough: preserve the actual time gap from the second-best and field median. A 0.01-second lead and a 0.10-second lead are both “rank 1” but should not be treated as equivalent. Test continuous within-race standardized gaps and threshold/nonlinear effects rather than rank-only bins.
+4. Venue-specific reliability can vary materially. A recent 130k-race secondary comparison reports that the predictive effect of conventional exhibition rank varies widely by venue (roughly 0.13 to 0.46 in its reported measure), while racer win-rate effect was more stable. This is exploratory and its exact statistic/definitions need source-level reproduction; use it to justify venue interaction tests, not as ready-made venue weights.
+5. Important measurement confounds: lane 1 can have cleaner water and less wake interference during exhibition, which can make its times systematically faster; different venues measure at different track segments and some do not publish all four original metrics. Normalize within the same race and venue, include lane/order and measurement-version effects, and do not compare raw seconds across venues.
+6. Use separate outcomes: (a) first-place conversion, (b) 2nd/3rd retention, and (c) overall top-3. A metric that identifies a likely winner may not identify the best backup/retention candidates. Test each metric against finish position separately.
+7. Proposed feature design: per-metric within-race rank; gap to next-best and field median; robust within-race z-score; racer-relative change vs historical exhibition baseline; venue × metric interaction; lane/order correction; measurement availability/version flag. For missing venue metrics, retain missingness explicitly and do not substitute another metric as if equivalent.
+8. Validation: build a venue × metric table from raw timestamped data; verify sample size, valid-time exclusions, ties, scratch/cancel handling, lane composition, and measurement definition. Compare rank-only vs continuous-gap vs venue-calibrated features in chronological holdouts. Report 1st/2nd/3rd calibration, exact 3-main+3-backup hit rate, ROI, profit, and results by venue/course. No universal weights or production adoption from descriptive top-rank rates alone.
+9. Evidence grade: B for venue-published descriptive tables and clear measurement definitions; C for provider-level cross-venue aggregations pending raw-data reproduction. Status: research only.
+
+Sources:
+- KyoteiLab, original exhibition rank and observed finish rates, 99,480 races: https://kyoteilab.com/guide/original-exhibition
+- BOAT RACE Kojima official research PDF, original exhibition metrics and rank-wise outcomes: https://www.kojimaboat.jp/pdf/60.pdf
+- BOAT RACE Fukuoka official guide, measurement segments and interpretation: https://www.boatrace-fukuoka.com/uploads/pdf/keikotaisaku.pdf
+- Boat Race Verification Lab, 130k-race comparison of exhibition rank vs racer win rate and venue differences: https://note.com/fune_ken.../n/n56bafe172d52
+- BOAT RACE Wakamatsu reference book, lane/wake effects and interpretation of one-lap/straight/exhibition time: https://sp.macour.jp/s/kyotei-info/wakamatsu/br20book/pdf/br20book_pc.pdf
+- BOAT log, cautions about time gaps, visual observation and measurement limitations: https://boat-log.com/boatrace-time/
+
 ## Validation rules for future notes
 1. Separate facts available before betting close from post-race facts.
 2. Record source, observation window, sample size, exclusions, and calculation method.
