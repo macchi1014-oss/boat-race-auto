@@ -173,6 +173,58 @@ Proposed scenario logic for testing, not a rule:
 - Actual entry course, not lane number, is required for these comparisons.
 - Race result labels are post-race outcomes; they may be used as training targets, never as pre-race inputs.
 
+
+## Batch 004 — Pairwise racer effects, attack-follow-through, and entry prediction
+
+### 1. Raw head-to-head records mostly reflect strength and lane order
+- Source: https://boatman-a.com/lab/h2h
+- Reported sample: 663,142 adjacent-course pair appearances from 2023-10-01 to 2026-09-30; 113,217 cases (17.1%) had at least five prior meetings for the same pair.
+- The article reports that inner-lane racer beats the adjacent outer racer 74.1% in lanes 1-2 and 53.4–58.1% for pairs 2-3 through 4-5. Joint poor finishes (both 4th or worse) range from 6.2% for 1-2 to 28.3% for 4-5.
+- After adjusting expected pair outcome for both racers' national win-rate bands and lane pairing, a prior 20–30 percentage-point excess win rate predicted only 54.2% next-time success vs 52.7% expected (+1.5 points). Article estimates only 5.7% of apparent prior advantage remains as persistent pair-specific effect after strength and lane adjustment.
+- Interpretation: raw pairwise head-to-head record should not be a strong direct feature. Most signal is strength and lane order.
+- Hypotheses:
+  1. If pair interactions are tested, estimate residual pair effect after course and individual ability adjustment.
+  2. Strongly shrink pair effects toward zero; most pairs have few observations.
+  3. Use only historical meetings available before the target race.
+- Evidence grade: B/C (large independently compiled dataset and transparent denominator; reproduce with official results before use).
+- Status: research only; likely low weight unless validated.
+
+### 2. Race-level racer interaction patterns can be used as a candidate discovery tool
+- Source: https://boatrace-search.com/about/
+- Service describes search for racers whose course-specific win/lose methods overlap in the same race, e.g. an inside racer who is vulnerable to a particular attack and an outside racer who often uses that attack.
+- Research use: candidate generator for “weakness meets attack strength” scenarios.
+- Caveat: matching profiles is not itself proof that the attack will succeed; require course, ST, motor, venue and current form context.
+- Evidence grade: A for feature availability; predictive value untested.
+- Status: research only.
+
+### 3. The attack method of the winner changes the likely runner-up
+- Source: https://hitsuzi-boatrace.com/race-trick-win-tendency/
+- Reported period: 2014-04-01 to 2022-12-31, all venues; races with entry changes excluded.
+- Example among 2-course sashi winners: 1-course boat finished 2nd in 60% of 3,589 races.
+- Among 3-course sashi winners: 2-course boat was 2nd in 36% of 563 races, ahead of 1-course boat at 23%.
+- Among 4-course sashi winners: 1-course boat was 2nd in 37% of 723 races.
+- Interpretation: post-attack finishing order is not symmetric; the boat displaced/covered by a specific move can become the next best candidate. This suggests scenario-conditioned ordering for 2nd/3rd.
+- Caveats: older sample; small samples for some winning courses/methods; excludes entry changes; definitions and results should be reproduced.
+- Evidence grade: C (secondary historical analysis).
+- Status: hypothesis only.
+
+### 4. Actual entry-course prediction is a separate modeling problem
+- Source: https://boat-advisor.com/soft/manual/data_keyword.htm
+- Describes a venue-specific “entry index” based on historical relationship between racer lane-entry tendencies and actual course, with index differences between adjacent racers used as confidence in predicted course.
+- Interpretation: a single hard predicted course can hide uncertainty. Model entry as a distribution or scenario set, not just one course label.
+- Hypotheses:
+  1. Predict probability of each racer occupying each actual entry course.
+  2. Use gaps between adjacent entry tendencies as an uncertainty indicator.
+  3. Recalculate race-flow scenarios across plausible entry patterns, especially with fronting racers.
+- Evidence grade: C (software methodology description; independent predictive validation needed).
+- Status: research only.
+
+### Batch 004 validation warnings
+- Do not encode raw head-to-head counts without adjustment for individual ability, lane pairing, and meeting frequency.
+- Pairwise effects should be heavily shrunk due sparse data and multiple-comparison risk.
+- The runner-up statistics are conditional on a specific winner/course/method and historical sample; do not treat them as unconditional 2nd-place probabilities.
+- Entry index and predicted entry are pre-race estimates; actual entry is only known after start exhibition and must not leak into earlier prediction snapshots.
+
 ## Validation rules for future notes
 1. Separate facts available before betting close from post-race facts.
 2. Record source, observation window, sample size, exclusions, and calculation method.
