@@ -9,7 +9,7 @@
   "rank_reference_and_threshold_frozen_from_train_only": true,
   "variant": "base_only",
   "payout_threshold_yen": 10000,
-  "paired_races": 2163,
+  "paired_races": 2166,
   "train_dates": [
     "2026-11-25",
     "2026-11-26",
@@ -30,10 +30,10 @@
     "2026-12-11",
     "2026-12-12",
     "2026-12-13",
-    "2026-12-14"
+    "2026-12-14",
+    "2026-12-15"
   ],
   "test_dates": [
-    "2026-12-15",
     "2026-12-16",
     "2026-12-17",
     "2026-12-18",
@@ -41,45 +41,46 @@
     "2026-12-20",
     "2026-12-21",
     "2026-12-22",
-    "2026-12-23"
+    "2026-12-23",
+    "2026-12-24"
   ],
-  "train_races": 1764,
-  "test_races": 399,
+  "train_races": 1797,
+  "test_races": 369,
   "candidate_pair_count": 544,
   "selected_pair": {
     "features": [
-      "local_win_rate_field_range",
+      "national_win_rate_field_range",
       "pre_race_st_axis"
     ],
     "directions": [
       "lower",
       "lower"
     ],
-    "train_auc": 0.5922619047619048,
-    "train_valid_n": 407,
-    "train_score_threshold": 0.655405
+    "train_auc": 0.5964220964220964,
+    "train_valid_n": 428,
+    "train_score_threshold": 0.654206
   },
   "train": {
-    "races": 407,
-    "high_payout_races": 71,
-    "base_rate_percent": 17.44,
-    "selected_races": 102,
+    "races": 428,
+    "high_payout_races": 77,
+    "base_rate_percent": 17.99,
+    "selected_races": 108,
     "selected_high_payout_races": 26,
-    "selected_high_payout_rate_percent": 25.49,
-    "coverage_percent": 25.06,
-    "recall_percent": 36.62,
-    "lift_vs_base": 1.461
+    "selected_high_payout_rate_percent": 24.07,
+    "coverage_percent": 25.23,
+    "recall_percent": 33.77,
+    "lift_vs_base": 1.338
   },
   "test": {
-    "races": 280,
-    "high_payout_races": 53,
-    "base_rate_percent": 18.93,
-    "selected_races": 42,
-    "selected_high_payout_races": 4,
-    "selected_high_payout_rate_percent": 9.52,
-    "coverage_percent": 15.0,
-    "recall_percent": 7.55,
-    "lift_vs_base": 0.503
+    "races": 262,
+    "high_payout_races": 48,
+    "base_rate_percent": 18.32,
+    "selected_races": 45,
+    "selected_high_payout_races": 7,
+    "selected_high_payout_rate_percent": 15.56,
+    "coverage_percent": 17.18,
+    "recall_percent": 14.58,
+    "lift_vs_base": 0.849
   },
   "caveats": [
     "Two-feature rank-average is a small exploratory model, not a production predictor.",
