@@ -2458,3 +2458,39 @@ A cluster bootstrap respects some observed dependence but does not guarantee cor
 
 - Evidence grade: B for general sports/forecast uncertainty methodology; C for transfer to Japanese boat racing.
 - Status: research only; not adopted.
+
+
+## Batch 067 — Stability and falsifiability of race-prediction explanations
+
+### 1. An explanation is useful only if it remains coherent under small, realistic input changes
+- Research basis:
+  - https://link.springer.com/article/10.1007/s10618-022-00831-6 reviews counterfactual explanation methods and benchmarks minimality, plausibility, stability, diversity, and discriminative power; no method guarantees all properties simultaneously.
+  - https://arxiv.org/abs/2103.02354 studies how small input perturbations can produce large changes in counterfactual explanations.
+  - https://www.sciencedirect.com/science/article/pii/S0957417426001120 (2026) reports that uncertainty in the model can destabilize counterfactual explanations; higher predictive accuracy alone does not guarantee explanation stability.
+- Research hypotheses for boat racing:
+  1. For each forecast, record the top contributing factors and the scenario assumptions behind the main-three and backup-three tickets.
+  2. Perturb uncertain inputs within realistic measurement ranges (e.g. small ST/exhibition-time changes, plausible wind variation, or uncertainty in predicted entry) and recompute the forecast.
+  3. Measure whether the leading ticket set, predicted race-flow scenario, and top explanatory factors remain similar when the forecast itself barely changes.
+  4. Identify fragile races where a tiny input change flips the main ticket or changes the asserted decisive factor; mark these as explanation-sensitive rather than presenting a confident single narrative.
+  5. Separate genuine sensitivity (the prediction changes because the race is near a decision boundary) from explanation instability (the prediction stays similar but the stated reasons change dramatically).
+
+### 2. Use counterfactuals as diagnostic questions, not causal claims
+- For a given race, ask: “What smallest plausible pre-race change would move this boat into/out of the main-three?” or “What would have to change for the backup scenario to become the primary scenario?”
+- Restrict perturbations to physically and operationally plausible combinations; do not independently alter correlated features into impossible states.
+- Do not change post-race outcomes, actual start timing, or other information unavailable at the prediction cutoff.
+- A counterfactual says how the fitted model responds to a hypothetical input. It does not prove that changing that input in the real world would cause the result to change.
+- Prefer a small set of plausible alternative scenarios over a single mathematically minimal but unrealistic counterfactual.
+
+### 3. Validation protocol
+- Freeze the model, feature definitions, and prediction cutoff before generating explanations.
+- For each selected race, create repeated realistic perturbations and record: prediction-probability change, ticket-set overlap, top-factor rank correlation, scenario-label consistency, and the proportion of counterfactuals that remain inside the historical data distribution.
+- Compare explanation stability for high-, medium-, and low-confidence races, and for races with high versus low model disagreement.
+- Audit a sample manually against official race context to detect impossible or misleading counterfactuals.
+- Test whether fragile explanations are associated with worse calibration or higher forecast error on later settled races; do not assume that instability itself predicts a miss.
+- Keep prediction scoring and explanation scoring separate. A clearer explanation is not evidence of a more accurate forecast.
+
+### Batch 067 validation warning
+Counterfactual explanations and feature attributions can be unstable under small perturbations, model retraining, or uncertainty in the fitted model. A mathematically minimal change may be physically implausible, and model sensitivity is not causal evidence. Boat-race-specific perturbation ranges must be estimated from valid historical distributions and domain constraints. The cited work supports explanation-audit methodology, not improved boat-race hit rate or ROI.
+
+- Evidence grade: B for general explanation robustness methodology; C for transfer to Japanese boat racing.
+- Status: research only; not adopted.
