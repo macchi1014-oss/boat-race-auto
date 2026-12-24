@@ -2783,3 +2783,45 @@ Forecast diversity is not a guarantee of better performance. Correlation estimat
 
 - Evidence grade: B for forecast-combination and competitive-event principles; C for transfer to Japanese boat racing.
 - Status: research only; not adopted.
+
+
+## Batch 076 — Tail calibration: validate the rare outcomes that drive longshot returns
+
+### 1. Good average calibration can hide poor probabilities for rare, high-impact outcomes
+- Research basis:
+  - https://www.tandfonline.com/doi/full/10.1080/01621459.2025.2506194 (2025, "Tail Calibration of Probabilistic Forecasts") develops calibration concepts focused on extreme/tail regions, distinguishing overall calibration from reliability in the regions where rare outcomes occur.
+  - https://arxiv.org/abs/2610.10076 (Wessel & Allen, 2026 preprint) studies outcome-conditional recalibration and argues that marginal calibration can conceal miscalibration in outcome regions of particular interest; its empirical applications are not sports betting.
+  - https://arxiv.org/abs/1906.02530 (Ovadia et al., 2019) evaluates predictive uncertainty under dataset shift and finds that calibration/uncertainty quality can deteriorate when the test distribution changes.
+- Research hypotheses for boat racing:
+  1. A model can appear acceptable on average while systematically overestimating low-probability exact-order combinations or underestimating rare upset scenarios.
+  2. Since six-ticket ROI may be strongly affected by rare high-payout outcomes, evaluate probability reliability in pre-defined probability bands and outcome classes, not only across all races.
+  3. Separate "rare outcome probability calibration" from "whether the ticket selector chooses that outcome"; the former is forecast quality, the latter is a decision-policy question (see Batch 070).
+  4. Avoid defining tail groups by the realized payout after the race. Define them using information available before the race, such as forecast probability bands, pre-race odds bands, or pre-specified structural scenario labels.
+  5. Do not assume that a longshot's high payout means its probability was accurately estimated; payout magnitude and event probability are different quantities.
+
+### 2. A practical tail-calibration audit for six-ticket predictions
+- For exact ordered combinations, preserve the full predicted probability for each candidate outcome, including outcomes not selected in the six tickets where the full distribution is available.
+- Predefine probability bands with adequate sample size; report observed frequency, mean predicted probability, calibration gap, and uncertainty interval for each band.
+- Separately audit:
+  - low-probability exact-order outcomes;
+  - upset / non-favorite winner scenarios;
+  - outcomes involving a pre-defined weakly supported course or racer;
+  - selected longshot tickets versus comparable unselected longshot candidates.
+- Use reliability diagrams or smooth calibration curves with uncertainty bands; avoid over-interpreting tiny bins or single large payouts.
+- Report both event counts and race counts, because multiple candidate combinations from one race are dependent and must not be treated as independent observations.
+- Where data are sparse, use coarser pre-specified bins or partial pooling; do not create many narrow tail groups just to find a profitable-looking slice.
+- Track log loss/Brier score or an appropriate joint-outcome score alongside calibration; a model that predicts tiny probabilities for everything may look safe in a narrow subset but have poor resolution or decision value.
+
+### 3. Validation protocol
+- Freeze the probability-band definitions, outcome groups, and primary calibration diagnostics before examining the evaluation block.
+- Use chronological out-of-sample predictions and point-in-time inputs; never calibrate on the same races used to report final performance.
+- Compare the champion and challenger on identical races, reporting overall calibration and tail calibration separately.
+- Quantify uncertainty using race- or meeting-cluster-aware intervals; retain the dependence among multiple combinations from the same race.
+- Test whether tail-calibration differences persist across later blocks and venues, and whether they improve the fixed six-ticket decision without damaging overall probability quality.
+- Treat high-payout contribution analysis as a separate robustness diagnostic; do not remove large wins or redefine the tail after seeing the return.
+
+### Batch 076 validation warning
+Tail calibration is statistically difficult because rare outcomes provide few observations and probability bins can be unstable. Tail-focused calibration can reveal weaknesses hidden by aggregate metrics, but it does not guarantee better ticket selection or positive ROI. The cited tail-calibration work is general statistical methodology and recent preprint research; none validates a boat-race betting edge. This batch is a research audit proposal only, not a production change.
+
+- Evidence grade: B for general calibration and tail-calibration methodology; C for transfer to Japanese boat racing.
+- Status: research only; not adopted.
