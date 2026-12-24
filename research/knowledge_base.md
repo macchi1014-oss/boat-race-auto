@@ -521,6 +521,26 @@ Proposed scenario logic for testing, not a rule:
 - Evaluate the effect on 1st/2nd/3rd probability and exact six-ticket hit rate, ROI/profit, calibration and longshot contribution in chronological holdouts.
 - Research only; no production rule until independently validated.
 
+## Batch 009 — Motor carryover, previous-user effects, and maintenance change points
+
+1. A motor's historical win/quinella rate is not a pure motor-strength measure: it mixes motor condition with the skill, class, course assignments, opponents, venue conditions, and adjustment skill of each prior user. Estimate motor strength from race-level residuals after controlling for those factors; shrink small-sample estimates toward the venue/season baseline.
+2. Keep three separate signals: (a) persistent motor baseline, (b) previous-user/adjustment realization in the immediately preceding one to three meets, and (c) current user's compatibility with the motor. Do not transfer the previous user's raw finish rate directly to the next racer.
+3. Record each motor's prior user, class at the time, starts, course mix, race grade, exhibition metrics, and adjusted performance residuals. Compare the user's performance with the expected baseline for that user's own ability and course mix.
+4. Treat parts replacement/major maintenance as a time-stamped change point. The official BOAT RACE guide identifies piston, piston ring, cylinder case, and crankshaft as core components; cylinder-case/crankshaft replacement is uncommon and may indicate substantial power trouble. Do not encode a universal positive or negative sign for any replacement.
+5. Evaluate pre/post-maintenance changes using matched conditions where possible: exhibition time/footage, acceleration/turning/straight-line observations, ST distribution, and adjusted race residuals. Account for regression to the mean because maintenance is often triggered by poor performance (confounding by indication).
+6. Public motor-history tools can expose prior users and meet-by-meet results; Biyori's documented history feature also adds the prior user's six-month pre-use performance, which helps separate motor effect from user effect. Venue sites may publish detailed motor evaluations and maintenance commentary, but treat subjective ratings as secondary evidence.
+7. Suggested features: motor_baseline_residual; prior_user_adjusted_residual_1to3_meets; prior_user_sample_size; maintenance_type_and_age; post_maintenance_exhibition_delta; current_racer_motor_compatibility. Use time-available snapshots only; never use later maintenance/results in an earlier prediction.
+8. Validation: compare baseline vs baseline+carryover vs baseline+maintenance features in chronological walk-forward splits; measure calibration, six-ticket hit rate, ROI, and profit separately. Require enough post-change starts and venue coverage; report uncertainty and retain research-only status until out-of-sample benefit is repeatable.
+
+Sources:
+- BOAT RACE official guide, core engine maintenance: https://www.boatrace.jp/owpc/pc/extra/enjoy/guide/level2/l2_03_01_05.html
+- BOAT RACE official guide, parts-change information: https://www.boatrace.jp/owpc/pc/extra/enjoy/guide/level2/l2_01_04_01.html
+- Boat Advisor, motor history and parts-change records: https://boat-advisor.com/soft/guide-motor.html
+- Kyotei Biyori, prior motor user's pre-use six-month stats added to motor history: https://www.kyoteibiyori.com/vup/
+- Heiwajima official motor evaluation and meet-level comments: https://www.heiwajima.gr.jp/01motor/motor_assessment02.htm
+- Kyotei Mania, caution on racer/motor compatibility and interpreting motor win rate: https://kyotei-mania.com/motor-analysis
+- Tenji Scope, current motor histories and recent users: https://tenjiscope.com/data/motors
+
 ## Validation rules for future notes
 1. Separate facts available before betting close from post-race facts.
 2. Record source, observation window, sample size, exclusions, and calculation method.
