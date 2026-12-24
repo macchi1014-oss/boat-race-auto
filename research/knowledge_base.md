@@ -55,6 +55,60 @@ Official venue explanations provide candidate mechanisms:
 - Evidence grade: A (official data catalog and documented source methodology).
 - Status: source inventory; not a model change.
 
+
+## Batch 002 — Motor maintenance, parts changes, and hidden start distributions
+
+### 1. Parts changes are a confounded signal, not a direct negative/positive feature
+- Source: https://tb-yosou.jp/news/column/83
+- Reported sample: 18,404 races with a parts change vs 312,220 without; reported win rate 14.7% vs 16.7%.
+- The article reports some variation by part type, with piston-ring changes performing better than several major engine-part changes in its sample.
+- Critical caveat: parts are changed because an engine may already have a problem, so the comparison is confounded by indication. The lower win rate does not prove that the change caused worse performance. Conversely, an improvement after the change does not prove causality.
+- Research hypotheses:
+  1. Treat part type and number of parts changed separately, not just a binary flag.
+  2. Compare the same motor before/after maintenance while controlling for racer, venue, course, opponent strength, weather, and race number.
+  3. Measure post-change exhibition and race performance relative to the motor's own prior baseline and venue/field baseline.
+  4. Separate scheduled/precautionary maintenance from damage-related repair where the data allows.
+- Evidence grade: C (secondary aggregate analysis; underlying data and confounding controls need verification).
+- Status: research only; no blanket downgrade rule.
+
+### 2. Official venue maintenance logs can expose motor history beyond current motor win rate
+- Source: https://www.boatrace-toda.jp/data/motor_mente.html
+- The Toda official site publishes intermediate motor maintenance with maintenance date, motor number, first-use date, and parts/maintenance details.
+- Research use: build a dated motor timeline and align each maintenance event to later starts; distinguish pre-event and post-event observations.
+- Limitation: this is venue-specific and should not be assumed to exist in a consistent machine-readable form for all 24 venues.
+- Evidence grade: A for the published Toda record; predictive effect untested.
+- Status: source inventory; not a model change.
+
+### 3. Boat Race Biyori exposes useful distributions, not just averages
+- Source: https://www.kyoteibiyori.com/vup/
+- Feature notes include ST distribution in 0.05-second bins and ST-order distributions, plus parts-change history and racer recent-start details.
+- Research hypotheses:
+  1. Compare mean ST with median, spread, fast-start frequency, and top-ST frequency.
+  2. Test whether a racer with ordinary mean ST but a heavier fast-start tail creates more early-race disruption.
+  3. Estimate these distributions separately by actual entry course and recent time window.
+- Evidence grade: A for feature existence as described by the service; predictive value untested.
+- Status: research only.
+
+### 4. Parts-change records need post-change confirmation
+- Sources: https://www.heiwajima.gr.jp/sp/h_jump/help.htm ; https://www1.heiwajima.gr.jp/help/help.htm
+- Heiwajima's official help describes the parts-change field and the displayed current-series ST and body/adjustment information.
+- Research hypothesis: a parts-change event should be treated as a reason to re-evaluate the motor using subsequent exhibition/series evidence, not as an automatic inclusion or exclusion.
+- Evidence grade: A for field definitions; outcome relationship untested.
+- Status: research only.
+
+### 5. Motor performance is racer- and context-dependent
+- Source: https://kyotei-mania.com/motor-analysis
+- The article notes that motor win rate is partly affected by the racer using it, and that a motor's compatibility with one racer may not transfer to another.
+- Research hypotheses:
+  1. Separate motor historical performance from racer-specific interaction.
+  2. Use motor performance adjusted for racer strength and course/venue context.
+  3. Shrink estimates for newly introduced motors with few starts.
+- Evidence grade: C (educational secondary source; the statistical claim needs independent testing).
+- Status: research only.
+
+### Batch 002 validation warning
+Parts-change associations are especially vulnerable to reverse causality: poor performance or damage can trigger maintenance. Do not interpret raw before/after differences or pooled win-rate differences as causal effects. Use event-aligned comparisons, controls, and chronological holdouts.
+
 ## Validation rules for future notes
 1. Separate facts available before betting close from post-race facts.
 2. Record source, observation window, sample size, exclusions, and calculation method.
