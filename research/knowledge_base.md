@@ -3263,3 +3263,37 @@ The cited large observational analyses show that exhibition entry is informative
 
 - Evidence grade: B for descriptive exhibition-to-actual-entry transition patterns; B for the relevance of actual course assignment; C for incremental forecast and betting value.
 - Status: research only; not adopted.
+
+
+## Batch 089 — Model first-turn interaction as a coupled six-boat state, not six independent strengths
+
+### 1. Evidence and motivation
+- Japanese boat-racing descriptions emphasize that the first-turn leader can gain a persistent inside-path advantage, while following boats may be impeded by the leader's wake; common winning paths include escape, sashi, makuri, and makuri-zashi. This supports treating the first mark as a transition where one boat's action changes the opportunities available to others, rather than as six independent finish probabilities.
+- A Japanese machine-learning study on boat-race finishing-order prediction reports that racer ability is influential but other explanatory variables also matter, supporting a multi-factor rather than single-rating approach.
+- Research on sailing starts describes boats' pre-start decisions as coupled and co-adaptive, with trajectories responding to one another and to task/environment constraints. This is adjacent-sport evidence for interaction modelling, not direct proof of a specific boat-race coefficient.
+- A public technical explanation of a Japanese boat-race prediction model describes representing within-race dependence with a six-dimensional joint distribution. This is a modelling example, not independent validation of betting performance.
+
+### 2. Candidate modelling design
+- Represent each boat's latent pre-race capability separately from the race-level interaction state. The first is a prior; the second describes how likely actions and positions alter the opportunities of the other five boats.
+- Build explicit first-mark scenarios: inner boat holds/escapes; adjacent boat makes a sashi attempt; outer boat attacks by makuri; an outer attack creates a makuri-zashi opening; the attack stalls and changes the second-place contest; and a leader error or overrun allows a later pass.
+- For each scenario, model a coherent joint distribution over all six boats' first-turn positions and subsequent finishing orders. Ensure each position is occupied once; do not multiply six independent marginal probabilities and assume they form a valid exact-order probability.
+- Encode interference and opportunity transfer: an outside attack may reduce the inside boat's winning chance while increasing the chance of a nearby inside follower; a failed attack may also leave the attacker exposed. These effects should be learned from data, not imposed as fixed tactical truths.
+- Condition scenario probabilities on actual-entry distribution, relative start timing/slit shape, course-specific racer tendencies, exhibition and motor evidence, venue geometry, wind/wave state, and opponent composition.
+- Distinguish observed first-turn position from inferred maneuver intent. If video labels are used, store the visible event separately from the analyst's interpretation and retain an uncertainty/annotation-quality field.
+- Keep first-turn state and final result separate. A boat that reaches the first turn ahead can still lose later; model later-turn passes, incidents, and wake/traffic effects as additional transitions rather than equating first-turn lead with victory.
+- Maintain a fallback baseline without interaction terms so the incremental contribution of scenario coupling can be measured.
+
+### 3. Validation protocol
+- Create a timestamp-safe dataset with actual entry, start/slit observations, first-turn order/positions, winning maneuver where reliably coded, and final six-boat order.
+- First validate first-turn state prediction: per-boat position probabilities, exact first-turn order, and calibration by venue and entry configuration.
+- Then validate final-order probabilities and fixed six-ticket performance on the same chronological holdout races. Compare independent-strength, pairwise-interaction, and full scenario/joint-state models.
+- Evaluate log loss/Brier score for marginal position outcomes and proper joint scoring/ranking metrics for exact orders; assess whether probability mass over all valid permutations sums to one.
+- Use scenario-specific confusion matrices to identify whether errors arise from mispredicting the attack, the response by neighboring boats, or later-race transitions.
+- Perform ablations for actual entry, start/slit, motor/exhibition, weather, and opponent composition. Check that a single observed maneuver is not used as both a feature and a target label.
+- Report hit rate, ROI, uncertainty intervals, and sample sizes separately from first-turn prediction accuracy. Use meeting/day-clustered uncertainty and an untouched chronological holdout.
+
+### Batch 089 validation warning
+The sources support the racing-mechanics rationale for interaction and provide modelling precedents, but they do not establish that the proposed scenario model improves trifecta predictions. Some sources are descriptive or adjacent-sport, and the public technical explanation is not independent peer-reviewed validation. The model is a research candidate only; no hit-rate/ROI improvement is claimed and no production change is authorized.
+
+- Evidence grade: B for the qualitative first-turn and wake/position interaction mechanics; B/C for multi-factor boat-race prediction precedent; C for the proposed joint scenario model's incremental betting value.
+- Status: research only; not adopted.
