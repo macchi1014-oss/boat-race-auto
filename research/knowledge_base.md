@@ -3025,3 +3025,37 @@ Observational race data do not randomize racers across lanes, motors, opponents,
 
 - Evidence grade: B for adjusted player-value and sports-analytics principles; C for causal transfer to Japanese boat racing.
 - Status: research only; not adopted.
+
+
+## Batch 082 — Individual racer form-regime shifts: detect persistent changes without confusing them with noise
+
+### 1. Distinguish an individual regime change from ordinary variation
+- Research basis:
+  - https://ideas.repec.org/a/spr/compst/v36y2021i3d10.1007_s00180-020-00992-2.html (Kim et al., 2021): develops Bayesian binary segmentation for detecting changing success rates and streakiness in individual sports data.
+  - https://pubmed.ncbi.nlm.nih.gov/39019443/ (Yung et al., 2024): demonstrates univariate and multivariate change-point analysis on longitudinal data from one professional football player; different measures can signal changes at different times.
+  - https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0265848 (Teune et al., 2022): illustrates that univariate and multivariate change-point analyses can identify different kinds of within-player behavioral shifts.
+- This batch is specifically about a single racer's latent performance regime changing over time. It is not the same as population-wide model drift, a venue trend, or simply giving recent races a larger fixed weight.
+- A short winning/losing streak is not sufficient evidence of a real form change. Race outcomes are noisy and strongly affected by course, motor, opponents, weather, and race development.
+
+### 2. Candidate model design for boat-race research
+- Maintain a stable long-run racer ability estimate as the prior/reference level, then estimate a time-varying individual deviation around it. Do not replace the long-run estimate after a small number of recent results.
+- Use point-in-time, pre-race information only. Candidate signals include context-adjusted start execution, exhibition indicators where available, finish-position residuals after accounting for race context, and repeatable behavior indicators. Keep raw outcomes and adjusted residuals separate.
+- Consider a Bayesian change-point or hidden-regime model with a small number of interpretable states (for example, baseline, improved, deteriorated). Permit gradual change as well as abrupt shifts; avoid forcing a change point when the evidence is weak.
+- Model observation noise and opportunity differences. A racer with only a few recent starts, unusual course assignments, or changing equipment should receive wider uncertainty, not an artificially strong form label.
+- Separate changes in mean performance from changes in volatility/reliability. A racer may not have become weaker on average but may have become less predictable.
+- Track the probability that a meaningful shift has occurred, its estimated onset interval, direction, magnitude, persistence, and evidence count. Use labels such as “possible shift” until posterior support and persistence criteria are met.
+- Do not let a detected shift automatically alter ticket selection. Feed it into the forecast as a bounded, uncertainty-weighted adjustment and recompute the full six-racer race distribution.
+
+### 3. Validation protocol
+- Compare a stable long-run baseline, a simple recency-weighted baseline, and the individual change-point model on identical chronological test races.
+- Evaluate detection quality separately from race prediction: false alarms per racer-start window, detection delay after a known synthetic shift, missed shifts, and probability calibration for shift events.
+- Create synthetic racer histories with known abrupt and gradual changes, temporary streaks, changes in variance only, small sample sizes, and confounding course/equipment changes. Verify that the detector does not label random streaks or context changes as intrinsic form shifts.
+- On real historical data, use strictly forward-only updates; never use later results to determine when a past shift began.
+- Report forecast log loss/Brier score and six-ticket hit rate/ROI separately, with racer- and meeting-clustered uncertainty intervals. Check results by venue, course, class, and sample-support band.
+- Require incremental out-of-sample value over both stable and recency baselines before any shift signal is allowed into the live model.
+
+### Batch 082 validation warning
+The cited methods support the general feasibility of longitudinal change-point and streak analysis in sports, but they do not establish that such a signal predicts Japanese boat-race outcomes. In boat racing, equipment, course assignment, opponents, and race conditions can mimic an individual form shift. Detection accuracy and betting value must therefore be demonstrated separately. This batch adds a research hypothesis and test protocol only; it does not demonstrate improved hit rate/ROI and does not authorize production adoption.
+
+- Evidence grade: B for general individual-level sports change detection; C for transfer to Japanese boat racing.
+- Status: research only; not adopted.
