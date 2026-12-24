@@ -3364,3 +3364,37 @@ The tide/tactic analysis provides a direct example of a raw venue-condition asso
 
 - Evidence grade: B for the concrete confounding/multiple-testing example; B for documented data-field availability; C for incremental predictive value of any adjusted tactic feature.
 - Status: research only; not adopted.
+
+
+## Batch 092 — Calibrate the complete finishing-order distribution, not just rank scores
+
+### 1. Evidence and motivation
+- Official BOAT RACE guidance distinguishes racer winning level, top-two/top-three probabilities, average start timing, F/L records and motor/boat information. This supports treating the output as multiple probability tasks rather than one opaque strength score.
+- The official rules describe a six-boat race and the refund treatment for a boat scratched after F/L. Valid finish-order probabilities therefore need to respect the race's mutually exclusive and without-replacement structure, while settlement must separately handle non-standard/void outcomes.
+- A public Japanese boat-race modelling explanation illustrates the Plackett–Luce construction: choose first from all boats, second from the remaining boats, and third from the remaining four. It correctly highlights that separately trained first/second/third classifiers can assign one boat to multiple positions or produce inconsistent probabilities unless constrained. This is a modelling precedent, not independent proof that Plackett–Luce is the best model for boat racing.
+- A current public all-venue prediction/data site exposes racer win rates, average ST, course records, motor performance and wind/wave context, and explicitly cautions that its predictions do not guarantee outcomes. It is a useful comparison source, not ground truth for calibration.
+
+### 2. Candidate modelling design
+- Store a coherent probability distribution over valid six-boat finishing permutations (or valid reduced/void states when race rules require it). The top-three trifecta space has 6×5×4 = 120 valid ordered outcomes in a normal six-boat finish.
+- Derive marginal probabilities from the same joint distribution: per-boat win, top-two, top-three, and ordered pair/triple probabilities. Ensure sums and exclusivity constraints hold automatically.
+- Compare Plackett–Luce / sequential choice, pairwise ranking, gradient-boosted rankers with calibrated reranking, and scenario-conditioned joint models. Do not assume a single family is universally correct; allow context-dependent interactions if validated.
+- Calibrate probability outputs on chronological out-of-fold predictions only. Candidate methods include temperature or isotonic calibration for suitable marginal tasks and a joint-distribution calibration/reranking procedure for the 120 trifecta outcomes. Preserve valid permutation constraints after calibration.
+- Keep three different notions separate: raw model score, calibrated event probability, and betting decision value. A high score or rank is not itself a win probability; expected return also depends on the available price and settlement rules.
+- Evaluate calibration at multiple levels: per-boat win/top-two/top-three, exact first-second pair, exact trifecta, and probability mass assigned to the selected six tickets. A model can be calibrated for top-three membership but poorly calibrated for exact order.
+- Keep a market/odds benchmark as a separate comparator and preserve the odds timestamp. Do not use closing odds to claim a pre-exhibition forecast had that information.
+- For F/L, withdrawals, dead heats or other non-standard outcomes, model the valid outcome/settlement state explicitly. Do not force every result into an ordinary six-boat permutation or mark refunded tickets as losses.
+
+### 3. Validation protocol
+- Generate out-of-fold, point-in-time predictions and verify that all 120 normal trifecta probabilities are nonnegative and sum to one; verify marginal consistency and no duplicate boat within an order.
+- Report multiclass log loss, ranked probability score where appropriate, Brier score for marginal events, calibration slope/intercept, reliability diagrams and top-k calibration. Avoid accuracy-only evaluation.
+- Compare raw vs calibrated versions on identical chronological folds. Fit calibration only on training/validation folds, never on the final untouched test period.
+- Evaluate six-ticket hit rate and ROI using the actual fixed 3-main + 3-backup decision rule, including stake, odds snapshot, refund/void and payout settlement. Report this separately from probability calibration.
+- Compare against simple baselines (course/racer historical rates, rank-only model, market odds) and current production predictions. Use paired race-level comparisons and meeting/day-clustered uncertainty.
+- Audit calibration drift by venue, course, racer sample size, race class, weather, entry pattern and probability band. Use partial pooling or coarser bins where sample counts are small.
+- Keep a final untouched chronological holdout; require enough settled dates and complete result joins before any adoption decision. Record exact input and prediction hashes so calibration comparisons are reproducible.
+
+### Batch 092 validation warning
+The official sources establish the six-boat structure, relevant race-card information and F/L settlement rules. The Plackett–Luce explanation is a public modelling example, not peer-reviewed evidence that it is optimal for this domain. The all-venue prediction site is an external benchmark only. This batch adds a coherent-probability and calibration research protocol; it does not demonstrate improved hit rate/ROI and does not authorize production adoption.
+
+- Evidence grade: A for official race structure and settlement guidance; B for the need for coherent ranking probabilities; C for the best model family and incremental betting value.
+- Status: research only; not adopted.
