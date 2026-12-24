@@ -2710,3 +2710,38 @@ A racer-held-out or venue-held-out test answers a different question from a chro
 
 - Evidence grade: B for sports-data partitioning principles; C for transfer to Japanese boat racing.
 - Status: research only; not adopted.
+
+
+## Batch 074 — Data-vintage integrity: distinguish event time, publication time, and retrieval time
+
+### 1. Chronological splits alone do not guarantee a real-time backtest
+- Research basis:
+  - https://www.journals.uchicago.edu/doi/10.1086/322915 (Croushore & Stark, 2001) describes real-time data vintages and demonstrates why revised historical datasets can produce misleading forecast evaluations if they are substituted for the information available at the original forecast date.
+  - https://assets.henley.ac.uk/v3/fileUploads/research/ICM-2018-02-Clements-and-Galvao-mtime20180724171057_2020-10-14-084011.pdf (Clements & Galvão, 2018) surveys methods for forecasting with data subject to revision and distinguishes forecasting first releases from forecasting later revised values.
+  - https://www.sciencedirect.com/science/article/pii/S0304407601000720 (Croushore & Stark, 2001) explains the use of archived data snapshots ("vintages") for forecast evaluation.
+- Research hypotheses for boat racing:
+  1. A record's event time (when the race condition or measurement occurred) is not necessarily the time the information became publicly available.
+  2. Retrieval time (when the pipeline fetched the record) is not proof of first-publication time. A value fetched today may describe an earlier event and may have been corrected since its initial publication.
+  3. A historical backtest built from today's latest database can unknowingly use corrected racer, motor, exhibition, or result values that were unavailable at the original prediction cutoff.
+  4. Store separate timestamps where available: event/effective time, source publication/update time, retrieval time, and forecast cutoff. Retain source version or content hash.
+  5. When original publication time or historical versions cannot be established, mark the field as "latest-vintage only" and do not claim it is a fully point-in-time-valid feature.
+
+### 2. Preserve the information set that actually existed at each forecast
+- For every prediction snapshot, preserve the exact raw source payload or immutable normalized snapshot, source URL/identifier, retrieval timestamp, source-reported update time, and content hash.
+- Feature eligibility rule: a feature may enter a prediction only if its availability time is no later than the declared forecast cutoff. If availability time is unknown, treat the feature as unverified for strict real-time testing.
+- If a source later corrects a value, retain both the original captured value and the corrected value as separate vintages; never silently overwrite the historical prediction input.
+- Distinguish target truth from predictor vintage: the final official race result may be used to score a prediction after settlement, but it must never be fed into features for that same pre-race prediction.
+- Keep a "latest-vintage research" track for broad retrospective pattern discovery, but label it separately from strict point-in-time backtests.
+
+### 3. Validation protocol
+- Audit each feature family (racer stats, period/class, motor, exhibition, odds, venue/weather, video labels) for event time, publication/update time, retrieval time, and historical-version availability.
+- Create a vintage coverage report: percentage of feature values with verifiable availability timestamps, percentage with immutable archived snapshots, and percentage available only in current/latest form.
+- Re-run a representative historical sample using archived prediction-time snapshots and compare it with a backtest built from current latest-vintage data; report differences in feature values, candidate rankings, six-ticket sets, and evaluation metrics.
+- Do not use unverifiable latest-vintage-only fields in the strict primary backtest. Evaluate them in a separate sensitivity analysis.
+- Preserve the forecast cutoff and the source snapshot hash with each prediction so exact-input replay can detect any vintage mismatch.
+
+### Batch 074 validation warning
+Not every boat-race data source necessarily revises records, and revision risk may differ by field and provider. The cited real-time-vintage literature is largely based on economic statistics; it motivates the information-set principle but does not quantify revision risk in Japanese boat-race sources. If historical source versions were never archived, the original vintage may be impossible to reconstruct; this limitation must be reported rather than guessed. This batch adds an audit and data-governance hypothesis, not evidence of improved hit rate or ROI.
+
+- Evidence grade: B for real-time data-vintage and forecast-evaluation principles; C for transfer to Japanese boat racing.
+- Status: research only; not adopted.
