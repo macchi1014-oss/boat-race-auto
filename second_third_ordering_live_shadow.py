@@ -28,7 +28,7 @@ FIELDS = [
     "model_version", "model_sha256", "utilities_json", "probabilities_json",
     "axis_lane", "source_main_candidates", "source_backup_candidates",
     "replayed_main_candidates", "replayed_backup_candidates",
-    "main_pick_parity", "backup_pick_parity", "probability_mass",
+    "main_pick_parity", "backup_pick_parity", "axis_parity", "top1_probability_parity", "six_ticket_probability_parity", "course_known_count_parity", "probability_mass",
     "course_known_count", "captured_by"
 ]
 
@@ -162,7 +162,8 @@ def main():
         official = None
         if official_stamp:
             official = official_snapshots.get((k, official_stamp))
-            if official is None:
+            official_time = parse_time(official_stamp)
+            if official is None or official_time is None or official_time > generated:
                 skipped["official_snapshot_missing"] += 1
                 continue
 
@@ -180,13 +181,31 @@ def main():
         replay_backup = ";".join(result["backup"])
         main_ok = source_main == replay_main
         backup_ok = source_backup == replay_backup
-        if not (main_ok and backup_ok):
+        axis_ok = str(source.get("top1_lane", "")) == result["axis"]
+        source_top1 = float(source.get("top1_probability") or 0.0)
+        replay_top1 = sum(
+            result["probabilities"][f"{result['axis']}-{b}-{c}"]
+            for b, c in itertools.permutations(
+                [lane for lane in LANES if lane != result["axis"]], 2
+            )
+        )
+        top1_probability_ok = abs(source_top1 - replay_top1) <= 5e-8
+        source_six = float(source.get("six_ticket_probability") or 0.0)
+        replay_six = sum(result["probabilities"][x] for x in result["main"] + result["backup"])
+        six_probability_ok = abs(source_six - replay_six) <= 5e-8
+        source_course_count = int(float(source.get("course_known_count") or 0))
+        course_count_ok = source_course_count == result["course_known_count"]
+        if not (main_ok and backup_ok and axis_ok and top1_probability_ok and
+                six_probability_ok and course_count_ok):
             parity_failures.append({
                 "key": k, "generated_at": source.get("generated_at"),
                 "race_snapshot_captured_at": race_snapshot.get("captured_at"),
                 "official_snapshot_captured_at": official_stamp,
                 "source_main": source_main, "replay_main": replay_main,
-                "source_backup": source_backup, "replay_backup": replay_backup
+                "source_backup": source_backup, "replay_backup": replay_backup,
+                "axis_parity": axis_ok, "top1_probability_parity": top1_probability_ok,
+                "six_ticket_probability_parity": six_probability_ok,
+                "course_known_count_parity": course_count_ok
             })
 
         output.append({
@@ -208,6 +227,10 @@ def main():
             "replayed_backup_candidates": replay_backup,
             "main_pick_parity": main_ok,
             "backup_pick_parity": backup_ok,
+            "axis_parity": axis_ok,
+            "top1_probability_parity": top1_probability_ok,
+            "six_ticket_probability_parity": six_probability_ok,
+            "course_known_count_parity": course_count_ok,
             "probability_mass": round(result["mass"], 12),
             "course_known_count": result["course_known_count"],
             "captured_by": "prediction_timestamp_exact_input_replay"
@@ -226,7 +249,10 @@ def main():
         "exact_input_replay_rows": len(output),
         "main_pick_parity_count": sum(r["main_pick_parity"] for r in output),
         "backup_pick_parity_count": sum(r["backup_pick_parity"] for r in output),
-        "full_pick_parity_count": sum(r["main_pick_parity"] and r["backup_pick_parity"] for r in output),
+        "full_pick_parity_count": sum(
+            r["main_pick_parity"] and r["backup_pick_parity"] and r["axis_parity"] and
+            r["top1_probability_parity"] and r["six_ticket_probability_parity"] and
+            r["course_known_count_parity"] for r in output),
         "parity_failure_count": len(parity_failures),
         "max_probability_mass_error": max(
             (abs(sum(json.loads(r["probabilities_json"]).values()) - 1.0)
