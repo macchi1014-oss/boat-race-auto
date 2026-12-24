@@ -3195,3 +3195,34 @@ The WXBC case study establishes that timestamp-matched meteorological observatio
 
 - Evidence grade: A for documented observation/record-linkage capability; B for venue-specific descriptive guidance; C for incremental predictive and betting value.
 - Status: research only; not adopted.
+
+
+## Batch 087 — Separate motor baseline, maintenance episode, and racer–motor compatibility
+
+### 1. Why a motor's accumulated win rate is not a clean measure of its current capability
+- A peer-reviewed study of Japanese speedboat racing notes that motor performance differences emerge through maintenance and deterioration, that motors are randomly assigned to racers, and that lane position is also a major determinant of outcomes. This makes the setting useful for separating equipment contribution from racer and lane effects, while still requiring careful adjustment for selection and race context.
+- A motor's historical results combine its underlying mechanical capability with the skill and style of previous riders, course assignments, opponents, weather, and the condition of the unit at each point in its service life.
+- Maintenance and parts replacement can change the motor's behavior. Official Miyajima race materials describe different purposes for parts changes, including restoring worn components and altering acceleration/straight-line characteristics. A parts-change record is therefore an event in the motor's history, not a universal positive or negative score.
+- Compatibility may matter: a setup that worked well for one racer does not automatically transfer unchanged to another racer. Treat compatibility as a hypothesis to estimate from repeated evidence, not as a narrative explanation after one good result.
+
+### 2. Candidate data model
+- Maintain a motor identity timeline: venue, motor number, installation/rotation dates, service age, meeting/race exposure, and any verified maintenance or parts-change event with its publication timestamp.
+- Represent motor state as time-varying. Distinguish a slowly changing baseline (wear/service-age trend) from discrete maintenance events and short-term observed performance after the event.
+- Record the exact part category and quantity when available. Do not collapse all replacements into a single “motor improved” flag; different parts can target different mechanical symptoms or performance characteristics.
+- Estimate racer, motor, course/lane, venue, and opponent contributions jointly with hierarchical partial pooling. Add a racer-by-motor interaction only when repeated pairings or sufficiently informative transfer observations support it.
+- Use motor performance observed under multiple racers as a useful transfer check. If a motor's apparent strength disappears after a rider change, lower confidence in a stable motor-only explanation; if it persists across riders and contexts, that supports (but does not prove) a transferable motor component.
+- Keep pre-race evidence separate from post-race evidence. A post-race maintenance report or later exhibition must never leak into a prediction made before it was known.
+
+### 3. Validation protocol
+- Reconstruct the motor's state as known at each historical prediction cutoff, including service age and only parts changes published by that time.
+- Compare a simple motor win-rate baseline against: context-adjusted motor effects; time-varying motor state; maintenance-event features; and a cautiously regularized racer–motor interaction.
+- Use chronological holdouts and test across motor rotations / racer changes. Avoid random row splits that allow the same motor-meeting or racer-motor pairing to leak across train and test.
+- Evaluate calibration and ranking for top-1/top-2/top-3 outcomes, then the fixed six-ticket hit rate and ROI. Report sample counts, uncertainty, motor turnover, and missing maintenance records.
+- Run ablations to determine whether parts-change history adds value beyond current exhibition measurements, motor results, racer form, course, and weather. Do not double-count the same mechanical signal through both maintenance labels and post-change performance.
+- Require replication across multiple motor cycles and venues before considering any motor-specific rule. A single high-performing motor or a single successful repair is not sufficient.
+
+### Batch 087 validation warning
+The peer-reviewed Japanese speedboat-racing study supports the importance of motor differences and the need to account for lane and racer context. Official venue materials document that parts changes have different mechanical purposes. These sources motivate a time-varying, context-adjusted motor model; they do not establish that a particular replacement improves performance or that racer–motor compatibility can be reliably inferred from sparse data. No hit-rate/ROI gain is claimed and no production change is authorized.
+
+- Evidence grade: B for motor/racer/lane confounding and maintenance relevance; B for official descriptions of parts-change purposes; C for predictive value of the proposed decomposition and compatibility term.
+- Status: research only; not adopted.
