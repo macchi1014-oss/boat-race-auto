@@ -3159,3 +3159,39 @@ The study provides direct all-venue Japanese boat-racing evidence that exhibitio
 
 - Evidence grade: B for the reported 24-venue descriptive findings; C for causal interpretation and betting-value transfer.
 - Status: research only; not adopted.
+
+
+## Batch 086 — Weather as a time-varying race-state: align wind vectors and measurements to each start
+
+### 1. Why a daily weather label is too coarse
+- Research and operational evidence:
+  - https://www.wxbc.jp/bizcasestudies/web/00028/ (Weather Business Consortium / Sports Weather case study): documents live water-surface observation at boat-racing venues, collection of temperature, humidity, wind direction, wind speed and pressure, and matching observation records to race start times for analysis of weather conditions associated with false starts.
+  - https://www.boatrace-karatsu.jp/uploads/info/karatsu_capture_book_03.pdf (Boat Race Karatsu official venue guide): describes a characteristic within-day wind-direction shift at Karatsu and reports different course-result patterns under strong following and head winds. The guide is venue-specific historical material, not a nationwide causal estimate.
+  - https://www.boatrace.jp/extent/common/en/about/ (BOAT RACE official rules/guide): confirms the flying-start system and the consequence of F/L starts, supporting the need to model start risk separately from ordinary speed advantage.
+- Wind and water conditions can change during a meeting. A single “today's wind” label or a morning observation can misrepresent the actual conditions at a later race.
+- Direction relative to the course matters as well as raw wind speed. A headwind, tailwind, and crosswind should not be treated as interchangeable values with the same magnitude.
+- The official Karatsu guide illustrates that within-day patterns can be venue-specific; do not generalize its race-number pattern to other venues.
+
+### 2. Candidate feature and data design
+- Store weather observations as timestamped snapshots, not one daily row: venue, observation time, target race/start time, wind direction, wind speed, gust if available, air temperature, humidity, pressure, wave height, and source/quality metadata.
+- Convert compass direction to a course-relative vector using a verified venue/course orientation. Retain both raw compass direction and relative head/tail/crosswind components; do not assume the course bearing or sign convention without validation.
+- Calculate the age of the latest observation at prediction time and the elapsed time from observation to scheduled start. A stale observation should increase uncertainty rather than be treated as current truth.
+- Where reliable repeated observations exist, derive short-horizon trends and variability (e.g. recent change in speed/direction, gustiness, direction reversals). Avoid using a future observation or post-start measurement for an earlier forecast.
+- Model wind effects as interactions with venue geometry, actual entry course, start behavior and turn/attack path. Keep the effects on start timing/F-L risk distinct from effects on first-turn flow and finishing order.
+- Use official, timestamped water-surface measurements where possible. If only a broad weather-station forecast is available, label it as a proxy and quantify its spatial/temporal mismatch.
+- Keep missingness explicit: unavailable wind, wave or timestamp fields are not zero and should not silently inherit a previous race's reading without a freshness flag.
+
+### 3. Validation protocol
+- Reconstruct the exact weather snapshot available at each historical prediction cutoff and match it to the actual race start time. Audit timestamp, timezone, delayed publication and sensor outages.
+- Compare a daily-label baseline, latest-snapshot model, and time-varying vector/trend model on identical chronological races.
+- Evaluate weather forecast error and observation staleness separately from race prediction. Then measure start-time distribution, F/L risk, course-specific top-1/top-2/top-3 probabilities, exact six-ticket hit rate and ROI.
+- Stratify by venue, actual entry, wind direction sector, speed band, observation age, race number/time-of-day and season. Use venue-specific effects with partial pooling rather than universal hard-coded wind bonuses.
+- Test whether weather features add information beyond venue, course, motor, exhibition and racer start profiles. Check correlated inputs and avoid double-counting wind-derived venue labels.
+- Use race/day or meeting-clustered uncertainty intervals. Preserve an untouched chronological holdout and report sensor coverage and stale/missing-snapshot rates.
+- A feature may be retained for start-risk calibration even if it does not improve exact-ticket hit rate; keep those conclusions separate.
+
+### Batch 086 validation warning
+The WXBC case study establishes that timestamp-matched meteorological observations have been used in Japanese boat-racing operations and analyzed against F/L events. The Karatsu guide documents venue-specific wind patterns, but its historical figures do not establish a current nationwide effect. This batch proposes better temporal and directional representation of weather; it does not demonstrate improved hit rate/ROI and does not authorize production adoption.
+
+- Evidence grade: A for documented observation/record-linkage capability; B for venue-specific descriptive guidance; C for incremental predictive and betting value.
+- Status: research only; not adopted.
