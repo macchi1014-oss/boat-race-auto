@@ -2494,3 +2494,40 @@ Counterfactual explanations and feature attributions can be unstable under small
 
 - Evidence grade: B for general explanation robustness methodology; C for transfer to Japanese boat racing.
 - Status: research only; not adopted.
+
+
+## Batch 068 — Expected value of additional information: decide what is worth collecting
+
+### 1. More data is useful only when it can improve a decision
+- Research basis:
+  - https://www.researchgate.net/publication/228079054_Value_of_information_in_decision_analysis (decision-analysis overview) and https://www.sciencedirect.com/topics/mathematics/expected-value-of-sample-information describe expected value of sample information (EVSI): compare the expected utility of the best decision after receiving a sample with the best decision using current information.
+  - https://link.springer.com/article/10.1007/s42452-019-1433-0 describes prequential evaluation for evolving data streams: each new case is predicted before its outcome is used for updating.
+  - https://pmc.ncbi.nlm.nih.gov/articles/PMC13661197/ emphasizes that information must be available at the actual decision time; post-event data cannot justify an earlier forecast.
+- Research hypotheses for boat racing:
+  1. Rank candidate data sources by their expected ability to change the six-ticket decision or improve its expected payout, not by how much data they provide.
+  2. For a candidate feature/source (e.g. racer-specific recent form, motor maintenance history, venue wind/tide, exhibition details), estimate how often it changes the predicted scenario or ticket set and whether those changes improve later settled outcomes.
+  3. Separate information that improves probability forecasts from information that merely changes ticket selection; evaluate both.
+  4. Include collection, parsing, delay, missingness, and maintenance costs. A theoretically informative source may not be worth operational effort if it rarely changes a decision.
+  5. Use expected value of sample information as a research framework, not as a claim that every new signal has positive value.
+
+### 2. Practical race-research prioritization
+- Establish a baseline forecast using only information reliably available at the normal prediction cutoff.
+- Add one candidate source at a time in a shadow comparison, keeping the race sample and ticket/stake rules identical.
+- Measure the incremental change in proper probability scores, calibration, main/backup ticket composition, six-ticket hit rate, payout, ROI, and drawdown.
+- Record how often the new source changes the decision, how often the changed decision is correct, and whether gains persist across venues and later time blocks.
+- Give low priority to sources that are highly correlated with existing inputs, arrive too late, are missing selectively, or produce changes without repeatable out-of-time gains.
+- If the source changes the prediction only in a tiny subgroup, require enough independent settled observations in that subgroup before judging it.
+
+### 3. Validation protocol
+- Define the candidate source, acquisition cutoff, cost, target decision, and primary metric before testing.
+- Generate predictions with and without the source on identical chronological holdouts; all preprocessing and tuning must remain inside the training period.
+- Use paired comparisons and uncertainty intervals, with cluster-aware sensitivity checks where races share meeting/day conditions.
+- Evaluate the information's incremental value separately for probability quality and ticket economics; do not infer profitable value from a higher hit rate alone.
+- Test whether the source's value is concentrated in a few venues, dates, or large payouts.
+- Retain the source only as a research candidate if it adds no stable out-of-time value; do not expand collection merely because the data is interesting.
+
+### Batch 068 validation warning
+EVSI depends on the decision set, utility definition, prior uncertainty, and a credible model for how the new information relates to outcomes. If the utility is defined only as short-run profit, rare payouts can dominate and produce unstable estimates. Information may improve probability calibration without improving a fixed six-ticket strategy, or vice versa. The cited methods are general decision-analysis and sequential-evaluation principles; they do not establish that any particular boat-race data source has positive value.
+
+- Evidence grade: B for general value-of-information and sequential-evaluation methodology; C for transfer to Japanese boat racing.
+- Status: research only; not adopted.
