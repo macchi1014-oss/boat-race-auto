@@ -3124,3 +3124,38 @@ The RIETI study provides direct Japanese boat-racing evidence for heterogeneous 
 
 - Evidence grade: B for the study's specific Japanese boat-racing result; C for generalization to broad race prediction and betting value.
 - Status: research only; not adopted.
+
+
+## Batch 085 — Exhibition-time rank is a conditional signal: evaluate top-finisher and environment interactions
+
+### 1. Direct evidence from all 24 Japanese venues
+- Research basis:
+  - https://doi.org/10.2964/jsik_2026_009 (Kondo & Kawase, 2026, Journal of Japan Society of Information and Knowledge): analyzes all races at 24 venues from March 2024 to March 2025 using Spearman/Kendall rank correlations, Top-k analysis, and stratified/interaction analyses.
+  - https://ndlsearch.ndl.go.jp/books/R000000004-I034565992 (National Diet Library bibliographic record and abstract): confirms the article metadata and summarizes the results.
+- The study reports weak positive overall rank correlation between exhibition-time rank and race finish rank. Top-k analysis found stronger predictive usefulness when focusing on leading finishers rather than assuming exhibition rank predicts the full finishing order equally well.
+- The abstract reports condition-specific maxima for Tokuyama, rainy weather, saltwater, and 1800m course length. These are maxima in the study's indicators, not proof that each condition independently causes better prediction or that the same pattern will persist.
+- This is a direct Japanese boat-racing study across all 24 venues, making it more relevant than generic sports analogies. It is still a short conference-paper analysis; the abstract alone does not provide enough detail to adopt a betting rule.
+
+### 2. Candidate modelling implications
+- Do not apply one universal linear weight to exhibition-time rank across all six racers and all race contexts.
+- Evaluate exhibition rank separately for top-1, top-2, and top-3 probability tasks, and for full-order / exact-ticket outcomes. A signal may help identify likely top finishers without resolving their exact order.
+- Test pre-specified interactions between exhibition rank and venue, weather, water type, course length, and course assignment. Use hierarchical shrinkage so small venue-condition cells do not produce extreme weights.
+- Preserve the distinction between exhibition time, exhibition rank, and the underlying component measurements (lap, straight, turn, start/exhibition ST) where available. A rank discards the size of the time gap; retain both rank and margin-to-field-best.
+- Compare raw rank with within-race standardized gaps and venue-condition residuals. Check whether a one-place rank improvement has different meaning when the time gap is tiny versus substantial.
+- Keep the signal timestamped. Only use the official exhibition measurement and conditions available before the prediction cutoff; do not backfill later corrected or post-race values.
+- Treat condition-specific findings as hypotheses to reproduce, not hard-coded venue/weather bonuses. The exact indicator definitions and sample sizes must be checked in the full paper or raw data before interpretation.
+
+### 3. Validation protocol
+- Reproduce the paper's broad results on an independently assembled 24-venue dataset and document differences in time period, exclusions, ranking definitions, and missingness.
+- Use chronological holdouts; estimate all rank transformations and interaction weights on training data only.
+- Evaluate top-1/top-2/top-3 probability quality, full-order ranking quality, and six-ticket hit rate/ROI separately. Do not infer ticket value from a rank correlation alone.
+- Compare: (a) no exhibition feature, (b) one global exhibition-rank feature, (c) venue/course-conditioned feature, and (d) pre-specified weather/water/course-length interactions.
+- Report sample counts and uncertainty for every interaction cell; apply shrinkage and multiplicity control. Require stable replication across periods before trusting a condition-specific maximum.
+- Check whether the exhibition feature adds value beyond motor, racer, course, start, and other exhibition components; avoid double-counting correlated measurements.
+- Preserve a final untouched chronological holdout and prohibit production adoption until incremental probability and six-ticket decision value are both demonstrated.
+
+### Batch 085 validation warning
+The study provides direct all-venue Japanese boat-racing evidence that exhibition-time rank has weak overall association with finish rank and potentially stronger usefulness for top finishers and selected conditions. It does not show that a fixed exhibition-rank rule improves six-ticket hit rate or ROI. The available abstract does not fully specify all subgroup sample sizes and uncertainty. This batch adds a conditional-feature hypothesis and replication protocol only; no production change or performance improvement is claimed.
+
+- Evidence grade: B for the reported 24-venue descriptive findings; C for causal interpretation and betting-value transfer.
+- Status: research only; not adopted.
