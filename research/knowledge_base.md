@@ -2675,3 +2675,38 @@ Blinding is not always technically possible: a race's visible progress may revea
 
 - Evidence grade: B for general sports-video coding bias concerns; C for transfer to Japanese boat racing.
 - Status: research only; not adopted.
+
+
+## Batch 073 — Split validation by the intended generalization target: future races, unseen racers, and unseen venues
+
+### 1. There is no single universally correct train/test split
+- Research basis:
+  - https://link.springer.com/article/10.1007/s10994-024-06585-0 (Davis et al., 2024) explains that sports observations are dependent over time and within the same athlete; if the intended task is generalization to unseen athletes or venues, the split should hold out the relevant subject or venue rather than randomly splitting individual rows.
+  - https://link.springer.com/article/10.1007/s10618-022-00894-5 (Hewamalage, Ackermann & Bergmeir, 2023) reviews forecasting evaluation pitfalls and recommends evaluation designs that respect temporal dependence and the actual forecast deployment setting.
+- Research hypotheses for boat racing:
+  1. The primary deployment question is usually: "Can the model predict future races using information available at that time, including racers and venues it has seen before?" This requires chronological walk-forward testing, not random row splitting.
+  2. A different question is: "Can the model handle a racer with little or no historical data?" This requires a racer-held-out or low-history subgroup test.
+  3. Another distinct question is: "Can venue-level patterns transfer to a venue with limited training examples?" This requires venue-held-out testing, and should not be conflated with normal future-race performance.
+  4. Race rows from the same event, meeting, or repeated snapshot must not be split in a way that lets near-duplicate information appear on both sides when the evaluation claims independence across those groups.
+  5. Holding out all known racers or a whole venue may be overly pessimistic for the normal deployment task if the production model legitimately has prior history for them; report it as a cold-start transfer test, not as the sole score.
+
+### 2. Maintain separate evaluation tracks
+- Track A — prospective known-population performance: chronological expanding/rolling training windows; each prediction uses only past data and point-in-time features. This is the primary estimate for routine future operation.
+- Track B — racer cold-start/generalization: hold out selected racers from model fitting, or evaluate a pre-specified low-history cohort. Report performance by history-count bands; do not let the same racer's future outcomes leak into its own earlier features.
+- Track C — venue transfer: hold out one or more venues from venue-specific fitting and assess whether global/course-level relationships transfer. Report venue-specific sample sizes and uncertainty; do not imply that every venue is exchangeable.
+- Track D — meeting/event robustness: group related observations and snapshots from the same meeting/event when testing whether a model generalizes to a genuinely separate event block.
+- Keep the primary deployment metric separate from cold-start diagnostics. A model can be strong for established racers and weak for newcomers, or vice versa; a single pooled average can hide that difference.
+
+### 3. Validation protocol
+- Before each experiment, state the target deployment question and select the matching split design.
+- For Track A, enforce prediction-time chronology and point-in-time feature availability; refit preprocessing and learned encoders using training data only.
+- For Tracks B and C, define held-out racers/venues before model tuning and prevent their labels from entering feature selection, calibration, or hyperparameter decisions.
+- For Track D, keep linked snapshots, repeated race records, and same-meeting clusters together where the intended claim requires event-level independence.
+- Report the number of races, unique racers, unique meetings, and venues in each split, plus coverage and uncertainty intervals.
+- Do not select a model by averaging all tracks into one score. Decide which track corresponds to deployment, and use the others as robustness diagnostics.
+
+### Batch 073 validation warning
+A racer-held-out or venue-held-out test answers a different question from a chronological future-race test. Neither should replace the other. Grouping can reduce leakage but also reduce effective sample size and change the target population. Sports research supports subject- and venue-aware partitioning in appropriate generalization tasks; it does not establish the optimal split for Japanese boat racing. The correct design depends on how the live model will encounter known racers, new racers, meetings, and venues.
+
+- Evidence grade: B for sports-data partitioning principles; C for transfer to Japanese boat racing.
+- Status: research only; not adopted.
