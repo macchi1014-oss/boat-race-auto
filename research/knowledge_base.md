@@ -364,6 +364,83 @@ Proposed scenario logic for testing, not a rule:
 - Report main/backup hit rates, total hit rate, ROI/profit, calibration and high-payout contribution separately.
 - Keep all features research-only until chronological holdout validation demonstrates a robust benefit.
 
+## Batch 007 — F-holding, accident risk, and post-F recovery
+
+### 1. F-holding is associated with slower starts, including within the same racer
+- Sources:
+  - https://note.com/suimenka_data/n/n21f388a19e12
+  - https://boatracedata.com/research/flying-start-timing
+- Same-racer comparison (2024-01 to 2026-09): 1,405 racers with at least 10 starts in both F-holding and non-F-holding states; mean race ST was reported about 0.020 seconds slower while carrying an F, with 93.9% of racers slower in the F state.
+- A separate analysis reports 1,521 racers; 1,435 (94%) had slower ST while carrying an F. It also reports mean ST 0.161 for F0, 0.175 for F1, and 0.214 for F2+; F rate declines while late-start (L) rate rises.
+- Interpretation: F-holding status is a plausible behavioral/context feature for race-ST distribution, not merely a proxy for baseline racer ability.
+- Caveats: secondary analyses; verify whether exclusions, event timing, course mix and start validity definitions are comparable. F2+ has a much smaller sample and should be heavily shrunk.
+- Hypotheses:
+  1. Add F count known before the race and time since the most recent F as separate features.
+  2. Estimate racer-specific ST shift under F-holding, with shrinkage toward the population mean.
+  3. Model both mean ST shift and tail/variance changes; do not only add a constant delay.
+- Evidence grade: B/C (large samples and same-racer comparisons, but independent raw-data reproduction needed).
+- Status: research only; no production adjustment.
+
+### 2. F effects may persist across several meetings and gradually recover
+- Source: https://kyoteilog.com/kiji/i13/
+- Reported scope: 156,275 races, 2,739 F-affected series, 2024-01-01 to 2026-10-23.
+- The analysis reports course-adjusted ST relative to baseline: before the F series, racers were about 0.005–0.007 seconds faster than course average; during the F series ST moved slower; the first following series was slowest at about +0.016 seconds; by the sixth following series the difference was still about +0.005 seconds.
+- Reported win rate was 16.6–17.1% in the three pre-F series, 12.4% in the F series, 14.1% in the first following series, and 15.0% by the sixth following series. F occurrence also fell after an F and gradually approached the no-F comparison.
+- Interpretation: a single binary F flag may be too crude. The number of meetings since the F and the time since the F may matter; recovery appears gradual in this secondary dataset.
+- Caveats: observational before/after pattern; F may coincide with changing race assignment, injury/condition, class, series strength or other factors. It does not reveal the racer's subjective intention.
+- Hypotheses:
+  1. Model F event recency by elapsed days and number of completed series since the event.
+  2. Compare ST against course/venue baseline and own pre-F baseline.
+  3. Test recovery separately for ST, top-3 rate and win rate; they need not recover at the same speed.
+  4. Check whether the effect differs by F count, racer class, course and event type.
+- Evidence grade: B/C (large longitudinal observational sample; causality not established).
+- Status: research only.
+
+### 3. F-holding can reduce winning probability, but the effect varies by course and sample
+- Sources:
+  - https://boat.wagamama-gourmet.com/articles/f-holder
+  - https://kyotei-karte.com/flying-start-data/
+  - https://kyoteizukan.com/terms/flying
+- One 55,637-race analysis (2025-11-01 to 2026-10-31) reports F0 win rate 17.0% and mean ST 0.160, versus F1 win rate 14.9% and mean ST 0.176.
+- Another secondary dataset reports F0 17.0% wins and 55.8% top-3, F1 14.8% and 53.0%, and F2+ 11.5% and 49.6%; F2+ sample only 1,230 starts.
+- A separate five-year compilation reports F0 mean ST 0.1609 and win rate 17.25%; F1 0.1751 and 15.28%; F2+ 0.2167 and 10.63%, with F2+ representing only 0.60% of the completed-start sample.
+- Interpretation: multiple secondary sources point in the same direction, but the effect size should not be copied directly into a prediction. Course, class, race type, field strength and the rarity of F2+ all matter.
+- Status: research only; no blanket downgrade rule.
+
+### 4. Accident rate is a different variable from F count and must be reconstructed carefully
+- Source: https://boat-advisor.com/soft/manual/data_keyword.htm
+- The source defines accident rate as accident points divided by starts and lists point values for F, L, racer-responsible disqualification, and other violations. It notes that point rules changed from the 2025-05-01 review period for second and subsequent F occurrences.
+- It also warns that some violations (e.g. bad navigation/waiting-action violations) are not included in the displayed data, so its accident-rate figure may not be exact.
+- Interpretation: F count, accident points, accident rate and time until a scheduled suspension are not interchangeable. Historical comparisons crossing rule changes need a structural-break indicator.
+- Hypotheses:
+  1. Store F/L counts, accident points, starts denominator, and estimated accident rate separately.
+  2. Use the rules effective on the race date; do not apply the current point schedule retrospectively.
+  3. Avoid treating a high accident rate as proof of weak ability; it can reflect risk-taking, sample size and event mix.
+- Evidence grade: B for documented definitions/caveats; field completeness varies by provider.
+- Status: data-quality requirement, not a model penalty.
+
+### 5. Practical modeling design: separate start behavior, risk, and ability
+- Proposed feature groups:
+  - Ability: long-run and recent course-adjusted ST distributions, racer class/strength, and opponent field.
+  - Start behavior: F count before race, time/series since F, racer-specific ST shift while carrying F, and ST dispersion.
+  - Risk: F/L/DSQ rates with proper denominators and rule version; event-specific disqualification/suspension status.
+  - Recovery: change from pre-F baseline over subsequent meetings, evaluated independently for ST and finishing outcomes.
+- Proposed use in race-flow simulation:
+  - Recompute likely slit order and early attack probabilities under F-adjusted ST distributions.
+  - Do not mechanically lower the racer's finish rank; slower ST can change who attacks and who gets a route, while motor/turning ability may remain strong.
+  - Evaluate impact on all six tickets (3 main + 3 backup), especially whether it improves second/third-place ordering and reduces false high-confidence picks.
+- Evidence grade: design hypothesis.
+- Status: research only; no production changes.
+
+### Batch 007 validation warnings
+- All F status and recency features must be captured as they were known before the target race.
+- Exclude or separately model the race in which the F itself occurs; the F state is known only after that start.
+- Do not confuse F-caused ST caution with an inherently slow-starting racer; prefer within-racer estimates and pre/post event comparisons.
+- Control for course, venue, class, race number, event type, opponent strength, series day and calendar period.
+- F2+ samples are sparse; use hierarchical shrinkage and wide uncertainty intervals.
+- Use date-specific accident-point rules and preserve denominators; provider accident-rate fields may omit violations.
+- Test chronological holdouts and report hit rate, ROI, profit, calibration, and main/backup outcomes separately. Research findings are not production rules.
+
 ## Validation rules for future notes
 1. Separate facts available before betting close from post-race facts.
 2. Record source, observation window, sample size, exclusions, and calculation method.
