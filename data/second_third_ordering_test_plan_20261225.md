@@ -30,7 +30,7 @@ where P is the exact-input 120-way Plackett-Luce probability.
 ## Evaluation
 - Paired race-by-race comparison on identical eligible races.
 - Report main-only, backup-only, and total six-ticket hit rates separately.
-- Calculate gross return from the official trifecta payout only when the winning ordered combination is among the six tickets; stake is 600 yen per eligible race. Separately flag invalid/refund/no-result races and do not silently count them as ordinary losses.
+- Calculate gross return from the official trifecta payout only when the winning ordered combination is among the six tickets; stake is 600 yen per eligible race. Separately flag invalid/refund/no-result races and do not silently count them as ordinary losses. The current results CSV does not expose ticket-specific returned-lane refunds, so ROI is gross and must not be presented as refund-adjusted net ROI.
 - Report hits, hit-rate percentage points, return, gross ROI, profit, payout distribution, and count of payouts >= ¥10,000.
 - Report date-level paired wins/losses/ties and leave-one-date-out sensitivity.
 - Bootstrap by race and by date cluster; do not treat race-level bootstrap as independent-day evidence.
