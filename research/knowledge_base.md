@@ -1904,3 +1904,82 @@ When several research models or specialist modules disagree, does combining them
 - Ranjan & Gneiting (2010), "Combining probability forecasts": https://academic.oup.com/jrsssb/article/72/1/71/7076442
 - van der Meer et al. (2024), "CRPS-based online learning for nonlinear probabilistic forecast combination": https://www.sciencedirect.com/science/article/pii/S0169207023001371
 - Raftery et al. (2005), "Using Bayesian Model Averaging to Calibrate Forecast Ensembles": https://journals.ametsoc.org/doi/full/10.1175/MWR2906.1
+
+
+## Batch 053 — Delayed result labels and leakage-safe sequential learning
+
+### Research question
+How should the research pipeline evaluate and update predictions when race results, payouts, corrections, or joined source records arrive later than the original prediction?
+
+### Evidence from forecasting and stream-learning research
+- Online-learning theory treats delayed feedback as a distinct problem: an algorithm cannot safely behave as if every prediction's true outcome is immediately available. Delay can affect learning performance and update timing.
+- Research on delayed-label data streams proposes evaluation procedures that explicitly account for verification latency, rather than silently treating not-yet-labelled cases as failures or dropping them without accounting.
+- Prequential evaluation follows a test-then-train discipline: score a forecast using its eventual truth before allowing that observation to influence later model updates. Sliding windows can help monitor non-stationary streams, but window choice must be validated rather than assumed optimal.
+
+### Boat-race application
+1. Give every race prediction a stable race key and immutable prediction timestamp; separately record when the official result, payout, and any correction became available.
+2. Maintain explicit result states: pending, settled-valid, cancelled/invalid, corrected, and source-join-failed. Never merge these states into one generic missing value.
+3. Do not count pending races as misses, wins, or zero-return bets. Report prediction coverage and settlement coverage alongside hit rate and ROI.
+4. When a result arrives, evaluate the frozen prediction made before the cutoff. Only after evaluation may the result enter a future training window.
+5. If a result or payout is later corrected, preserve the original record and append a versioned correction event; recompute affected metrics with an auditable correction trail.
+6. Track label latency by venue, race, source, and outcome type. A systematic delay or missing join may create apparent performance differences if some race groups settle later than others.
+7. For rolling updates, define the eligible training set as records whose labels were available before the next prediction timestamp—not simply races that occurred earlier.
+8. Compare fixed-window, sliding-window, and fading-weight evaluations on chronological data. Avoid allowing the latest unsettled races to distort the apparent recent hit rate or ROI.
+9. Freeze a reporting cutoff for every evaluation snapshot. Late-arriving labels should update a new snapshot, not silently rewrite a previously reported result.
+10. Keep the current model frozen while evaluating a candidate online-update policy; compare both on the same future races and the same label-availability rules.
+
+### Proposed experiment
+- Replay historical predictions in timestamp order using each result's actual availability time where recorded.
+- Compare a naive immediate-label simulation with a delay-aware test-then-train replay.
+- Measure coverage, label latency distribution, score/ROI changes, and how often the eligible training set differs.
+- Test sliding windows and fading weights only after the delay-aware baseline is correct.
+- Require exact prediction-time feature availability and preserve pending/unsettled races in the denominator of coverage, not the hit-rate denominator.
+
+### Adoption decision
+- **Methodology candidate:** versioned outcome events, explicit pending/settled states, and delay-aware prequential replay.
+- **Boat-race hypothesis:** settlement and source-join delays may distort recent performance summaries; quantify before adapting the model.
+- **Production:** no online learning or automatic retraining until delayed-label replay is implemented and independently validated.
+
+### References
+- Joulani, György & Szepesvári (2013), "Online Learning under Delayed Feedback": https://proceedings.mlr.press/v28/joulani13.html
+- Grzenda, Gomes & Bifet (2020), "Delayed labelling evaluation for data streams": https://link.springer.com/article/10.1007/s10618-019-00654-y
+- "Experimenting with prequential variations for data stream learning evaluation" (2018): https://onlinelibrary.wiley.com/doi/10.1111/coin.12208
+
+## Batch 054 — Informative missingness and source-availability bias
+
+### Research question
+When exhibition times, racer comments, motor details, odds snapshots, or video-derived observations are absent, is the absence random—or does it systematically reflect the source, venue, race type, timing, or operational conditions?
+
+### Evidence from missing-data research
+- Missingness can itself carry information when the observation process depends on the underlying state or on decisions about what to measure. However, using missingness as a predictor can also reduce transportability when source or recording procedures change.
+- Empirical studies of missing indicators show that adding a missingness flag does not reliably improve performance in every setting. It should be tested as a candidate feature, not adopted as a universal rule.
+- Imputation and complete-case analysis can produce different stability profiles; a pipeline must preserve which values were observed, inferred, or unavailable.
+
+### Boat-race application
+1. For each feature, store value, observed/missing status, missing reason when known, source, retrieval timestamp, and source-version/provenance.
+2. Separate structural absence (feature not offered for that race), source failure (request or parser error), delayed publication, and genuine unavailable data.
+3. Never replace missing exhibition or motor information with zero. Zero is a real value and must remain distinguishable from absence.
+4. Compare complete-case, training-fold-only imputation, and missingness-indicator variants using the same chronological holdouts.
+5. Test whether missingness rates vary by venue, date, race number, source, class, or market state; report subgroup coverage before interpreting model performance.
+6. If missingness is predictive, check whether the relationship persists when the source pipeline, publication schedule, or venue mix changes.
+7. Keep imputation parameters learned only from the training period. Do not use future race values or full-dataset averages to fill earlier predictions.
+8. Add source-coverage and feature-availability dashboards so a model improvement cannot be caused merely by evaluating an easier subset of races.
+9. For video-derived features, distinguish no footage, footage inaccessible, poor visibility, occlusion, and tracking failure; do not conflate these with a neutral race-state measurement.
+10. Report both full eligible-race performance and performance on the subset with complete data, with clear coverage denominators.
+
+### Proposed experiment
+- Build a missingness audit by feature × venue × date × source.
+- Compare imputation and missing-indicator variants against a no-indicator baseline using time-ordered training and holdout windows.
+- Run a source-shift test: train under one coverage regime and evaluate under another.
+- Measure predictive score, calibration, hit rate, ROI, sample coverage, and variance across dates.
+- Reject any apparent gain that disappears after matching the race population or controlling for coverage differences.
+
+### Adoption decision
+- **Methodology candidate:** preserve missingness reasons and provenance; test indicators and imputation separately.
+- **Boat-race hypothesis:** source availability may create selection bias in current race samples; its magnitude is unknown until audited.
+- **Production:** no blanket missing-indicator or imputation change until chronological and source-shift validation passes.
+
+### References
+- Weiskopf & Weng (2013), "Methods and dimensions of electronic health record data quality assessment": https://academic.oup.com/jamia/article/20/1/144/2909199
+- "Informative presence and observation in routine health data: A review of methodology for clinical risk prediction" (2021): https://academic.oup.com/jamia/article/28/1/155/5961436
+- "Imputation and Missing Indicators for Handling Missing Longitudinal Data" (2025): https://pmc.ncbi.nlm.nih.gov/articles/PMC11924964/
