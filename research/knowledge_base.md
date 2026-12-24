@@ -1983,3 +1983,45 @@ When exhibition times, racer comments, motor details, odds snapshots, or video-d
 - Weiskopf & Weng (2013), "Methods and dimensions of electronic health record data quality assessment": https://academic.oup.com/jamia/article/20/1/144/2909199
 - "Informative presence and observation in routine health data: A review of methodology for clinical risk prediction" (2021): https://academic.oup.com/jamia/article/28/1/155/5961436
 - "Imputation and Missing Indicators for Handling Missing Longitudinal Data" (2025): https://pmc.ncbi.nlm.nih.gov/articles/PMC11924964/
+
+
+## Batch 055 — Value-of-information prioritization for additional race data
+
+### Research question
+When more pre-race information could be collected—such as exhibition details, racer comments, motor maintenance history, odds snapshots, or video frames—which observation is worth acquiring first, and when should the system stop collecting and finalize its forecast?
+
+### Evidence from information-acquisition research
+- Active feature-value acquisition treats data collection as a sequential decision: acquire a feature only when its expected marginal benefit justifies its acquisition cost.
+- The value of an observation depends on the decision it could change, not merely on whether it reduces statistical uncertainty. A feature may improve a general-purpose score yet have no effect on the six-ticket decision; conversely, a small probability update near a ticket-selection boundary may change the selected combination.
+- Recent active-feature-acquisition surveys frame the problem as sequential planning under partial observability, with cost-aware, model-based, model-free, and hybrid approaches. These methods are general frameworks, not validated boat-race strategies.
+
+### Boat-race application
+1. Define each possible acquisition action precisely: retrieve a missing exhibition time, inspect a racer comment, obtain a maintenance record, capture a late odds snapshot, or inspect a particular video segment.
+2. Estimate the expected marginal change in the target decision after each possible observation, integrating over plausible values of that observation.
+3. Measure value against multiple objectives separately: improvement in finish-order probability score, change in calibrated confidence, change in six-ticket coverage, and expected net utility under the stated stake/payout assumptions.
+4. Subtract acquisition cost: retrieval latency, API limits, manual review time, compute cost, and risk that the information arrives after the prediction cutoff.
+5. Prioritize information with high expected decision value per unit cost; do not automatically prioritize the easiest-to-collect feature or the feature with the largest raw correlation.
+6. Use historical replay to estimate the distribution of possible observation values and their downstream impact. Prevent look-ahead by using only information available at the relevant pre-race timestamp.
+7. Track whether an observation actually changes the selected tickets, confidence, or bet/no-bet decision. If it rarely changes decisions and does not improve probability quality, lower its acquisition priority.
+8. Include an explicit stop rule: stop acquiring when the best remaining expected value is below its cost, when the prediction cutoff is reached, or when remaining information cannot alter the decision within a meaningful tolerance.
+9. Account for dependencies between observations. For example, a second video view may add little after the same turn trajectory has already been measured; estimate conditional marginal value rather than summing isolated feature values.
+10. Report acquisition coverage and cost alongside model performance so that apparent improvements are not achieved by expensive, selectively available manual review.
+
+### Proposed experiment
+- Choose a manageable set of candidate observations and replay historical races where their values are available.
+- For each race, hide one or more candidate features, estimate the forecast and six-ticket decision, then reveal candidate observations one at a time in historical timestamp order.
+- Estimate the expected marginal gain and cost for each acquisition policy: fixed collection, random collection, single-feature greedy value, and dependency-aware sequential selection.
+- Compare on identical chronological holdouts using proper probability scores, decision changes, ticket hit rate, ROI, acquisition count, latency, and coverage.
+- Include a no-extra-information baseline and an oracle upper bound only as a diagnostic; never report the oracle as an achievable strategy.
+- Require repeatable gains across dates and venues before automating an acquisition policy.
+
+### Adoption decision
+- **Methodology candidate:** prioritize additional data by expected marginal decision value per acquisition cost, with an explicit stopping rule.
+- **Boat-race hypothesis:** late exhibition, comment, odds, or video observations may have different value depending on how close the current forecast is to a ticket/decision boundary; this must be measured.
+- **Production:** no new manual data-collection burden and no acquisition-policy change until historical replay shows positive incremental value and operational feasibility.
+
+### References
+- Saar-Tsechansky, Melville & Provost (2009), "Active Feature-Value Acquisition," Management Science 55(4), 664–684: https://research.ibm.com/publications/active-feature-value-acquisition
+- Rahbar et al. (2023), "Efficient Online Decision Tree Learning with Active Feature Acquisition": https://ijcai.org/proceedings/2023/463
+- Aronsson, Rahbar & Chehreghani (2026), "A Survey on Active Feature Acquisition Strategies": https://ijcai.org/proceedings/2026/860
+- Tavana, Santos-Arteaga & Di Caprio (2018), "The value of information as a verification and regret-preventing mechanism in algorithmic search environments": https://www.sciencedirect.com/science/article/pii/S0020025518302111
