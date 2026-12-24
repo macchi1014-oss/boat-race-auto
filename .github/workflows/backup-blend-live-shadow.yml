@@ -37,6 +37,8 @@ jobs:
           python backup_blend_live_shadow.py
           python -m py_compile second_third_ordering_live_shadow.py
           python second_third_ordering_live_shadow.py
+          python -m py_compile second_third_ordering_evaluation.py
+          python second_third_ordering_evaluation.py
       - name: Validate exact prediction-time probability provenance
         run: |
           python - <<'PY'
@@ -72,7 +74,11 @@ jobs:
           assert audit["parity_failure_count"] == 0
           assert audit["full_pick_parity_count"] == len(rows)
           assert audit["max_probability_mass_error"] < 1e-8
-          print(f"Validated {len(rows)} exact-input races; all live main/backup picks reproduced.")
+          evaluation = json.loads(Path("data/second_third_ordering_evaluation.json").read_text(encoding="utf-8"))
+          assert evaluation["research_only"] is True
+          assert evaluation["live_predictions_unchanged"] is True
+          assert evaluation["eligibility"]["settled_valid_joined_rows"] > 0
+          print(f"Validated {len(rows)} exact-input races; evaluated {evaluation['eligibility']['settled_valid_joined_rows']} settled races.")
           PY
       - name: Validate research-only safeguards and ticket integrity
         run: |
@@ -101,7 +107,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/backup_blend_live_shadow.csv data/backup_blend_live_shadow_evaluation.csv data/backup_blend_live_shadow_evaluation.json
-          git add data/second_third_ordering_live_shadow.csv data/second_third_ordering_provenance_audit.json
+          git add data/second_third_ordering_live_shadow.csv data/second_third_ordering_provenance_audit.json data/second_third_ordering_evaluation.json
           if git diff --cached --quiet; then
             echo "No shadow data changes to persist."
           else
@@ -118,3 +124,4 @@ jobs:
             data/backup_blend_live_shadow_evaluation.json
             data/second_third_ordering_live_shadow.csv
             data/second_third_ordering_provenance_audit.json
+            data/second_third_ordering_evaluation.json
