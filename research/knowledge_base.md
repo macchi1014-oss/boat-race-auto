@@ -2640,3 +2640,38 @@ Agreement between annotators does not prove that a label is objectively true or 
 
 - Evidence grade: B for general video-annotation reliability methods; C for transfer to Japanese boat racing.
 - Status: research only; not adopted.
+
+
+## Batch 072 — Outcome-blind video review and prevention of hindsight leakage
+
+### 1. Knowing the result can change what an observer believes they saw
+- Research basis:
+  - https://researchportal.bath.ac.uk/files/301454029/2023_Shill_VideoReview.pdf reviews sports-video methods and identifies bias from annotators knowing the outcome (for example, injury/non-injury status) as a limitation of video coding.
+  - https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0269330 reports that subjective and low-frequency event categories are less consistently coded than clearly defined, frequent events, making them especially vulnerable to interpretation drift.
+  - https://www.tandfonline.com/doi/abs/10.1080/24748668.2007.11868415 reports high event-coding agreement in trained soccer analysts, supporting the value of standardized procedures and training; it does not itself establish that blinding removes hindsight bias.
+- Research hypotheses for boat racing:
+  1. If the task is to identify a pre-outcome signal, reviewers should not see the final order, payout, later commentary, or post-race replay before recording that signal.
+  2. Separate pre-outcome observation from post-outcome explanation. A later full-race review may explain what happened, but must not overwrite the earlier prediction-time observation.
+  3. Avoid selecting clips because they are known misses or spectacular wins. Sample races by a pre-specified rule, then review them without outcome labels.
+  4. Randomize review order and use neutral race identifiers where practical; hide result-bearing filenames, thumbnails, and surrounding page elements.
+  5. Mark any review where the outcome could not be hidden as "outcome-visible"; do not pool it silently with blinded annotations.
+
+### 2. Use a two-pass protocol to separate prediction from explanation
+- Pass A — prediction-time evidence: show only the footage and data that would have been available at the intended forecast cutoff. Record observable signals, uncertainty, and the time at which each signal becomes visible.
+- Freeze Pass A labels and timestamp them before opening result information.
+- Pass B — explanatory review: after labels are frozen, allow the complete race and result to be examined to classify possible mechanisms (e.g. contact, obstruction, trajectory change, or recovery). Keep these explanations in a separate field.
+- If a signal is only recognizable after seeing the finish or later replay, classify it as post-outcome explanatory evidence, not a usable pre-race predictor.
+- For signals involving the start or first turn, create a clip ending at the relevant decision cutoff. For later-race events, use a cutoff that matches the actual time at which the prediction would have been issued.
+
+### 3. Validation protocol
+- Predefine the forecast cutoff, allowed video window, annotation categories, and sampling method before reviewing outcomes.
+- On a subset, compare blinded and outcome-visible annotations to quantify how often event labels or confidence change when the result is known.
+- Audit whether features extracted from video are timestamped before the outcome and whether any later footage, replay, captions, or metadata leaked into the predictor.
+- Evaluate predictive value only with the blinded prediction-time labels; use post-outcome labels for explanation and error analysis only.
+- Report the share of clips that could not be blinded and perform a sensitivity analysis excluding them.
+
+### Batch 072 validation warning
+Blinding is not always technically possible: a race's visible progress may reveal likely winners before the finish, and some events can only be interpreted in full-race context. The protocol therefore distinguishes strict pre-outcome evidence from partially outcome-visible review rather than claiming perfect blindness. The cited evidence comes from other sports and general video-analysis practice; it does not establish the size of hindsight bias in boat-race review or prove that this protocol improves prediction ROI.
+
+- Evidence grade: B for general sports-video coding bias concerns; C for transfer to Japanese boat racing.
+- Status: research only; not adopted.
