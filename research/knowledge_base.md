@@ -2986,3 +2986,42 @@ The official BOAT RACE pages establish that changes and absences are recorded, n
 
 - Evidence grade: A for existence of official race-information records; B for general late-change handling principles; C for predictive transfer to Japanese boat racing.
 - Status: research only; not adopted.
+
+
+## Batch 081 — Context-adjusted racer contribution: distinguish predictive importance from a substitution effect
+
+### 1. A strong predictor is not automatically a racer-specific causal contribution
+- Research basis:
+  - https://proceedings.mlr.press/v236/de-bacco24a.html (De Bacco, Wang & Blei, 2024): proposes a causality-inspired adjusted plus-minus model for player evaluation, defining player value through a hypothetical substitution while addressing confounding in team-sport lineups.
+  - https://link.springer.com/article/10.1007/s10994-024-06585-0 (2024 sports analytics methodology review): distinguishes counterfactual explanations from causal counterfactuals and recommends checking model behavior in domain-plausible scenarios.
+  - https://www.sciencedirect.com/science/article/pii/S0950705117301223 (Constantinou & Fenton, 2017): discusses combining domain knowledge and data engineering rather than assuming a large feature set alone identifies useful relationships.
+- Research hypotheses for boat racing:
+  1. A racer may have strong observed results partly because of favorable course assignments, strong motors, venue conditions, or weaker opposition; raw finishing rates do not isolate the racer's contribution.
+  2. Feature importance or SHAP attribution indicates how a fitted model uses information, not how much the race outcome would change if that racer were replaced.
+  3. A useful adjusted racer profile should account for the field and context: course/lane, venue, motor/boat, start conditions, opponent strength, race class/period, and time-varying form.
+  4. Because boat races are six-way dependent contests, one racer's contribution is relative to the five opponents and the race configuration; independent per-racer win models can yield incoherent comparisons.
+  5. A hypothetical replacement effect is only identifiable where comparable contexts provide overlap. If a racer almost never appears in a given context, report uncertainty rather than extrapolate confidently.
+
+### 2. A practical context-adjusted contribution analysis
+- Define the target intervention precisely, such as replacing racer A with a reference-level racer while holding the course, venue, equipment assumptions, and other five entrants fixed. This is a model-based estimand, not automatically a real-world causal effect.
+- Build a race-level or finish-order model that includes all six entrants jointly and adjusts for pre-race context. Use regularization/partial pooling for racer, venue, course, equipment, and interaction effects.
+- Separate stable racer skill from context-sensitive performance: estimate racer effects across comparable settings, then report context interactions only where sample support is adequate.
+- For each racer, report both (a) predictive contribution to the forecast under observed conditions and (b) the estimated change under the explicitly defined replacement scenario. Never label these as the same quantity.
+- Include uncertainty intervals, effective sample size, and overlap/positivity diagnostics for every replacement comparison.
+- Run sensitivity checks for omitted context, alternative reference racers, and plausible opponent-strength specifications. If the estimated substitution effect changes materially, mark it as fragile.
+- Preserve race-level probability coherence after changing one entrant; recompute the joint finish-order distribution rather than subtracting a fixed percentage from one racer's probability.
+
+### 3. Validation protocol
+- Freeze the replacement estimand, reference-racer definition, context variables, and eligible comparison population before analysis.
+- Use chronological out-of-sample data and only point-in-time features. Keep the final evaluation period untouched while estimating adjustments.
+- Test synthetic cases where the true racer contribution is known, including deliberately confounded cases in which raw win rate favors the wrong racer.
+- On real data, compare adjusted estimates with simple baselines and report predictive scores separately from causal/substitution interpretation.
+- Use matched or weighted comparisons only where covariate overlap is adequate; show excluded cases and balance diagnostics.
+- Check stability across venues, course positions, and time periods. Treat heterogeneous effects as exploratory unless independently replicated.
+- Do not use estimated replacement effects as a ticket rule until a separately frozen policy demonstrates incremental six-ticket value in chronological validation.
+
+### Batch 081 validation warning
+Observational race data do not randomize racers across lanes, motors, opponents, or conditions. Even careful adjustment may leave unmeasured confounding, and a model-based substitution scenario is not proof of what would happen in a real counterfactual race. The cited adjusted plus-minus research concerns team sports, not six-boat Japanese racing. This batch adds a context-adjusted evaluation framework only; it does not demonstrate improved hit rate/ROI and does not authorize production adoption.
+
+- Evidence grade: B for adjusted player-value and sports-analytics principles; C for causal transfer to Japanese boat racing.
+- Status: research only; not adopted.
