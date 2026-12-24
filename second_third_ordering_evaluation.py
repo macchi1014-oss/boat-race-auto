@@ -30,6 +30,8 @@ def metrics(rows, prefix):
     stake = STAKE * n
     return {
         "races": n, "hits": hits, "hit_rate": hits / n if n else 0.0,
+        "main_hits": hits - backup_hits,
+        "main_hit_rate": (hits - backup_hits) / n if n else 0.0,
         "backup_hits": backup_hits,
         "backup_hit_rate": backup_hits / n if n else 0.0,
         "return_yen": ret, "stake_yen": stake,
@@ -43,6 +45,7 @@ def diff_metrics(rows, left, right):
     a, b = metrics(rows, left), metrics(rows, right)
     return {
         "hit_rate_pp": (a["hit_rate"] - b["hit_rate"]) * 100,
+        "main_hit_rate_pp": (a["main_hit_rate"] - b["main_hit_rate"]) * 100,
         "backup_hit_rate_pp": (a["backup_hit_rate"] - b["backup_hit_rate"]) * 100,
         "gross_roi_pp": (a["gross_roi"] - b["gross_roi"]) * 100,
         "profit_yen": a["profit_yen"] - b["profit_yen"],
@@ -211,7 +214,7 @@ def main():
             "First axis and exact main three tickets are frozen.",
             "Only three backup tickets are reranked.",
             "Primary lambda=0.25 was fixed before evaluation; other lambdas are sensitivity only.",
-            "Gross ROI uses official trifecta payout for six tickets at 600 yen per race.",
+            "Gross ROI uses official trifecta payout for six tickets at 600 yen per race; ticket-specific returned-lane refunds are not represented in the source result CSV.",
             "Invalid/refund/no-result races without a winning combination are excluded and counted separately.",
         ],
     }
