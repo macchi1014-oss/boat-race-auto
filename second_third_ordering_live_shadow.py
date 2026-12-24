@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
-"""Research-only capture of all 120 Plackett-Luce trifecta probabilities from pre-close race snapshots."""
+"""Research-only exact-input replay of live Plackett-Luce predictions.
+
+Pairs the main-branch probability shadow row with the race snapshot captured
+immediately after that prediction pass, and the exact official snapshot timestamp
+recorded on that row. Rows without a defensible timestamp pair are excluded.
+"""
 import csv
 import hashlib
 import itertools
 import json
 import math
-from datetime import datetime
+from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
 from snapshot_storage import iter_snapshot_rows
@@ -13,11 +18,18 @@ from trifecta_live_model import LANES, build_live_vectors, load_model
 
 OUT = Path("data/second_third_ordering_live_shadow.csv")
 MODEL_PATH = Path("data/trifecta_probability_model.json")
+SOURCE = Path("data/predictions_probability_shadow.csv")
+JST = timezone(timedelta(hours=9))
+MAX_RACE_SNAPSHOT_LAG_SECONDS = 300
 FIELDS = [
-    "date", "stadium_number", "race_number", "closed_at", "snapshot_captured_at",
-    "snapshot_age_seconds", "model_version", "model_sha256", "utilities_json",
-    "probabilities_json", "axis_lane", "main_candidates", "backup_candidates",
-    "probability_mass", "course_known_count", "captured_by"
+    "date", "stadium_number", "race_number", "closed_at", "generated_at",
+    "race_snapshot_captured_at", "race_snapshot_lag_seconds",
+    "official_snapshot_captured_at", "official_snapshot_joined",
+    "model_version", "model_sha256", "utilities_json", "probabilities_json",
+    "axis_lane", "source_main_candidates", "source_backup_candidates",
+    "replayed_main_candidates", "replayed_backup_candidates",
+    "main_pick_parity", "backup_pick_parity", "probability_mass",
+    "course_known_count", "captured_by"
 ]
 
 
@@ -25,18 +37,38 @@ def parse_time(value):
     if not value:
         return None
     try:
-        result = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
-        if result.tzinfo is None:
-            from datetime import timezone, timedelta
-            result = result.replace(tzinfo=timezone(timedelta(hours=9)))
-        return result
+        dt = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        return dt.replace(tzinfo=JST) if dt.tzinfo is None else dt.astimezone(JST)
     except (TypeError, ValueError):
         return None
 
 
-def score_snapshot(snapshot, model):
-    race = {"racers": snapshot.get("racers") or {},
-            "preview": snapshot.get("preview") or {}}
+def key_of(row):
+    return (str(row.get("date", "")), str(row.get("stadium_number", "")),
+            str(row.get("race_number", "")))
+
+
+def race_with_official_beforeinfo(race, snapshot):
+    if not snapshot:
+        return race
+    model_race = dict(race)
+    preview = dict(race.get("preview") or {})
+    preview_racers = {
+        str(lane): dict(boat or {})
+        for lane, boat in (preview.get("racers") or {}).items()
+    }
+    for lane, official_boat in (snapshot.get("boats") or {}).items():
+        target = preview_racers.setdefault(str(lane), {})
+        for field in ("course_number", "exhibition_time"):
+            value = (official_boat or {}).get(field)
+            if value is not None:
+                target[field] = value
+    preview["racers"] = preview_racers
+    model_race["preview"] = preview
+    return model_race
+
+
+def score_race(race, model):
     vectors = build_live_vectors(race)
     if vectors is None:
         return None
@@ -50,12 +82,11 @@ def score_snapshot(snapshot, model):
                 float(w) * ((float(x) - float(mu)) / float(sd))
                 for x, mu, sd, w in zip(diff, mean, scale, coef)
             )
-    utilities = {}
-    for a in LANES:
-        utilities[a] = sum(
-            pair_logits[(a, b)] if (a, b) in pair_logits else -pair_logits[(b, a)]
-            for b in LANES if b != a
-        ) / 5.0
+    utilities = {
+        a: sum(pair_logits[(a, b)] if (a, b) in pair_logits else -pair_logits[(b, a)]
+               for b in LANES if b != a) / 5.0
+        for a in LANES
+    }
     weights = {lane: math.exp(max(-30.0, min(30.0, utilities[lane]))) for lane in LANES}
     total = sum(weights.values())
     probs = {}
@@ -69,85 +100,150 @@ def score_snapshot(snapshot, model):
     ranked = sorted(probs, key=lambda combo: (-probs[combo], combo))
     main = [x for x in ranked if x[0] == axis][:3]
     backup = [x for x in ranked if x[0] != axis][:3]
-    if len(main) != 3 or len(backup) != 3:
-        return None
     return {
         "utilities": utilities, "probabilities": probs, "axis": axis,
         "main": main, "backup": backup,
-        "probability_mass": sum(probs.values()),
-        "course_known_count": sum(
-            1 for v in vectors.values()
-            if v[-1] == 0.0
-        )
+        "mass": sum(probs.values()),
+        "course_known_count": sum(1 for v in vectors.values() if v[-1] == 0.0)
     }
 
 
 def main():
     model = load_model(str(MODEL_PATH))
     model_sha = hashlib.sha256(MODEL_PATH.read_bytes()).hexdigest()
-    latest = {}
-    seen = 0
-    rejected_after_close = 0
-    for row in iter_snapshot_rows("race"):
-        seen += 1
-        key = (str(row.get("date", "")), str(row.get("stadium_number", "")),
-               str(row.get("race_number", "")))
-        captured = parse_time(row.get("captured_at"))
-        closed = parse_time(row.get("closed_at"))
-        if not all(key) or captured is None or closed is None:
-            continue
-        if captured >= closed:
-            rejected_after_close += 1
-            continue
-        previous = latest.get(key)
-        if previous is None or captured > previous[0]:
-            latest[key] = (captured, row, closed)
 
-    old = {}
-    if OUT.exists():
-        with OUT.open(encoding="utf-8-sig", newline="") as handle:
-            old = {(r["date"], r["stadium_number"], r["race_number"]): r
-                   for r in csv.DictReader(handle)}
-    added = 0
-    for key, (captured, snapshot, closed) in sorted(latest.items()):
-        result = score_snapshot(snapshot, model)
-        if result is None:
+    race_snapshots = {}
+    for row in iter_snapshot_rows("race"):
+        k = key_of(row)
+        captured = parse_time(row.get("captured_at"))
+        if k[0] and k[1] and k[2] and captured:
+            race_snapshots.setdefault(k, []).append((captured, row))
+
+    official_snapshots = {}
+    for row in iter_snapshot_rows("official"):
+        k = key_of(row)
+        stamp = str(row.get("captured_at", ""))
+        if k[0] and k[1] and k[2] and stamp:
+            official_snapshots[(k, stamp)] = row
+
+    with SOURCE.open(encoding="utf-8-sig", newline="") as handle:
+        source_rows = list(csv.DictReader(handle))
+
+    output = []
+    skipped = {"no_generated_at": 0, "no_race_snapshot_after_prediction": 0,
+               "race_snapshot_too_late": 0, "official_snapshot_missing": 0,
+               "model_fallback_or_other": 0, "unscorable": 0}
+    parity_failures = []
+    for source in source_rows:
+        if source.get("model_version") != model.get("model_version"):
+            skipped["model_fallback_or_other"] += 1
             continue
-        old[key] = {
-            "date": key[0], "stadium_number": key[1], "race_number": key[2],
-            "closed_at": snapshot.get("closed_at", ""),
-            "snapshot_captured_at": snapshot.get("captured_at", ""),
-            "snapshot_age_seconds": round((closed - captured).total_seconds(), 1),
+        k = key_of(source)
+        generated = parse_time(source.get("generated_at"))
+        closed = parse_time(source.get("closed_at"))
+        if not generated or not closed:
+            skipped["no_generated_at"] += 1
+            continue
+
+        candidates = [
+            (captured, row) for captured, row in race_snapshots.get(k, [])
+            if generated <= captured < closed
+        ]
+        if not candidates:
+            skipped["no_race_snapshot_after_prediction"] += 1
+            continue
+        captured, race_snapshot = min(candidates, key=lambda x: x[0])
+        lag = (captured - generated).total_seconds()
+        if lag > MAX_RACE_SNAPSHOT_LAG_SECONDS:
+            skipped["race_snapshot_too_late"] += 1
+            continue
+
+        official_stamp = str(source.get("official_snapshot_captured_at", "") or "")
+        official = None
+        if official_stamp:
+            official = official_snapshots.get((k, official_stamp))
+            if official is None:
+                skipped["official_snapshot_missing"] += 1
+                continue
+
+        race = {"racers": race_snapshot.get("racers") or {},
+                "preview": race_snapshot.get("preview") or {}}
+        race = race_with_official_beforeinfo(race, official)
+        result = score_race(race, model)
+        if result is None:
+            skipped["unscorable"] += 1
+            continue
+
+        source_main = str(source.get("main_candidates", ""))
+        source_backup = str(source.get("backup_candidates", ""))
+        replay_main = ";".join(result["main"])
+        replay_backup = ";".join(result["backup"])
+        main_ok = source_main == replay_main
+        backup_ok = source_backup == replay_backup
+        if not (main_ok and backup_ok):
+            parity_failures.append({
+                "key": k, "generated_at": source.get("generated_at"),
+                "race_snapshot_captured_at": race_snapshot.get("captured_at"),
+                "official_snapshot_captured_at": official_stamp,
+                "source_main": source_main, "replay_main": replay_main,
+                "source_backup": source_backup, "replay_backup": replay_backup
+            })
+
+        output.append({
+            "date": k[0], "stadium_number": k[1], "race_number": k[2],
+            "closed_at": source.get("closed_at", ""),
+            "generated_at": source.get("generated_at", ""),
+            "race_snapshot_captured_at": race_snapshot.get("captured_at", ""),
+            "race_snapshot_lag_seconds": round(lag, 3),
+            "official_snapshot_captured_at": official_stamp,
+            "official_snapshot_joined": bool(official_stamp and official),
             "model_version": model.get("model_version", "unknown"),
             "model_sha256": model_sha,
             "utilities_json": json.dumps(result["utilities"], separators=(",", ":")),
             "probabilities_json": json.dumps(result["probabilities"], separators=(",", ":")),
             "axis_lane": result["axis"],
-            "main_candidates": ";".join(result["main"]),
-            "backup_candidates": ";".join(result["backup"]),
-            "probability_mass": round(result["probability_mass"], 12),
+            "source_main_candidates": source_main,
+            "source_backup_candidates": source_backup,
+            "replayed_main_candidates": replay_main,
+            "replayed_backup_candidates": replay_backup,
+            "main_pick_parity": main_ok,
+            "backup_pick_parity": backup_ok,
+            "probability_mass": round(result["mass"], 12),
             "course_known_count": result["course_known_count"],
-            "captured_by": "research_snapshot_replay"
-        }
-        added += 1
+            "captured_by": "prediction_timestamp_exact_input_replay"
+        })
+
     OUT.parent.mkdir(parents=True, exist_ok=True)
     with OUT.open("w", encoding="utf-8-sig", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=FIELDS)
         writer.writeheader()
-        writer.writerows(sorted(old.values(), key=lambda r: (
+        writer.writerows(sorted(output, key=lambda r: (
             r["date"], r["stadium_number"], r["race_number"])))
-    print(json.dumps({
+
+    summary = {
         "research_only": True, "live_predictions_unchanged": True,
-        "snapshot_rows_seen": seen, "races_with_preclose_snapshot": len(latest),
-        "rows_written_or_refreshed": added, "total_shadow_rows": len(old),
-        "post_close_snapshots_rejected": rejected_after_close,
-        "model_version": model.get("model_version"), "model_sha256": model_sha,
-        "probability_count_per_race": 120,
+        "source_probability_rows": len(source_rows),
+        "exact_input_replay_rows": len(output),
+        "main_pick_parity_count": sum(r["main_pick_parity"] for r in output),
+        "backup_pick_parity_count": sum(r["backup_pick_parity"] for r in output),
+        "full_pick_parity_count": sum(r["main_pick_parity"] and r["backup_pick_parity"] for r in output),
+        "parity_failure_count": len(parity_failures),
         "max_probability_mass_error": max(
             (abs(sum(json.loads(r["probabilities_json"]).values()) - 1.0)
-             for r in old.values()), default=0.0)
-    }, ensure_ascii=False))
-
+             for r in output), default=0.0),
+        "model_version": model.get("model_version"),
+        "model_sha256": model_sha,
+        "skip_counts": skipped,
+        "parity_failure_examples": parity_failures[:5]
+    }
+    Path("data/second_third_ordering_provenance_audit.json").write_text(
+        json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(json.dumps(summary, ensure_ascii=False))
+    if not output:
+        raise SystemExit("No exact-input replay rows; refusing to publish an empty shadow.")
+    if parity_failures:
+        raise SystemExit("Live probability-pick parity failed; inspect provenance audit.")
+    
 
 if __name__ == "__main__":
     main()
