@@ -3092,3 +3092,35 @@ The cited longitudinal sports research supports modelling individual performance
 
 - Evidence grade: B for general longitudinal athlete modelling; C for transfer to Japanese boat racing.
 - Status: research only; not adopted.
+
+
+## Batch 084 — Opponent composition and competitive intensity: model context-dependent effort without stereotyping
+
+### 1. Japanese boat-racing evidence that the field can affect effort
+- Research basis:
+  - https://www.rieti.go.jp/en/publications/summary/26010003.html (Wang, Kitagawa & Takahashi, RIETI Discussion Paper 26-E-003, January 2026): uses random assignment to single-sex or mixed-sex races and a policy change as sources of variation; analyzes over 175,000 female racer-race observations from 2017–2022. The study reports heterogeneous changes in start-time effort and advanced-start risk-taking by ability group when the competitive environment changes.
+  - https://www.rieti.go.jp/jp/publications/dp/26e003.pdf (same paper, full discussion paper): provides the research design and detailed results.
+- This is unusually relevant because it studies Japanese professional speedboat racing directly, rather than transferring a team-sport analogy. It suggests that opponent composition and perceived competitive intensity may influence pre-start effort for some racer groups.
+- The finding is not a universal rule that a racer will try harder or less hard against a particular opponent. Effects are heterogeneous, specific to the study setting and population, and should not be converted into deterministic labels.
+
+### 2. Candidate model design
+- Represent field composition using pre-race observable variables: opponent ability distribution, class/period mix, experience distribution, and any officially recorded race-category composition. Avoid using sensitive or speculative psychological labels.
+- Test whether opponent-strength gaps and field composition interact with each racer's own historical start behavior, ability band, and risk profile.
+- Model start timing and start-risk outcomes separately. A more aggressive start distribution can raise the chance of a favorable start while also increasing false-start/late-start risk; do not score a lower mean ST as unconditionally better.
+- Use racer-specific partial pooling. A group-average response must not be imposed on every individual; estimate heterogeneity only when each subgroup has adequate observations.
+- Distinguish opponent composition from lane/course allocation, motor quality, race grade, venue, and race-day conditions. Preserve the actual pre-race information cutoff and do not infer motivation from finishing position after the event.
+- Treat any psychological interpretation as speculative unless supported by a directly observable pre-race signal. The measurable target is a change in start/execution distribution, not an assumed internal state.
+
+### 3. Validation protocol
+- First reproduce the published study's descriptive direction where the necessary data and definitions are available; document any mismatch in sample, period, or variable construction.
+- Test the incremental value of field-composition interactions against a baseline with racer, course, venue, motor, grade, and time effects.
+- Use within-racer comparisons and appropriate meeting/date clustering; where the assignment mechanism permits, exploit it carefully and document the identifying assumptions.
+- Evaluate start-time distribution, advanced-start/late-start risk, finish-order probabilities, and six-ticket hit rate/ROI as separate outcomes.
+- Check calibration and effect stability across ability bands, race categories, venues, and periods. Correct for multiple subgroup tests and shrink noisy interactions.
+- Require a chronological holdout and replication in a later period before allowing any field-composition interaction to influence ticket selection.
+
+### Batch 084 validation warning
+The RIETI study provides direct Japanese boat-racing evidence for heterogeneous effort/risk responses in a particular competitive-composition setting. It does not establish that the same effects generalize to all racers, venues, race classes, or prediction targets, nor that exploiting them improves betting returns. The feature is a research candidate only; no hit-rate/ROI improvement is demonstrated and no production adoption is authorized.
+
+- Evidence grade: B for the study's specific Japanese boat-racing result; C for generalization to broad race prediction and betting value.
+- Status: research only; not adopted.
