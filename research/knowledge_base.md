@@ -109,6 +109,70 @@ Official venue explanations provide candidate mechanisms:
 ### Batch 002 validation warning
 Parts-change associations are especially vulnerable to reverse causality: poor performance or damage can trigger maintenance. Do not interpret raw before/after differences or pooled win-rate differences as causal effects. Use event-aligned comparisons, controls, and chronological holdouts.
 
+
+## Batch 003 — First-turn attack paths, inside-lane failure, and 2nd/3rd retention
+
+### 1. When lane 1 loses, the winner's course and method are strongly linked to whether lane 1 survives for 2nd
+- Source: https://boatec.jp/analysis/inside-loss
+- Reported scope: all 24 venues, 2018-01 through 2026-12-23; denominator is races where actual entry course 1 did not win.
+- Reported examples:
+  - 2-course sashi: 20.2% of lane-1-loss races; lane 1 averaged 2.68th and finished 2nd in 62.8%.
+  - 3-course makuri: 11.1%; lane 1 averaged 3.85th and finished 4th or worse in 56.5%.
+  - 3-course makuri-sashi: 10.3%; lane 1 averaged 2.83th and finished 2nd in 62.3%.
+  - 2-course makuri: 8.2%; lane 1 averaged 4.37th and finished 4th or worse in 72.4%.
+- Interpretation: “lane 1 loses” is not one scenario. The attack route may imply very different survival probability for the inside boat, and therefore different 2nd/3rd ticket structures.
+- Hypotheses:
+  1. Condition 2nd/3rd probabilities on the predicted winning course + decision method, not only the winner.
+  2. Separate inside boat's retention chance for sashi vs makuri vs makuri-sashi scenarios.
+  3. Check whether the pattern remains after venue, actual entry, class, wind, and season stratification.
+- Evidence grade: B (large secondary aggregation with clear denominator and period; reproduce against official results before use).
+- Status: research only; not adopted.
+
+### 2. Player-specific win/loss style can be queried by venue, actual course, method, and period
+- Source: https://boatrace-search.com/search/
+- The service supports searching racers by venue, period, actual entry course, and selected winning or losing decision methods.
+- Research use: derive racer-level attack profile and vulnerability profile separately. A racer who often wins by 3-course makuri is not necessarily equally likely to win by 3-course makuri-sashi.
+- Hypotheses:
+  1. Build separate player features for winning method frequencies and losing method frequencies.
+  2. Normalize against course/venue baseline and shrink low-sample estimates.
+  3. Test whether a racer's style transfers to a different venue or only appears in familiar venues.
+- Evidence grade: A for feature availability; predictive value untested.
+- Status: source inventory; no model change.
+
+### 3. Course-level winning methods are conditional distributions, not all-race probabilities
+- Sources:
+  - https://kyoteidb.com/guide/kimarite-course
+  - https://1markboat.jp/guide/course/
+- These explain the distinction between (a) the share of winning methods among wins from a given course and (b) the probability of that course/method winning across all races.
+- Example reported 2025 course-conditioned distributions from KyoteiDB: 2-course winners mostly sashi (61.4%); 3-course winners mostly makuri (40.3%) and makuri-sashi (37.1%); 4-course winners mostly makuri (47.4%); 5-course winners mostly makuri-sashi (60.3%).
+- Critical caution: these percentages are conditional on that course already winning. They must not be used as unconditional race probabilities.
+- Research use: use as priors for attack-method selection after estimating each course's win probability, then condition on player-specific style and race context.
+- Evidence grade: B/C (secondary sources with stated samples/periods; verify definitions and denominators).
+- Status: research only.
+
+### 4. Time-of-day differences are a candidate interaction, not a nationwide rule
+- Source: https://boatrace-search.com/zenkoku/
+- Reported last-year summary: 56,356 races; 1-course win rate by schedule category ranged from 54.2% (day) to 57.7% (night), with morning 56.3% and midnight 57.4%.
+- Reported payout indicators also vary slightly by schedule category.
+- Caveat: time category is confounded with which venues operate in that schedule, seasonal calendar, and race-program composition. Do not interpret as a causal night/day effect.
+- Hypotheses: compare within the same venue and season; control for race number, class, day-of-meeting, wind and tide.
+- Evidence grade: C (secondary aggregate; composition confounding likely).
+- Status: exploratory only.
+
+### 5. Attack method can be used to build scenario-conditioned 2nd/3rd candidate pools
+Proposed scenario logic for testing, not a rule:
+- 2-course sashi scenario: evaluate the 1-course boat's survival as a strong 2nd-place candidate; then compare the 3/4/5-course boats for 3rd.
+- 3-course makuri scenario: evaluate whether the 2-course boat is blocked/displaced and whether 4/5-course boats gain a route; do not automatically retain lane 1.
+- 3-course makuri-sashi scenario: evaluate the 1-course boat's ability to remain 2nd separately from full makuri.
+- 2-course makuri scenario: evaluate the 1-course boat's collapse risk and outer-lane follow-through.
+- All scenario candidate rankings must use pre-race features only and be validated with chronological holdouts.
+
+### Batch 003 validation warnings
+- Do not confuse the denominator “among lane-1 losses” with “among all races.”
+- Do not confuse the distribution of methods conditional on a course winning with that course's overall win probability.
+- Actual entry course, not lane number, is required for these comparisons.
+- Race result labels are post-race outcomes; they may be used as training targets, never as pre-race inputs.
+
 ## Validation rules for future notes
 1. Separate facts available before betting close from post-race facts.
 2. Record source, observation window, sample size, exclusions, and calculation method.
