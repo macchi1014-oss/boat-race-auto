@@ -36,6 +36,32 @@ jobs:
           python backup_blend_live_shadow.py
           python -m py_compile second_third_ordering_live_shadow.py
           python second_third_ordering_live_shadow.py
+      - name: Validate 120-way probability provenance
+        run: |
+          python - <<'PY'
+          import csv, json
+          from datetime import datetime
+          from pathlib import Path
+          path = Path("data/second_third_ordering_live_shadow.csv")
+          assert path.exists(), "missing 2nd/3rd ordering shadow output"
+          with path.open(encoding="utf-8-sig", newline="") as handle:
+              rows = list(csv.DictReader(handle))
+          keys = [(r["date"], r["stadium_number"], r["race_number"]) for r in rows]
+          assert len(keys) == len(set(keys)), "duplicate race keys"
+          for row in rows:
+              probs = json.loads(row["probabilities_json"])
+              assert len(probs) == 120, f"expected 120 permutations: {row}"
+              assert abs(sum(probs.values()) - 1.0) < 1e-8, f"probability mass error: {row}"
+              captured = datetime.fromisoformat(row["snapshot_captured_at"])
+              closed = datetime.fromisoformat(row["closed_at"])
+              if captured.tzinfo is None or closed.tzinfo is None:
+                  from datetime import timezone, timedelta
+                  jst = timezone(timedelta(hours=9))
+                  captured = captured.replace(tzinfo=captured.tzinfo or jst)
+                  closed = closed.replace(tzinfo=closed.tzinfo or jst)
+              assert captured < closed, f"post-close snapshot: {row}"
+          print(f"Validated {len(rows)} pre-close races with 120 probabilities each.")
+          PY
       - name: Validate research-only safeguards and ticket integrity
         run: |
           python - <<'PY'
