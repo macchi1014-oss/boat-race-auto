@@ -1554,6 +1554,79 @@ Prediction errors across consecutive frames and races are not independent. A cal
 - Bakhtiaridoust et al. (2026), "Uncertainty Quantification via Invariant-Measure Conformal Prediction": https://arxiv.org/abs/2606.31607
 - Dixit et al. (2022), "Adaptive Conformal Prediction for Motion Planning among Dynamic Agents": https://arxiv.org/abs/2212.00278
 
+## Batch 044: Treating market odds as a calibrated consensus signal, not ground-truth probability
+
+### Core idea
+Pari-mutuel odds aggregate wagers and may contain useful collective information, but implied probabilities are not automatically unbiased estimates of true outcome probabilities. They also reflect takeout, bettor preferences, private information, pool size, and the set of competing outcomes.
+
+### Research-backed methods
+- Convert odds or pool shares into market-implied probabilities using the correct payout convention and takeout treatment; do not mix displayed gross odds with net probabilities.
+- Evaluate calibration empirically: group predictions into probability bands and compare predicted probability with observed frequency, using chronological out-of-sample data.
+- Test favorite/longshot bias rather than assuming its direction or magnitude transfers from another sport, country, or era.
+- Estimate calibration separately by odds band, market type, pool size/liquidity, venue, and time-to-close when sample size supports it.
+- Market probability is a useful benchmark and possible feature, but the market's forecast and the model's independent forecast should remain separately observable.
+- Compare market-only, model-only, and combined forecasts. Combination weights must be learned only on past data and re-evaluated over time.
+
+### Proposed boat-race implementation
+- Preserve raw odds snapshots, pool shares if available, timestamp, market type, and source; document whether the displayed figure is provisional or final.
+- For each trifecta combination, estimate empirical hit frequency by market-implied probability band and by favorite/longshot composition of the combination.
+- Compare the independent racer/flow model against market implied probabilities using Brier score, log loss, calibration slope/intercept, and ranking metrics.
+- Test whether market information adds value conditional on the existing model, using paired chronological holdouts and ablation.
+- Separate predictive value from ticket value: a combination can be likely but poor value at its eventual payout; expected return calculations must account for takeout and uncertain final odds.
+- Do not infer an individual racer is underrated merely because a combination has long odds; combination odds also depend on all other racers and the pool distribution.
+
+### Evidence and limits
+- Pari-mutuel research documents favorite-longshot bias and explains that final odds can reveal aggregated private information, while the market share is not necessarily an unbiased probability.
+- Research findings vary by market, period, betting structure, and information environment. Studies of horse racing are methodological references, not direct evidence about Japanese boat racing.
+- The project must estimate its own calibration curves for boat-race combination markets.
+
+### Adoption decision
+- **Methodology candidate:** keep market-implied probability as an independent benchmark and test its incremental value and calibration.
+- **Boat-race hypothesis:** unknown until combination-level odds and settled outcomes are joined with correct timestamps.
+- **Production:** no change to probability model or ticket selection.
+
+### References
+- Ottaviani & Sørensen (2009), "Surprised by the Parimutuel Odds?": https://www.aeaweb.org/articles?id=10.1257/aer.99.5.2129
+- Smith & Vaughan Williams (2010), "Forecasting horse race outcomes: New evidence on odds bias in UK betting markets": https://www.sciencedirect.com/science/article/pii/S0169207009002155
+- Hurley & McDonough (1996), "The favourite-longshot bias in parimutuel betting": https://www.sciencedirect.com/science/article/pii/S0165176596008701
+- Kurihara & Tutiya (2021), "Efficient Micro-Behaviors in Pari-mutuel Betting System and FL Bias": https://unryu.org/top-english/keiba/
+
+## Batch 045: Separating informative late market movement from random pool noise
+
+### Core idea
+In pari-mutuel markets, odds are provisional because later wagers change the pool and final payout. A late movement may contain information, but it can also reflect low liquidity, concentration of a few large bets, or ordinary volatility. The movement itself must be measured relative to its timing and market depth.
+
+### Research-backed methods
+- Store multiple time-stamped snapshots and calculate changes in implied probability or pool share, not just raw odds differences.
+- Distinguish direction, magnitude, acceleration, and persistence of a move; a brief spike that reverses is different from a sustained repricing.
+- Condition on pool size or available turnover where possible. The same percentage move in a small pool and a large pool need not carry the same information.
+- Compare early, intermediate, and near-close market states. The final price can aggregate information unavailable in earlier snapshots, but should not be used as a pre-race feature if it was not available at the prediction timestamp.
+- Test whether late movement predicts outcomes after controlling for the model's pre-market probability and baseline market probability.
+- Avoid look-ahead leakage: predictions must use only odds snapshots captured before the declared decision cutoff; realized payout is an evaluation outcome, not a feature.
+
+### Proposed boat-race implementation
+- Define fixed snapshot windows relative to the official betting close (for example, several minutes before close and the final available pre-close snapshot); record actual timestamp and missingness rather than assuming every race has every snapshot.
+- Derive normalized log-odds or implied-probability changes, rank changes, and persistence/reversal indicators for each combination.
+- Add race-level pool concentration and market turnover if reliable data is available; mark unavailable pool data rather than proxying it with final odds.
+- Evaluate incremental value in nested models: racer/flow model; model plus early market; model plus late movement. Keep each prediction timestamp explicit.
+- Report Brier/log loss and calibration for probability forecasts, plus hit rate and ROI for the fixed six-ticket strategy. Pair all comparisons on the same settled races.
+- Test whether late movement helps only certain categories (e.g. combinations containing a longshot) and correct for multiple subgroup comparisons.
+- Evaluate final payout separately from forecast probability: a late odds shortening may improve estimated chance while reducing expected return.
+
+### Evidence and limits
+- A 2025 Japanese horse-racing study using interim odds reports that last-minute odds changes are associated with realized returns and can attenuate patterns seen using final odds alone.
+- This is suggestive evidence that the path of odds can matter, but it concerns Japanese horse racing, not boat racing; it does not establish that a late move is a profitable or stable signal in boat-race markets.
+- The boat-race project must test whether the effect survives chronological holdout, pool-size controls, and comparison with its existing independent model.
+
+### Adoption decision
+- **Methodology candidate:** timestamped market-path features and strict decision-time replay.
+- **Boat-race hypothesis:** unverified; requires historical interim odds, timestamps, and market-depth data.
+- **Production:** no change. Do not chase late odds movements or alter picks until out-of-time incremental performance is demonstrated.
+
+### References
+- Hanyu, Ishii, Otani & Teramoto (2025), "Are Final Market Prices Sufficient for Information Aggregation? Evidence from Last-Minute Dynamics in Parimutuel Betting": https://arxiv.org/abs/2509.14645
+- Sørensen, "The Timing of Bets and the Favorite-Longshot Bias": https://web.econ.ku.dk/sorensen/Papers/tobaflb.pdf
+
 ## Validation rules for future notes
 1. Separate facts available before betting close from post-race facts.
 2. Record source, observation window, sample size, exclusions, and calculation method.
