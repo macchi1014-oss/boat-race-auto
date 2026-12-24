@@ -2261,3 +2261,43 @@ A change in feature distribution does not necessarily mean the model's predictiv
 
 - Evidence grade: B for general drift-diagnosis methodology; C for boat-race transfer.
 - Status: research only; not adopted.
+
+
+## Batch 062 — Partial pooling for sparse racer, venue, course, and interaction estimates
+
+### 1. Avoid both raw small-sample rates and over-generalized global averages
+- Research basis:
+  - https://mc-stan.org/learn-stan/case-studies/pool-binary-trials.html demonstrates hierarchical partial pooling for repeated binary outcomes and evaluates predictions on future trials.
+  - https://www.degruyterbrill.com/document/doi/10.1515/jqas-2017-0066/html studies hierarchical Bayesian models for individual soccer performance, including missing observations and holdout prediction.
+  - https://pmc.ncbi.nlm.nih.gov/articles/PMC10799012/ discusses hierarchical athlete-performance evaluation and validation that respects season/group structure.
+- Research hypotheses for boat racing:
+  1. Estimate racer ability from an overall population baseline plus racer-specific deviation, rather than using a raw win/place rate alone.
+  2. Extend the hierarchy to racer × actual course, racer × venue, and racer × motor effects only when the data support those levels.
+  3. Let estimates with little evidence shrink more strongly toward the appropriate parent group; let well-supported estimates retain more individual variation.
+  4. Use venue/course parent baselines where they are justified, instead of shrinking every subgroup to one nationwide average.
+  5. Keep distinct latent quantities for underlying ability, tactical style, execution consistency, and current form; do not collapse them into a single unexplained rating.
+
+### 2. Partial pooling is not a license to invent precision
+- Show uncertainty intervals and effective sample sizes for every subgroup estimate.
+- A racer with very few observations should have a cautious estimate and wide uncertainty, not an extreme ranking based on one or two results.
+- Missing or selectively observed races need explicit treatment; absence of a result is not automatically a poor performance.
+- Use robust priors and sensitivity analysis so that the result is not driven by one arbitrary prior choice.
+
+### 3. Use the hierarchy to improve the all-24-venue model without overfitting
+- Candidate structure: population → venue → actual course → racer → racer-course interaction, with separate motor and environmental components where sample size permits.
+- Test simpler hierarchies before adding deeper interactions; compare out-of-time predictive gain against complexity and calibration cost.
+- For new or low-volume venue/racer combinations, use parent-level information while retaining uncertainty.
+- Evaluate both known racers in future races and genuinely sparse/new subgroup cases separately.
+
+### 4. Validation protocol
+- Use chronological holdouts, and group-aware splits when testing generalization to unseen racers or venues.
+- Compare no-pooling raw rates, complete pooling global rates, and partial-pooling estimates on identical future races.
+- Report log loss/Brier score, calibration, finish-order probability quality, subgroup interval coverage, six-ticket hit rate, ROI, and drawdown.
+- Include posterior predictive checks and sensitivity to prior/structure choices.
+- Adopt only if the partial-pooling model improves future prediction reliably without hiding important subgroup failures.
+
+### Batch 062 validation warning
+Repeated observations from the same racer, venue, meeting, or motor are dependent. Randomly splitting individual races can leak group-specific information into both training and test sets and exaggerate performance. Match the split to the intended use: chronological prediction for known groups, and group-held-out evaluation for unseen racers/venues. The cited sources are general sports/statistical methods; they do not establish a performance gain for Japanese boat-race prediction.
+
+- Evidence grade: B for general hierarchical/partial-pooling methodology; C for boat-race transfer.
+- Status: research only; not adopted.
