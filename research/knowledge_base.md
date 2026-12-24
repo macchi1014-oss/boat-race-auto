@@ -541,6 +541,26 @@ Sources:
 - Kyotei Mania, caution on racer/motor compatibility and interpreting motor win rate: https://kyotei-mania.com/motor-analysis
 - Tenji Scope, current motor histories and recent users: https://tenjiscope.com/data/motors
 
+## Batch 010 — Racer × motor compatibility and extracting motor performance
+
+1. Separate motor baseline from racer-specific extraction. A high motor win rate can reflect strong prior users; a low rate can reflect weak users, poor course mix, or difficult opponents. Compare each user's meet performance with their own pre-use baseline rather than raw motor results alone.
+2. Use a performance residual: observed points/rate minus expected performance given racer ability, actual course, venue, grade, opponent strength, and time period. Aggregate residuals over recent motor users to estimate motor contribution; shrink sparse motor/user samples.
+3. Model compatibility as an interaction, not a memorized racer×motor pair. Candidate interaction dimensions include the racer's start distribution and attack style; the motor's acceleration/straight-line/turning/exit profile; and the course/venue scenario. Pair-specific samples are often too sparse for a raw lookup.
+4. Treat motor performance as a vector rather than one scalar: start/acceleration response, straight-line extension, turn entry/rotation, exit acceleration, and rideability/balance. A motor that excels in straight-line extension may not be best for a racer whose advantage depends on precise turning and stable rideability. This is a hypothesis to test, not a fixed style rule.
+5. Compare exhibition measurements against the same racer's own historical exhibition profile, not only the field ranking. A racer who routinely records fast exhibition times should not receive a large bonus for an ordinary fast time; a meaningful improvement versus their own baseline is more informative.
+6. Existing public data concepts support this decomposition: Boat Advisor's motor win-rate point subtracts the user's recent win rate from motor win rate; its exhibition point compares current-meet average exhibition rank with the racer's recent average. Kyotei Biyori's motor-history graph compares motor meet results with the user's pre-use results and provides the previous user's pre-use six-month stats.
+7. Suggested feature set: motor_adjusted_residual_recent6_meets; current_user_pre_motor_baseline; current_user_motor_residual; exhibition_rank_delta_vs_racer_baseline; start_response_delta; straight_turning_balance_profile; racer_style_x_motor_profile; sample_size_and_shrinkage.
+8. Validation: test (A) raw motor metrics, (B) adjusted motor residual, (C) adjusted residual plus racer×motor interaction. Use chronological walk-forward tests, hold out later dates and venues, prevent same-meet leakage, and evaluate calibration, exact six-ticket hit rate, ROI, and net profit. Do not adopt unless improvement is repeatable out of sample.
+9. Evidence quality: public provider documentation establishes that these comparative metrics are available and how some are calculated; descriptive articles about “stretch type” vs “turning type” and racer compatibility are useful hypotheses but are not robust causal evidence. Validate all style interactions empirically.
+
+Sources:
+- Boat Advisor data definitions, motor win-rate point and exhibition point: https://boat-advisor.com/soft/manual/data_keyword.htm
+- Kyotei Biyori update notes, motor history graph and prior user's pre-use six-month results: https://www.kyoteibiyori.com/vup/
+- Kyotei Mania, motor win rate confounding and prior-user/racer compatibility caveat: https://kyotei-mania.com/motor-analysis
+- Funelog, motor characteristics and racer compatibility as hypotheses: https://funelog.org/column/【競艇】ボートレースのモーター（エンジン）について/
+- KCBN, rider rideability/balance and exhibition interpretation: https://kcbn.jp/boatrace-motor/
+- Boat Race Tamagawa research guide, published racecard fields including racer course stats, motor stats, exhibition, ST and parts-change information: https://www.boatrace-tamagawa.com/uploads/cdn/banner/pr_banner/pc/data/20250606_kenkyu.pdf
+
 ## Validation rules for future notes
 1. Separate facts available before betting close from post-race facts.
 2. Record source, observation window, sample size, exclusions, and calculation method.
