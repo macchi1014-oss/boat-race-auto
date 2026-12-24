@@ -2947,3 +2947,42 @@ The cited continuous-footage findings come from football and other sports, not J
 
 - Evidence grade: B for full-sequence event-detection and annotation-evaluation principles; C for transfer to Japanese boat racing.
 - Status: research only; not adopted.
+
+
+## Batch 080 — Reforecast after race-card changes: model the changed field, not just the changed row
+
+### 1. A late change can alter the entire race structure
+- Research basis:
+  - https://www.boatrace.jp/owpc/pc/race/information?hd=20261031&jcd=13 (BOAT RACE official race information) records race incidents, motor/boat changes, absences, and returns during a meeting.
+  - https://www.boatrace.jp/owpc/pc/race/racelist?hd=20261224&jcd=13&rno=4 (BOAT RACE official race-card page) shows the race-card context and links to race information, odds, and immediate pre-race information.
+  - https://www.frontiersin.org/journals/sports-and-active-living/articles/10.3389/fspor.2021.678489/full (2021 sports decision-support research) discusses the data-quality and last-minute-change problem in participant availability; the sport differs, but the need to update the modeled field after a roster change is transferable as a process principle.
+- Research hypotheses for boat racing:
+  1. A withdrawal, disqualification/賞典除外, racer substitution where applicable, or motor/boat change can invalidate more than one row of the original feature table.
+  2. Removing or changing one racer can alter the likely entry order, start matchup, first-turn attack paths, and the relative opportunity of the remaining boats; simply deleting the affected racer while retaining all other predicted probabilities is not coherent.
+  3. A motor/boat change should reset or qualify the affected equipment history from the effective date/race; prior performance on the old equipment must not be attributed uncritically to the new equipment.
+  4. The effect of a change is conditional on the replacement, lane/course, remaining field, venue, and race-flow assumptions; do not apply a fixed universal penalty.
+  5. Official race-information records show that motor/boat changes and absences are real operational events, but they do not by themselves quantify the effect on winning probability or prove a betting edge.
+
+### 2. A practical change-impact ledger
+- Store each race-card version as a snapshot with race ID, retrieval timestamp, source, and effective-from race/time.
+- Classify the event: racer absent/withdrawn, racer status or eligibility changed, motor changed, boat changed, race-card/entry-order correction, or other official notice. Keep the official wording and normalized category separately.
+- Mark the previous forecast as a forecast for the previous field version; do not overwrite it. Generate a new version only after confirming the change and its effective time.
+- Rebuild the entire race feature matrix after a field change. Recalculate field-relative variables, course/start matchups, interaction features, and the joint finish-order distribution.
+- For equipment changes, split the racer's history into old-equipment and new-equipment periods. Use only observations after the change to estimate new-equipment performance; initially shrink sparse new-equipment estimates toward a conservative prior.
+- For uncertain or unconfirmed reports, maintain explicit scenarios (change confirmed / not confirmed) and avoid silently treating a rumor as fact.
+- Record which of the six tickets changed, which probabilities moved, and why. Separate a genuine model update from a ticket reshuffle caused only by a data correction.
+
+### 3. Validation protocol
+- Construct a historical audit set of races with official changes and a matched control set without changes. Use only records available before each forecast cutoff.
+- Compare three policies on identical races: stale forecast (diagnostic only), simple row-level patch, and full-field reforecast. Do not deploy the stale policy; it is a baseline to quantify the cost of ignoring updates.
+- Evaluate forecast quality, six-ticket hit rate, ROI, ticket churn, update latency, and the fraction of changes correctly detected. Keep probability quality and betting returns separate.
+- Stratify by change type and effective timing; do not pool motor/boat changes with racer withdrawals as if their mechanisms were identical.
+- Check that historical equipment records are correctly segmented and that no post-change results leak into the pre-change estimate.
+- Report coverage: how many official changes were detected, how many source records were delayed or unavailable, and how often the system failed to rebuild before the race cutoff.
+- Require chronological out-of-sample replication and race/meeting-aware uncertainty intervals before considering any update policy for production.
+
+### Batch 080 validation warning
+The official BOAT RACE pages establish that changes and absences are recorded, not the predictive magnitude of their effects. The broader sports-availability research is not boat-race-specific. A reforecast may improve consistency while leaving hit rate or ROI unchanged; it can also hurt if noisy reports trigger unnecessary updates. This batch adds a change-management and validation protocol only; it does not demonstrate improved hit rate/ROI and does not authorize production adoption.
+
+- Evidence grade: A for existence of official race-information records; B for general late-change handling principles; C for predictive transfer to Japanese boat racing.
+- Status: research only; not adopted.
