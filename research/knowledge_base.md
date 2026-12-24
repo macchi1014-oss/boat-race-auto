@@ -2531,3 +2531,39 @@ EVSI depends on the decision set, utility definition, prior uncertainty, and a c
 
 - Evidence grade: B for general value-of-information and sequential-evaluation methodology; C for transfer to Japanese boat racing.
 - Status: research only; not adopted.
+
+
+## Batch 069 — Multiple-comparison bias and the winner's curse in strategy research
+
+### 1. The best result among many tested variants is likely to be optimistically biased
+- Research basis:
+  - https://www.nber.org/papers/w20592 (Harvey, Liu & Zhu, "...and the Cross-Section of Expected Returns", 2016) explains how extensive strategy/model search raises the evidential bar for declaring a discovered effect real.
+  - https://www.sciencedirect.com/science/article/pii/S0304405X183015itsiaq (Bailey et al., 2017, "The Probability of Backtest Overfitting") develops methods to assess the risk that the best backtest configuration is selected because it fits historical noise.
+  - https://link.springer.com/article/10.1007/s10479-021-04169-w discusses data snooping and multiple testing in predictive model evaluation.
+- Research hypotheses for boat racing:
+  1. Count and preserve every tested model variant, parameter set, feature combination, ticket-selection rule, and evaluation window, including failed experiments.
+  2. Treat the best-performing result among many variants as a candidate requiring stronger independent confirmation, not as the new champion by default.
+  3. Keep a final chronological holdout that is not repeatedly inspected during feature design or parameter tuning.
+  4. Where many candidates are screened, use nested chronological validation or a pre-registered limited comparison set; consider multiple-testing-aware diagnostics as supplements, not replacements for a genuine future holdout.
+  5. Record the number of experiments and selection path so a later reviewer can distinguish a pre-specified hypothesis from a post-hoc discovery.
+
+### 2. Apply stricter scrutiny to six-ticket ROI than to ordinary classification scores
+- ROI is a ratio of total payout to total stake and can be dominated by a small number of rare high-payout hits.
+- For every candidate, report hit rate, probability scores, total stake, total return, net profit, drawdown, number of settled races, and contribution of the largest one/three/five payouts.
+- Compare candidates on identical races with paired differences; do not select a variant because it has the highest standalone ROI on a different sample.
+- Repeat comparisons across several chronological blocks and venues; inspect whether the apparent gain survives removal of no data, while transparently reporting concentration sensitivity (do not silently delete large wins).
+- Keep exploratory subgroup discoveries separate from confirmatory tests. A venue or racer subgroup discovered by scanning many slices needs a fresh later sample.
+
+### 3. Validation protocol
+- Before each experiment batch, specify the hypothesis, candidate variants, primary metric, holdout period, and adoption threshold.
+- Maintain an experiment ledger containing all tried variants, dates, data cutoff, code/configuration hash, sample counts, and results.
+- Tune only within earlier training windows; evaluate the selected candidate on the next untouched chronological block.
+- If many candidates are tested, use nested walk-forward evaluation and, where suitable, a multiple-testing or backtest-overfitting diagnostic.
+- Require the selected challenger to beat the unchanged champion on the same future races, with uncertainty intervals and consistent direction across more than one time block.
+- If the apparent advantage disappears on the untouched block, classify it as exploratory/noise-consistent and do not promote it.
+
+### Batch 069 validation warning
+Multiple-testing corrections depend on the dependence among candidate strategies and on the full experiment-selection history; a simple Bonferroni correction or one backtest-overfitting statistic is not a universal fix. A final holdout can itself become contaminated if repeatedly inspected and used to redesign the model. Heavy-tailed payouts make ROI particularly vulnerable to winner's-curse selection. These sources motivate stricter research discipline but do not quantify the actual overfitting risk of the current boat-race system.
+
+- Evidence grade: B for general strategy-selection and backtest-overfitting methodology; C for transfer to Japanese boat racing.
+- Status: research only; not adopted.
