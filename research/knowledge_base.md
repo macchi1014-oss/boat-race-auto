@@ -2567,3 +2567,40 @@ Multiple-testing corrections depend on the dependence among candidate strategies
 
 - Evidence grade: B for general strategy-selection and backtest-overfitting methodology; C for transfer to Japanese boat racing.
 - Status: research only; not adopted.
+
+
+## Batch 070 — Decision-focused evaluation: does a better forecast produce a better six-ticket decision?
+
+### 1. Forecast quality and decision quality are related but not interchangeable
+- Research basis:
+  - https://www.degruyterbrill.com/document/doi/10.1515/jqas-2019-0089/html (Wheatcroft, 2021) explains that proper scoring rules compare probabilistic forecasts, but a forecast can score well and still be unsuitable for the particular decision it is meant to support.
+  - https://www.sciencedirect.com/science/article/pii/S266682702400015X studies sports-betting model selection and reports that calibration-based selection outperformed accuracy-based selection in its NBA betting experiment; this is evidence from a different sport and market, not proof for boat racing.
+  - https://www.eecs.harvard.edu/cs286r/courses/fall10/papers/Gneiting07.pdf reviews strictly proper scoring rules and their role in evaluating probability distributions.
+- Research hypotheses for boat racing:
+  1. Keep two evaluation layers: (a) probability forecast quality for win/top-two/complete-order events, and (b) quality of the actual fixed six-ticket decision.
+  2. A challenger may improve log loss/Brier score but leave the selected six tickets unchanged; conversely, a small probability change near the ticket-selection boundary may change the six tickets while barely changing aggregate forecast scores.
+  3. Evaluate the forecast at the exact decision cutoff and the ticket set generated from that forecast; do not evaluate an idealized decision using information that was unavailable at the time.
+  4. Compare the model's selected six-ticket set with simple baselines and a clearly labelled hindsight oracle. The hindsight oracle is only an upper-bound diagnostic and must never be presented as a feasible strategy.
+  5. Measure decision regret relative to a feasible pre-race benchmark: difference in realized utility between the model's chosen ticket set and a pre-specified alternative policy, using identical races and stakes.
+
+### 2. Evaluate the six-ticket decision directly without losing probability diagnostics
+- Freeze the ticket-generation rule, six-ticket count, stake allocation, and odds/payout snapshot time before each test block.
+- For each settled race, preserve the full candidate probability distribution, chosen tickets, actual payout, total stake, and whether the ticket set changed relative to the champion.
+- Report probability metrics (log loss, Brier score, calibration) separately from decision metrics (six-ticket hit rate, total return/stake, net profit, drawdown, and paired utility difference).
+- Where pari-mutuel payout is used, preserve the actual settled payout and the point-in-time odds/payout assumptions separately; do not assume a displayed pre-race odds value equals the final payout.
+- Measure ticket-set churn: how often a small model update changes one or more of the six combinations, and whether changed tickets produce repeatable incremental value.
+- Use a fixed baseline policy (e.g. unchanged champion or a simple course/racer baseline) and paired race-level or cluster-aware comparisons; avoid comparing strategies on different race samples.
+
+### 3. Validation protocol
+- Pre-register the primary decision utility and the probability-quality metrics; do not choose whichever metric looks best after seeing results.
+- Use chronological walk-forward evaluation with immutable prediction snapshots and valid settled-result joins.
+- Compare forecast quality and decision quality on exactly the same eligible races; report sample counts and missing/settlement exclusions.
+- Use paired cluster-aware intervals for differences in ROI, profit, hit rate, and proper scores; retain high-payout concentration analysis.
+- Run sensitivity tests for stake/payout assumptions and the timing of odds snapshots.
+- Adopt a challenger only if it improves the pre-specified decision objective without unacceptable deterioration in probability calibration, and if the gain persists across later blocks.
+
+### Batch 070 validation warning
+Decision utility depends on the actual ticket rules, stake constraints, payout mechanics, and the user's objective. A hindsight oracle is not deployable and can create a misleadingly large benchmark gap. Probability scores and realized ROI answer different questions; neither should replace the other. The cited sports-betting result is specific to its dataset and betting setup and does not establish a positive edge for Japanese boat racing.
+
+- Evidence grade: B for general probabilistic forecast and decision-evaluation principles; C for transfer to Japanese boat racing.
+- Status: research only; not adopted.
