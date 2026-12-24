@@ -9,6 +9,7 @@ from pathlib import Path
 SHADOW = Path("data/second_third_ordering_live_shadow.csv")
 RESULTS = Path("data/race_results.csv")
 OUT = Path("data/second_third_ordering_evaluation.json")
+AUDIT = Path("data/second_third_ordering_provenance_audit.json")
 LAMBDAS = (0.0, 0.10, 0.25, 0.50)
 PRIMARY = 0.25
 STAKE = 600
@@ -100,6 +101,14 @@ def paired_bootstrap(rows, left, right, seed):
 
 
 def main():
+    if not AUDIT.exists():
+        raise SystemExit("Missing exact-input provenance audit; refusing to evaluate.")
+    audit = json.loads(AUDIT.read_text(encoding="utf-8"))
+    if (audit.get("parity_failure_count") != 0 or
+            audit.get("full_pick_parity_count") != audit.get("exact_input_replay_rows") or
+            audit.get("max_probability_mass_error", 1.0) >= 1e-8 or
+            not audit.get("exact_input_replay_rows")):
+        raise SystemExit("Exact-input provenance audit failed; refusing to evaluate.")
     shadow = read_csv(SHADOW)
     results = read_csv(RESULTS)
     result_map = {
@@ -114,6 +123,14 @@ def main():
             "course_known_count_parity",
         )
         if any(r.get(f) != "True" for f in parity_fields):
+            continue
+        try:
+            lag = float(r.get("race_snapshot_lag_seconds") or -1)
+        except ValueError:
+            continue
+        if lag < 0 or lag > 300:
+            continue
+        if r.get("race_snapshot_captured_at") >= r.get("closed_at"):
             continue
         probs = json.loads(r["probabilities_json"])
         if len(probs) != 120 or abs(sum(probs.values()) - 1.0) >= 1e-8:
@@ -176,6 +193,7 @@ def main():
         "research_only": True, "live_predictions_unchanged": True,
         "eligibility": {
             "exact_provenance_rows": len(shadow), "settled_valid_joined_rows": len(joined),
+            "provenance_audit": audit,
             "dates": dates, "excluded_invalid_or_unsettled": len(shadow) - len(joined),
             "split": {"train_dates": sorted(train_dates), "holdout_dates": sorted(holdout_dates)},
         },
