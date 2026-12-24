@@ -225,6 +225,77 @@ Proposed scenario logic for testing, not a rule:
 - The runner-up statistics are conditional on a specific winner/course/method and historical sample; do not treat them as unconditional 2nd-place probabilities.
 - Entry index and predicted entry are pre-race estimates; actual entry is only known after start exhibition and must not leak into earlier prediction snapshots.
 
+## Batch 005 — Recent form, class lag, and series-level incentives
+
+### 1. Separate the class label from current ability
+- Sources:
+  - https://kyoteidb.com/data
+  - https://zenailab.jp/kyotei-racer-data/
+  - https://kyotei-japan.com/kyubetsu.html
+- The class applied to a racer is based on a past review period and is then used in the following half-year period; it is not a real-time ability rating.
+- KyoteiDB documents that official term records contain class, starts, wins, win rate, quinella rate, average ST, finals appearances and wins. Its term data is separated from its own rolling/annual aggregates.
+- A recent independent analysis reports that displayed national win rate can change during a month and often differs from the closed-term value; class and rolling current form therefore represent different time windows.
+- A large current-class aggregation (75,040 races, 2025-08-13 to 2026-12-23) reports course-1 win rate 71.3% for A1 vs 39.8% for B1. Important limitation: the analysis assigns the current class retrospectively to the full period, so class-transition dates are not represented historically and the measured class gap may be understated or distorted.
+- Interpretation: class is a useful prior for baseline ability, but should not override recent performance. Keep separate fields for (a) class at race date, (b) official term performance, and (c) rolling recent performance.
+- Evidence grade: A for official term-data definitions; B/C for secondary aggregations and interpretation.
+- Status: research only; no class-based production weight change.
+
+### 2. Do not average term win rates as if they were equivalent observations
+- Source: https://kyoteidb.com/data
+- KyoteiDB notes that its annual/all-time win rate is calculated from race-level points and starts, not by simply averaging half-year term win rates.
+- Interpretation: when constructing a long-term racer baseline, aggregate the underlying starts/points (or use a correctly weighted estimate); an unweighted mean of term percentages can overweight short or low-volume terms.
+- Hypothesis: calculate long-term baseline from race-level observations with time decay, and retain term-level statistics as separate features to capture development or decline.
+- Evidence grade: A for the documented calculation distinction; predictive gain untested.
+- Status: research only.
+
+### 3. Class-transition windows need explicit time alignment
+- Sources:
+  - https://kyoteidb.com/guide/class-border
+  - https://boatrace-db.jp/trank/racer/
+- Class review uses a defined past performance window, while the new class becomes effective later. The 2026 second-half border analysis explicitly distinguishes the review period (2025-11-01 to 2026-04-30) from the applied class period.
+- Interpretation: a racer who has just moved up or down may have a current ability profile that differs from the class label's underlying historical sample. The transition itself is not automatically a positive or negative signal; it is a timestamped context feature.
+- Hypotheses:
+  1. Store class-at-race-date and the previous class separately.
+  2. Add “days since class transition” and recent rolling performance relative to the new class cohort.
+  3. Test whether newly promoted racers outperform/underperform class peers only after controlling for current rolling form, opponent strength, course and sample size.
+- Evidence grade: A for the official time-window concept; predictive effect untested.
+- Status: research only.
+
+### 4. End-of-term “勝負駆け” is a plausible motivation/context feature, not a guaranteed effort boost
+- Source: https://kyoteidb.com/guide/class-border
+- The review period ends on April 30 and October 31; the source describes the final part of April/October as a period when racers may be trying to secure promotion or retain class.
+- Interpretation: class-border proximity may affect strategic context, but “needs points” does not prove higher effort or better performance. It may also increase risk-taking, and the direction can vary by racer and race situation.
+- Hypotheses:
+  1. Calculate each racer's estimated distance to the relevant class threshold using only information available at that date.
+  2. Compare near-border racers with matched controls in the same venue, class, course, series day and opponent-strength band.
+  3. Measure not only win rate but also F/late-start rate, disqualification, finish variance and decision-method mix.
+  4. Treat the signal as uncertain and avoid hard-coded “勝負駆け補正” until out-of-time validation.
+- Evidence grade: B for the timing/mechanism; C for any behavioral prediction.
+- Status: research only; not adopted.
+
+### 5. Series points and qualification pressure are not interchangeable with race-winning ability
+- Sources:
+  - https://boatrace-db.jp/guide/tokutenritsu/
+  - https://kyoteidb.com/races/score
+- Series score rate is calculated from race points, deductions and number of starts; qualification for semi-finals depends on the event's format and current standings. Some events have special point allocation, and F/late start or disqualification can affect eligibility separately from points.
+- KyoteiDB reports historical semi-final cutline summaries across 15,622 meetings (1997 onward): median cutline 5.80 overall, 6.00 for SG; these are descriptive historical summaries, not universal thresholds.
+- Interpretation: series standing can change the strategic incentives and future race assignments, but the score rate is partly a summary of results already observed. It should not be treated as a direct measure of hidden current speed or effort.
+- Hypotheses:
+  1. Use current series score/standing only as a context variable for remaining race strategy and qualification probability.
+  2. Include event-specific scoring rules, deductions, and award exclusion; do not apply one universal cutoff.
+  3. Test whether qualification pressure predicts changes in start aggressiveness, risk indicators, and finish distribution after controlling for racer ability and race assignment.
+  4. Do not use final series rank or future race assignment in earlier race predictions.
+- Evidence grade: A for scoring-rule documentation; B/C for predictive implications.
+- Status: research only; not adopted.
+
+### Batch 005 validation warnings
+- Class is a lagged category; never backfill today's class into historical races.
+- Use race-date snapshots of rolling stats. Do not let later starts alter an earlier prediction's “recent form”.
+- Weight term/rolling rates by sample size or use hierarchical shrinkage; do not take a simple average of percentages from unequal samples.
+- “勝負駆け” and qualification pressure are hypotheses about incentives, not evidence that a racer will perform better. Validate both positive and negative outcomes, including risk/variance.
+- Series score and standings are post-start accumulated outcomes; use only the standings known at the prediction timestamp.
+- Keep every feature research-only until chronological holdout testing shows a robust improvement over the current baseline.
+
 ## Validation rules for future notes
 1. Separate facts available before betting close from post-race facts.
 2. Record source, observation window, sample size, exclusions, and calculation method.
