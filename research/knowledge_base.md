@@ -2335,3 +2335,43 @@ Epistemic and aleatoric uncertainty are not directly observable labels; their se
 
 - Evidence grade: B for general predictive-uncertainty methodology; C for boat-race transfer.
 - Status: research only; not adopted.
+
+
+## Batch 064 — Decomposing probabilistic forecast quality into reliability, resolution, and outcome uncertainty
+
+### 1. A single hit-rate or score does not explain why a forecast succeeds or fails
+- Research basis:
+  - https://rmets.onlinelibrary.wiley.com/doi/10.1002/qj.4478 (2023) explains conditional decomposition of proper scores into outcome uncertainty, forecast resolution, and reliability/calibration.
+  - https://www.cambridge.org/core/journals/judgment-and-decision-making/article/weighted-brier-score-decompositions-for-topically-heterogenous-forecasting-tournaments/8172E04F2DBC601DA5D953D4685CA346 (2023) discusses limitations of conventional Brier decompositions when forecasts concern heterogeneous events or have unequal weights.
+  - https://journals.ametsoc.org/view/journals/mwre/137/5/2009mwr2715.1.xml explains reliability and resolution as distinct properties of ensemble forecasts.
+- Research hypotheses for boat racing:
+  1. Decompose probability forecast quality, where mathematically appropriate, into calibration/reliability, resolution/discrimination, and outcome uncertainty.
+  2. Reliability asks whether events assigned probability p occur at approximately frequency p.
+  3. Resolution asks whether the model meaningfully distinguishes easier and harder races or candidates, rather than issuing nearly identical probabilities everywhere.
+  4. Outcome uncertainty describes how intrinsically variable the observed race outcomes are in the evaluation population; it is not itself a model defect.
+  5. Apply the decomposition to clearly defined events (e.g., a racer wins, finishes top two, or a specific ordered ticket occurs) and separately evaluate the joint finish-order distribution with a suitable proper scoring rule.
+
+### 2. Use the decomposition to choose the right kind of model improvement
+- If reliability is weak, investigate overconfidence/underconfidence and calibration by venue, course, and confidence band.
+- If resolution is weak but reliability is acceptable, investigate whether useful distinctions are missing (racer tendencies, tactical interactions, motor context, exhibition response, or race-flow features).
+- If outcome uncertainty is high even for well-calibrated forecasts, avoid assuming that another feature or more complex model will necessarily solve the problem.
+- Do not improve apparent resolution by making probabilities more extreme unless calibration remains sound on later data.
+
+### 3. Evaluate conditional reliability, not only one overall calibration figure
+- Report calibration separately by venue, actual entry course, racer class, field strength, weather regime, confidence band, and model-disagreement band when sample sizes permit.
+- Use uncertainty intervals and minimum sample rules; sparse subgroups should be pooled cautiously rather than over-interpreted.
+- Keep subgroup discovery separate from confirmatory evaluation to avoid selecting only the slices that look favorable.
+- For ticket decisions, retain the separate six-ticket hit rate, payout/ROI, and drawdown metrics; proper probability scores do not by themselves establish profitability.
+
+### 4. Validation protocol
+- Use fixed pre-race probability forecasts and later settled outcomes; preserve prediction-time provenance.
+- Compare the unchanged champion and each challenger on identical chronological samples.
+- Report log loss and multiclass Brier score, calibration/reliability diagrams, resolution where a defensible decomposition exists, exact-order hit rate, six-ticket hit rate, ROI, and drawdown.
+- State the exact event definition, weighting scheme, binning method, and sample count for every decomposition.
+- Use chronological holdouts and confidence intervals; keep a no-change decision when the apparent gain is within sampling uncertainty.
+
+### Batch 064 validation warning
+Classical Brier decompositions are easiest to interpret for well-defined binary events and can depend on binning; a decomposition for heterogeneous races, multi-class finish orders, or unequal ticket stakes needs an explicitly justified scoring framework. Do not compare decompositions calculated with different event definitions or bins as if they were directly interchangeable. General forecasting research does not prove a gain in Japanese boat-race prediction.
+
+- Evidence grade: B for general probabilistic forecast evaluation; C for transfer to boat-race decisions.
+- Status: research only; not adopted.
