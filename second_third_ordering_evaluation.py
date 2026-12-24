@@ -149,11 +149,30 @@ def main():
             continue
         joined.append((r, winner, payout))
 
-    if not joined:
-        raise SystemExit("No exact-provenance settled rows; refusing to evaluate.")
     dates = sorted({r["date"] for r, _, _ in joined})
-    if len(dates) < 5:
-        raise SystemExit("Fewer than five settled dates; insufficient chronological split.")
+    if not joined or len(dates) < 5:
+        report = {
+            "research_only": True,
+            "live_predictions_unchanged": True,
+            "status": "insufficient_sample",
+            "eligibility": {
+                "exact_provenance_rows": len(shadow),
+                "settled_valid_joined_rows": len(joined),
+                "settled_dates": dates,
+                "minimum_settled_dates_required": 5,
+                "excluded_invalid_or_unsettled": len(shadow) - len(joined),
+                "provenance_audit": audit,
+            },
+            "decision": "wait_for_more_settled_dates_no_adoption",
+            "notes": [
+                "No performance comparison is reported until at least five settled dates are available.",
+                "Exact-input provenance checks are still performed before this eligibility gate.",
+                "Live prediction logic and ticket selection are unchanged.",
+            ],
+        }
+        OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(json.dumps(report, ensure_ascii=False))
+        return
     split_index = max(1, min(len(dates)-1, int(len(dates) * 0.60)))
     train_dates = set(dates[:split_index])
     holdout_dates = set(dates[split_index:])
