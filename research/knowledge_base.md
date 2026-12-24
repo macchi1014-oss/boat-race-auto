@@ -2093,3 +2093,43 @@ When the race population or feature distribution changes, how can probability ca
 
 ### Batch 057 validation warning
 Repeated-race analyses are vulnerable to selection bias: racers appearing in later rounds or later races are not a random sample, and race number is entangled with time-of-day and changing conditions. A naïve comparison of early-race and late-race results can mistake field composition or environmental changes for fatigue. Require within-racer controls, condition adjustment, and out-of-time validation before considering any feature.
+
+
+## Batch 058 — Stable-memory and recent-memory models with delayed, cautious adaptation
+
+### 1. Keep a stable model and a recent-condition model as separate specialists
+- Research basis:
+  - https://arxiv.org/abs/1710.06940 describes alternating learners with a long-memory learner for stable concepts and a short-memory learner for transient concepts.
+  - https://www.sciencedirect.com/science/article/pii/S0952197614002437 describes online weighted ensembles that retain older knowledge while adapting to changing data.
+- Research hypotheses for boat racing:
+  1. Maintain a long-window baseline for persistent racer, venue, and course tendencies.
+  2. Maintain a short-window specialist for recent form, motor changes, and temporary venue/environment regimes.
+  3. Combine their calibrated probabilities only when the short-window specialist demonstrates reliable incremental value on chronological validation.
+  4. If recent evidence is sparse, noisy, or contradictory, shrink its contribution toward the stable model rather than allowing a sharp swing.
+  5. Test recurring regimes separately from genuinely new regimes; do not assume every recent shift is permanent.
+- Important distinction: short memory should capture recent information, not simply mean “trust the latest races more.” Its weight must be earned by out-of-time performance.
+
+### 2. Adapt only after outcomes are actually settled and available
+- Research basis:
+  - https://link.springer.com/article/10.1007/s10994-018-5769-2 studies online prediction with delayed, grouped feedback.
+  - https://arxiv.org/abs/2412.08435 discusses the temporal gap between a forecast and the later availability of its ground truth, and the risk of adapting to stale concepts.
+- Research hypotheses:
+  1. Give each prediction a fixed feature cutoff and immutable prediction timestamp.
+  2. Do not update either model or its weights from unsettled, missing, or subsequently revised outcomes.
+  3. When multiple race results become available together, process them as a batch without leaking later outcomes into earlier predictions.
+  4. Keep separate timestamps for race completion, result publication, result validation, and model-update eligibility.
+  5. Re-run evaluation after corrections, while preserving the original prediction and original evaluation history.
+
+### 3. Use a champion–challenger gate, not automatic live replacement
+- Keep the current validated model as champion.
+- Let the recent-condition model operate in shadow mode and log probability forecasts on exactly the same race inputs.
+- Compare log loss/Brier score, calibration, finish-order hit rate, six-ticket hit rate, ROI, drawdown, and subgroup performance on paired chronological samples.
+- Require minimum settled sample size and performance stability across multiple time blocks before promoting a challenger.
+- Define rollback conditions in advance; a temporary improvement in one venue or a handful of high-payout hits is insufficient.
+- Preserve a no-change outcome when evidence is inconclusive.
+
+### Batch 058 validation warning
+The short-window model may appear superior because it is evaluated on the same recent races that motivated its creation, or because late-arriving labels are handled inconsistently. All feature selection, weighting, calibration, and promotion decisions must use only information available before each prediction; final comparison must use untouched chronological holdouts. The cited methods are general machine-learning research, not proof of effectiveness in Japanese boat racing.
+
+- Evidence grade: B for the general adaptation/ensemble methodology; C for transfer to boat-race prediction.
+- Status: research only; not adopted.
