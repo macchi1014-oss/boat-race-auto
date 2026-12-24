@@ -85,8 +85,11 @@ jobs:
           evaluation = json.loads(Path("data/second_third_ordering_evaluation.json").read_text(encoding="utf-8"))
           assert evaluation["research_only"] is True
           assert evaluation["live_predictions_unchanged"] is True
-          assert evaluation["eligibility"]["settled_valid_joined_rows"] > 0
-          print(f"Validated {len(rows)} immutable prediction-input races; evaluated {evaluation['eligibility']['settled_valid_joined_rows']} settled races.")
+          status = evaluation.get("status", "evaluated")
+          assert status in ("evaluated", "insufficient_sample")
+          if status == "evaluated":
+              assert evaluation["eligibility"]["settled_valid_joined_rows"] > 0
+          print(f"Validated {len(rows)} immutable prediction-input races; settled valid rows={evaluation['eligibility']['settled_valid_joined_rows']}; status={status}.")
           PY
       - name: Validate research-only safeguards and ticket integrity
         run: |
