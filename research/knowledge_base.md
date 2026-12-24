@@ -2066,3 +2066,30 @@ When the race population or feature distribution changes, how can probability ca
 - Huang, Ma & Michailidis (2026), "Model-Agnostic Online Certificate-Driven Calibration for Time Series Forecasting Under Distribution Shift": https://proceedings.mlr.press/v337/huang26b.html
 - Gneiting, Balabdaoui & Raftery (2007), "Probabilistic Forecasts, Calibration and Sharpness": https://academic.oup.com/jrsssb/article/69/2/243/7109375
 - Graziani et al. (2021), "Probabilistic recalibration of forecasts": https://www.sciencedirect.com/science/article/pii/S016920701930158X
+
+
+## Batch 057 — Same-day workload, race spacing, and within-series performance changes
+
+### 1. A racer's earlier races may be a context variable, not an automatic fatigue penalty
+- Research basis:
+  - https://pubmed.ncbi.nlm.nih.gov/39898623/ (2025 study of repeated exercise sessions within 24 hours; examines accumulated fatigue and performance).
+  - https://onlinelibrary.wiley.com/doi/10.1002/ejsc.70142 (successive-day middle-distance performance; highlights that repeated efforts can impair performance in some sports, while other settings show little effect).
+  - https://journals.physiology.org/doi/full/10.1152/japplphysiol.00429.2001 (time-varying performance/fatigue response model).
+- Transfer limitation: these are not boat-racing studies. A short boat race has different physical demands, and the evidence does not establish that a racer becomes slower later in a meeting.
+- Research hypotheses:
+  1. Record each racer's race count on the day, elapsed time since the previous start, and cumulative same-day race exposure where reliably available.
+  2. Test whether prior race count or short turnaround predicts subsequent start timing, exhibition-to-race deviation, finish position, or execution-error indicators after controlling for course, opponent strength, weather, race number, and selection effects.
+  3. Estimate racer-specific effects with shrinkage; do not assume a common fatigue response.
+  4. Separate physical workload from schedule/context effects (e.g., race number, changing wind, changing water conditions, and stronger/weaker fields).
+  5. Compare same-day repeated-race effects with next-day effects; do not combine them into one fatigue score.
+- Validation design:
+  - Use chronological holdouts and within-racer comparisons where possible.
+  - Include only information available before the target race; no post-race indicators.
+  - Report sample counts by racer, venue, race number, and turnaround interval.
+  - Check whether any effect improves calibrated finish-order probabilities and the fixed six-ticket evaluation, not merely a raw correlation.
+- Interpretation: if a same-day workload signal is weak or inconsistent, keep it as a monitoring feature only. Do not downgrade a racer simply for having raced earlier.
+- Evidence grade: C for transfer to boat racing (general sports-science evidence only); predictive value in boat racing unknown.
+- Status: research only; not adopted.
+
+### Batch 057 validation warning
+Repeated-race analyses are vulnerable to selection bias: racers appearing in later rounds or later races are not a random sample, and race number is entangled with time-of-day and changing conditions. A naïve comparison of early-race and late-race results can mistake field composition or environmental changes for fatigue. Require within-racer controls, condition adjustment, and out-of-time validation before considering any feature.
