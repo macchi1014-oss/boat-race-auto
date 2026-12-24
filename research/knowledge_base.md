@@ -2864,3 +2864,49 @@ Market odds can be a strong benchmark, but their informativeness varies with liq
 
 - Evidence grade: B for market-benchmark and pari-mutuel timing principles; C for transfer to Japanese boat racing.
 - Status: research only; not adopted.
+
+
+## Batch 078 — Synthetic race-world tests: separate rating error, race-flow error, and irreducible randomness
+
+### 1. Why real results alone cannot identify every source of prediction error
+- Research basis:
+  - https://link.springer.com/article/10.1007/s10257-022-00560-9 (Garnica-Caparrós, Memmert & Wunderlich, 2022) proposes a simulation framework for sports forecasting because observed event outcomes are single realizations from unknown distributions; it separates competitor rating, forecasting method, and validation.
+  - https://pmc.ncbi.nlm.nih.gov/articles/PMC9199346/ (open-access version) explains how controlled artificial data can expose failure modes that are difficult to identify in real competitions.
+- Research hypotheses for boat racing:
+  1. A miss can arise because racer/boat strength was estimated incorrectly, because the race-flow model translated strengths into the wrong order, because an important condition was missing, or because a low-probability event simply occurred.
+  2. A single realized race cannot reveal which explanation is correct. A controlled synthetic environment can, because the data-generating mechanism is known by construction.
+  3. Synthetic tests do not prove real-world predictive power. Their role is to test whether the model behaves sensibly when a known mechanism is present or absent.
+  4. The simulator must include uncertainty and interactions; a deterministic toy world may reward brittle rules that fail in real races.
+
+### 2. Build a small set of controlled race scenarios
+- Create synthetic race populations with known latent racer ability, start reliability, course advantage, motor effect, weather/venue condition, interaction effects, and stochastic race incidents.
+- Generate scenarios separately:
+  - ability-dominant races, where stronger racers usually prevail;
+  - start/slit-dominant races, where start execution strongly affects the first-turn order;
+  - course/venue-dominant races, where positional advantage matters;
+  - motor-condition interactions, where the same motor has different effects across racers or conditions;
+  - high-variance races, where outcomes remain uncertain even with correct inputs;
+  - distribution-shift races, where a previously learned relationship changes.
+- Include controlled ablations: remove one signal at a time, corrupt its measurement, delay its availability, or inject missing-not-at-random data. Keep the true generating values hidden from the model under test.
+- Generate multiple independent seeds and enough races per scenario to distinguish stable behavior from seed luck.
+
+### 3. Diagnose model behavior against known truth
+- Compare the estimated racer strengths with the simulator's known latent strengths; separately compare predicted race-order probabilities with the known generating probabilities.
+- Measure whether the model overreacts to noisy start samples, overweights motor signals, ignores course interactions, or becomes overconfident under shift.
+- Test counterfactual consistency: when one known factor is changed while all other simulated conditions are held fixed, the model's prediction should change in the expected direction only if the modeled relationship supports it.
+- Check probability calibration and full-order coherence as well as six-ticket decision quality; do not let a good ticket result conceal a broken internal probability model.
+- Use synthetic data for unit tests and stress tests, then return to chronological real-data evaluation for any claim about actual performance.
+
+### 4. Validation protocol
+- Pre-register the simulator mechanisms, parameter ranges, expected qualitative behaviors, and failure criteria before running candidate models.
+- Keep simulator code and seeds versioned; separate scenario-generation code from model code to prevent accidental access to hidden truth.
+- Evaluate multiple seeds and parameter settings, including settings intentionally unlike the training generator.
+- Report failures by scenario and mechanism, not only a single aggregate score.
+- Do not tune the model repeatedly to one fixed simulator; rotate held-out seeds and vary plausible generating mechanisms.
+- A candidate that fails basic known-truth tests should not proceed to expensive real-world evaluation. Passing synthetic tests is necessary quality control at most, never proof of profitability.
+
+### Batch 078 validation warning
+Synthetic race data are only as realistic as their assumptions. A model can pass a simulator by learning simulator artifacts, and no simulated return establishes a real betting edge. The cited work is general sports-forecasting methodology, not evidence specific to Japanese boat racing. This batch adds a controlled diagnostic framework only; it does not demonstrate improved hit rate/ROI and does not authorize production adoption.
+
+- Evidence grade: B for the general simulation-based diagnosis principle; C for transfer to Japanese boat racing.
+- Status: research only; not adopted.
