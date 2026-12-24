@@ -2176,3 +2176,44 @@ High disagreement can arise because models are genuinely uncertain, because one 
 
 - Evidence grade: B for general ensemble/abstention methodology; C for boat-race transfer.
 - Status: research only; not adopted.
+
+
+## Batch 060 — Prediction sets for plausible finish orders and empirical coverage
+
+### 1. Represent uncertainty as a set of plausible outcomes, not only one ranked order
+- Research basis:
+  - https://arxiv.org/abs/2208.12084 develops calibrated selective prediction and emphasizes that uncertainty estimates themselves can be unreliable.
+  - https://www.nature.com/articles/s41746-020-00367-3 reviews uncertainty communication and selective prediction, including set-valued outputs such as conformal prediction.
+  - https://arxiv.org/abs/2107.07511 provides a general introduction to conformal prediction and finite-sample marginal coverage guarantees under exchangeability.
+- Research hypotheses for boat racing:
+  1. From the joint finish-order probability distribution, construct a prediction set containing a chosen share of plausible complete finish orders.
+  2. Track the set's empirical coverage: how often the actual ordered result appears in the set.
+  3. Track set size and concentration: a very large set may achieve coverage but provide little useful discrimination.
+  4. Compare coverage and set size by venue, course, weather, confidence band, and model-disagreement band.
+  5. Use the set to describe uncertainty and scenario breadth; do not treat every member as an equally likely outcome.
+
+### 2. Preserve the distinction between probability ranking and coverage guarantee
+- A high-probability ticket is not automatically covered by a statistically calibrated prediction set.
+- A nominal 90% target is a long-run coverage objective under the method's assumptions, not a promise that the next race has a 90% chance of being covered.
+- If race conditions or data distributions shift, exchangeability assumptions may fail; coverage can deteriorate.
+- Any adaptive or venue-specific calibration must be evaluated on future chronological blocks, not on the same races used to choose thresholds.
+
+### 3. Evaluate usefulness for the existing six-ticket format
+- Keep the current output of three main and three backup combinations.
+- Separately record whether each of the six tickets is inside the plausible-order set and whether the actual result is covered by the set.
+- Test whether set size or non-coverage flags identify races where six tickets have unusually low hit probability.
+- Do not automatically expand ticket count or stake when the set is large; first test the fixed-stake policy and its ROI.
+- Compare against simple baselines: top-k orders by probability, entropy bands, and model-disagreement bands.
+
+### 4. Validation protocol
+- Construct prediction sets using only a separate chronological calibration sample.
+- Freeze the prediction set before the target race starts.
+- Report empirical coverage, average set size, coverage-versus-size curves, and subgroup coverage with confidence intervals.
+- Also report log loss/Brier score, exact top-three order hit rate, six-ticket hit rate, ROI, and drawdown; coverage alone is not a profitability metric.
+- Keep an untouched later holdout and record every change to the set-construction rule.
+
+### Batch 060 validation warning
+Conformal coverage guarantees generally rely on exchangeability or related assumptions; sequential races share racers, venues, series conditions, and time-varying environments, so naïve random splitting can overstate validity. Use chronological evaluation, inspect dependence and drift, and describe any coverage target as empirical unless the required assumptions are justified. The cited methods are general statistical methodology, not evidence of improved boat-race betting performance.
+
+- Evidence grade: B for general prediction-set methodology; C for boat-race transfer.
+- Status: research only; not adopted.
