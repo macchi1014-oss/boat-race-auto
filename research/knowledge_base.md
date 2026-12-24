@@ -2825,3 +2825,42 @@ Tail calibration is statistically difficult because rare outcomes provide few ob
 
 - Evidence grade: B for general calibration and tail-calibration methodology; C for transfer to Japanese boat racing.
 - Status: research only; not adopted.
+
+
+## Batch 077 — Market benchmark and information timing: measure whether the model adds signal beyond the odds
+
+### 1. A forecast should be compared with the information already aggregated by the market
+- Research basis:
+  - https://papers.ssrn.com/sol3/papers.cfm?abstract_id=6860338 (Wilkens, 2026 working paper; UK horse racing): out-of-sample results report that starting prices are difficult to beat at race time, while models can add more value earlier in the day relative to morning exchange odds. This is a recent working paper, not established evidence and not Japanese boat-race evidence.
+  - https://www.sciencedirect.com/science/article/pii/S0167268109000833 (Smith, Paton & Vaughan Williams, 2009): UK horse-racing exchange odds carried predictive information, with market liquidity relevant to the comparison.
+  - https://www.sciencedirect.com/science/article/pii/S0169207009002155 (Smith & Vaughan Williams, 2010): favourite–longshot bias changed over time, cautioning against treating market-probability transformations as permanently fixed.
+  - https://www.sciencedirect.com/science/article/pii/S0165176518304026 (Suhonen et al., 2018): in a pari-mutuel horse-racing dataset, bet timing and stake size were associated with returns; this supports recording the time of the odds snapshot, not assuming all snapshots are equivalent.
+- Research hypotheses for boat racing:
+  1. A model with a high hit rate may simply reproduce the market's favorite selections; it has not demonstrated incremental forecasting skill until compared against a market-only baseline at the same information cutoff.
+  2. The model's incremental value may differ by forecast horizon: well before the race, racer/venue/exhibition signals may add information that is later incorporated into odds.
+  3. Late odds movement is not automatically evidence of informed money or a reliable signal. It may reflect pool size, late public demand, information arrival, or changes in the available pool.
+  4. Market probabilities and the model must be timestamp-aligned. Comparing an early model forecast with final odds gives the market information it did not yet have at the model's forecast time.
+  5. For pari-mutuel trifecta markets, do not naively normalize reciprocal odds as if each combination were an independent fixed-odds contract. Pool structure, takeout, sparse combinations, and late pool changes require an explicitly justified transformation; if unavailable, use market rank/odds bands as descriptive benchmarks rather than pretending they are calibrated probabilities.
+
+### 2. A practical market-baseline audit
+- Save odds or pool snapshots at fixed, operationally feasible cutoffs (for example, first reliable capture, a pre-race intermediate cutoff, and the final available pre-start snapshot). Record the actual timestamp, source, missingness, and whether the snapshot was genuinely available before the prediction was frozen.
+- For each cutoff, build a market-only baseline using only information available at that same cutoff. Compare it with the model on identical races and identical forecast horizons.
+- Evaluate probability quality where a defensible market probability distribution can be constructed; otherwise compare ranking quality and six-ticket decision performance without labeling market ranks as probabilities.
+- Report incremental paired differences in proper scores (only for valid probability forecasts), top-ranked outcome accuracy, six-ticket hit rate, ROI, and uncertainty intervals.
+- Segment only a small set of pre-specified conditions: forecast horizon, venue/course, odds concentration, and data-quality/pool-size tier. Use shrinkage or broad groups where samples are sparse.
+- Track model-versus-market disagreement as a diagnostic, not as a reason by itself to bet an outsider. Inspect whether disagreements are systematically informative out of sample.
+- Evaluate odds movement separately from the static market baseline. Test whether movement adds predictive value after controlling for the initial odds and known race information, and preserve the direction and timestamp of every movement feature.
+
+### 3. Validation protocol
+- Freeze forecast cutoffs, market snapshot rules, probability conversion method (if any), and primary metrics before evaluating the test period.
+- Use strictly chronological evaluation. The market baseline and model must see the same information available at each cutoff; no final odds or post-start pool data may leak into an earlier forecast.
+- Compare champion, challenger, and market-only baseline on exactly matched races. Report missing-snapshot coverage so the comparison cannot silently favor races with better data.
+- Test whether any incremental gain persists in later chronological blocks and across venues; quantify uncertainty with race/meeting-aware intervals.
+- Keep predictive accuracy, six-ticket decision value, and realized pari-mutuel return as separate outcomes. Beating the market baseline on one metric does not imply positive ROI.
+- Treat any market-derived feature as research-only until its point-in-time provenance and out-of-sample contribution are verified.
+
+### Batch 077 validation warning
+Market odds can be a strong benchmark, but their informativeness varies with liquidity, timing, market structure, and the available information set. Horse-racing findings are methodological analogies only; they do not establish the efficiency of Japanese boat-race odds or a profitable edge. Closing-odds comparisons can be misleading if timestamps or settlement definitions differ. This batch adds a benchmark and audit protocol only; it does not demonstrate improved hit rate/ROI and does not authorize production adoption.
+
+- Evidence grade: B for market-benchmark and pari-mutuel timing principles; C for transfer to Japanese boat racing.
+- Status: research only; not adopted.
