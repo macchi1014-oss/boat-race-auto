@@ -1780,6 +1780,81 @@ Race records are not always independent. The same racer may appear repeatedly, s
 - Scikit-learn, "Cross-validation: evaluating estimator performance — grouped data": https://scikit-learn.org/stable/modules/cross_validation.html
 - "Deployability of machine-learning prediction models in elite and high-level team sports: a task-specific systematic review" (2026): https://pmc.ncbi.nlm.nih.gov/articles/PMC13661197/
 
+## Batch 050: Converting prediction quality into an explicit bet / no-bet decision
+
+### Core idea
+A probability forecast is not itself a betting decision. The action depends on the forecast, the available payout, uncertainty in both, the fixed ticket budget, and the consequences of a losing stake. A model can rank outcomes well yet fail to identify any ticket with positive expected value after takeout and payout uncertainty.
+
+### Research-backed methods
+- Separate predictive evaluation from decision evaluation: probability calibration and proper scoring rules assess forecasts; expected utility or net-benefit criteria assess actions.
+- Define the action set explicitly, including no bet. A model should be allowed to decline when the expected advantage is too small or too uncertain.
+- Use decision-curve / utility analysis to compare strategies over a range of plausible cost-benefit assumptions rather than selecting a threshold solely to maximize historical hit rate.
+- Distinguish association from intervention: feature importance does not show that changing or selecting a feature causes a better outcome.
+- Account for uncertainty in probability estimates and payout estimates. A positive point estimate of expected value is not enough if plausible estimation error makes the edge disappear.
+- Compare against simple baselines: always use the fixed six-ticket policy, market-only selection, model-only selection, and no-bet / selective prediction at matched race coverage.
+
+### Proposed boat-race implementation
+- For each candidate trifecta, estimate hit probability and expected gross payout separately; calculate expected net return after stake and applicable settlement rules.
+- Define a pre-registered edge threshold and uncertainty requirement. If the lower confidence bound of expected net value does not exceed the chosen margin, classify as no-bet or research-only rather than forcing a ticket.
+- Because the user's established research format is three main plus three backup tickets, evaluate both fixed six-ticket coverage and selective subsets without silently changing the requested format.
+- Report coverage (fraction of races on which a strategy bets), hit rate conditional on betting, profit/ROI per race and per yen staked, and results on all races including no-bet cases.
+- Run sensitivity analysis across conservative, central, and optimistic payout estimates; use only payout information available at the decision cutoff for forecasts.
+- Compare the strategy on the same chronological race set and account for selection bias from tuning thresholds on repeated backtests.
+- Keep a transparent reason code for every no-bet decision: low estimated probability, poor price, high uncertainty, missing data, or model disagreement.
+
+### Evidence and limits
+- Sports-forecasting research distinguishes predictive accuracy from profitability and recommends reporting both.
+- Decision-curve analysis offers a framework for evaluating the net benefit of actions across thresholds, but its utility assumptions must be made explicit and adapted to the betting context.
+- This is a decision framework, not evidence that abstaining or any particular threshold will make boat-race betting profitable.
+
+### Adoption decision
+- **Methodology candidate:** explicit no-bet option, uncertainty-aware edge threshold, coverage reporting, and forecast-vs-action metrics.
+- **Boat-race hypothesis:** whether selective betting improves realized ROI without unacceptable coverage or upside loss is untested.
+- **Production:** no change to the existing six-ticket format or stake allocation without paired out-of-time evidence and explicit approval.
+
+### References
+- "Artificial data in sports forecasting: a simulation framework for analysing predictive models in sports" (2022): https://link.springer.com/article/10.1007/s10257-022-00560-9
+- "From Prediction to Decision Support: A Critical Review and Six-Layer Framework for Responsible Artificial Intelligence in Sport Science" (2026): https://www.mdpi.com/2673-2688/7/9/343
+- "Methodology and evaluation in sports analytics: challenges, approaches, and lessons learned" (2024): https://link.springer.com/article/10.1007/s10994-024-06585-0
+
+## Batch 051: Measuring ticket overlap and diversification under uncertain race outcomes
+
+### Core idea
+Six tickets are not six independent chances. Combinations can share the same axis boat, the same first-two order, or the same race scenario. A ticket set may look varied while all six lose under one common race development. Portfolio-style diversification should therefore be measured against joint race scenarios and payout outcomes, not by counting distinct combinations alone.
+
+### Research-backed methods
+- Evaluate a candidate set as a portfolio of mutually exclusive outcome claims with shared underlying race uncertainty.
+- Measure overlap at several levels: shared boats, shared ordered pairs, shared first-three subsets, and shared tactical scenario assumptions.
+- Estimate joint ticket-set performance under complete finish-order scenarios; do not multiply ticket probabilities as if the tickets were independent.
+- Under uncertain probability and payout estimates, compare expected return with robust or distributionally robust objectives that examine plausible alternative outcome distributions.
+- Diversification can improve the chance that at least one candidate performs well in some portfolio-selection problems, but it is not guaranteed to improve expected return and can be harmful when it dilutes the strongest edge.
+- Report concentration and downside exposure as well as hit rate and mean ROI; high average return can conceal a strategy dependent on rare, high-payout outcomes.
+
+### Proposed boat-race implementation
+- For each six-ticket set, calculate a structural overlap profile: common axis racer, shared pair order, shared top-three membership, and common first-mark / escape / attack scenario.
+- Build a scenario matrix where rows are plausible full six-boat finish orders and columns are the six tickets; compute ticket-set hit, payout, and loss for each scenario.
+- Compare the current main-three / backup-three set with alternatives under identical predicted probabilities, odds snapshots, and race outcomes.
+- Measure probability mass covered by the six tickets, probability of at least one hit, expected payout, expected net return, worst-case or lower-tail return, and concentration in high-payout outcomes.
+- Use uncertainty sets around finish-order probabilities and final payout estimates; select only ticket sets whose performance is not dependent on a single fragile probability estimate.
+- Preserve the role of the backup group: determine whether it contributes genuinely different scenario coverage or merely duplicates the main group at a lower confidence.
+- Evaluate paired by race and chronological holdout; do not optimize the six-ticket overlap on the same period used for final reporting.
+- Keep the requested six-ticket output intact in user-facing predictions while using overlap analysis as an internal evaluation layer.
+
+### Evidence and limits
+- Portfolio optimization research shows that selecting a small set of candidates can be framed as a diversification problem under uncertain payoffs; the benefit depends on the objective and uncertainty assumptions.
+- Multiple-outcome betting research shows that bets can interact through shared wealth and mutually exclusive outcomes; analyzing each ticket in isolation can miss portfolio effects.
+- These studies do not prove that a diversified trifecta set outperforms a concentrated set in boat racing. Exact race-order probabilities and payout distributions must be evaluated empirically.
+
+### Adoption decision
+- **Methodology candidate:** scenario-based joint evaluation of all six tickets, overlap metrics, and robust sensitivity analysis.
+- **Boat-race hypothesis:** the backup tickets' incremental coverage and value remain to be measured.
+- **Production:** no ticket-construction changes until the current set is compared on paired chronological holdouts.
+
+### References
+- Liu, Liu & Teo (2023), "Picking winners: Diversification through portfolio optimization": https://journals.sagepub.com/doi/10.1111/poms.14013
+- Whelan (2024), "On Optimal Betting Strategies With Multiple Mutually Exclusive Outcomes": https://www.karlwhelan.com/Papers/BER.pdf
+- "Artificial data in sports forecasting: a simulation framework for analysing predictive models in sports" (2022): https://pmc.ncbi.nlm.nih.gov/articles/PMC9199346/
+
 ## Validation rules for future notes
 1. Separate facts available before betting close from post-race facts.
 2. Record source, observation window, sample size, exclusions, and calculation method.
