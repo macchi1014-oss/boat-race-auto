@@ -65,8 +65,10 @@ jobs:
               lag = (captured - generated).total_seconds()
               assert 0 <= lag <= 300, f"race snapshot not paired to prediction timestamp: {row}"
               assert captured < closed, f"post-close race snapshot: {row}"
-              assert row["main_pick_parity"] == "True", f"main picks do not reproduce: {row}"
-              assert row["backup_pick_parity"] == "True", f"backup picks do not reproduce: {row}"
+              for field in ("main_pick_parity", "backup_pick_parity", "axis_parity",
+                            "top1_probability_parity", "six_ticket_probability_parity",
+                            "course_known_count_parity"):
+                  assert row[field] == "True", f"{field} failed: {row}"
           assert audit["parity_failure_count"] == 0
           assert audit["full_pick_parity_count"] == len(rows)
           assert audit["max_probability_mass_error"] < 1e-8
