@@ -3331,3 +3331,36 @@ Official sources establish the ST definition, flying-start rules and the distinc
 
 - Evidence grade: A for official ST/F/L definitions and race rules; B for exhibition-to-actual ST as a measurable discrepancy; C for post-F behavioral effects and incremental betting value.
 - Status: research only; not adopted.
+
+
+## Batch 091 — Separate tactical-pattern effects from race-card composition and multiple-testing noise
+
+### 1. Evidence and motivation
+- A recent Japanese boat-racing data analysis compared tide conditions and winning tactics across many venue/course combinations. It showed that a raw difference in escape rates at one venue could reverse after controlling for race number, illustrating how race-card composition and scheduling can confound apparent environmental effects.
+- The same analysis examined 225 combinations and found that several nominally significant results did not survive adjustment for multiple comparisons; only one remained after correction. This is a concrete warning against searching many venue × course × tactic × condition cells and selecting the most striking result.
+- A public boat-race database documents that official daily results include finish order, winning maneuver, start timing, exhibition time, payouts, popularity and weather; program data include racer grade, venue/national rates, motor/boat rates and current-meeting results. It also documents the historical span and update timing. This makes a reproducible, timestamped adjustment dataset feasible, while reminding us to check the source's definitions and coverage.
+- Tactical labels such as escape, sashi, makuri and makuri-zashi describe the observed winning path; their frequency is not automatically an intrinsic racer tendency or a causal effect of wind, tide, venue or course.
+
+### 2. Candidate modelling design
+- For every tactical-rate comparison, define the estimand first: descriptive frequency, adjusted association, out-of-sample prediction, or causal effect. Do not use these interchangeably.
+- Record the full race-card context: actual entry, race number, class/grade, racer strength and recent form, motor/boat context, venue, weather/water, series day and field composition.
+- Compare crude rates with stratified and adjusted estimates. Use race number and opponent/field strength as important controls when estimating venue-condition or tactic associations; include actual entry rather than assuming frame number.
+- Use hierarchical models with partial pooling for venue × course × tactic cells. Display denominator and uncertainty next to every rate; suppress or shrink tiny-sample cells rather than ranking them as reliable racer traits.
+- Pre-register a limited set of primary hypotheses. Treat exploratory scans across many venue/course/weather/tactic combinations as hypothesis generation only.
+- Correct for multiple comparisons (e.g. false-discovery-rate or family-wise procedures appropriate to the analysis) and report both raw and adjusted results. Keep a record of the full number of tests attempted, including discarded variants.
+- Avoid post-hoc story building: if a pattern is discovered after inspecting results, test it on a later chronological period or a separate venue set before using it in a prediction feature.
+- Preserve the difference between tactical outcome and tactical opportunity. A racer may use a maneuver more often because their entry/course and opponent configuration offer more opportunities, not because the racer has a stable preference or superior execution.
+
+### 3. Validation protocol
+- Reconstruct a point-in-time analysis table from official result and program files; retain source, retrieval time, publication time, definitions, exclusions and update vintage.
+- For each candidate factor, compare unadjusted, race-number-adjusted, field-strength-adjusted and fully context-adjusted estimates. Check whether direction and magnitude remain stable.
+- Use chronological holdouts for predictive claims and separate venue holdouts for portability. Avoid random splits that leak repeated racers, motors or meeting context.
+- Evaluate both calibration/discrimination and the project's fixed six-ticket hit rate/ROI. A statistically detectable change in tactic frequency is not enough to establish useful exact-order prediction.
+- Report effective sample size, confidence/credible intervals, missingness, number of comparisons and multiplicity-adjusted evidence. Cluster uncertainty by race day/meeting where appropriate.
+- Require independent replication of venue-specific effects and test whether the effect survives adjustment for race number, actual entry and competitor strength before considering any feature adoption.
+
+### Batch 091 validation warning
+The tide/tactic analysis provides a direct example of a raw venue-condition association changing after race-number control and of multiple-comparison correction eliminating most apparent findings. The public database description documents useful official data fields and provenance, but is a third-party aggregation and its calculations should be independently reproduced from official files. This batch adds an anti-confounding and anti-selection-bias protocol; it does not demonstrate a new predictive edge or improved hit rate/ROI. No production change is authorized.
+
+- Evidence grade: B for the concrete confounding/multiple-testing example; B for documented data-field availability; C for incremental predictive value of any adjusted tactic feature.
+- Status: research only; not adopted.
