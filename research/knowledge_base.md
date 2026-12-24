@@ -2745,3 +2745,41 @@ Not every boat-race data source necessarily revises records, and revision risk m
 
 - Evidence grade: B for real-time data-vintage and forecast-evaluation principles; C for transfer to Japanese boat racing.
 - Status: research only; not adopted.
+
+
+## Batch 075 — Conditional complementarity: measure when a model adds information, not just whether it is different
+
+### 1. Diversity is useful only when it contributes reliable information
+- Research basis:
+  - https://www.sciencedirect.com/science/article/pii/S0377221711009714 (Lessmann et al., 2012) studies competitive-event forecasting and finds that base-model strength and diversity both matter; its horse-racing results caution against assuming that a simple average is always the best combination.
+  - https://www.sciencedirect.com/science/article/abs/pii/S0169207022001480 (forecast-combination review) discusses error correlation, subset selection, and the risk of adding redundant or weak forecasts.
+  - https://www.sciencedirect.com/science/article/abs/pii/S0377221721008730 (Kang et al., 2022) studies using forecast diversity information when estimating combination weights.
+- Research hypotheses for boat racing:
+  1. Two models that disagree often are not automatically complementary: one may simply be noisy or systematically miscalibrated.
+  2. A model's value is conditional: it may add useful information in certain venue, course, field-composition, weather, motor, or uncertainty regimes, but be redundant or harmful elsewhere.
+  3. Global prediction correlation can conceal conditional complementarity. Measure paired residual/error relationships by pre-specified race regimes as well as overall.
+  4. Ask whether model B improves the forecast after model A is already known (incremental information), rather than merely whether A and B make different picks.
+  5. Preserve model-specific strengths as diagnostics even if a model is not included in the final ensemble.
+
+### 2. Evaluate incremental contribution without subgroup overfitting
+- Generate strictly out-of-fold / walk-forward predictions from every base model on identical races and identical forecast cutoffs.
+- For each candidate model, compare: standalone probability quality, standalone six-ticket decision quality, error correlation with the current ensemble, and incremental ensemble quality when added.
+- Calculate paired differences in proper scores and fixed six-ticket utility; do not use pick disagreement rate alone as a diversity score.
+- Predefine a small number of operationally meaningful regimes (for example, venue group, course-1 strength band, field experience, or data-quality tier). Avoid scanning dozens of tiny slices and selecting the best-looking one.
+- Use partial pooling or shrinkage for regime-specific incremental effects where sample sizes are small; report effective sample counts and uncertainty intervals.
+- Test whether the incremental gain persists in later chronological blocks and whether it survives removal of any single high-payout race.
+- Prefer a smaller ensemble if additional models add little out-of-sample value or make weights unstable.
+
+### 3. Validation protocol
+- Freeze the current champion ensemble and candidate model set before evaluation.
+- Build a paired dataset containing all base-model forecasts, champion forecast, challenger forecast, selected six-ticket set, settled outcome, and point-in-time payout.
+- Report overall and pre-specified regime-specific incremental score differences, six-ticket hit-rate differences, ROI/profit differences, error correlations, and uncertainty intervals.
+- Use a nested chronological procedure: estimate combination weights and select candidate members only on earlier data, then evaluate the frozen combination on the next untouched block.
+- Treat a subgroup gain as exploratory unless it was pre-specified or independently replicated on later data.
+- Retain the unchanged champion as fallback whenever the estimated incremental contribution is uncertain or negative.
+
+### Batch 075 validation warning
+Forecast diversity is not a guarantee of better performance. Correlation estimates and subgroup effects can be unstable, especially with rare exact-order outcomes and heavy-tailed payouts. The cited competitive-event evidence comes from horse racing and broader forecasting literature; it does not establish that any current boat-race model component is complementary or profitable. This batch proposes a way to test incremental contribution and does not authorize model adoption.
+
+- Evidence grade: B for forecast-combination and competitive-event principles; C for transfer to Japanese boat racing.
+- Status: research only; not adopted.
