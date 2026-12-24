@@ -1627,6 +1627,81 @@ In pari-mutuel markets, odds are provisional because later wagers change the poo
 - Hanyu, Ishii, Otani & Teramoto (2025), "Are Final Market Prices Sufficient for Information Aggregation? Evidence from Last-Minute Dynamics in Parimutuel Betting": https://arxiv.org/abs/2509.14645
 - Sørensen, "The Timing of Bets and the Favorite-Longshot Bias": https://web.econ.ku.dk/sorensen/Papers/tobaflb.pdf
 
+## Batch 046: Testing ranking-model assumptions before using a six-boat finish-order distribution
+
+### Core idea
+A ranking model such as Plackett-Luce can convert boat-level strengths into a coherent probability distribution over complete finish orders. However, it assumes a particular sequential-choice structure: at each rank, the next finisher is selected from the remaining boats according to their relative worth. This structure is useful, but it may not capture race-specific pair interactions, tactical interference, or shared environmental shocks.
+
+### Research-backed methods
+- Treat a full finish order as a ranking observation, not as six unrelated independent position labels.
+- Use Plackett-Luce as a transparent baseline because it yields a normalized probability distribution over permutations and can be extended to ties and partial rankings.
+- Test its assumptions using pairwise residuals and subgroup calibration: if two boats' relative order changes systematically with the presence/style/course of a third boat, a simple independent-worth model may be inadequate.
+- Compare with richer models that include covariates, latent groups, race-specific effects, or pairwise interaction terms; complexity must earn its place through out-of-time improvement.
+- Use regularization or hierarchical shrinkage for sparse racer/course combinations. Ranking models can become unstable when the comparison network is disconnected or observations are sparse.
+- Evaluate the full distribution with log loss or ranked probability scores where appropriate, and evaluate exact trifecta probabilities separately; top-1 accuracy alone is insufficient.
+
+### Proposed boat-race implementation
+- Fit a Plackett-Luce-style baseline using only pre-race inputs and a clearly defined race-level feature snapshot.
+- Compare baseline ranking probabilities against an interaction-aware alternative that incorporates course matchup, first-mark route conflict, and racer-pair tendencies only when those features are available before the prediction cutoff.
+- Test whether the implied pairwise probabilities are coherent and calibrated across venue, course, class, and confidence groups.
+- Run posterior or bootstrap sampling of latent worth parameters to estimate uncertainty in exact first-three and trifecta probabilities.
+- Check residual pairwise outcomes for systematic matchup effects; add interaction terms only for repeatable effects supported by adequate data.
+- Use chronological race-level splits; never split boats or finish positions from the same race across train and test.
+- Report full-order log score, top-3 set probability, exact trifecta calibration, six-ticket hit rate, and ROI as distinct metrics.
+
+### Evidence and limits
+- Plackett-Luce is a well-established ranking distribution and its extensions handle ties and partial rankings; Bayesian approaches can provide uncertainty estimates and have been demonstrated on sports-driver rankings.
+- The core model's independence/choice assumptions are substantive, not guaranteed truths. Boat races are interactive physical contests, so it should be a baseline to challenge rather than a final assumed structure.
+- A ranking distribution can be mathematically coherent yet poorly calibrated or economically unprofitable.
+
+### Adoption decision
+- **Methodology candidate:** add a ranking-distribution baseline and compare it with interaction-aware alternatives.
+- **Boat-race hypothesis:** untested; no claim that Plackett-Luce will improve current predictions.
+- **Production:** no change until chronological validation demonstrates incremental benefit.
+
+### References
+- Turner et al. (2020), "Modelling rankings in R: the PlackettLuce package": https://link.springer.com/article/10.1007/s00180-020-00959-3
+- Guiver & Snelson (2009), "Bayesian Inference for Plackett-Luce Ranking Models": https://mlanthology.org/icml/2009/guiver2009icml-bayesian/
+- Aoki-Sherwood et al. (2025), "When the Universe is Too Big: Bounding Consideration Probabilities for Plackett-Luce Rankings": https://proceedings.mlr.press/v258/aoki-sherwood25a.html
+
+## Batch 047: Handling partial, tied, and disrupted race outcomes without creating biased training labels
+
+### Core idea
+Not every observed race produces a clean, comparable complete ranking for all six boats. Disqualifications, non-finishes, dead heats/ties, abandoned races, incomplete source joins, and missing result fields represent different data-generating situations. Converting all of them into ordinary last-place finishes or dropping them without analysis can bias estimates.
+
+### Research-backed methods
+- Distinguish a genuine observed low rank from a missing or censored rank; missingness is not itself a finishing position.
+- Ranking methods can model partial rankings and ties, but the meaning of a partial order must be defined from the event rules and data source.
+- Use explicit outcome states for ordinary classified finish, tie/dead heat, disqualification/penalty, non-finish, race abandonment/void, and unknown/missing result. Do not collapse categories without a documented rule.
+- Model ordinary finish order separately from incident/administrative outcome when the prediction target requires it; a two-stage or competing-outcome structure may be more interpretable.
+- Check whether excluded or partial-result races differ systematically by venue, course, weather, racer, or model confidence. Complete-case evaluation can be biased if exclusions are not random.
+- Keep official settlement and betting-return treatment separate from sporting-order labels; the ticket settlement source is authoritative for financial evaluation.
+
+### Proposed boat-race implementation
+- Build a result-state taxonomy from official result fields and settlement records before training; record source field, mapping rule, and unresolved categories.
+- Preserve raw official status codes alongside normalized categories so mapping changes can be audited.
+- For each race, record whether the complete six-boat order is valid, partially observed, tied, disrupted, void, or unresolved.
+- Use complete classified finishes for the primary full-order model, then conduct sensitivity analysis with suitable partial-ranking or competing-event methods for other categories.
+- Evaluate incident/disruption prediction separately from clean-race finish-order prediction; do not let incident outcomes masquerade as racer skill.
+- Compare included versus excluded race profiles and publish coverage rates by date, venue, and class.
+- For ROI, use the actual official settlement result and actual stake/void rules; do not infer payouts from a reconstructed sporting rank.
+- Freeze label mappings and test them against manually audited samples before any model comparison.
+
+### Evidence and limits
+- Ranking-data literature provides principled methods for ties and partial rankings, but does not decide how a specific sport's official statuses should be interpreted.
+- Censoring and missing-data assumptions matter: treating an unobserved rank as if it were observed can distort both ability estimates and model calibration.
+- The correct boat-race taxonomy must be derived from authoritative official result and settlement definitions; this note does not assert a mapping for any specific status code.
+
+### Adoption decision
+- **Methodology candidate:** preserve raw status, distinguish partial/tied/disrupted outcomes, and report complete-case coverage plus sensitivity analyses.
+- **Boat-race hypothesis:** taxonomy and impact remain to be verified against official result/settlement records.
+- **Production:** no changes to picks or labels until mappings are audited and the evaluation impact is measured.
+
+### References
+- Turner et al. (2020), "Modelling rankings in R: the PlackettLuce package": https://link.springer.com/article/10.1007/s00180-020-00959-3
+- "An R package for analyzing and modeling ranking data" (2013): https://pmc.ncbi.nlm.nih.gov/articles/PMC3665468/
+- Guiver & Snelson (2009), "Bayesian Inference for Plackett-Luce Ranking Models": https://mlanthology.org/icml/2009/guiver2009icml-bayesian/
+
 ## Validation rules for future notes
 1. Separate facts available before betting close from post-race facts.
 2. Record source, observation window, sample size, exclusions, and calculation method.
