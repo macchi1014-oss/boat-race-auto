@@ -561,6 +561,26 @@ Sources:
 - KCBN, rider rideability/balance and exhibition interpretation: https://kcbn.jp/boatrace-motor/
 - Boat Race Tamagawa research guide, published racecard fields including racer course stats, motor stats, exhibition, ST and parts-change information: https://www.boatrace-tamagawa.com/uploads/cdn/banner/pr_banner/pc/data/20250606_kenkyu.pdf
 
+
+## Batch 011 — Multi-dimensional exhibition signals and course-conditioned motor profile
+
+1. A single exhibition-time rank compresses several distinct performance dimensions. Official venue materials describe original exhibition metrics including one-lap time (overall balance), turning/around-foot time (turning and exit/drive), straight-line time (intermediate acceleration/starting run-up), and conventional exhibition time (high-speed extension). Treat these as separate features rather than one “motor strength” score.
+2. These measurements are venue- and measurement-point-specific. Compare boats within the same race/venue/session where possible; do not compare raw times across venues or dates without normalizing for venue, weather, water state, and measurement definition. Some venues use different measurement sections.
+3. The signal should be conditioned on the race scenario. Strong straight-line/acceleration evidence may matter more for a center-lane attack and start positioning; turning/around-foot evidence may matter more for close 2nd/3rd-place battles and repeated turns. One-lap time is a broader balance indicator, not a substitute for all components.
+4. Published historical examples show that the best indicator can vary by venue and outcome: a Kiryu official article reported that half-lap, turning and straight-line ranks had stronger recent two-place association than conventional exhibition-time rank in its 2016 sample; a Kojima venue guide reported one-lap time as its strongest of four measures in its own sample. These are dated, venue-specific descriptive results, not universal weights.
+5. Adjust current exhibition metrics against the racer's own historical exhibition profile and the same-race field. A naturally fast exhibitor's ordinary time should not be treated as a fresh improvement; calculate racer-relative delta and within-race standardized rank/difference. Control for lane/order and wake effects, since inside boats may receive cleaner water in some exhibition patterns.
+6. Suggested features: exhibition_one_lap_z; exhibition_turning_z; exhibition_straight_z; exhibition_speed_extension_z; racer_relative_exhibition_delta; venue_measurement_version; weather_water_context; course_scenario_interaction. Keep missing metrics explicitly missing rather than imputing them as average without a missingness flag.
+7. Validation: test (A) conventional exhibition time only, (B) all available separate metrics, (C) separate metrics plus racer-relative deltas and course-scenario interactions. Use same-race comparisons, chronological walk-forward splits, venue holdouts, and exact prediction-time snapshots. Evaluate 1st/2nd/3rd calibration, 3-main+3-backup exact hit rate, ROI, profit, and performance by venue/course; do not infer causality from published venue summaries.
+8. Evidence quality: official venue manuals establish what is measured and provide venue-specific historical summaries; they do not establish a universal predictive effect. Treat the dimensions as candidate features pending reproduction.
+
+Sources:
+- BOAT RACE Kiryu official article, historical comparison of half-lap/turning/straight-line ranks and conventional exhibition time: https://www.boatrace.jp/owsp/sp/extra/race/01_20160823/monthly/dataroom.html
+- BOAT RACE Fukuoka official guide, original exhibition-time measurement definitions: https://www.boatrace-fukuoka.com/uploads/pdf/keikotaisaku.pdf
+- Kojima Boat Race official guide, venue-specific results for one-lap/turning/straight/exhibition times: https://www.kojimaboat.jp/pdf/br16book.pdf
+- BOAT RACE Heiwajima reference book, original-time definitions and local interpretation: https://sp.macour.jp/s/kyotei-info/heiwajima/br04book_sp.pdf
+- Kyotei Mania, exhibition measurement overview and cautions: https://kyotei-mania.com/exhibition-time
+- BOAT log, straight-time and intermediate acceleration interpretation: https://boat-log.com/boatrace-time/
+
 ## Validation rules for future notes
 1. Separate facts available before betting close from post-race facts.
 2. Record source, observation window, sample size, exclusions, and calculation method.
