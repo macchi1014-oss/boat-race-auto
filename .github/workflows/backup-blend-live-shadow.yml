@@ -26,7 +26,7 @@ jobs:
           git show origin/main:data/predictions.csv > data/predictions.csv
           git show origin/main:data/race_results.csv > data/race_results.csv
           git show origin/main:data/predictions_probability_shadow.csv > data/predictions_probability_shadow.csv
-          git checkout origin/main -- data/snapshots/race data/snapshots/official data/trifecta_probability_model.json trifecta_live_model.py snapshot_storage.py
+          git checkout origin/main -- data/trifecta_probability_model.json trifecta_live_model.py
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
@@ -58,15 +58,16 @@ jobs:
               assert len(probs) == 120, f"expected 120 outcomes: {row}"
               assert abs(sum(probs.values()) - 1.0) < 1e-8, f"probability mass error: {row}"
               generated = datetime.fromisoformat(row["generated_at"])
-              captured = datetime.fromisoformat(row["race_snapshot_captured_at"])
+              captured = datetime.fromisoformat(row["model_input_captured_at"])
+              assert len(row["model_input_sha256"]) == 64, f"missing exact-input SHA-256: {row}"
               closed = datetime.fromisoformat(row["closed_at"])
               jst = timezone(timedelta(hours=9))
               generated = generated.replace(tzinfo=generated.tzinfo or jst)
               captured = captured.replace(tzinfo=captured.tzinfo or jst)
               closed = closed.replace(tzinfo=closed.tzinfo or jst)
               lag = (captured - generated).total_seconds()
-              assert 0 <= lag <= 300, f"race snapshot not paired to prediction timestamp: {row}"
-              assert captured < closed, f"post-close race snapshot: {row}"
+              assert lag == 0, f"immutable model input timestamp differs from prediction timestamp: {row}"
+              assert captured < closed, f"model input captured after close: {row}"
               for field in ("main_pick_parity", "backup_pick_parity", "axis_parity",
                             "top1_probability_parity", "six_ticket_probability_parity",
                             "course_known_count_parity"):
@@ -78,7 +79,7 @@ jobs:
           assert evaluation["research_only"] is True
           assert evaluation["live_predictions_unchanged"] is True
           assert evaluation["eligibility"]["settled_valid_joined_rows"] > 0
-          print(f"Validated {len(rows)} exact-input races; evaluated {evaluation['eligibility']['settled_valid_joined_rows']} settled races.")
+          print(f"Validated {len(rows)} immutable prediction-input races; evaluated {evaluation['eligibility']['settled_valid_joined_rows']} settled races.")
           PY
       - name: Validate research-only safeguards and ticket integrity
         run: |
