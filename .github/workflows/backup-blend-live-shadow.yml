@@ -2,6 +2,13 @@ name: Backup Blend Live Shadow (Research Only)
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '17 15 * * *' # Daily 00:17 JST; evaluate only after enough settled dates exist.
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/backup-blend-live-shadow.yml'
 
 permissions:
   contents: write
