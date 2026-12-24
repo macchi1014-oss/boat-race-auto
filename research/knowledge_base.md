@@ -3059,3 +3059,36 @@ The cited methods support the general feasibility of longitudinal change-point a
 
 - Evidence grade: B for general individual-level sports change detection; C for transfer to Japanese boat racing.
 - Status: research only; not adopted.
+
+
+## Batch 083 — Individual career trajectories: model development and decline without a one-size-fits-all age curve
+
+### 1. Separate career progression from short-term form shifts
+- Research basis:
+  - https://doi.org/10.1515/jqas-2021-0112 (Griffin, Hinoveanu & Hopker, 2022): Bayesian longitudinal models estimate individual sporting-performance trajectories while adjusting for confounders; the authors report substantial variation in individual trajectories and peak ages.
+  - https://www.degruyterbrill.com/document/doi/10.1515/jqas-2018-0106/html (Santos-Fernandez, Wu & Mengersen, 2019): sports Bayesian modelling review discusses state-space and hidden Markov approaches for time-varying latent performance, alongside hierarchical longitudinal models.
+- This is distinct from Batch 082: Batch 082 targets abrupt or persistent *regime shifts* in recent form; this batch models slower career-scale progression, plateau, and decline.
+- A single linear age coefficient or a single population-average peak age can misrepresent individuals. Raw career records are also subject to selection and opportunity effects: entrants do not receive identical courses, equipment, opponents, race frequency, or class exposure.
+
+### 2. Candidate model design for boat-race research
+- Estimate a population-level smooth career trajectory and partially pooled individual deviations. Use age and/or years since debut as candidate time axes; compare them rather than assuming either is universally best.
+- Allow nonlinear development, plateau, and decline with a restrained spline or smooth function. Avoid high flexibility where an individual has few starts; shrink sparse individual curves toward the population curve.
+- Adjust for pre-race context such as course, venue, motor/boat, opponent strength, race grade, season, and known condition indicators. Do not interpret a raw finishing-position trend as a pure ability trajectory.
+- Separate age, career experience, class/period, and exposure. These variables are correlated but not interchangeable; class changes may reflect selection and promotion as well as underlying performance.
+- Model opportunity and participation: long gaps, low start counts, injury/absence proxies where reliably available, and changing race frequency can distort apparent progression. Missing starts must not be treated as poor performances.
+- Report an individual's estimated trajectory with uncertainty bands, effective sample size, and the amount of shrinkage toward the cohort. Do not publish a precise “peak age” when the posterior is broad.
+- Keep career-scale ability separate from the short-term form component in Batch 082. The forecast may combine them only through a pre-specified, bounded decomposition to avoid counting the same recent results twice.
+
+### 3. Validation protocol
+- Compare fixed-age, years-since-debut, population-smooth, and hierarchical individual-trajectory baselines using chronological out-of-sample evaluation.
+- Test whether career-trajectory features add predictive information beyond current class/period, long-run racer rating, and recent form; report incremental log loss/Brier score and six-ticket decision metrics separately.
+- Check calibration and error by age/experience band, class, venue, course, and sample-support band. Examine whether apparent improvements come only from well-sampled veteran racers.
+- Use synthetic trajectories with known early improvement, late improvement, plateau, gradual decline, and abrupt short-term shifts to test recovery and overfitting.
+- Audit selection effects: who enters, remains active, receives high-class opportunities, or disappears from the data. Report the population actually represented by each estimate.
+- Freeze smoothing complexity and feature definitions before the final chronological holdout. Require replication across later time periods before any career-trajectory signal affects live ticket choices.
+
+### Batch 083 validation warning
+The cited longitudinal sports research supports modelling individual performance paths and adjusting for confounders, but its examples are not Japanese boat racing. Age and career experience may have different relationships with performance in this sport, and observed records are affected by class assignment, opportunity, equipment, and participation selection. This batch proposes a research framework only; it does not demonstrate improved hit rate/ROI and does not authorize production adoption.
+
+- Evidence grade: B for general longitudinal athlete modelling; C for transfer to Japanese boat racing.
+- Status: research only; not adopted.
