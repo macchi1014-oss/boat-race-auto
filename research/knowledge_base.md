@@ -296,6 +296,74 @@ Proposed scenario logic for testing, not a rule:
 - Series score and standings are post-start accumulated outcomes; use only the standings known at the prediction timestamp.
 - Keep every feature research-only until chronological holdout testing shows a robust improvement over the current baseline.
 
+## Batch 006 — Form persistence, momentum, and recovery signals
+
+### 1. Recent form has a measurable association, but raw “momentum” is overstated
+- Source: https://kyotei.yosoiq.com/series
+- Reported scope: 163,054 races across 3,782 series, 2021-01-03 to 2026-09-24; average 5.56 starts per racer per series.
+- Raw next-race comparison by previous finish in the same series: after a previous 1st, next-race win rate 18.9% and top-3 rate 56.4%; after previous 4th or worse, next-race win rate 14.3% and top-3 rate 44.5%.
+- The analysis reports that the apparent 15.0-point difference in next-race win rate by series performance falls to 3.4 points after matching/adjusting for racer ability. National top-2 rate alone accounts for a 25.3-point difference in the raw groups.
+- Interpretation: there may be a small residual series-form signal, but most of the raw “hot hand” gap reflects underlying ability and race composition.
+- Hypotheses:
+  1. Include same-series performance only as a small, time-decayed adjustment after baseline ability, lane, opponent and series-day context.
+  2. Compare current series performance with the racer's expected performance for the actual course/opponent strength, not raw finish position alone.
+  3. Test whether residual form improves calibrated 1st/2nd/3rd probabilities and the six-ticket hit rate in chronological holdouts.
+- Evidence grade: B/C (large secondary analysis with explicit sample and adjusted effect; methods and raw data should be independently reproduced).
+- Status: research only; no momentum bonus adopted.
+
+### 2. Three-month vs prior-six-month form change is a useful screening signal, not a standalone prediction
+- Sources:
+  - https://kyoteidb.com/racer/rank/recent/up
+  - https://kyoteidb.com/racer/rank/recent/down
+- The database compares each racer's last three months with the preceding six months, and requires at least 15 starts in the recent period and 30 in the prior period for its ±1.00-point change rankings.
+- The displayed win rate is calculated from race-level finish points and grade/final bonuses, divided by starts; it is not simply the arithmetic mean of published term percentages.
+- Interpretation: this is a practical way to flag possible improvement or decline. But a 15-start recent sample can still be noisy, and different race assignments/opponent strength can create apparent changes.
+- Hypotheses:
+  1. Use multiple windows (e.g. last 10 starts, 30 starts, 90 days, prior 6 months) rather than one fixed cutoff.
+  2. Adjust recent results for actual course, venue, class/grade, opponent strength and race assignment.
+  3. Shrink small-sample changes toward the racer's longer-term baseline.
+  4. Separate improvement in win rate from improvement in top-2/top-3 rate and from changes in ST/risk.
+- Evidence grade: A for the documented calculation and published data source; predictive usefulness remains untested.
+- Status: candidate feature; not adopted.
+
+### 3. Form must be measured relative to expectation, not just raw results
+- Source: https://kyotei.yosoiq.com/series
+- The series analysis explicitly notes that previous winners are stronger racers on average and may have more favorable course assignments; ability matching reduces the apparent next-race effect substantially.
+- Research proposal: compute a pre-race expected finish/probability from long-term racer ability, course, venue, motor, opponent field and known conditions; define residual performance as actual outcome minus expected outcome. Aggregate residuals over recent starts with time decay.
+- This avoids confusing “a strong racer keeps winning” with “a racer is currently improving”.
+- Potential sub-signals:
+  - residual finish score over expected score;
+  - residual ST rank / ST versus own course-specific baseline;
+  - exhibition-to-race consistency relative to personal history;
+  - repeated motor/exhibition improvement after maintenance;
+  - dispersion/variance change, not only mean improvement.
+- Evidence grade: B as a methodological direction supported by confounding analysis; specific feature performance untested.
+- Status: proposed research design only.
+
+### 4. “Recovery” should require repeated confirmation across independent signals
+- Sources:
+  - https://www.boat-ai.jp/winning-technique?tab=extime
+  - https://www.boat-ai.jp/winning-technique?tab=losing
+  - https://kyoteidb.com/racer/rank/recent/up
+- Available secondary tools expose rolling national win-rate movement, racer-specific exhibition-ST vs race-ST deviation, and recent winning-method composition.
+- Interpretation: a one-race improvement can be noise. A more credible recovery hypothesis would require several pre-race-observable signals to improve together, such as:
+  1. rolling performance residual rising across multiple starts;
+  2. race-ST consistency or ST rank improving relative to the racer's own baseline;
+  3. exhibition/motor indicators improving after a dated maintenance event;
+  4. improvement appearing across more than one course or against comparable opponents.
+- Caveat: these sources document tools/metrics, not proof that combining them predicts future wins. Treat this as a validation hypothesis, not a ready-made recovery score.
+- Evidence grade: A for feature availability; C for the proposed combined predictive interpretation.
+- Status: research only.
+
+### Batch 006 validation warnings
+- Do not use raw previous finish as a momentum bonus; control for racer ability, course, race assignment and opponent strength.
+- Avoid overlapping-window leakage: every rolling feature must be computed strictly from races before the prediction timestamp.
+- Record both sample count and effective sample size; shrink estimates with sparse recent starts.
+- Separate mean improvement from increased variance/risk. A racer can become more aggressive without becoming more reliable.
+- Test whether the feature improves the exact six-ticket output (3 main + 3 backup), not just a generic win-rate metric.
+- Report main/backup hit rates, total hit rate, ROI/profit, calibration and high-payout contribution separately.
+- Keep all features research-only until chronological holdout validation demonstrates a robust benefit.
+
 ## Validation rules for future notes
 1. Separate facts available before betting close from post-race facts.
 2. Record source, observation window, sample size, exclusions, and calculation method.
