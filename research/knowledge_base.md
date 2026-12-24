@@ -2025,3 +2025,44 @@ When more pre-race information could be collected—such as exhibition details, 
 - Rahbar et al. (2023), "Efficient Online Decision Tree Learning with Active Feature Acquisition": https://ijcai.org/proceedings/2023/463
 - Aronsson, Rahbar & Chehreghani (2026), "A Survey on Active Feature Acquisition Strategies": https://ijcai.org/proceedings/2026/860
 - Tavana, Santos-Arteaga & Di Caprio (2018), "The value of information as a verification and regret-preventing mechanism in algorithmic search environments": https://www.sciencedirect.com/science/article/pii/S0020025518302111
+
+
+## Batch 056 — Shift-aware probability calibration with a safe fallback
+
+### Research question
+When the race population or feature distribution changes, how can probability calibration adapt without allowing a small or unusual recent sample to destabilize the forecast?
+
+### Evidence from forecasting research
+- Probabilistic forecasts should be sharp only subject to calibration; confidence concentration is not valuable when stated probabilities do not match observed frequencies. Proper scoring rules assess probabilistic quality, while reliability diagnostics expose systematic over- or under-confidence.
+- Distribution shift can affect both the input distribution and the relationship between inputs and outcomes. Time dependence makes ordinary independent-sample guarantees unreliable without additional assumptions.
+- Recent 2026 research proposes online, model-agnostic calibration under temporal dependence and distribution shift, using a guarded residual correction that can revert to a fixed forecasting backbone. This is a research direction, not evidence that the same method will improve boat-race forecasts.
+
+### Boat-race application
+1. Keep the existing probability model as a stable backbone. Treat any adaptive calibration layer as a separate, reversible component.
+2. Monitor shift indicators separately: feature-distribution change, race-outcome/base-rate change, and calibration-error change. Do not infer concept drift from a single unusual race or a change in input mix alone.
+3. Use rolling, chronological windows to assess calibration by relevant groups such as venue, course, weather band, confidence band, and prediction horizon, but apply minimum-sample and uncertainty thresholds before acting on subgroup estimates.
+4. Compare global calibration, subgroup calibration with shrinkage toward global estimates, and time-adaptive calibration. Avoid fully independent tiny-sample calibrators for every venue/course cell.
+5. Add a gated correction: activate it only when recent out-of-sample evidence indicates a stable calibration error and the corrected forecast improves a predeclared proper score. Otherwise revert to the backbone probabilities.
+6. Keep the calibration update predict-then-update: a race outcome can affect only forecasts made after that outcome became available.
+7. Distinguish probability calibration from ranking quality. A recalibrator may improve reliability without improving which racers are ranked first; report both.
+8. Evaluate complete finish-order probabilities where available, and separately evaluate first-place, top-three, and ordered-trifecta probabilities. Do not calibrate only the six selected tickets and mistake that for a calibrated race model.
+9. Use log score or Brier score for appropriate event probabilities, plus calibration plots/reliability tables, hit rate, ROI, drawdown, and coverage. Treat ROI as noisy and payout-sensitive rather than a substitute for probability scoring.
+10. Trigger rollback if the adaptive layer worsens calibration, score, or stability on a later chronological window, or if the shift detector repeatedly activates without measurable benefit.
+
+### Proposed experiment
+- Freeze the current backbone predictions and construct a chronological calibration stream from exact prediction-time snapshots.
+- Compare no recalibration, one global rolling recalibrator, hierarchical subgroup recalibration with shrinkage, and a gated adaptive correction.
+- Use at least one untouched later period and report results by date block and venue/course subgroup, with uncertainty intervals.
+- Stress-test sudden, gradual, and recurring distribution shifts by replaying historical regimes; do not randomly shuffle races.
+- Require the adaptive method to beat the unchanged backbone on proper scores and maintain acceptable subgroup reliability before considering any ticket or stake changes.
+
+### Adoption decision
+- **Methodology candidate:** guarded, shift-aware calibration with shrinkage and an automatic fallback to the fixed backbone.
+- **Boat-race hypothesis:** venue/course-specific calibration may drift at different rates, but sample sizes may be too small for unrestricted local adaptation.
+- **Production:** no adaptive calibration or model update until exact-input chronological tests show repeatable improvement and rollback behavior is verified.
+
+### References
+- Gneiting & Raftery (2007), "Strictly Proper Scoring Rules, Prediction, and Estimation": https://www.stat.washington.edu/raftery/Research/PDF/Gneiting2007jasa.pdf
+- Huang, Ma & Michailidis (2026), "Model-Agnostic Online Certificate-Driven Calibration for Time Series Forecasting Under Distribution Shift": https://proceedings.mlr.press/v337/huang26b.html
+- Gneiting, Balabdaoui & Raftery (2007), "Probabilistic Forecasts, Calibration and Sharpness": https://academic.oup.com/jrsssb/article/69/2/243/7109375
+- Graziani et al. (2021), "Probabilistic recalibration of forecasts": https://www.sciencedirect.com/science/article/pii/S016920701930158X
