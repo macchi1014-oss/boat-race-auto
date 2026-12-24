@@ -1399,6 +1399,90 @@ Batch 036〜038の映像軌跡・艇間相互作用・追い抜き時刻推定�
 - “A Review of Ship-to-Ship Interactions in Calm Waters” (2022): https://www.mdpi.com/2077-1312/10/12/1856
 - “A deep learning method for the prediction of 6-DoF ship motions in real conditions” (2023): https://journals.sagepub.com/doi/10.1177/14750902231157852
 
+## Batch 040: Propagating visual tracking uncertainty into race-state and finish-order predictions
+
+### Core idea
+A video-derived trajectory is not a ground-truth path. Detection localization error, identity-association ambiguity, occlusion, camera motion, and temporal gaps should be represented as uncertainty and carried into downstream motion features and race-outcome probabilities, rather than silently converted into precise coordinates.
+
+### Research-backed methods
+- Represent each observed boat state as a distribution (for example, position/velocity mean plus covariance), not only a single point estimate.
+- Combine detection/localization uncertainty and association uncertainty; the law of total variance is one principled way to keep both sources visible.
+- Use observation uncertainty as measurement noise in state estimation (e.g. Kalman filtering), so weak detections do not pull the estimated path as strongly as reliable detections.
+- Propagate track uncertainty into trajectory forecasts and downstream event probabilities. If two boats' plausible position ranges overlap, do not treat their order or gap as certain.
+- Calibrate uncertainty: among events assigned 80% confidence, approximately 80% should occur over a sufficiently large, representative evaluation set. Check calibration separately by camera angle, occlusion, race phase, and venue when sample size permits.
+- Preserve an abstain/unknown state for identity swaps, prolonged occlusion, and camera cuts. Do not force a confident boat identity or pass/overtake label where the evidence is ambiguous.
+
+### Proposed boat-race implementation
+- For every tracked frame/segment, retain boat-ID confidence, localization covariance or an interpretable quality score, occlusion flag, and camera-motion/scene-cut flag.
+- Derive uncertain relative gap, closing speed, overlap, turn-entry position, and speed-loss features; avoid hard thresholds when uncertainty intervals straddle the threshold.
+- Calculate event probabilities such as "boat A passes boat B before the next mark" by sampling plausible trajectories or using a probabilistic state model, rather than deciding from one smoothed path.
+- Aggregate frame-level uncertainty over a maneuver; a short identity ambiguity should not invalidate the whole race, but should widen uncertainty for affected features and intervals.
+- Compare deterministic features against uncertainty-aware features in paired chronological holdouts. Evaluate tracking ID switches/localization error, event Brier score/log loss and calibration, then finish-order probability calibration, hit rate, and ROI separately.
+- Run sensitivity checks by injecting realistic localization jitter, missed detections, and identity swaps into otherwise clean tracks. Confirm that confidence falls when evidence is degraded and that predictions do not become spuriously more certain.
+- Keep visual features missing/uncertain rather than imputing a precise value when source quality is inadequate; compare with a non-video baseline to establish incremental value.
+
+### Evidence and limits
+- General tracking literature supports using localization/association uncertainty in tracking and trajectory forecasting; some studies report fewer identity switches or improved localization on autonomous-driving datasets.
+- These results do not establish that video-derived features improve Japanese boat-race prediction. The transfer is methodological, and all boat-race effects remain unverified.
+- Avoid copying numerical gains from external benchmarks into expected boat-race performance.
+
+### Adoption decision
+- **Methodology candidate:** retain uncertainty at detection, tracking, feature, event, and outcome stages; calibrate it on held-out data.
+- **Boat-race hypothesis:** untested until suitable replay data, reliable boat identity labels, and enough independent races are available.
+- **Production:** no change. Do not alter picks or confidence scores until a paired chronological validation demonstrates incremental predictive value and stable calibration.
+
+### References
+- IEEE (2024), "Uncertainty Quantification for Adaptive Measurement Noise in Kalman Filter Based Object Tracking": https://ieeexplore.ieee.org/abstract/document/10773809
+- Lee & Waslander (2024), "UncertaintyTrack: Exploiting Detection and Localization Uncertainty in Multi-Object Tracking": https://arxiv.org/abs/2402.12303
+- Su et al. (2024), "Collaborative Multi-Object Tracking with Conformal Uncertainty Propagation": https://arxiv.org/abs/2303.14346
+- Martins et al. (2026), "Uncertainty-Aware Trajectory Forecasting from Imperfect Tracking": https://arxiv.org/abs/2608.30899
+
+## Batch 041: Detecting model degradation and concept drift without reacting to noise
+
+### Core idea
+A model can degrade because the input distribution changes, because the relationship between inputs and outcomes changes, or because data collection/label quality changes. These causes should be distinguished before adapting the model. A short run of poor results is not sufficient evidence of drift.
+
+### Drift categories to monitor
+- **Covariate shift:** input mix changes (venue, course, weather, motor distribution, racer mix), while the conditional relationship may remain similar.
+- **Concept drift:** the relationship between pre-race signals and outcomes changes.
+- **Prior/label shift:** outcome frequencies change, for example a different mix of race conditions or incident rates.
+- **Measurement/process drift:** source schema, missingness, timing, camera, exhibition collection, or result-joining method changes.
+- **Recurring drift:** an older condition returns; a model that discarded prior regimes may fail to recover.
+
+### Monitoring design
+- Track feature distributions and missingness by date, venue, course, and model version; use a small set of interpretable indicators rather than dozens of uncorrected alarms.
+- Monitor outcome performance only after results settle and joins pass validation. Keep data-quality alarms separate from predictive-performance alarms.
+- Use rolling and cumulative views together: rolling windows respond faster, while cumulative views reduce overreaction to small samples.
+- Apply sequential/change detectors (e.g. DDM/EDDM or window-based methods) as alarms, not as automatic permission to retrain. Compare abrupt, gradual, and recurring change behavior.
+- Monitor probability calibration (Brier score, log loss, reliability bins) as well as hit rate and ROI. A model may retain hit rate while becoming overconfident, or ROI may swing because of payout variance.
+- Compare the live model with a frozen reference model on the same settled races. Preserve paired predictions and exact pre-race inputs so changes in data and changes in logic can be separated.
+- Require minimum sample sizes and persistence across more than one window; account for multiple subgroup checks to avoid false discoveries.
+- After an alarm, diagnose the affected slice and source first. Then run a shadow candidate with chronological holdout; do not update the production model solely because a detector fired.
+- Retain historical regime snapshots and versioned baselines so recurring conditions can be tested without leaking future information.
+
+### Proposed boat-race monitoring panel
+- Data integrity: race coverage, six-boat completeness, source freshness, duplicate rate, result-join validity, missingness.
+- Input drift: venue/course/weather/motor/racer mix and key signal distributions.
+- Prediction quality: exact six-ticket hit rate, main/backup hit rates, ROI/profit, calibration, longshot contribution, and uncertainty by confidence band.
+- Slice stability: venue, course, class/period, motor band, confidence band, and main vs backup; suppress conclusions where sample size is inadequate.
+- Decision log: alarm date, suspected cause, evidence, candidate tested, holdout period, paired baseline comparison, adopt/hold/reject decision.
+
+### Evidence and limits
+- Concept-drift research distinguishes changes in input distributions from changes in the predictive relationship and documents trade-offs in detection delay, false alarms, memory, and runtime.
+- No single detector is best for every drift type or stream. Detector choice and thresholds must be validated on the actual data-generating process.
+- Boat-race data has high event variance and subgroup sparsity; payout/ROI swings alone should not trigger drift adaptation.
+
+### Adoption decision
+- **Methodology candidate:** separate data-quality, input-drift, and outcome-performance monitoring; use alarms to initiate diagnosis and shadow validation.
+- **Boat-race hypothesis:** detector thresholds, window lengths, and minimum samples require retrospective chronological testing.
+- **Production:** no automatic retraining or pick changes. Preserve the frozen baseline and require paired out-of-time evidence before adoption.
+
+### References
+- Bayram, Ahmed & Kassler (2022), "From concept drift to model degradation: An overview on performance-aware drift detectors": https://www.sciencedirect.com/science/article/pii/S0950705122002854
+- Mahdi et al. (2024), "Online Concept Drift Detector: Optimally Balancing Delay Detection, Runtime, Memory, and Accuracy": https://www.sciencedirect.com/science/article/pii/S1877050924011566
+- "Benchmarking Change Detector Algorithms from Different Concept Drift Perspectives" (2023): https://www.mdpi.com/1999-5903/15/5/169
+- "One or two things we know about concept drift—a survey on monitoring in evolving environments. Part A: detecting concept drift" (2024): https://www.frontiersin.org/journals/artificial-intelligence/articles/10.3389/frai.2024.1330257/full
+
 ## Validation rules for future notes
 1. Separate facts available before betting close from post-race facts.
 2. Record source, observation window, sample size, exclusions, and calculation method.
