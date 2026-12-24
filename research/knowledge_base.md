@@ -441,6 +441,86 @@ Proposed scenario logic for testing, not a rule:
 - Use date-specific accident-point rules and preserve denominators; provider accident-rate fields may omit violations.
 - Test chronological holdouts and report hit rate, ROI, profit, calibration, and main/backup outcomes separately. Research findings are not production rules.
 
+## Batch 008 — Racer course specialization and performance outside the preferred course
+
+### 1. Official racer data contains actual-course experience and outcomes
+- Sources:
+  - https://www.boatrace.jp/owpc/pc/data/racersearch/
+  - https://boatrace-db.jp/about/data/
+  - https://www.boatrace-karatsu.jp/uploads/pdf/syussou/20260623_02.pdf
+- Official racer/term data and official program sheets expose course-entry counts, course-specific place rates and average ST. Official program sheets can also show recent six-month actual-course entries and venue-specific performance.
+- BoatAi DB documents its source data as official race results, daily program sheets and twice-yearly racer term records; racer term data includes course entry counts, place rates and average ST.
+- Interpretation: “艇番” and “実際の進入コース” must be separate. A racer in lane 5 who takes course 4 should be evaluated with their course-4 history, not lane-5 history.
+- Evidence grade: A for official source/data availability.
+- Status: data design requirement; not a production change.
+
+### 2. Course-specialist effects need to be measured against the course baseline
+- Sources:
+  - https://kyoteidb.com/racer/4588/course
+  - https://kyoteidb.com/stadium
+- Racer course pages provide starts, finish counts, win/top-2/top-3 rates, mean ST and average start order by actual course. Venue pages provide the corresponding course-level venue baseline and allow stratification by wind, wave, night/day and final races.
+- Interpretation: raw 1-course win rate or 5-course top-3 rate is not enough. A useful “specialist” measure is the racer's performance residual relative to the expected outcome for that course, venue and opponent context.
+- Hypotheses:
+  1. Estimate expected finish/probability by actual course × venue × field strength.
+  2. Calculate racer-specific residuals for win, top-2, top-3, ST rank and finish points.
+  3. Shrink residuals toward the relevant population baseline, with stronger shrinkage for low-start courses.
+  4. Distinguish high win specialization from high place-retention specialization; a racer may be good at winning from course 3 but less reliable for 2nd/3rd from course 5.
+- Evidence grade: A for availability of denominators and relevant baseline data; predictive value untested.
+- Status: research only.
+
+### 3. “Weak outside-course rate” can be a sample-size artifact
+- Sources:
+  - https://kyoteidb.com/racer/4588/course
+  - https://kyoteidb.com/racer/3231/course
+- Published lifetime examples show course exposure can differ substantially by lane/course: in one profile, course-6 starts (796) exceed course-1 starts (499), while another profile has only 117 course-6 starts against 1,520 course-1 starts. This illustrates that course-specific sample sizes can vary sharply between racers and across courses.
+- Interpretation: low outside-course win rate may reflect both normal course difficulty and sparse exposure. Do not label a racer “bad at course 6” based on a small denominator or compare raw percentages across courses without course baselines.
+- Hypotheses:
+  1. Display sample count and uncertainty beside every course-specific rate.
+  2. Use empirical-Bayes/hierarchical shrinkage by racer, course, venue and class.
+  3. Require a minimum effective sample size before creating a specialist/weakness label.
+  4. Compare like-for-like time windows and account for changing class/ability.
+- Evidence grade: A for displayed counts; modeling proposal requires validation.
+- Status: research only.
+
+### 4. Recent course form should be compared with career/term baseline, not replace it
+- Sources:
+  - https://teilog.com/database/
+  - https://boatec.jp/analysis/grade-course
+  - https://aiboatrace.com/strategy/racer-course-records
+- Current data services expose different windows: long-run course records, official term records, and recent windows such as 90 days with a minimum start count. Secondary course analyses also show that course performance differs substantially by class.
+- Interpretation: a recent improvement in course 5 may be meaningful only if it exceeds the racer's historical course-5 expectation and the field/course baseline. But short windows can be noisy and class transition can alter the baseline.
+- Hypotheses:
+  1. Maintain lifetime/long-term, current-term and recent-90-day course profiles separately.
+  2. Calculate a course-specific trend only when there are enough recent starts; otherwise fall back toward term and long-term estimates.
+  3. Control for class, venue, race grade, opponent field, motor and actual entry.
+  4. Test transfer: does improvement from one outside course generalize to adjacent courses, or is it narrowly course-specific?
+- Evidence grade: B for data availability and known stratification; transfer effect untested.
+- Status: research only.
+
+### 5. Course specialization may reveal longshots, but only after entry scenarios are modeled
+- Sources:
+  - https://boatrace-db.jp/about/data/
+  - https://kyoteidb.com/stadium
+  - https://boatec.jp/analysis/grade-course
+- Research proposal:
+  1. Estimate actual-entry probabilities first, including fronting/entry-change scenarios.
+  2. For each plausible actual course, retrieve the racer's course-specific ability and ST profile.
+  3. Compare the racer's expected result in that course with the course/venue baseline and opponent strength.
+  4. Identify positive residuals for 2nd/3rd retention as well as outright win upside.
+  5. Aggregate scenario-conditioned ticket probabilities, weighting by entry probability.
+- Important caution: a high course-specific rate does not make a good bet if the racer is unlikely to obtain that course, if the sample is sparse, or if the expected odds do not compensate for the probability.
+- Evidence grade: design hypothesis.
+- Status: research only; no ticket/model change.
+
+### Batch 008 validation warnings
+- Always distinguish lane/boat number from actual entry course.
+- Keep numerator, denominator, date window and race-date class visible for every course statistic.
+- Do not compare raw course percentages without controlling for the normal difficulty of each course and venue.
+- Shrink small course samples; do not rank all six course rates equally when exposure differs.
+- Do not use actual entry observed after the prediction timestamp as a pre-race input; use an entry probability distribution.
+- Evaluate the effect on 1st/2nd/3rd probability and exact six-ticket hit rate, ROI/profit, calibration and longshot contribution in chronological holdouts.
+- Research only; no production rule until independently validated.
+
 ## Validation rules for future notes
 1. Separate facts available before betting close from post-race facts.
 2. Record source, observation window, sample size, exclusions, and calculation method.
