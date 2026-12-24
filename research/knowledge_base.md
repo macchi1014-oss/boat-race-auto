@@ -3226,3 +3226,40 @@ The peer-reviewed Japanese speedboat-racing study supports the importance of mot
 
 - Evidence grade: B for motor/racer/lane confounding and maintenance relevance; B for official descriptions of parts-change purposes; C for predictive value of the proposed decomposition and compatibility term.
 - Status: research only; not adopted.
+
+
+## Batch 088 — Forecast actual entry as a probabilistic intermediate state, not a fixed lane assumption
+
+### 1. Evidence and motivation
+- A large observational analysis published in October 2026 examined 134,391 non-fixed-entry races and reported that exhibition entry and actual entry are not identical: among races with frame-order exhibition entry, 7.4% later changed; where exhibition entry was already disrupted, 83.5% remained disrupted. For boats that moved during exhibition, 71.3% took the same course in the actual race. These are descriptive rates from the source's dataset, not universal constants.
+- A separate aggregation of 175,664 races reported that boat 1's first-place rate differed substantially depending on whether it actually entered course 1. This comparison is conditional on the realized entry and must not be used as if the actual course were known in the morning.
+- A 2026 analysis of 138,170 races also reported that exhibition entry changes were associated with a lower boat-1 escape rate, while explicitly warning that exhibition patterns do not perfectly persist into the race and that its findings do not establish betting profit.
+- These findings reinforce the domain distinction: boat number (枠番), exhibition entry, and actual start course are three different variables. Course-specific ability and race-flow logic should be applied to the course distribution, not mechanically to the boat number.
+
+### 2. Candidate modelling design
+- Build a two-stage or joint model:
+  1. Before exhibition: estimate each boat's probability of taking each course using prior entry history, racer-specific pre-positioning tendency, venue, race type, lineup and fixed-entry status.
+  2. After exhibition: update that distribution using the observed exhibition order, while retaining a nonzero probability of a late change.
+- Represent entry as a valid six-boat permutation (or the official reduced lineup when fewer than six boats start); never predict each boat's course independently in a way that assigns two boats to the same course.
+- Store three separate snapshots: scheduled frame number, observed exhibition course, and realized actual course. Preserve the timestamp at which each became available.
+- Estimate transition probabilities from exhibition order to actual order by venue, racer, boat number, degree/type of movement, time gap to start, fixed-entry status and relevant race conditions. Use partial pooling for sparse combinations.
+- Model a racer's pre-positioning tendency from historical starts in outer frames, but shrink estimates toward the appropriate population/venue baseline and expose sample size. Do not treat one historical 前付け as a stable personal trait.
+- Once the entry distribution is updated, propagate it through the full race model: course-specific racer performance, start timing, attack lanes, first-turn geometry, and all six finishing-order probabilities. Do not merely change the label on the same precomputed prediction.
+- Keep a “morning” forecast and a “post-exhibition” forecast as separate point-in-time outputs. Record the probability movement and the reason for each update; do not overwrite the earlier forecast.
+- If the exhibition is frame order, retain a small but empirically estimated late-change risk. If exhibition entry is disrupted, do not assume it will certainly persist; estimate the transition probability from historical cases.
+- Avoid double-counting: if course assignment already changes the course-specific racer prior, do not add the same entry movement again as an independent “front-position bonus.”
+
+### 3. Validation protocol
+- Reconstruct the exact information available at morning and exhibition cutoffs, including publication/retrieval timestamps.
+- Evaluate entry prediction itself first: exact six-boat permutation accuracy, per-boat course log loss/Brier score, and calibration of late-change probabilities. Report results separately for frame-order and disrupted exhibition cases.
+- Compare baselines: always frame order; racer-history-only; exhibition-order-only; and the combined venue/racer/lineup transition model.
+- Then evaluate downstream race probabilities and the fixed six-ticket decision: top-1/top-2/top-3 calibration, exact-order quality, hit rate, ROI and ticket churn. Compare on identical settled races and identical information cutoffs.
+- Stratify by venue, fixed-entry status, outer-boat pre-positioning, exhibition movement type, and time between exhibition and start. Cluster uncertainty by race day or meeting.
+- Use chronological holdouts and report the number of actual-entry changes, missing entry records and excluded accident/withdrawal cases. Do not infer causality from raw win-rate differences conditional on actual course.
+- Keep entry-model accuracy and betting performance separate: better course prediction does not automatically imply better trifecta tickets or positive return.
+
+### Batch 088 validation warning
+The cited large observational analyses show that exhibition entry is informative but imperfect and that actual course assignment can materially change the interpretation of racer/course statistics. The reported rates are source- and period-specific, observational, and not yet independently reproduced in this project. The proposed probabilistic transition model is a research hypothesis; no six-ticket hit-rate or ROI improvement is demonstrated. No production change is authorized.
+
+- Evidence grade: B for descriptive exhibition-to-actual-entry transition patterns; B for the relevance of actual course assignment; C for incremental forecast and betting value.
+- Status: research only; not adopted.
