@@ -2604,3 +2604,39 @@ Decision utility depends on the actual ticket rules, stake constraints, payout m
 
 - Evidence grade: B for general probabilistic forecast and decision-evaluation principles; C for transfer to Japanese boat racing.
 - Status: research only; not adopted.
+
+
+## Batch 071 — Video-derived race signals: annotation reliability and label uncertainty
+
+### 1. Treat video observations as measurements, not unquestioned facts
+- Research basis:
+  - https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0269330 (Bruce, Dwyer & Fox, 2022) compared live and video coding in netball. Video coding was more reliable than live coding; within-coder agreement exceeded between-coder agreement, and subjective/low-frequency events were less reliable than clearly defined frequent events.
+  - https://pmc.ncbi.nlm.nih.gov/articles/PMC12799097/ studies a review-based annotation workflow and reports that a second annotator revising an initial annotation can improve agreement with substantially less time than fully independent double annotation in its human-activity dataset.
+  - https://link.springer.com/article/10.1007/s10994-024-06585-0 reviews sports-analytics evaluation challenges, including subjective event definitions, human annotation errors, and propagation of tracking/measurement errors into derived metrics.
+- Research hypotheses for boat racing:
+  1. Separate directly observable events (e.g. visible lane position or clear contact) from interpretations (e.g. "hesitated", "lost nerve", "poor judgment"). Store interpretation as a hypothesis, never as a confirmed observation.
+  2. Define a compact event dictionary before collecting labels: event name, observable criteria, start/end boundary, allowed alternatives, and examples/non-examples.
+  3. Attach source video, race identifier, approximate timestamp or interval, visibility/occlusion status, and annotator confidence to every video-derived label.
+  4. For ambiguous incidents, permit "unclear/not observable" rather than forcing a categorical label. A camera angle that hides the event is missing evidence, not evidence that the event did not occur.
+  5. Keep the original observation separate from causal explanations such as mistake, contact, tactical choice, or being advantaged by another boat's incident.
+
+### 2. Measure reliability at the level that matters
+- Re-annotate a small, representative sample independently or use a second-pass review; prioritize rare, subjective, and high-impact event types rather than double-coding every clip.
+- Report agreement separately by event type and visibility condition. Overall agreement can conceal poor reliability on the exact rare events that drive race-flow interpretation.
+- Use an agreement statistic appropriate to the label: Cohen's kappa for two annotators' categorical labels, a multi-rater extension when needed, and intraclass correlation or absolute timestamp error for continuous measurements. Include raw agreement and confidence intervals; prevalence imbalance can make kappa alone misleading.
+- For timestamps, define an acceptable tolerance window before evaluation and report the distribution of absolute timing differences, not just a pass/fail total.
+- Preserve disagreements and adjudication history. Consensus labels may be useful for a reference set, but must not erase uncertainty or be mistaken for independent agreement.
+- If only one annotator is available, perform a delayed repeat annotation on a subset without viewing the first labels; this estimates within-annotator consistency, not between-annotator reliability.
+
+### 3. Validation protocol for boat-race video features
+- Start with a small event taxonomy tied to plausible race mechanisms: observable start/launch timing, lane/position changes, contact or obstruction when clearly visible, balance/trajectory disruption, and overtaking/position recovery. Avoid psychological labels unless independently operationalized.
+- Create a blinded annotation subset that is not used to design the feature definitions; measure repeatability before testing predictive value.
+- Exclude or separately flag clips with poor visibility, incomplete race coverage, uncertain synchronization, or missing decisive moments.
+- Only after annotation reliability is acceptable, test whether the feature adds out-of-sample predictive value beyond existing race data. Compare identical races and retain a no-video baseline.
+- Record annotation cost and coverage alongside any predictive gain. A feature that requires repeated manual video review may not be operationally worthwhile even if it has a small statistical association.
+
+### Batch 071 validation warning
+Agreement between annotators does not prove that a label is objectively true or causally meaningful; consistent observers can share the same bias. Reliability values from netball, general sports analytics, or human-activity datasets do not transfer numerically to Japanese boat-race footage. Rare events, camera occlusion, and subjective interpretations need separate treatment. This batch proposes a research protocol only; it does not assert that video-derived features currently improve prediction accuracy or ROI.
+
+- Evidence grade: B for general video-annotation reliability methods; C for transfer to Japanese boat racing.
+- Status: research only; not adopted.
