@@ -30,7 +30,8 @@ PROBABILITY_SHADOW_FIELDS = [
     "six_ticket_probability", "probability_mass", "course_known_count",
     "course_known_mask", "course_by_lane", "api_course_known_mask",
     "official_course_known_mask", "official_snapshot_captured_at",
-    "official_snapshot_minutes_left", "generated_at"
+    "official_snapshot_minutes_left", "generated_at",
+    "model_input_captured_at", "model_input_sha256", "model_input_json"
 ]
 PROBABILITY_SHADOW_RESULT_FILE = os.path.join(DATA_DIR, "results_probability_shadow.csv")
 PROBABILITY_SHADOW_RESULT_FIELDS = [
@@ -869,6 +870,8 @@ def main():
                     official_snapshot = official_beforeinfo_map.get(official_key)
                     model_race = race_with_official_beforeinfo(race, official_snapshot)
                     shadow = predict_probability_race(model_race, model=probability_model)
+                    model_input_json = json.dumps(model_race, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+                    model_input_sha256 = hashlib.sha256(model_input_json.encode("utf-8")).hexdigest()
                 except Exception as exc:
                     shadow = None
                     print(f"確率モデル影予想エラー {stadium_no}R{race_no}: {type(exc).__name__}: {exc}")
@@ -947,7 +950,10 @@ def main():
                     ),
                     "official_snapshot_captured_at": (official_snapshot or {}).get("captured_at", ""),
                     "official_snapshot_minutes_left": (official_snapshot or {}).get("minutes_left", ""),
-                    "generated_at": race_now.strftime("%Y-%m-%d %H:%M:%S")
+                    "generated_at": race_now.strftime("%Y-%m-%d %H:%M:%S"),
+                    "model_input_captured_at": race_now.strftime("%Y-%m-%d %H:%M:%S"),
+                    "model_input_sha256": model_input_sha256,
+                    "model_input_json": model_input_json
                 }
                 probability_map[key] = probability_row
 
