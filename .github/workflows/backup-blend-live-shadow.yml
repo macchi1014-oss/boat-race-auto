@@ -25,6 +25,7 @@ jobs:
           git fetch origin main
           git show origin/main:data/predictions.csv > data/predictions.csv
           git show origin/main:data/race_results.csv > data/race_results.csv
+          git checkout origin/main -- data/snapshots/race data/trifecta_probability_model.json trifecta_live_model.py snapshot_storage.py
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
@@ -33,6 +34,8 @@ jobs:
         run: |
           python -m py_compile backup_blend_live_shadow.py
           python backup_blend_live_shadow.py
+          python -m py_compile second_third_ordering_live_shadow.py
+          python second_third_ordering_live_shadow.py
       - name: Validate research-only safeguards and ticket integrity
         run: |
           python - <<'PY'
@@ -60,6 +63,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/backup_blend_live_shadow.csv data/backup_blend_live_shadow_evaluation.csv data/backup_blend_live_shadow_evaluation.json
+          git add data/second_third_ordering_live_shadow.csv
           if git diff --cached --quiet; then
             echo "No shadow data changes to persist."
           else
