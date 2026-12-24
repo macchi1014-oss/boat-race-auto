@@ -2375,3 +2375,44 @@ Classical Brier decompositions are easiest to interpret for well-defined binary 
 
 - Evidence grade: B for general probabilistic forecast evaluation; C for transfer to boat-race decisions.
 - Status: research only; not adopted.
+
+
+## Batch 065 — Competitive-event stacking: combine race-specific forecasts without naïve averaging
+
+### 1. Treat each model's forecast as information about a shared competitive outcome
+- Research basis:
+  - https://www.sciencedirect.com/science/article/pii/S0377221711009714 studies forecast generation and combination for competitive events, using conditional-logit stacking and forecast selection; its horse-racing application reports that base-model strength and diversity both matter, and that simple averaging can be inadequate.
+  - https://www.sciencedirect.com/science/article/abs/pii/S0169207019301475 discusses how combination accuracy, diversity, and robustness of the combination rule jointly affect forecast quality.
+  - https://www.sciencedirect.com/science/article/pii/S0169207022001480 reviews forecast-combination methods, including probabilistic pooling, time-varying weights, and cross-learning.
+- Research hypotheses for boat racing:
+  1. Build a small set of distinct base forecasts: racer-strength baseline, course/venue model, race-flow model, motor/exhibition model, and market-informed model where point-in-time odds are available.
+  2. Feed their pre-race probabilities or log-probability features into a meta-model that predicts the joint finish order or a clearly defined outcome.
+  3. Use a competition-aware structure: each boat's probability depends on the other five boats and the race context, not on an isolated independent score.
+  4. Evaluate base-model strength and error diversity separately; a weak model should not receive weight merely because its errors are different.
+  5. Compare conditional-logit/Plackett-Luce-style stacking, calibrated probability pooling, and simple robust averaging as competing methods rather than assuming one is best.
+
+### 2. Prevent the meta-model from learning from in-sample base predictions
+- Generate out-of-fold or walk-forward base predictions for every training race; the meta-model must never train on base predictions produced by a model that has already seen that race's outcome.
+- Keep every feature and market snapshot aligned to the same prediction cutoff.
+- Train the meta-model only on historical races whose results were settled and eligible at that update time.
+- Fit calibration and combination weights inside the training window, then freeze them for the next chronological test block.
+
+### 3. Keep combination complexity proportional to available settled data
+- Start with a small number of interpretable specialists and regularized meta-weights.
+- Shrink unstable or weakly supported weights toward a simple baseline.
+- Test whether time-varying or venue-specific weights add repeatable out-of-time value; do not add them by default.
+- Track whether each specialist contributes incremental predictive value after the other forecasts are included.
+- Preserve the existing main-three + backup-three output; stacking changes the probability engine, not the required presentation or stake policy.
+
+### 4. Validation protocol
+- Compare every candidate on identical chronological holdouts and identical race inputs.
+- Report proper probability scores, calibration, exact ordered top-three accuracy, six-ticket hit rate, ROI, drawdown, and performance by venue/course.
+- Include ablations removing one specialist at a time, and measure both forecast quality and economic results.
+- Use paired uncertainty intervals and minimum settled-sample requirements; require stability across multiple time blocks.
+- Promote only if the stack beats the champion and simple baselines on future data without relying on one venue, one short period, or a few high-payout results.
+
+### Batch 065 validation warning
+Competitive-event stacking evidence from horse racing is methodologically relevant but does not prove transfer to six-boat Japanese races. A meta-model can overfit if base predictions are in-sample, if the number of races is small relative to its parameters, or if the input cutoffs differ. Simple averaging may be a strong baseline; stacking must demonstrate incremental out-of-time value. This is a research candidate, not a production recommendation.
+
+- Evidence grade: B for competitive-event forecast-combination methodology; C for transfer to Japanese boat racing.
+- Status: research only; not adopted.
