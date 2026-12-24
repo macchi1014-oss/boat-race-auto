@@ -2301,3 +2301,37 @@ Repeated observations from the same racer, venue, meeting, or motor are dependen
 
 - Evidence grade: B for general hierarchical/partial-pooling methodology; C for boat-race transfer.
 - Status: research only; not adopted.
+
+
+## Batch 063 — Separating model uncertainty from race-to-race randomness
+
+### 1. Decompose uncertainty instead of treating every low-confidence race alike
+- Research basis:
+  - https://mc-stan.org/users/documentation/case-studies/pool-binary-trials-rstanarm.html explains that predictive uncertainty includes uncertainty about model parameters and the randomness of future observations.
+  - https://www.sciencedirect.com/science/article/pii/S266682702400015X examines why calibrated probabilities, rather than classification accuracy alone, matter for sports-betting decisions.
+  - https://link.springer.com/article/10.1007/s10994-024-06585-0 reviews prediction-time uncertainty and identifying regions where models are at elevated risk of error.
+- Research hypotheses for boat racing:
+  1. Separate epistemic uncertainty (limited data, uncertain parameter estimates, model disagreement) from aleatoric uncertainty (race outcomes that remain variable even when the model and inputs are well estimated).
+  2. Estimate epistemic uncertainty by refitting or sampling model parameters across bootstrap/time-block samples and measuring variation in the resulting finish-order probabilities.
+  3. Estimate residual race randomness from the conditional outcome distribution after accounting for model uncertainty; do not label all unpredictable outcomes as “bad data.”
+  4. Track uncertainty at the complete-order level and at the first-place, top-two, and six-ticket-set levels.
+  5. Identify whether uncertainty is reducible by more data or better features, versus largely irreducible given pre-race information.
+
+### 2. Let the uncertainty type guide research priorities, not automatically change tickets
+- High epistemic uncertainty may justify gathering more reliable observations, improving a sparse subgroup estimate, or simplifying an unstable model component.
+- High aleatoric uncertainty may indicate that more historical data will not make that particular race reliably predictable; the appropriate response may be lower confidence or no-bet consideration.
+- Low total uncertainty does not guarantee correctness; calibration must still be checked on future settled races.
+- Keep the six-ticket output unchanged during evaluation. Do not increase stake or claim an edge solely because one uncertainty component is small.
+
+### 3. Validation protocol
+- Use only pre-race information and parameter samples available at the prediction cutoff.
+- Compare uncertainty estimates with later forecast errors, log loss/Brier score, calibration, exact-order hit rate, six-ticket hit rate, ROI, and drawdown.
+- Test whether epistemic uncertainty predicts improvement from additional data or model revision, while aleatoric uncertainty predicts a persistent error floor.
+- Report reliability by uncertainty band with sample counts and intervals; compare against entropy-only and model-disagreement baselines.
+- Validate on chronological holdouts and retain a no-change decision if the decomposition is unstable.
+
+### Batch 063 validation warning
+Epistemic and aleatoric uncertainty are not directly observable labels; their separation depends on model assumptions and sampling design. Bootstrap variation can reflect changing race composition or time drift rather than parameter uncertainty alone. Residual variation can contain omitted features and measurement error, not only irreducible randomness. The cited sources support general methodology, not a proven decomposition for Japanese boat racing.
+
+- Evidence grade: B for general predictive-uncertainty methodology; C for boat-race transfer.
+- Status: research only; not adopted.
