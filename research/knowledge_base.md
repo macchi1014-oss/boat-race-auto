@@ -1483,6 +1483,77 @@ A model can degrade because the input distribution changes, because the relation
 - "Benchmarking Change Detector Algorithms from Different Concept Drift Perspectives" (2023): https://www.mdpi.com/1999-5903/15/5/169
 - "One or two things we know about concept drift—a survey on monitoring in evolving environments. Part A: detecting concept drift" (2024): https://www.frontiersin.org/journals/artificial-intelligence/articles/10.3389/frai.2024.1330257/full
 
+## Batch 042: Calibrating visual prediction intervals to observed tracking error
+
+### Core idea
+A trajectory model can produce uncertainty estimates that are too narrow or too wide. Calibration should test whether observed localization and trajectory errors match the stated uncertainty, while sharpness measures whether the intervals remain useful rather than trivially broad.
+
+### Research-backed methods
+- Conformal prediction can construct prediction sets with finite-sample marginal coverage under exchangeability; scaled intervals can adapt width to an input-dependent uncertainty estimate.
+- For object detection, calibrate box coordinates jointly or with a correction that accounts for multiple coordinates; independent coordinate intervals do not automatically guarantee whole-box coverage.
+- For multi-agent trajectories, evaluate joint coverage over time and across boats, not only frame-by-frame marginal coverage.
+- Report both coverage and interval width/sharpness. High coverage achieved by extremely wide intervals is not operationally useful.
+- Stratify calibration by meaningful regimes (occlusion, camera angle, race phase, venue) only when enough calibration examples exist; otherwise subgroup estimates become unstable.
+- When input distributions shift, monitor coverage and recalibrate on a recent, strictly pre-evaluation calibration window; do not use the evaluation race outcomes to tune the interval.
+
+### Proposed boat-race implementation
+- Define targets separately: boat localization, relative gap, pass-before-next-mark event, and finish-order/rank probabilities. Each needs its own calibration target.
+- Use chronological calibration: earlier races train the tracker/predictor, the next time block calibrates interval widths, and later races evaluate coverage and sharpness.
+- For the six-boat race, test whether a joint prediction region contains the actual relative configuration or whether predicted rank distributions cover observed outcomes at the claimed rate.
+- Track empirical coverage, mean interval width, interval score, event Brier score/log loss, and reliability by race phase and visual quality.
+- Compare global calibration with condition-aware scaled calibration; adopt the more complex version only if it improves sharpness without losing coverage on later dates.
+- Keep a separate calibration reserve so tuning multiple methods does not consume the final untouched test period.
+
+### Evidence and limits
+- 2026 work on probabilistic object detection with conformal prediction evaluates scaled versus unscaled intervals and class-wise calibration, including cross-domain conditions.
+- 2023 multi-agent reachability work combines quantile regression and conformal prediction to calibrate trajectory error sets.
+- These papers establish transferable uncertainty-calibration methods, not improved boat-race hit rate or ROI.
+
+### Adoption decision
+- **Methodology candidate:** evaluate uncertainty using coverage plus sharpness, with chronological calibration and a final untouched test.
+- **Boat-race hypothesis:** untested until labeled replay trajectories and sufficient independent races are available.
+- **Production:** no change to picks, probabilities, or stake allocation.
+
+### References
+- Ries et al. (2026), "Probabilistic Object Detection with Conformal Prediction": https://proceedings.mlr.press/v329/ries26a.html
+- Muthali et al. (2023), "Multi-Agent Reachability Calibration with Conformal Prediction": https://ieeexplore.ieee.org/abstract/document/10383723
+- Hourani et al. (2026), "Lightweight Online Multivariate Conformal Prediction": https://proceedings.mlr.press/v329/hourani26a.html
+
+## Batch 043: Time dependence and regime shift in uncertainty calibration
+
+### Core idea
+Prediction errors across consecutive frames and races are not independent. A calibration method that assumes exchangeable, independent errors may become unreliable when errors cluster by race phase, venue, weather, or a changing camera/recording setup.
+
+### Research-backed methods
+- Treat temporal correlation explicitly when calibrating multi-step trajectory regions; the error at a later horizon can depend on earlier prediction errors.
+- Distinguish marginal coverage over all observations from conditional coverage in important regimes. Overall coverage can look acceptable while a difficult subgroup is systematically under-covered.
+- Use rolling or adaptive calibration only with delayed labels that have actually become available; never calibrate on future or unsettled outcomes.
+- Monitor calibration residuals and interval coverage over time. A coverage alarm should trigger diagnosis, not automatic widening or model replacement.
+- Under distribution shift, report that classical exchangeability-based guarantees may no longer apply without additional assumptions or adaptation.
+
+### Proposed boat-race implementation
+- Use the race, not individual video frames, as the primary independent evaluation unit; frames from one race must not be split across train/calibration/test.
+- Evaluate separate horizons (next frames, next mark, finish) and phases (start, first turn, backstretch, final turn) because uncertainty growth differs.
+- Compare a race-level calibration score with a temporally joint score that penalizes a trajectory interval missing the boat path for long consecutive segments.
+- Maintain venue/camera/recording-version metadata. Recalibrate only after confirming a persistent coverage shift and retaining a future holdout.
+- For finish-order probabilities, monitor multiclass calibration by date and venue; for ticket outcomes, report hit rate and payout metrics separately from probability calibration.
+- Do not use per-frame sample counts as if they were independent races; confidence intervals should account for clustering by race.
+
+### Evidence and limits
+- Research on conformal prediction for long-horizon planning explicitly models temporal correlations along trajectories.
+- Recent work on invariant-measure conformal prediction highlights that ordinary exchangeability assumptions can fail for temporally dependent dynamical systems and evolving state distributions.
+- These methods are not turnkey for boat racing; the dependence structure and calibration window must be tested on race-level data.
+
+### Adoption decision
+- **Methodology candidate:** race-grouped chronological splits, horizon/phase-specific calibration checks, and explicit monitoring of temporal dependence.
+- **Boat-race hypothesis:** untested until sufficient sequential replay data and settled race outcomes are available.
+- **Production:** no automatic recalibration or prediction changes.
+
+### References
+- Tonkens et al. (2023), "Scalable Safe Long-Horizon Planning in Dynamic Environments Leveraging Conformal Prediction and Temporal Correlations": https://motionpredictionicra2023.github.io/proceedings/tonkens2023LHMPws.pdf
+- Bakhtiaridoust et al. (2026), "Uncertainty Quantification via Invariant-Measure Conformal Prediction": https://arxiv.org/abs/2606.31607
+- Dixit et al. (2022), "Adaptive Conformal Prediction for Motion Planning among Dynamic Agents": https://arxiv.org/abs/2212.00278
+
 ## Validation rules for future notes
 1. Separate facts available before betting close from post-race facts.
 2. Record source, observation window, sample size, exclusions, and calculation method.
