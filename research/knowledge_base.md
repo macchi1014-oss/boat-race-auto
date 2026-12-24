@@ -651,6 +651,31 @@ Sources:
 - BOAT RACE official BOATCAST description of exhibition metrics and what they represent: https://www.boatrace.jp/owsp/sp/site/news/2025/07/44414/
 - BOAT RACE Biyori update notes for replay cuts of first-mark development, start slit, and exhibition segments: https://www.kyoteibiyori.com/vup/
 
+
+## Batch 015 — Separating driver execution errors from motor response in video
+
+1. Avoid a single-label judgment such as “bad turn” or “weak motor” from finish position. Decompose each event into (a) geometry/line choice, (b) hull attitude and stability, (c) speed loss through maneuver, (d) speed recovery after exit, and (e) external disturbance (wake/contact/traffic/water). Treat cause attribution as probabilistic.
+2. A direct BOATRACE-specific precedent exists: JLC's “The Science of Boat Racing #3: Beautiful Monkey Turns” describes a study using GPS, a crane camera ~50 m above the water, and cameras mounted inside/outside boats to examine turn speed changes, throttle-lever operation and steering operation. This demonstrates that driver-control and speed traces can be studied together, but the public video description does not provide a reusable dataset or validated predictive effect. Source: https://www.youtube.com/watch?v=6KEcLUVJpCo
+3. General maritime monocular-vision research describes calibration of the camera to the water plane, mapping hull-waterline image points into world coordinates, tracking multiple vessels, and estimating position, speed over ground and course over ground. It also emphasizes compensating camera motion and reporting uncertainty. This is a methodological precedent, not a BOATRACE performance result. Source: ABB Review, https://new.abb.com/news/detail/106126/change-the-way-you-look
+4. Sailing-video research provides a practical pipeline: stabilize frames using horizon detection, detect and track boats, identify maneuver intervals, then review/annotate those intervals. It reports stabilization improved tracking accuracy by 10–15% in its own setup; the method's tracker can drift and must be reinitialized when detections disagree. Transferable lessons: stabilize first, retain detection confidence, and do not trust long unobserved tracking gaps. Source: https://link.springer.com/article/10.1186/s42492-021-00093-x
+5. Candidate diagnostic logic (research hypothesis, not a hard rule):
+   - Driver/line-execution signal: unusual turn-entry angle, excessive outward drift, poor apex placement, abrupt heading correction, or longer route compared with the same racer's own venue/course baseline.
+   - Motor-response signal: line and attitude remain within the racer's normal envelope, but speed loss is unusually large or exit-speed recovery unusually slow relative to that racer, course, venue and water conditions.
+   - External-disturbance signal: speed/heading anomaly begins immediately after wake overlap, close-quarters interaction or a visible water disturbance; compare unaffected boats and repeated segments before assigning a motor/driver cause.
+   - Mixed/unknown: both geometry and speed response deviate, or the boat is occluded / camera geometry uncertain. Preserve “unknown” rather than forcing attribution.
+6. Use matched comparisons: same racer across different motors; same motor across different racers; same racer/motor across comparable venues, courses and water conditions. A single replay cannot reliably isolate engine condition from throttle/steering choice, load, wake and camera perspective.
+7. Feature proposal: turn_entry_angle_residual; path_length_vs_baseline; apex_offset; heading_correction_count; lateral_drift_residual; hull_attitude_stability; turn_speed_loss_residual; exit_speed_recovery_time_residual; wake_exposure_before_speed_drop; external_interference_flag; track_confidence; camera_calibration_quality. Keep racer-specific and motor-specific baselines separate.
+8. Error labels for validation should be assigned by multiple independent reviewers on short clips, blinded to final result and motor rating where possible. Use an “ambiguous” class and measure reviewer agreement. Then test whether the features predict independently labeled execution deviation and motor-response deviation before testing race outcomes.
+9. Key limitations: ordinary broadcast video usually lacks physical scale, direct speed, throttle/steering and hull attitude sensors. Pixel displacement is not speed without perspective calibration; waves, reflections, camera pan/zoom, occlusion and crossing boats can create false motion. Avoid exact speed estimates when calibration is unavailable; use relative image-space features with low confidence instead.
+10. Validation plan: race/date-level chronological splits; venue holdouts; compare tabular baseline, geometry-only, speed-recovery-only, external-disturbance-only and combined models. Evaluate classification agreement for cause labels, then incremental top-1/top-2/top-3 calibration, exact six-ticket hit rate, ROI/profit and confidence intervals. No production change without robust out-of-sample lift.
+11. Evidence grade: B for the BOATRACE-specific JLC demonstration of synchronized GPS/video/control study (public description only); B for maritime monocular tracking and sailing-video stabilization methods; C for the proposed driver-vs-motor diagnostic rules until independently labeled BOATRACE replay tests are completed. Research only.
+
+Sources:
+- JLC official video description, “The Science of Boat Racing #3: Beautiful Monkey Turns”: https://www.youtube.com/watch?v=6KEcLUVJpCo
+- ABB Review, “Change the way you look” (2023): https://new.abb.com/news/detail/106126/change-the-way-you-look
+- Reichert et al., “Stabilization and visual analysis of video-recorded sailing sessions” (2021): https://link.springer.com/article/10.1186/s42492-021-00093-x
+- Fukuda & Seta, “A Study on Quantitative Measurement Methods Aimed at Improving Cutter Race Times” (2025), demonstrating synchronized RTK-GNSS/IMU/video measurements of trajectory, attitude and speed: https://www.jstage.jst.go.jp/article/jin/153/0/153_65/_article/-char/en
+
 ## Validation rules for future notes
 1. Separate facts available before betting close from post-race facts.
 2. Record source, observation window, sample size, exclusions, and calculation method.
