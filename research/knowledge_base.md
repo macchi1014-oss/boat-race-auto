@@ -2217,3 +2217,47 @@ Conformal coverage guarantees generally rely on exchangeability or related assum
 
 - Evidence grade: B for general prediction-set methodology; C for boat-race transfer.
 - Status: research only; not adopted.
+
+
+## Batch 061 — Distinguishing real performance drift from changing race composition
+
+### 1. Separate changes in the race population from changes in the prediction relationship
+- Research basis:
+  - https://www.frontiersin.org/journals/artificial-intelligence/articles/10.3389/frai.2024.1330257/full distinguishes data-distribution changes and concept drift.
+  - https://www.frontiersin.org/journals/artificial-intelligence/articles/10.3389/frai.2024.1330258/full reviews drift localization and explanation in evolving environments.
+  - https://www.sciencedirect.com/science/article/pii/S0950705122002854 reviews performance-aware drift detection and the stability–plasticity trade-off.
+- Research hypotheses:
+  1. Monitor input/population shift separately from changes in the relationship between pre-race features and outcomes.
+  2. Track whether the mix of racers, classes, venues, courses, motor numbers, weather, and race types has changed.
+  3. Separately track whether calibration and prediction errors worsen after conditioning on comparable race contexts.
+  4. If only the population mix changes, recalibrate or stratify evaluation before retraining the underlying racer-skill model.
+  5. If conditional performance deteriorates consistently, investigate a genuine relationship change and only then test adaptation.
+
+### 2. Use context-matched monitoring rather than a single aggregate alarm
+- Compare recent races with historical races matched or adjusted for venue, actual entry, racer class, field strength, weather, race number, and relevant motor context.
+- Monitor both aggregate metrics and stable subgroups; aggregate accuracy can fall simply because the recent sample contains more difficult race contexts.
+- Track calibration, log loss/Brier score, exact-order hit rate, six-ticket hit rate, ROI, and drawdown separately.
+- Use minimum sample thresholds and uncertainty intervals; avoid reacting to a small run of misses or a few high-payout hits.
+
+### 3. Diagnose before adapting
+- Classify a suspected shift as one or more of:
+  - covariate/population shift: the input mix changed;
+  - label/base-rate shift: outcome frequencies changed;
+  - conditional/concept shift: the feature-to-outcome relationship changed;
+  - measurement/source shift: collection, definitions, or availability changed;
+  - random fluctuation: evidence is insufficient to distinguish a real change.
+- Require evidence that the shift is relevant to predictive error, not merely that feature distributions moved.
+- Keep a stable baseline and run any proposed correction in shadow mode.
+
+### 4. Validation protocol
+- Use chronological monitoring with fixed prediction-time feature cutoffs.
+- Compare raw recent performance with context-standardized performance.
+- Test alarm precision, false-alarm rate, detection delay, and downstream benefit after adaptation.
+- Preserve a no-adaptation decision when the shift is not localized or evidence is weak.
+- Validate any correction on later untouched time blocks and against the unchanged champion model.
+
+### Batch 061 validation warning
+A change in feature distribution does not necessarily mean the model's predictive relationship has changed. Conversely, aggregate performance may conceal a subgroup-specific failure. Race composition, selection into later rounds, changing conditions, and source/data-definition changes can all mimic drift. The cited drift literature provides diagnostic frameworks, not evidence that a particular drift detector improves Japanese boat-race predictions.
+
+- Evidence grade: B for general drift-diagnosis methodology; C for boat-race transfer.
+- Status: research only; not adopted.
