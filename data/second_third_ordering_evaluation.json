@@ -1,0 +1,40 @@
+{
+  "research_only": true,
+  "live_predictions_unchanged": true,
+  "status": "insufficient_sample",
+  "eligibility": {
+    "exact_provenance_rows": 180,
+    "settled_valid_joined_rows": 0,
+    "settled_dates": [],
+    "minimum_settled_dates_required": 5,
+    "excluded_invalid_or_unsettled": 180,
+    "provenance_audit": {
+      "research_only": true,
+      "live_predictions_unchanged": true,
+      "source_probability_rows": 3300,
+      "exact_input_replay_rows": 180,
+      "main_pick_parity_count": 180,
+      "backup_pick_parity_count": 180,
+      "full_pick_parity_count": 180,
+      "parity_failure_count": 0,
+      "max_probability_mass_error": 1.7763568394002505e-15,
+      "model_version": "pairwise_plackett_luce_2025_v1",
+      "model_sha256": "853edbc89d21cbeea893c318f730d36276db500f642f9be6ee229da2dae915ca",
+      "skip_counts": {
+        "no_generated_at": 0,
+        "exact_input_missing": 3015,
+        "exact_input_hash_mismatch": 0,
+        "input_after_close": 0,
+        "model_fallback_or_other": 105,
+        "unscorable": 0
+      },
+      "parity_failure_examples": []
+    }
+  },
+  "decision": "wait_for_more_settled_dates_no_adoption",
+  "notes": [
+    "No performance comparison is reported until at least five settled dates are available.",
+    "Exact-input provenance checks are still performed before this eligibility gate.",
+    "Live prediction logic and ticket selection are unchanged."
+  ]
+}
