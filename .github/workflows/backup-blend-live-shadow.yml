@@ -27,13 +27,20 @@ jobs:
         with:
           ref: research/multi-team-pilot
           fetch-depth: 1
+      - name: Checkout current production inputs
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: main-source
+          fetch-depth: 1
+          persist-credentials: false
       - name: Refresh live prediction and result inputs from main
         run: |
-          git fetch origin main
-          git show origin/main:data/predictions.csv > data/predictions.csv
-          git show origin/main:data/race_results.csv > data/race_results.csv
-          git show origin/main:data/predictions_probability_shadow.csv > data/predictions_probability_shadow.csv
-          git checkout origin/main -- data/trifecta_probability_model.json trifecta_live_model.py
+          cp main-source/data/predictions.csv data/predictions.csv
+          cp main-source/data/race_results.csv data/race_results.csv
+          cp main-source/data/predictions_probability_shadow.csv data/predictions_probability_shadow.csv
+          cp main-source/data/trifecta_probability_model.json data/trifecta_probability_model.json
+          cp main-source/trifecta_live_model.py trifecta_live_model.py
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
