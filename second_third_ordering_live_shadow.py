@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Research-only exact-input replay of live Plackett-Luce predictions.
+"""Research-only replay from immutable model inputs captured during inference.
 
-Pairs the main-branch probability shadow row with the race snapshot captured
-immediately after that prediction pass, and the exact official snapshot timestamp
-recorded on that row. Rows without a defensible timestamp pair are excluded.
+The canonical race object after official-beforeinfo merging is stored alongside
+each live probability prediction, with its capture timestamp and SHA-256 digest.
+Replay uses that exact object; it never reconstructs inputs from later snapshots.
 """
 import csv
 import hashlib
@@ -19,7 +19,6 @@ OUT = Path("data/second_third_ordering_live_shadow.csv")
 MODEL_PATH = Path("data/trifecta_probability_model.json")
 SOURCE = Path("data/predictions_probability_shadow.csv")
 JST = timezone(timedelta(hours=9))
-MAX_RACE_SNAPSHOT_LAG_SECONDS = 300
 FIELDS = [
     "date", "stadium_number", "race_number", "closed_at", "generated_at",
     "race_snapshot_captured_at", "race_snapshot_lag_seconds",
@@ -46,26 +45,6 @@ def parse_time(value):
 def key_of(row):
     return (str(row.get("date", "")), str(row.get("stadium_number", "")),
             str(row.get("race_number", "")))
-
-
-def race_with_official_beforeinfo(race, snapshot):
-    if not snapshot:
-        return race
-    model_race = dict(race)
-    preview = dict(race.get("preview") or {})
-    preview_racers = {
-        str(lane): dict(boat or {})
-        for lane, boat in (preview.get("racers") or {}).items()
-    }
-    for lane, official_boat in (snapshot.get("boats") or {}).items():
-        target = preview_racers.setdefault(str(lane), {})
-        for field in ("course_number", "exhibition_time"):
-            value = (official_boat or {}).get(field)
-            if value is not None:
-                target[field] = value
-    preview["racers"] = preview_racers
-    model_race["preview"] = preview
-    return model_race
 
 
 def score_race(race, model):
