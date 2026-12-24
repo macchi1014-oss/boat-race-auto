@@ -3297,3 +3297,37 @@ The sources support the racing-mechanics rationale for interaction and provide m
 
 - Evidence grade: B for the qualitative first-turn and wake/position interaction mechanics; B/C for multi-factor boat-race prediction precedent; C for the proposed joint scenario model's incremental betting value.
 - Status: research only; not adopted.
+
+
+## Batch 090 — Model start execution as a distribution with consistency and F/L risk, not only average ST
+
+### 1. Evidence and motivation
+- The official BOAT RACE glossary defines ST as the deviation from the zero-second start reference, recorded to hundredths of a second. Official guidance also treats average ST and F/L records as distinct useful data points; a single mean therefore does not describe the whole start profile.
+- The official Toda guide explains the flying-start procedure and notes that exhibition start timing is not itself a penalty event, while an actual F/L start removes the boat from the race and refunds bets on that boat. This makes the tail risk operationally different from ordinary slower starts.
+- Boat Race Biyori's official channel describes a feature comparing exhibition ST with actual ST, explicitly identifying that racers can differ in how closely their actual start matches the exhibition. This is a practical reason to measure exhibition-to-race deviation rather than treating exhibition ST as the actual start.
+- Recent practitioner analyses suggest that recent F events may be followed by more cautious starts, but these are observational/commentary sources and may be confounded by sanction status, series timing, venue and conditions. Treat any post-F adjustment as an unverified hypothesis, not a fixed psychological penalty.
+
+### 2. Candidate modelling design
+- For each racer, estimate a conditional start-time distribution rather than only the average: mean/median, dispersion, quantiles, skew/tails and probability of very early or late execution.
+- Separate stable baseline start ability from context-specific execution: actual entry course, venue, series day, water/weather, opponent composition, exhibition timing and time since last race.
+- Estimate start reproducibility using historical exhibition-ST-to-actual-ST residuals. Track bias, absolute error, dispersion and calibration by racer and context; shrink racer estimates when the sample is small.
+- Model F and L as competing tail/incident outcomes, not merely as extreme numeric ST observations. For prediction, retain probability of valid start and conditional finish-order probabilities given a valid start; reflect the refund/void rule correctly in ticket evaluation.
+- Track recent F/L events with exact date, series, sanction/absence status and elapsed races/days. Test whether post-F start distribution changes after controlling for these variables; do not infer fear, confidence or intent from the record alone.
+- Use exhibition ST as a noisy pre-race signal. Calibrate the mapping from exhibition to actual ST by racer, venue, course and conditions; never substitute the exhibition value directly for actual ST.
+- Model relative slit shape jointly across all six boats: the same individual ST can have different tactical meaning depending on the other five boats' timing and actual entry. Preserve valid joint start configurations and their uncertainty.
+- Keep separate outputs for expected start advantage, start-time uncertainty and F/L risk. A racer may have a fast mean but poor reproducibility or a heavier early-start tail.
+
+### 3. Validation protocol
+- Build point-in-time snapshots containing prior ST distribution, F/L history, exhibition ST, actual ST, actual entry, conditions and publication timestamps. Ensure no future starts leak into a prediction.
+- Compare a mean-ST baseline with distributional models, exhibition-to-actual calibration, context interactions and joint-slit modelling.
+- Evaluate ST distribution forecasts using proper scoring rules and calibration plots; separately evaluate F/L probability, exhibition-to-actual error and relative-slit ordering.
+- Stratify by racer sample size, course, venue, series day, time since last start and F/L recency. Use partial pooling and report uncertainty for low-volume racers.
+- Evaluate downstream top-1/top-2/top-3 probabilities and the fixed six-ticket hit rate/ROI on identical settled races. Score void/refund cases according to official settlement rules and report them separately.
+- Run ablations to measure whether start dispersion, reproducibility and F/L tail risk add value beyond mean ST, racer ability, motor, exhibition and entry features. Require chronological holdouts and meeting/day-clustered uncertainty.
+- For any post-F effect, use matched or adjusted comparisons and pre-register the window definition; test sensitivity to sanction/series timing. Do not convert a descriptive association into a psychological causal claim.
+
+### Batch 090 validation warning
+Official sources establish the ST definition, flying-start rules and the distinction between exhibition and actual start. The practitioner material motivates reproducibility and post-F hypotheses but does not prove a causal post-F slowdown. This batch proposes a distributional start model; it does not demonstrate improved six-ticket hit rate or ROI and does not authorize production adoption.
+
+- Evidence grade: A for official ST/F/L definitions and race rules; B for exhibition-to-actual ST as a measurable discrepancy; C for post-F behavioral effects and incremental betting value.
+- Status: research only; not adopted.
