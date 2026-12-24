@@ -1702,6 +1702,84 @@ Not every observed race produces a clean, comparable complete ranking for all si
 - "An R package for analyzing and modeling ranking data" (2013): https://pmc.ncbi.nlm.nih.gov/articles/PMC3665468/
 - Guiver & Snelson (2009), "Bayesian Inference for Plackett-Luce Ranking Models": https://mlanthology.org/icml/2009/guiver2009icml-bayesian/
 
+## Batch 048: Point-in-time feature provenance and exact prediction-time replay
+
+### Core idea
+A feature is valid only if both the underlying event and the value's availability to the prediction system precede the declared prediction cutoff. Historical databases often contain corrected or finalized values that were not available at the time. Rebuilding old predictions from today's latest records can therefore create hindsight leakage even when the event date is in the past.
+
+### Research-backed methods
+- Define a forecast contract for every model: target, prediction timestamp, allowed information cutoff, and intended decision/execution time.
+- Store event time, source publication/update time, ingestion/received time, and revision/version time separately.
+- Build point-in-time features with an as-of rule: use only the latest valid record whose availability timestamp is no later than the prediction cutoff.
+- Treat odds, exhibition times, weather, racer comments, motor maintenance updates, and entry/status changes as time-varying observations; the final settled value is not automatically valid for an earlier forecast.
+- Historical aggregates must be computed from prior eligible observations only. Fit imputation, scaling, target encoding, feature selection, and other learned transforms inside the training period.
+- Preserve the original prediction input snapshot and transformation/model version so a historical forecast can be replayed exactly.
+- A corrected source value should create a new version, not silently overwrite the value that was visible to the original prediction.
+
+### Proposed boat-race implementation
+- Attach prediction_at, feature_cutoff_at, source timestamp, ingestion timestamp, and data-version identifiers to every race prediction.
+- Define distinct forecast modes if the system makes predictions at different times (e.g. before exhibition, after exhibition, near betting close); each mode has its own valid information set.
+- For every feature, document its earliest reliable availability and whether it can be revised after publication.
+- Build an as-of snapshot for each prediction and store a content hash; replay must reproduce the same feature values and candidate rankings.
+- Keep final result, final payout, post-start events, and later odds snapshots strictly in evaluation tables, never in pre-race feature joins.
+- Add automated leakage tests: perturb or delete all post-cutoff records and confirm the historical prediction does not change; insert a later source revision and confirm the old snapshot remains unchanged.
+- If source timestamps are missing or unreliable, mark the field unavailable for strict historical replay rather than assuming it was known.
+
+### Evidence and limits
+- Sports-analytics methodology reviews identify timing mismatch, leakage, and dependent observations as major causes of optimistic evaluation; model usefulness depends on matching the actual decision moment.
+- Point-in-time data design is a general engineering principle. It does not by itself improve predictive accuracy, but it makes measured performance credible.
+- The boat-race source-specific publication and correction delays need to be measured rather than guessed.
+
+### Adoption decision
+- **Methodology candidate:** explicit forecast contract, event/availability/revision timestamps, immutable snapshots, and leakage perturbation tests.
+- **Boat-race hypothesis:** source-specific timing quality remains to be audited.
+- **Production:** no pick changes; snapshot/provenance controls are research infrastructure and must be validated separately.
+
+### References
+- "Deployability of machine-learning prediction models in elite and high-level team sports: a task-specific systematic review" (2026): https://www.frontiersin.org/journals/physiology/articles/10.3389/fphys.2026.1920214/full
+- "Methodology and evaluation in sports analytics: challenges, approaches, and lessons learned" (2024): https://link.springer.com/article/10.1007/s10994-024-06585-0
+- "Sports Prediction Model Validation: Backtesting Without Leakage" (2026): https://sportsdataapi.cloud/resources/sports-prediction-model-validation/
+- Kaufman et al. (2012), "Leakage in Data Mining: Formulation, Detection, and Avoidance": https://dl.acm.org/doi/10.1145/2382577.2382579
+
+## Batch 049: Evaluating dependent races, repeated racers, and shared series conditions
+
+### Core idea
+Race records are not always independent. The same racer may appear repeatedly, several races may share a venue-day weather regime or series context, and multiple rows may be generated from the same race (different prediction times, combinations, or video frames). Randomly splitting these records can place highly related information on both sides of evaluation and exaggerate generalization.
+
+### Research-backed methods
+- Identify the unit of dependence before splitting: race, racer, venue-day, series, and prediction snapshot can all create clusters.
+- Keep all rows derived from one race in the same fold; do not split boats, combinations, frames, or prediction snapshots from that race across train and test.
+- Use chronological blocked evaluation for future-race performance, and add grouped stress tests when the intended claim concerns unseen racers, venues, or series.
+- Distinguish two deployment questions: predicting future races involving familiar racers (time-forward split) and generalizing to racers or venues not represented in training (group-held-out split). These are different estimands.
+- When estimating uncertainty in performance metrics, use race- or day-level clustering/bootstrap rather than treating every combination or video frame as independent.
+- For repeated appearances, ensure racer-history features are built only from races completed and published before the target prediction cutoff.
+- Avoid leakage through series-level aggregates that include later races from the same series or same-day outcomes.
+
+### Proposed boat-race implementation
+- Assign stable IDs for race, venue-day, series, racer, prediction snapshot, and video segment.
+- Primary evaluation: chronological race-level walk-forward, keeping all derived rows for a race together.
+- Secondary robustness evaluations: hold out entire venue-days or series blocks; optionally hold out racer IDs to test cold-start generalization, while acknowledging this is not the same as normal deployment.
+- Calculate confidence intervals for hit rate, ROI, calibration, and subgroup differences by resampling race-days or race clusters.
+- Compare per-race and per-day metrics; do not count six tickets, 20 combinations, or thousands of frames as independent observations.
+- Construct racer trend, period/class, motor-use, and series-form features with strict as-of histories. Verify that no later race in the same series contributes to an earlier prediction.
+- Report performance separately for familiar versus rarely seen racers and for well-covered versus sparse venue/course groups.
+- Preserve a fixed final chronological test block that is not repeatedly consulted during model iteration.
+
+### Evidence and limits
+- Sports analytics research emphasizes temporal and subject dependence; ordinary random folds can overstate performance when related observations cross train/test boundaries.
+- Grouped validation answers a different question from time-forward validation. A model can perform well on future races with familiar racers yet poorly on unseen racers, or vice versa.
+- Cluster-aware uncertainty estimates improve honesty of reported precision but do not make a weak model predictive.
+
+### Adoption decision
+- **Methodology candidate:** race-level grouping, chronological primary evaluation, venue-day/series robustness tests, and cluster-aware uncertainty intervals.
+- **Boat-race hypothesis:** the magnitude of dependence must be measured in the actual race history.
+- **Production:** no change until a paired, leakage-safe comparison establishes a durable improvement.
+
+### References
+- "Methodology and evaluation in sports analytics: challenges, approaches, and lessons learned" (2024): https://link.springer.com/article/10.1007/s10994-024-06585-0
+- Scikit-learn, "Cross-validation: evaluating estimator performance — grouped data": https://scikit-learn.org/stable/modules/cross_validation.html
+- "Deployability of machine-learning prediction models in elite and high-level team sports: a task-specific systematic review" (2026): https://pmc.ncbi.nlm.nih.gov/articles/PMC13661197/
+
 ## Validation rules for future notes
 1. Separate facts available before betting close from post-race facts.
 2. Record source, observation window, sample size, exclusions, and calculation method.
