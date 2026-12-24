@@ -2910,3 +2910,40 @@ Synthetic race data are only as realistic as their assumptions. A model can pass
 
 - Evidence grade: B for the general simulation-based diagnosis principle; C for transfer to Japanese boat racing.
 - Status: research only; not adopted.
+
+
+## Batch 079 — Continuous-video event detection: measure false alarms across the whole race, not only around known incidents
+
+### 1. Clip-level accuracy can overstate usefulness in real race review
+- Research basis:
+  - https://www.mdpi.com/2411-5142/11/4/498 (2026, automated football event detection): evaluates detections across continuous match footage and discusses how short clips centered on known events can overstate practical performance because ordinary play greatly outnumbers target events; it also highlights broadcast-camera coverage gaps and annotation disagreement.
+  - https://openreview.net/pdf/93157c2bb2f394950a7f7fe3b2c4f6dd7e313976.pdf (ASAP sports video benchmark): reports human verification of event-to-video alignment and illustrates that timestamp quality is a distinct measurement from event classification.
+  - https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0269330 (Bruce et al., 2022): reports differences in reliability across event frequency and subjectivity, and higher agreement for video-based than live coding in netball.
+- Research hypotheses for boat racing:
+  1. A detector tested only on clips already known to contain a start, contact, or turn event may appear accurate while generating many false alarms when run over an entire race replay.
+  2. Event detection, event classification, and timestamp alignment are separate tasks and should receive separate metrics.
+  3. A camera cut, replay, occlusion, or missing view can make an event unobservable; absence from the broadcast should not automatically be labeled as absence from the race.
+  4. Rare but consequential events (contact, lane obstruction, loss of balance) need event-level recall and precision reporting, but their low base rate makes false-positive burden especially important.
+  5. A useful review assistant should rank candidate moments for human inspection rather than claim definitive causal interpretation from a visual alert.
+
+### 2. A practical full-replay evaluation
+- Define the target event taxonomy and observable evidence before labeling. Keep directly visible events (e.g., clear contact or visible course deviation) separate from inferred causes (e.g., hesitation or tactical intent).
+- Run the detector over complete continuous replays, including routine sections with no target event; do not evaluate only pre-cut positive clips.
+- Match predicted and reference events using pre-defined temporal tolerance windows; report event precision, recall, F1, false alerts per race/minute, and timestamp error separately.
+- Report performance by event class, camera/view quality, replay/cut status, and event frequency; retain an explicit "not observable / uncertain" label.
+- Measure candidate-review efficiency: how many minutes of footage must a human inspect to find a true event, and what proportion of important events are missed?
+- Compare machine suggestions with independent human labels on a stratified sample, including ordinary no-event footage and ambiguous cases. Resolve disagreements under a documented adjudication rule.
+
+### 3. Validation protocol
+- Freeze event definitions, temporal matching tolerance, and primary metrics before opening the held-out race set.
+- Split by whole race or meeting, not adjacent frames or clips from the same replay, to prevent near-duplicate leakage.
+- Include complete races from different venues and broadcast conditions; keep some venues or camera styles untouched until final evaluation.
+- Report confidence intervals clustered by race/meeting; do not treat thousands of adjacent frames as independent examples.
+- Test whether the tool reduces human review time at a fixed acceptable miss rate; a high frame-level accuracy score alone is not sufficient.
+- Use automated detections only as review prompts until full-replay precision, recall, timestamp accuracy, and observability limitations are independently validated.
+
+### Batch 079 validation warning
+The cited continuous-footage findings come from football and other sports, not Japanese boat-race broadcasts. Camera editing, event frequency, vessel visibility, and race structure differ substantially. A detector's success on curated clips cannot establish full-replay usefulness, and event detection does not establish why a racer acted. This batch proposes a video-review evaluation protocol only; it does not demonstrate improved prediction hit rate/ROI and does not authorize production adoption.
+
+- Evidence grade: B for full-sequence event-detection and annotation-evaluation principles; C for transfer to Japanese boat racing.
+- Status: research only; not adopted.
