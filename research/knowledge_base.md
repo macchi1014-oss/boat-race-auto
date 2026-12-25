@@ -6961,3 +6961,22 @@ Keep this instrumentation shadow-only; do not alter ticket selection, model coef
 - Forward validation: HOLD until settled results after 2026-12-21 are available.
 - Input reproducibility: current logging is insufficient for exact future forensic replay; the proposed feature-payload logging would close the main gap.
 - Production: no change. Research-branch instrumentation should be tested independently before any merge.
+## Batch 197 — PL shadow inference audit payload implementation (research branch only, 2026-12-26)
+
+### Changes implemented
+- Added deterministic canonical JSON serialization and SHA-256 fingerprints for the exact 6-lane × 26-feature PL input vectors and the frozen model parameter object.
+- Added feature schema version, serialized feature vectors, input fingerprint, and model-parameter fingerprint to the PL shadow inference output.
+- Added an inference replay function that accepts the stored vectors and frozen model parameters, validates six lanes × 26 finite values, and recomputes the six tickets and probability diagnostics without rebuilding inputs from snapshots.
+- Persisted the PL model's raw inference tickets/axis/probability diagnostics separately from the selected shadow tickets. This matters because the partial-course fallback can replace selected tickets with rank-baseline tickets; the raw PL output must remain independently replayable.
+- Added the API race-payload capture time, alongside the existing official-beforeinfo capture timestamp.
+- Extended unit tests to check vector dimensions, deterministic fingerprints, model fingerprint, schema version, and replay equivalence.
+
+### Validation status
+- GitHub Actions Prediction Logic Tests run #50 completed successfully on the initial implementation commit (head 7a9ebdab).
+- Subsequent additive raw-PL-output fields and their test assertions were committed afterward; a new CI run for the final branch head was not returned by the available run lookup, so those latest assertions are not yet claimed as CI-verified.
+- All three modified source/test files were fetched again from the research branch after writes. No production branch or live ticket-selection logic was changed.
+
+### Decision
+- Research-only instrumentation is in place; no prediction performance gain is claimed.
+- HOLD any model or production adoption until the final test suite is confirmed green and a later untouched settled cohort can be replayed from stored vectors and evaluated.
+- New shadow rows should now carry the exact input payload needed to prevent the Batch 194/195 retrospective reconstruction ambiguity.
