@@ -3696,3 +3696,38 @@ The official sources establish that tidal current and changing wind can matter a
 
 - Evidence grade: A for official venue-specific operational context; C for predictive utility until tested across race records.
 - Status: research only; not adopted.
+
+
+## Batch 101 — Measure conditional feature value without breaking correlated race conditions
+
+### 1. Evidence and motivation
+- Ordinary permutation feature importance shuffles one column across all races. When predictors are correlated, this can create combinations that rarely or never occur in real races, and can make importance misleading.
+- Molnar, König, Bischl and Casalicchio's conditional-subgroup approach (published in *Data Mining and Knowledge Discovery*) proposes assessing feature importance within interpretable conditional subgroups, addressing dependence between predictors.
+- The broader interpretability literature also warns that partial-dependence calculations can evaluate unrealistic combinations when features are dependent. Conditional effects and individual-level inspection can reveal that an average effect hides materially different subgroups.
+- This is a methodological improvement to the interpretation of existing signals, not evidence that any particular racer, motor or exhibition feature improves boat-race forecasts.
+
+### 2. Candidate design for the boat-race model
+- Audit correlated feature families before interpreting importance: racer national/local performance, recent form and class; motor rate and motor history; exhibition time, exhibition ST and actual start behavior; wind direction, course orientation and wave state; predicted entry course and actual entry course.
+- For a single feature, compare ordinary permutation importance with conditional permutation within comparable race-context groups. If the two results differ sharply, flag the ordinary importance as potentially distorted by dependence.
+- Where features represent one underlying information source, test group ablation as well as individual ablation. For example, remove the entire exhibition block, not only exhibition time while leaving closely related exhibition indicators intact.
+- Preserve valid joint structure when shuffling: keep all six racers and race-level context together, and permute at an appropriate race/meeting block rather than independently mixing individual boats across unrelated races.
+- Use conditional subgroups defined only from pre-race information and sufficiently large training samples. Do not create groups using the held-out result or post-race observations.
+- Examine interactions that have a plausible race mechanism: actual entry course × racer course tendency; start reproducibility × opponent start strength; motor condition × water state; wind vector × course orientation. Treat these as hypotheses and require out-of-sample confirmation.
+- For each feature block, report global value and conditional value by predeclared context, such as venue, actual course composition, and availability of exhibition data. Suppress unstable subgroup estimates.
+- Distinguish predictive importance from causal effect. A feature can be useful because it proxies for another variable; changing the feature itself need not change the outcome.
+- Keep explanations tied to a specific frozen prediction. Do not write a post-hoc narrative that implies the model used a factor when that factor was absent or unavailable at the prediction cutoff.
+
+### 3. Validation protocol
+- Compute importance only on chronological held-out predictions or folds. Any subgroup definition, imputation, feature selection or conditional sampler must be fitted within the training portion.
+- Compare ordinary permutation, conditional permutation, grouped ablation and retraining-without-block results. Use repeated permutations and report variability, not only a single rank ordering.
+- Preserve race-level dependencies and meeting/day clustering. Avoid independently shuffling boat-level rows in a way that constructs impossible six-boat fields.
+- Evaluate effects on proper probability scores and calibration as well as the fixed six-ticket main/backup hit rate, ROI and drawdown. A feature can affect ranking, calibration and ticket decisions differently.
+- Run interaction tests with multiplicity control or a small pre-registered set of hypotheses; do not search hundreds of combinations and report only the largest apparent gain.
+- Test whether feature importance is stable across chronological windows and venues. If a feature is important only in a specific venue or condition, label it context-specific rather than globally important.
+- Confirm any proposed feature removal or added interaction in a later untouched time window. If conditional importance is uncertain, retain the feature in research but do not alter production weights.
+
+### Batch 101 validation warning
+The cited work supports the methodological concern that correlated predictors can distort ordinary permutation importance and partial-dependence interpretations. The proposed race-level grouping and conditional evaluation are adaptations that must be implemented carefully for six-boat, mutually dependent race records. No source establishes a boat-race-specific predictive edge from these interpretation methods. No hit-rate/ROI improvement is claimed and no production change is authorized.
+
+- Evidence grade: A/B for general conditional feature-importance methodology; C for adaptation to race-level boat-race data; untested for project-specific benefit.
+- Status: research only; not adopted.
