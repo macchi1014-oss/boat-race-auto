@@ -5126,3 +5126,38 @@ Can direct sunlight and reflected glare create race-specific visibility or visua
 
 ### Batch 141 validation warning
 JMA data establish that radiation, sunshine duration, and visibility can be separately observed, but the cited station products do not provide direct per-venue water-glare measurements. BOAT RACE venue descriptions do not establish a measured glare effect on racer performance. Treat glare and racer visual impairment as hypotheses; do not assign a universal sunlight penalty or lane bias from solar angle alone.
+
+
+## Batch 142 — Distinguish wave period and frequency structure from wave height and venue roughness labels
+
+### Research question
+When measurable water-surface oscillation exists, does its period/frequency structure explain boat response or turn stability beyond a single wave-height value, wind speed, tide phase, or a coarse “rough/calm” label?
+
+### Evidence and rationale
+- MLIT's NOWPHAS provides coastal wave observations including significant-wave conditions and period-band wave information, plus historical downloads. This demonstrates that wave conditions can be represented by more than one height number, but coverage is at coastal observation stations rather than all boat-race courses.
+- Government hydrology documentation defines wave period as the time for a wave cycle to return to the same phase and describes wave height and period statistics separately. It also distinguishes maximum, significant, and mean-wave statistics; these are not interchangeable.
+- Official venue descriptions show substantial differences in course environment: some venues are protected pool-like basins, while others are connected to coastal/tidal water or have local water-level and wave effects. These descriptions support venue-specific measurement and caution against applying offshore wave observations universally.
+- Batch 100 covers intraday water-state transitions, Batch 122 covers spatial gradients, Batch 125 covers current direction/speed, Batch 126 covers depth/course geometry, and Batch 135 covers trailing wakes. Batch 142 isolates the temporal period/frequency signature of ambient surface motion, not current, local spatial variation, or another boat's wake.
+
+### Data design
+1. Preserve the exact sensor/station, coordinates, distance and bearing to the course, measurement method, timestamp, sampling window, quality flags, and missingness.
+2. Keep significant wave height, maximum wave height, mean wave height, significant period, mean period, peak period, direction, and period-band energy as separate variables when available.
+3. Do not infer wave period from wave height or a “rough water” description. If period is unavailable, record it as missing.
+4. Treat NOWPHAS or offshore/coastal observations as external context only. Determine whether the station is hydraulically connected and representative of the actual competition surface before using it as a course-level feature.
+5. For enclosed pools and freshwater venues, prefer direct course-side measurements or validated local observations; do not substitute distant coastal measurements.
+6. If video-based surface tracking is attempted, use fixed camera calibration and frame timestamps to estimate surface-wave propagation only where spatial scale and perspective are known. Label wake-generated waves separately from ambient wind/tide-driven surface motion.
+7. Where direction is available, represent wave direction relative to course axes and race phase; retain direction uncertainty and avoid treating circular direction as a linear scalar.
+8. Align measurements to the forecast cutoff and keep pre-race ambient conditions separate from wave patterns created after boats begin racing.
+9. Avoid overfitting period bands. Predefine a small set of physically motivated bands and test whether they add value beyond height, wind, tide/current, venue, and water-type features.
+
+### Validation gate
+- Audit which of the 24 venues have a direct, representative wave-period measurement; publish a coverage matrix before any modeling.
+- Test the feature only on venues with defensible measurement provenance, then separately test transfer to other venues.
+- Compare height-only, period-only, height-plus-period, and baseline environmental models on identical races and cutoffs.
+- Use within-venue/time-block evaluation and venue-held-out tests; account for wind, current, tide, depth, water type, and course geometry.
+- Use negative controls such as period series shifted by a day or from an unrelated station.
+- Evaluate intermediate surface-state estimates, calibrated finishing-order probabilities, and ticket-level hit rate/ROI separately.
+- Require replicated out-of-sample gain and sufficient coverage before adoption. No project-specific gain is established and no production change is authorized.
+
+### Batch 142 validation warning
+NOWPHAS and government wave definitions establish that period/frequency structure is measurable at suitable coastal stations; they do not establish that those stations represent boat-race courses. Venue descriptions are qualitative and cannot replace direct measurement. Do not assign a universal long-period/short-period penalty or infer a lane advantage without venue-specific, time-aligned evidence.
