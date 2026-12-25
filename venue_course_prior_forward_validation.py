@@ -6,7 +6,7 @@ assigned-course win rates are estimated from earlier whole dates only, with
 shrinkage to the global course prior. Training predictions use expanding
 out-of-fold priors to prevent a race contributing to its own feature.
 """
-import csv, json, math, statistics
+import csv, json, math, statistics, random
 from collections import defaultdict
 from pathlib import Path
 
@@ -195,6 +195,7 @@ def main():
         "top1_pp":round(hybrid["top1_percent"]-baseline["top1_percent"],3)},
       "test_at_least_5min":{"races":len(fresh),"baseline":fresh_base,"hybrid":fresh_hybrid},
       "test_lead_time_bands":lead_bands,
+      "test_paired_daily_robustness":paired_diagnostics(test,weight,test_stats),
       "training_leaderboard":leaderboard,
       "caveats":["Course priors are trained only on earlier whole dates; training rows use expanding out-of-fold priors.",
       "Test holdout is untouched by weight selection.","Six-ticket hit rate/ROI are evaluated at fixed six tickets and 600 yen per race.",
@@ -202,6 +203,54 @@ def main():
       "This is a historical candidate test, not proof of future profitability."]}
     OUT.write_text(json.dumps(out,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     print(json.dumps(out,ensure_ascii=False,indent=2))
+
+def paired_diagnostics(races,weight,stats_by_key):
+    daily=defaultdict(lambda:{"n":0,"base_hits":0,"hybrid_hits":0,
+      "base_return":0.0,"hybrid_return":0.0,"hybrid_only":0,"base_only":0})
+    for race in races:
+        base,_=predict(race,0.0,stats_by_key[race["key"]])
+        hybrid,_=predict(race,weight,stats_by_key[race["key"]])
+        y=race["winner"];p=race["payout"]
+        d=daily[race["date"]];d["n"]+=1
+        bh=int(y in base);hh=int(y in hybrid)
+        d["base_hits"]+=bh;d["hybrid_hits"]+=hh
+        d["base_return"]+=p if bh else 0
+        d["hybrid_return"]+=p if hh else 0
+        d["hybrid_only"]+=int(hh and not bh);d["base_only"]+=int(bh and not hh)
+    dates=sorted(daily)
+    def aggregate(selected):
+        n=sum(daily[x]["n"] for x in selected)
+        bh=sum(daily[x]["base_hits"] for x in selected)
+        hh=sum(daily[x]["hybrid_hits"] for x in selected)
+        br=sum(daily[x]["base_return"] for x in selected)
+        hr=sum(daily[x]["hybrid_return"] for x in selected)
+        stake=600*n
+        return {"races":n,"baseline_hit_rate":100*bh/n if n else 0,
+          "hybrid_hit_rate":100*hh/n if n else 0,
+          "hit_rate_difference_pp":100*(hh-bh)/n if n else 0,
+          "baseline_roi":100*br/stake if stake else 0,
+          "hybrid_roi":100*hr/stake if stake else 0,
+          "roi_difference_pp":100*(hr-br)/stake if stake else 0}
+    rng=random.Random(20261226);boot=[]
+    for _ in range(5000):
+        sample=[rng.choice(dates) for _ in dates]
+        boot.append(aggregate(sample))
+    def interval(field):
+        vals=sorted(x[field] for x in boot)
+        return [round(vals[int(.025*(len(vals)-1))],3),
+                round(vals[int(.975*(len(vals)-1))],3)]
+    total=aggregate(dates)
+    return {"daily":{d:{**daily[d],
+      "baseline_hit_rate_percent":round(100*daily[d]["base_hits"]/daily[d]["n"],3),
+      "hybrid_hit_rate_percent":round(100*daily[d]["hybrid_hits"]/daily[d]["n"],3),
+      "baseline_roi_percent":round(100*daily[d]["base_return"]/(600*daily[d]["n"]),3),
+      "hybrid_roi_percent":round(100*daily[d]["hybrid_return"]/(600*daily[d]["n"]),3)} for d in dates},
+      "paired_total":{"hybrid_only_hits":sum(daily[d]["hybrid_only"] for d in dates),
+       "baseline_only_hits":sum(daily[d]["base_only"] for d in dates),
+       **total},
+      "date_block_bootstrap_95pct":{"hit_rate_difference_pp":interval("hit_rate_difference_pp"),
+       "roi_difference_pp":interval("roi_difference_pp")},
+      "bootstrap_replicates":len(boot),"bootstrap_unit":"whole test calendar date"}
 
 def stats_copy(s):
     return {k:defaultdict(int,v) for k,v in s.items()}
