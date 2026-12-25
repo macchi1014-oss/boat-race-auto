@@ -4421,3 +4421,41 @@ Official materials establish the delayed qualification/effective-class structure
 
 - Evidence grade: A for official qualification-period/class criteria and venue program descriptions; B for selection-effect interpretation; untested for project-specific six-ticket benefit.
 - Status: research only; not adopted.
+
+
+## Batch 121 — Add independent public-data mirrors as audit and discovery sources, not unquestioned ground truth
+
+### 1. Evidence and motivation
+- A newly identified public database, BOATEC, states that it exposes roughly 480,000 official-record races across all 24 venues from January 2018, with race, venue, racer and analysis views; it also describes downloadable analysis tables and daily updates. This may materially reduce the effort needed for broad exploratory research and venue coverage checks.
+- TeiNavi describes its race, racer, exhibition, weather and result data as being based on BOAT RACE official publications, including program (B-file), result (K-file) and racer-term (fan-file) data, with updates as race information becomes available. This provides a second interface for checking field coverage and update behavior.
+- BoatRace-DB describes using official downloadable race-result, program and racer-term files, with explicit notes about fields and derived calculations. It can be useful for checking historical definitions and independent transformations.
+- These services are mirrors/transformations of official information, not independent observations of the race itself. Agreement between two mirrors that share the same official source does not constitute independent confirmation of a racing mechanism or predictive edge.
+- Batch 119 addresses semantic harmonization. This batch adds a source-diversity and reproducibility layer: use mirrors to discover coverage, cross-check transformations and identify candidate signals, then anchor final labels and settlement to the official source of record.
+
+### 2. Candidate design
+- Add a source registry for each public dataset: operator, stated upstream source, data families, venue coverage, historical start date, update cadence, publication lag, terms/access constraints, schema documentation and known limitations.
+- Treat BOATEC as a candidate broad historical exploration source; treat TeiNavi as a candidate live/near-live cross-check interface; treat BoatRace-DB as a candidate historical schema and calculation audit source. Reconfirm current availability and terms before automation.
+- For each field, preserve source-specific raw value and provenance. Do not overwrite official-source values with a mirror value. Store source timestamp, retrieval timestamp, race key, transformation version and any source-specific rounding.
+- Build a reconciliation sample across all 24 venues and multiple years for core fields: race identity, declared entrants, actual course, ST, finish order, decision method, exhibition time, weather, motor/boat identifiers and payout. Measure exact agreement, missingness, duplicates, delayed updates and systematic differences.
+- Use mirrors to discover possible derived features and research questions (e.g., venue/course patterns, weather/sea-state stratification, motor/exhibition relationships), but do not treat a site's AI prediction, ranking or aggregated rate as a verified label.
+- For derived statistics, reconstruct them from the same underlying race-level records where possible. Compare numerator, denominator, time window, exclusions, rounding and inclusion of F/L or abnormal outcomes before accepting a displayed percentage.
+- Keep official result and payout records as the settlement authority. A mirror's settled result can flag a discrepancy but cannot silently change the project's canonical outcome without official reconciliation.
+- Respect access terms, rate limits, robots/automation restrictions and personal-data minimization. Prefer documented downloadable files or supported interfaces; do not bypass access controls or rely on fragile scraping where a permitted data route exists.
+- Record source outages and update lag explicitly. A missing mirror update must not be interpreted as a missing race or zero-valued feature.
+
+### 3. Validation protocol
+- Conduct a source audit before ingesting any new mirror: confirm current terms, stable identifiers, update schedule, historical coverage, schema, and whether the source is genuinely upstream-independent or merely a re-presentation of official data.
+- Create a stratified reconciliation set covering all 24 venues, multiple years, day/night meetings, ordinary and special races, and normal/abnormal settlements. Compare source records against official source-of-record files.
+- Report field-level agreement, missingness, duplicate rate, timestamp lag and discrepancies separately. Do not report one aggregate accuracy figure that hides field-specific errors.
+- Reconstruct selected aggregates from race-level data and compare them with published mirror statistics. Verify lookback windows and denominators under Batch 119 rules.
+- Run a historical replay using only the timestamp at which each source field was actually available. Ensure that a later corrected mirror value cannot leak into an earlier forecast.
+- Use mirrors for discovery and cross-validation, but maintain an untouched official-source chronological holdout for final model evaluation. Do not tune feature definitions on the final holdout.
+- If the mirror's coverage differs from the official dataset, compare models on an identical common sample and report coverage changes separately. Never attribute a gain caused by sample composition to better prediction logic.
+- Require a full lineage trail from raw source to feature, forecast, result and ticket settlement. Any unresolved core-field mismatch should block use of that record in model training/evaluation.
+- No prediction feature or model component is adopted merely because a mirror publishes it or an external AI reports strong results. Project-specific six-ticket hit rate, ROI, payout concentration and drawdown must be evaluated on the same frozen race set.
+
+### Batch 121 validation warning
+The identified sites describe broad access to official-record-derived data and may be useful for discovery, coverage audits and reconciliation. They are not independent ground truth where they share BOAT RACE upstream records, and their own derived metrics/AI outputs require schema, timestamp and formula checks. Availability and terms must be rechecked before automated use. No project-specific hit-rate/ROI gain has been established; no production change is authorized.
+
+- Evidence grade: B for the services' own descriptions of coverage and upstream data; A only for the underlying official source-of-record once reconciled; untested for project-specific six-ticket benefit.
+- Status: research only; not adopted.
