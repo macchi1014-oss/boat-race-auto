@@ -5230,3 +5230,35 @@ Do temperature, station pressure, and water-vapour pressure combine into an air-
 
 ### Batch 144 validation warning
 The cited engine studies and outboard manuals establish only a plausible general engineering mechanism. They do not measure the specific regulated boat-race engine fleet, its calibration, or the magnitude of any race-day effect. Do not transfer reported horsepower percentages, infer an engine's actual intake conditions from a distant weather station, or use this feature to rank motors until direct, time-aligned boat-race evidence survives controlled out-of-sample testing.
+
+
+## Batch 145 — Measure visible running attitude and hull-motion stability by race phase
+
+### Research question
+Can replay video provide repeatable observations of each boat's visible running attitude and motion stability, and do those observations explain performance beyond speed proxies, exhibition measurements, motor data, and phase-specific performance features?
+
+### Evidence and rationale
+- High-speed planing-craft engineering treats running trim, wetted geometry, lift, resistance, and dynamic stability as coupled quantities. Technical assessments describe how trim and resistance vary with speed and sea state; this supports measuring attitude as a physical state, not assuming that a visually high bow is always beneficial.
+- Experimental work on hydrofoil-assisted craft measures trim angle, resistance, and vertical motion as separate outcomes. Its hull configuration differs from standard race boats, so it supports the measurement distinction only; its effect sizes and performance conclusions must not be transferred.
+- Existing Batch 116 separates launch, straight, turn/exit, and repeatability; Batch 134 covers approach geometry. Batch 145 adds the boat's observable body attitude and short-term motion stability within those phases, rather than another speed or trajectory feature.
+- Public replays may offer visual evidence, but camera angle, zoom, perspective, frame rate, compression, spray, occlusion, and tracking identity can make apparent angles unreliable. A camera view is not a calibrated side-on measurement.
+
+### Data design
+1. Define phase windows before annotation: launch/acceleration, straight, turn entry, apex, and turn exit. Record the timestamp/frame range and boat identity for every observation.
+2. Annotate visible bow-to-waterline angle (apparent trim), pitch oscillation, roll/list where discernible, repeated fore-aft oscillation/porpoising, spray/ventilation-like visual events, and recovery after a disturbance as separate labels. Mark unobservable rather than guessing.
+3. Separate image-plane apparent angle from true physical trim. Estimate true angle only where camera calibration, known reference geometry, and perspective correction are available; otherwise retain a qualitative or ordinal visual label.
+4. Record camera ID/view, frame rate, resolution, zoom/pan, occlusion, visibility, and confidence. Require identity tracking across frames and explicitly flag possible boat swaps or missed frames.
+5. Do not label a boat's attitude as a handling defect from one frame. Use a short sequence and distinguish sustained behavior from transient wave/wake impacts, contact, steering input, and camera motion.
+6. Keep attitude labels separate from speed, finishing position, exhibition time, and inferred motor quality. Annotators must be blind to result/payout where feasible; double-annotate a sample and quantify inter-rater agreement.
+7. Treat any suspected mechanical or safety issue as an observation for review, not a diagnosis. Do not infer hidden setup, damage, or racer intent from video alone.
+
+### Validation gate
+- First test annotation reliability on a balanced sample across venues, camera angles, race phases, weather, and boat positions. Report agreement and unobservable rate before predictive modeling.
+- Compare baseline; baseline plus existing phase features; and baseline plus reliable attitude/motion labels on identical races and prediction cutoffs.
+- Hold out whole dates, venues, and camera views to ensure the model is not learning camera-specific artifacts.
+- Control for wind, wave/wake exposure, course geometry, boat identity, racer, motor, and phase; include negative controls such as labels shifted to unrelated frames.
+- Evaluate whether labels explain intermediate phase performance before testing calibrated finishing-order probabilities, ticket hit rate, and ROI.
+- Require replicated out-of-sample gain and robust annotation reliability. No project-specific gain is established and no production change is authorized.
+
+### Batch 145 validation warning
+General planing-craft and hydrofoil studies establish that trim and motion are meaningful engineering variables, not that a particular visible attitude predicts boat-race success. Video perspective can reverse or exaggerate apparent angles. Do not assign a universal high-bow/low-bow penalty, infer true trim without calibration, or adopt video-derived features before blinded annotation reliability and out-of-sample validation.
