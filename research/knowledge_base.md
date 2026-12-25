@@ -4003,3 +4003,38 @@ The 55,171-race all-venue analysis is a recent descriptive note, not a peer-revi
 
 - Evidence grade: B/C for recent direct descriptive evidence; A for official definitions/context of race-card inputs; untested for the proposed course-conditioned volatility feature.
 - Status: research only; not adopted.
+
+
+## Batch 110 — Model adjacent-boat start gaps as a race-level attack opportunity, not isolated fast ST
+
+### 1. Evidence and motivation
+- A 2026 Japanese all-venue descriptive analysis of 55,171 races reports that when the outside/dash group has faster historical ST, the inside boat's win rate cannot be inferred from that group comparison alone. After matching the inside-versus-dash ability gap, the apparent advantage largely disappears. This warns against treating a field-level mean-ST gap as a direct attack signal.
+- A separate 2026 analysis of roughly 202,720 Japanese boat races reports that a large official ST advantage by an outside boat over the immediately inside boat (about 0.08 seconds or more in its selected sample) is associated with more makuri outcomes. The analysis also reports that the pattern differs by race grade and losing method; it is descriptive, and its cutoff is not a universal threshold.
+- Together, the evidence motivates a distinct race-level feature: the *local start gap between neighboring actual-course boats* may be more tactically relevant than a racer's absolute ST or the average ST of the inner/outer groups. This extends Batch 089's coupled six-boat interaction and Batch 109's course-conditioned individual volatility, without duplicating either: the focus here is the topology of relative start advantages across adjacent lanes.
+
+### 2. Candidate design
+- At each forecast stage, estimate a distribution for each boat's official ST using only pre-cutoff racer history, course, venue, active-F state, motor and conditions. Do not use the realized ST of the target race as a pre-race feature.
+- Construct adjacent-course pairwise gap distributions for actual courses 1–2, 2–3, 3–4, 4–5 and 5–6. Preserve direction: an outer boat's expected lead over the boat immediately inside is not interchangeable with the reverse gap.
+- Derive race-level features such as probability that an outside boat beats its immediate inside neighbor by 0.02/0.04/0.06/0.08 seconds, expected gap, uncertainty, and the number/location of adjacent gaps likely to be tactically material. Treat these as candidate summaries, not fixed rules.
+- Keep actual entry course separate from boat number. If actual entry is uncertain at forecast time, average over plausible entry scenarios or widen uncertainty; do not assign pair gaps using assumed lane order.
+- Link each adjacent gap to a plausible tactical transition: outside boat gains start advantage; inside boat is vulnerable to being overtaken/rolled; neighboring boats may be forced into a different turn path. Do not equate a start advantage automatically with a successful makuri—turning ability, motor, water state, opponent reaction and venue geometry still matter.
+- Model multiple simultaneous gaps jointly. Two outside boats both predicted to lead their inside neighbors can interfere with each other; independent pairwise bonuses would double-count the same race-level opportunity. Use a coherent six-boat scenario model or a structured interaction layer.
+- Separate predicted start-gap opportunity from realized post-start evidence. The former is usable before the race; actual ST and first-turn position are only for outcome explanation and model training after the event.
+- Test race-grade and venue interactions, but shrink sparse subgroups. The reported 0.08-second value is a descriptive threshold from one filtered study, not a universal cutoff or a production rule.
+- Keep the feature distinct from individual ST mean/variance and exhibition-to-official transfer (Batches 108–109). A stable racer can still face a large opponent-relative gap; a variable racer may have no meaningful gap against the adjacent boat.
+
+### 3. Validation protocol
+- Reconstruct the pre-start predicted ST distributions using timestamped historical information only. Audit actual-entry-course matching, ST units, F/L exclusions, and race-grade labels.
+- Use chronological meeting-blocked holdouts. Fit racer ST distributions and all gap thresholds on past meetings only; never use target-race realized ST to generate its own forecast features.
+- Compare: (A) baseline racer/course ST features; (B) add field mean-ST difference; (C) add directional adjacent-course gap probabilities; (D) add joint multi-gap interaction and tactical transition scenarios. Keep eligible races and all other inputs identical.
+- Evaluate intermediate calibration of adjacent-pair ST-gap events, then first-turn position and makuri/makurare/sashi outcome classes where reliably recorded, then coherent full finishing-order probabilities. Do not treat improvement in predicting realized ST gaps as proof of improved final-order forecasts.
+- Stratify by actual entry pattern, course pair, venue, grade, motor advantage and wind/water conditions. Report subgroup counts and uncertainty; test whether any apparent 0.08-second threshold survives as a smooth effect or is merely sample-specific.
+- Run negative controls by permuting racer identities within matched course/venue/grade strata and by shuffling predicted ST distributions across races. A gap feature that remains predictive after these controls may be capturing context or leakage.
+- Compare the fixed 3-main + 3-backup portfolio on identical settled races. Report hit rate, ROI, payout concentration and drawdown independently from pair-gap calibration, with meeting/day-clustered uncertainty intervals.
+- Require repeatable out-of-time gains across multiple venues and periods. If pair-gap features improve tactical explanation but not joint finish probabilities or ticket outcomes, retain them as scenario diagnostics only; do not change production selection.
+
+### Batch 110 validation warning
+The cited Japanese studies are recent descriptive analyses, not randomized or peer-reviewed evidence of a causal threshold. Their race filters and definitions differ, and actual ST from the target race is unavailable before the start. The 0.08-second value must not be hard-coded without out-of-time validation. No project-specific hit-rate/ROI improvement is established and no production change is authorized.
+
+- Evidence grade: B/C for direct Japanese descriptive race-data evidence; C for proposed pre-race adjacent-gap probability modeling; untested for project-specific six-ticket benefit.
+- Status: research only; not adopted.
