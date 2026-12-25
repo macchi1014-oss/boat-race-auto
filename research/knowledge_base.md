@@ -5804,3 +5804,42 @@ Previous work examined uncertainty, six-ticket construction, and portfolio selec
 
 ### Current implementation status
 This batch defines a research and evaluation protocol only. No new backtest, measured hit-rate/ROI improvement, or production change is claimed. Existing production forecasts and stake behavior remain unchanged.
+
+
+## Batch 162 — Top-six selection-conditioned probability calibration
+
+### Why this is distinct
+Batch 157 addresses stage-wise first/second/third-place probability calibration, Batch 153 covers subgroup calibration, and Batch 161 separates participation from forecasting. A remaining gap is whether the probability assigned to outcomes **after the six-ticket selector has chosen them** is calibrated for that selected portfolio. Calibration measured over all 120 combinations can look acceptable while the small, high-ranked subset is systematically over- or under-confident. This batch isolates that post-selection diagnostic; it does not change the selector.
+
+### Research basis
+- Selective prediction research distinguishes population-level performance from performance conditional on a selection rule; selection can alter the error distribution and invalidate an unconditional reliability claim. (Jin & Ren, *Confidence on the Focal*, JRSS B, 2025.)
+- Work on selective prediction with reject options evaluates risk at different coverage levels and emphasizes that a single global score does not characterize all selected subsets. (Shah et al., ICML/PMLR, 2022.)
+- Recent work on selective omniprediction studies calibrated predictions and abstention across intersecting groups, reinforcing that calibration should be checked in the decision-relevant subsets rather than inferred from aggregate performance. (Casacuberta & Kanade, NeurIPS 2025.)
+
+### Proposed protocol (diagnostic only)
+1. **Freeze the existing selector.** For every race, preserve the full 120-outcome probability vector, its immutable model/version ID, and the exact six combinations selected by the current 3-main/3-backup rule. Do not refit or alter ticket selection for this diagnostic.
+2. **Define selected-set events.** For each race define (a) whether the realized trifecta is in the selected six, (b) the sum of the six selected probabilities, (c) the maximum and minimum selected probability, and (d) the probability rank of the realized outcome. Preserve the main-three and backup-three subsets separately.
+3. **Test probability-mass calibration.** Group races by predeclared bins of predicted selected-six mass and compare mean predicted mass with the observed frequency that the result lands in the six. Report reliability diagrams, bin counts, uncertainty intervals, and calibration error. This tests whether a nominal 25% or 40% six-ticket mass actually corresponds to that frequency across comparable races.
+4. **Avoid the false independence shortcut.** The six ticket probabilities within a race are mutually exclusive outcomes from one race distribution. Aggregate at race level; do not treat 6 tickets × races as independent Bernoulli observations. Use date/week block resampling for uncertainty.
+5. **Condition on selection role.** Repeat the selected-mass check for main-three, backup-three, and full-six portfolios. For main/backup, explicitly preserve their selector-defined membership; do not relabel tickets after seeing the result. Report whether the backup set adds realized coverage beyond the main set and whether that incremental coverage matches its predicted probability mass.
+6. **Separate calibration from profitability.** First evaluate selected-set Brier score for the binary event and log loss for the realized 120-way outcome. Then, in a separate table, report exact-six hit rate and settlement-based ROI under the fixed stake and refund convention. Better selected-mass calibration is not automatically a better ticket portfolio.
+7. **Handle sparse bins honestly.** Predeclare a minimum number of distinct dates and races per bin; merge adjacent probability bins only by a documented rule. If a selected probability range is too sparse, report it as inconclusive rather than smoothing until it appears calibrated.
+8. **Selection-aware recalibration test.** If a systematic selected-set calibration error appears, fit a low-complexity calibration map on earlier chronological data using selected-six mass and selector role, then freeze it. Evaluate on a later untouched date block. Do not use recalibration to change ticket membership in the same test.
+9. **Audit temporal and venue stability.** Report selected-set reliability by chronological block and by adequately sampled venue groups. A pooled calibration curve must not conceal a reversal or severe miscalibration in a venue/time stratum.
+10. **Adoption gate.** This diagnostic may justify probability recalibration only if out-of-time selected-set calibration improves without degrading full-120 outcome scoring or creating material subgroup regressions. No ticket selector or production probability should be changed based on an in-sample reliability curve.
+
+### Failure modes prevented
+- Assuming that a globally calibrated 120-outcome distribution guarantees calibrated probability mass for the selector's top six.
+- Counting six mutually exclusive tickets as six independent trials.
+- Letting backup tickets appear useful solely because their observed hits are compared without their predicted incremental mass.
+- Recalibrating on the same races used to report the improvement.
+- Confusing probability reliability with realized payout or ROI.
+
+### Team handoff
+- Knowledge team: verify exact selector membership and probability-vector provenance for each captured race.
+- Logic team: emit selected-six mass and main/backup mass as immutable shadow diagnostics; do not change picks.
+- Validation team: evaluate race-level reliability, selected-set Brier/log loss, date-block uncertainty, and temporal/venue stability.
+- Integration team: keep any recalibration proposal separate until the untouched chronological test passes.
+
+### Current implementation status
+This is a new validation specification, not an executed calibration experiment. It supplies no measured hit-rate, ROI, or probability-calibration improvement. Production model and six-ticket selector remain unchanged.
