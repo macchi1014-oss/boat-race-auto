@@ -6002,3 +6002,42 @@ Batch 098 considers combining components with complementary errors, and Batch 15
 
 ### Current implementation status
 This batch is a targeted hybrid-weight research specification, not an executed experiment. It does not claim a new best blend, measured hit-rate/ROI improvement, or calibrated weight schedule. Production model, existing legacy behavior, and six-ticket selector remain unchanged.
+
+
+## Batch 167 — Conditional information test for the legacy forecast component
+
+### Why this is distinct
+Batch 098 studies complementary component errors, and Batch 166 governs the stability of hybrid weights. This batch answers a prior question that should come **before** weight fitting: does the legacy/rule-based forecast contain outcome-relevant information that is not already represented in the probability model? A forecast can look different, or have a profitable historical streak, without adding conditional predictive information.
+
+### Research basis
+- Forecast-encompassing tests ask whether a candidate forecast can improve on a reference forecast after conditioning on the reference, rather than judging each forecast only by its standalone score. This provides a direct framework for testing incremental information. (Chong & Hendry-style forecast-encompassing literature; see the probability-forecast discussion in the linked working paper.)
+- Proper scoring rules evaluate the complete probabilistic claim, while conditional score decompositions can distinguish calibration and information contributions and reveal circumstances where a forecast performs poorly. (A conditional decomposition of proper scores, *Quarterly Journal of the Royal Meteorological Society*, 2023.)
+- Forecast-combination reviews warn that adding weak or redundant components can degrade accuracy; component inclusion should be justified by out-of-sample contribution, not diversity alone. (Wang, Hyndman, Li & Kang, 2023, *International Journal of Forecasting*.)
+
+### Proposed protocol (pre-weight shadow test)
+1. **Freeze the reference and candidate.** For each race, retain the exact 120-outcome probability vector from the probability model and the legacy component's forecast in its original form. Record model versions, timestamps, input coverage, and race key. No re-generation from current data is allowed for historical replay.
+2. **Build one common settled sample.** Include only race keys with both forecasts, a valid official settled trifecta, and complete settlement status. Publish excluded-race counts and reasons. Compare on identical races; do not let missing legacy data create an easier test subset.
+3. **Test incremental information, not forecast disagreement.** On chronological training data, fit a predeclared low-complexity combination that predicts the realized outcome using the probability-model forecast as the reference and the legacy forecast as the candidate. Use a regularized coefficient or a small number of predeclared transformations; avoid an unconstrained 120-way model with too many degrees of freedom. The null is that the legacy contribution is zero after conditioning on the probability forecast.
+4. **Use cross-fitting / chronological holdouts.** Estimate the incremental coefficient only on earlier races and evaluate it on later untouched blocks. If hyperparameters or transformations are selected, select them inside the training period only. Do not test and tune on the same settled outcomes.
+5. **Score the full distribution.** Compare probability-only against the candidate conditional combination on the same held-out races using 120-way log loss and multiclass Brier score. Also report top-rank and position-specific scores as diagnostics; do not replace the full-distribution score with exact-hit rate.
+6. **Check calibration and concentration.** For held-out races, compare calibration of the selected outcome probabilities, probability assigned to the realized trifecta, and whether any gain comes from a tiny set of high-confidence races. Report per-date and per-venue blocks only where sample sizes support them.
+7. **Keep portfolio outcomes separate.** Freeze the six-ticket selector and stake at the current setting while comparing probability-only and candidate-combined forecasts. Report exact hit rate, settled ROI, refund handling, and date-block uncertainty separately. A better 120-way score does not automatically imply better six-ticket ROI.
+8. **Run a negative-control test.** Shuffle legacy forecasts among races within suitable date/venue strata, preserving broad distributions but breaking race-specific alignment. If the apparent gain remains after shuffling, suspect leakage, shared time effects, or an overly flexible combination rather than genuine incremental information.
+9. **Require repeatability.** A legacy contribution is credible only if its direction and held-out score gain recur across multiple chronological blocks, survive reasonable date-deletion sensitivity, and are not driven by one venue or one payout outlier. If the coefficient changes sign or the score gain disappears, treat the evidence as inconclusive.
+10. **Decision rule.** If the legacy component adds no repeatable conditional proper-score value, do not give it weight merely to preserve a traditional signal; retain it as a diagnostic or longshot candidate generator only if separate ticket-level tests support that role. If it adds stable conditional information, pass the evidence to Batch 166's shrinkage/stability gate before any hybrid weight is considered. Production adoption still requires a separate untouched confirmation.
+
+### Failure modes prevented
+- Rewarding the legacy component simply because its picks differ from the probability model.
+- Fitting hybrid weights before establishing that the candidate contributes incremental information.
+- Confusing an isolated high-payout hit with general predictive improvement.
+- Allowing missing-data subsets, leakage, or post-hoc strata to create a false gain.
+- Treating a better full-distribution score as proof of higher six-ticket ROI.
+
+### Team handoff
+- Knowledge team: confirm that legacy and probability forecasts are timestamp-aligned and semantically comparable, and document any unavailable or non-probabilistic legacy fields.
+- Logic team: export immutable per-race component forecasts and a minimal, regularized conditional-combination candidate in shadow only.
+- Validation team: run chronological cross-fitting, proper-score comparisons, negative controls, date-block uncertainty, and fixed-selector portfolio evaluation.
+- Integration team: pass only a repeatable incremental-information result to the weight-stability gate; otherwise keep legacy logic outside the probability blend and preserve it only where independently validated.
+
+### Current implementation status
+This is a new research specification, not an executed replay or a measured model improvement. No new hit-rate, ROI, calibration, or conditional-score gain is claimed. Production predictions, hybrid weights, and six-ticket selection remain unchanged.
