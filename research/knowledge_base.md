@@ -6379,3 +6379,35 @@ Keep the current production model and selection logic unchanged. Do not apply ei
 - Integration team: hold all calibrators until repeated chronological holdouts support adoption.
 
 **Status: calibration leakage-by-cohort defect corrected in research script; source re-fetch verified; experiment execution pending; no hit-rate/ROI improvement claimed; production unchanged.**
+
+
+## Batch 175 — Forward calibration test results: raw probabilities remain the default
+
+Executed the corrected course-cohort-isolated forward calibration experiment through GitHub Actions. Run: https://github.com/macchi1014-oss/boat-race-auto/actions/runs/51810736574 . Workflow completed successfully and uploaded artifact `probability-calibration-forward-validation` (JSON report; artifact ID 17857873240).
+
+### Data and split
+- 2,346 usable settled race rows matched to probability forecasts.
+- Course-information cohorts: 407 rows with `course_known_count=0`; 1,939 rows with `course_known_count=6`.
+- Excluded 239 partial-course rows (counts 1–5) and 53 rows with invalid/blank probabilities; no unsupported course-count rows.
+- Both cohorts use the same strict whole-calendar-date chronological split: 2026-12-05 through 12-14 for fitting and 12-15 through 12-21 as untouched test.
+- Zero-course cohort: train 279 / test 128. Full-course cohort: train 1,075 / test 864.
+
+### Untouched-test results (six-ticket hit probability calibration)
+| Cohort | Method | Test Brier (lower better) | Test log-loss (lower better) | Mean predicted | Observed hit rate |
+|---|---|---:|---:|---:|---:|
+| 0 known courses | Raw | 0.199941 | 0.589245 | 24.20% | 28.906% |
+| 0 known courses | Sigmoid | 0.200838 | 0.590031 | 26.842% | 28.906% |
+| 0 known courses | Isotonic | 0.198751 | 0.584412 | 25.219% | 28.906% |
+| 6 known courses | Raw | 0.204487 | 0.597572 | 32.846% | 30.208% |
+| 6 known courses | Sigmoid | 0.205391 | 0.600330 | 34.016% | 30.208% |
+| 6 known courses | Isotonic | 0.207074 | 0.612729 | 34.341% | 30.208% |
+
+### Interpretation and decision
+- Sigmoid calibration worsened both proper scores in both cohorts; reject it for now.
+- Isotonic was slightly better than raw in the zero-course cohort (Brier -0.001190; log-loss -0.004833), but this is only 128 test races from 7 test dates and the decile reliability bins are small. Treat as an exploratory signal, not an adoption result.
+- Isotonic worsened both scores in the full-course cohort (Brier +0.002587; log-loss +0.015157); reject it for now.
+- Calibration changes predicted probabilities, not the observed hit rate. This test does not establish an improvement in ticket hit rate or ROI.
+- Decision: **HOLD all calibrators; keep raw probabilities**. Require additional rolling forward windows / more untouched dates before reconsidering the zero-course isotonic candidate. Preserve the hard fallback for partial-course counts 1–5.
+- Research-only. No production prediction, ticket selection, or stake logic changed.
+
+**Status: forward experiment executed successfully; raw remains default; no hit-rate/ROI improvement claimed; production unchanged.**
