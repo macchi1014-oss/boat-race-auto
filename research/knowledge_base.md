@@ -6560,3 +6560,42 @@ Artifacts and run:
 - Script commit: `ce63cc6`; script content SHA `eeb129301afa590cc88087510f1359adf02baf32`
 
 **Status: strict same-snapshot forward test and paired date-block robustness completed; promising hit-rate candidate, no proven ROI improvement, production unchanged.**
+
+
+## Batch 180 — Snapshot cadence and prediction-time availability audit: nominal five-minute trigger does not produce five-minute per-race coverage
+
+Audited the actual GitHub Actions capture configuration, snapshot collectors, and the latest committed quality reports. This is a capture-pipeline audit only; no prediction logic or schedule was changed.
+
+### Pipeline configuration
+- `.github/workflows/near-deadline-snapshot.yml` is scheduled at `3-58/5 * * * *`, and captures near-deadline race snapshots, official BOAT RACE before-information, and related research feeds.
+- `official_beforeinfo_snapshot.py` is run by that workflow. The existing Batch 178 audit records its four-minute per-race suppression rule.
+- The primary `main.yml` prediction pipeline runs at minutes 7, 22, 37, and 52 (15-minute cadence).
+- The external scheduler relay can dispatch the near-deadline workflow every five minutes and the main pipeline on 15-minute ticks. The separate `race_snapshot_history_collector.py` merges normal, fast, and official snapshot sources into append-only racer observations.
+- Therefore the five-minute workflow schedule is a trigger cadence, not a guarantee that each race receives a complete six-boat observation every five minutes. Workflow queueing, run duration, source availability, and per-race suppression all affect actual intervals.
+
+### Measured capture quality (latest committed report)
+Source: `data/official_beforeinfo_asof_audit.json`.
+- 16,293 official snapshot rows across 2,680 unique races.
+- Repeated capture interval: mean 11.25 minutes, median 11.68 minutes (13,613 intervals), range 4.00–36.68 minutes.
+- First complete normal six-boat snapshot occurred a mean 11.22 minutes and median 11.16 minutes before deadline (2,565 races).
+- 2,099/2,680 races (78.32%) had an official snapshot at or before the saved prediction time. The remaining 581/2,680 (21.68%) had only post-prediction snapshots; first post-prediction capture arrived a median 2.67 minutes after prediction.
+- Of those 581 races, 752 races overall later obtained a complete normal six-boat snapshot after prediction; first complete post-prediction snapshot arrived a median 2.75 minutes after prediction and with a median 5.47 minutes remaining to deadline. These are later observations and cannot be retroactively treated as available to the original forecast.
+
+Source: `data/snapshot_quality_report.json`.
+- 264,786 unique racer observations across 44,131 six-boat capture groups; all reported groups contain six boats.
+- Course-number coverage across all observations is 32.78%, but varies strongly by lead-time window: 22.74% at 15–30 minutes, 57.19% at 10–15, 79.71% at 5–10, and 92.70% at 0–5.
+- Exhibition-time coverage follows a similar timing gradient: 11.05%, 53.47%, 78.50%, and 91.91% respectively.
+
+### Implications for model experiments
+- The main bottleneck is not merely the nominal schedule interval. Complete course/exhibition fields become available progressively close to the deadline, and many first complete snapshots arrive after the saved baseline prediction.
+- A single "latest snapshot" join can leak later information unless every feature is explicitly joined as-of the forecast timestamp. The existing official-beforeinfo as-of audit correctly distinguishes these cohorts; future experiments must preserve this rule.
+- The 12–20-minute official preview shadow has only 315 historical shadow races (314 settled) in its latest report. This is too small to establish stable six-ticket performance or profitability.
+- Do not use the 0–5-minute high-coverage cohort to claim a 10–20-minute forecast improvement. Report lead-time cohorts separately and freeze the prediction origin before outcomes.
+
+### Decision and next experiment
+- **HOLD any claim that the current capture pipeline provides reliable five-minute per-race coverage.** The measured per-race median repeat interval is 11.68 minutes.
+- Do not change the user's scheduler or production workflow as part of this research.
+- Next: create a research-only coverage monitor by race and lead-time bucket, recording trigger time, actual capture time, completeness, and as-of-prediction status. Use it to identify whether missed early captures are due to workflow dispatch/queueing, source readiness, or per-race suppression before proposing a schedule change.
+- Any new course-hybrid or exhibition refresh must be evaluated only on the snapshot actually available at its frozen prediction time and on a new untouched date window.
+
+**Status: configuration and committed-report audit completed; measured capture cadence is slower than the nominal five-minute trigger; no new hit-rate/ROI improvement established; production and schedules unchanged.**
