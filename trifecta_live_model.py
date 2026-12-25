@@ -91,7 +91,10 @@ def build_live_vectors(race):
 
 def predict_probability_from_vectors(vectors, model):
     """Replay inference from the exact stored six-lane feature vectors."""
-    if vectors is None or set(str(k) for k in vectors) != set(LANES):
+    if vectors is None:
+        return None
+    vectors = {str(lane): values for lane, values in vectors.items()}
+    if set(vectors) != set(LANES):
         return None
     vectors = {lane: [float(x) for x in vectors[lane]] for lane in LANES}
     if any(len(vectors[lane]) != 26 or any(not math.isfinite(x) for x in vectors[lane]) for lane in LANES):
