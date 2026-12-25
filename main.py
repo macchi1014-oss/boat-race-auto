@@ -32,6 +32,9 @@ PROBABILITY_SHADOW_FIELDS = [
     "official_course_known_mask", "official_snapshot_captured_at",
     "official_snapshot_minutes_left", "feature_schema_version",
     "feature_vectors_json", "feature_payload_sha256", "model_parameters_sha256",
+    "pl_inference_model_version", "pl_inference_main_candidates", "pl_inference_backup_candidates",
+    "pl_inference_top1_lane", "pl_inference_top1_probability",
+    "pl_inference_six_ticket_probability", "pl_inference_probability_mass",
     "race_payload_captured_at", "generated_at"
 ]
 PROBABILITY_SHADOW_RESULT_FILE = os.path.join(DATA_DIR, "results_probability_shadow.csv")
