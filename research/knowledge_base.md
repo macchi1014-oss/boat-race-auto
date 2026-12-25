@@ -3436,3 +3436,45 @@ The sources support the general need to monitor distribution change and predicti
 
 - Evidence grade: A/B for general concept-drift and temporal-evaluation principles; C for transfer to this six-ticket Japanese boat-race pipeline until tested on its own data.
 - Status: research only; not adopted.
+
+
+## Batch 094 — Detect forecast failure through sequential residuals, not feature drift alone
+
+### 1. Evidence and motivation
+- A 2025 Journal of Time Series Analysis paper, “Online Detection of Forecast Model Inadequacies Using Forecast Errors,” proposes sequential change-point monitoring on forecast errors. Its motivation is important for complex models: directly diagnosing every internal feature/process change can be difficult, while the forecast errors reveal whether the deployed model has become systematically inadequate.
+- The paper distinguishes changes in forecast-error mean (which can indicate bias) from changes in forecast-error variance (which can damage uncertainty calibration even when average predictions remain unbiased). This distinction is useful for a race model: systematic probability over/underprediction and suddenly wider outcome uncertainty are different failure modes.
+- Sequential time-series literature also studies change detection in parameters and volatility, including CUSUM-type procedures. These methods make an alert/detection-delay/false-alarm trade-off; no detector should be assumed to be reliable without replay calibration.
+- This complements Batch 093: input-distribution drift can occur without predictive damage, and predictive damage can occur without a dramatic visible shift in raw features. Monitoring realized forecast errors gives a direct outcome-facing check once races settle.
+
+### 2. Candidate monitoring design
+- Freeze each pre-race forecast and its information cutoff. After the official result is available, compute residuals against the forecast that was actually issued; never recompute old forecasts using later data.
+- For probability forecasts, monitor more than a simple winner residual:
+  - multiclass log loss for the realized finishing order;
+  - Brier residuals for win/top-two/top-three events;
+  - calibration residuals by predeclared probability bands;
+  - probability assigned to the realized exact trifecta;
+  - separate decision outcomes for the fixed six-ticket portfolio.
+- Monitor at least two distinct residual properties:
+  - **bias/mean shift:** persistent overconfidence or underconfidence, such as predicted probabilities systematically exceeding observed frequencies;
+  - **dispersion/variance shift:** forecast errors becoming more variable, indicating weaker reliability or under-dispersed uncertainty.
+- Use a sequential detector (e.g. CUSUM or a score-based detector) on a predeclared scalar diagnostic, and retain a separate multivariate or stratified dashboard for diagnosis. Do not run many uncorrected detectors and select whichever happens to alarm.
+- Account for the fact that races on the same meeting/day share conditions and are not necessarily independent. Use meeting/day-level aggregation or calibrated cluster-aware thresholds rather than treating every race as an independent observation.
+- Keep feature drift, forecast-error drift, and payout/ROI movement as separate alert channels. ROI can swing sharply because of rare payouts; it should not be the sole alarm statistic.
+- Use a two-stage response: an alert opens a diagnosis window; only sustained, replicated deterioration triggers a challenger experiment. A detector alert never automatically retrains or replaces the champion model.
+- Preserve a predeclared baseline period and a frozen evaluation window. Repeatedly redefining the baseline after every alert can conceal persistent deterioration.
+
+### 3. Validation protocol
+- Replay historical frozen forecasts in chronological order and compute each residual only after the corresponding result was available.
+- Inject controlled failure modes: probability bias, increased forecast variance, venue-specific degradation, sudden racer-population change, missing/late inputs, and payout-only shocks. Verify which alerts respond to each failure mode.
+- Measure false-alarm rate, detection delay, missed-change rate and alert duration, not merely whether the detector eventually fires.
+- Compare residual mean/variance monitoring, CUSUM/score detectors, rolling proper-score thresholds and feature-drift alerts under identical replay conditions.
+- Calibrate thresholds using race-day/meeting block resampling or other dependence-aware procedures; report uncertainty and the effective number of independent clusters.
+- Validate that alerts predict future degradation on a later untouched chronological period. Do not tune detector thresholds on the same window used to claim success.
+- Keep probability quality and six-ticket decision quality separate: a residual alarm may identify calibration failure even if hit rate is unchanged, while ROI movement may occur without probability-model deterioration.
+- Require sufficient settled dates and complete result joins before triggering challenger work. Document missing outcomes, void/refund handling, model version, prediction hash and detector version.
+
+### Batch 094 validation warning
+The 2025 forecasting-monitoring paper directly supports sequential monitoring of forecast errors and the distinction between bias and variance changes. General change-point research supports sequential detectors but also implies a false-alarm/detection-delay trade-off. These are methodological sources, not evidence that a particular detector improves Japanese boat-race predictions. The project has not yet replay-tested this design; no hit-rate/ROI improvement is claimed and no automatic production change is authorized.
+
+- Evidence grade: A/B for forecast-error-based sequential monitoring as a general method; C for transfer and operating thresholds in this six-ticket boat-race pipeline.
+- Status: research only; not adopted.
