@@ -3516,3 +3516,42 @@ The official BOAT RACE glossary establishes what the published accident-rate sta
 
 - Evidence grade: A/B for the statistical framework and official accident-rate definition; C for race-specific predictive utility until independently validated.
 - Status: research only; not adopted.
+
+
+## Batch 096 — Gate cross-venue knowledge transfer by demonstrated similarity and negative-transfer tests
+
+### 1. Evidence and motivation
+- Domain adaptation research studies the case where a model trained in one distribution is applied to a related but different target distribution. A central risk is negative transfer: adding source-domain data can make target-domain performance worse when the domains are not sufficiently related.
+- A 2022 *Pattern Recognition* paper on hierarchical domain adaptation reports that transferring broad, holistic representations can be less reliable than preserving local patterns; its experiments concern image classification/action recognition, not racing. The transferable lesson is methodological: retain domain-specific structure rather than forcing all venues into one identical representation.
+- A survey of unsupervised domain adaptation for time-series sensor data describes single-source/multi-source and multi-target settings, and explicitly notes that multi-source transfer can suffer negative adaptation when some source domains do not help the target.
+- Hierarchical Bayesian domain adaptation offers a complementary principle: domain-specific parameters can be linked through a shared prior, encouraging similarity while allowing evidence-supported venue differences. This is a statistical design option, not proof that a particular hierarchy will improve race forecasts.
+
+### 2. Candidate design for 24 venues
+- Treat each venue as a target domain, but do not assume all other 23 venues are equally useful training sources.
+- Start with a common baseline trained on pooled data, then compare:
+  1. venue-only model;
+  2. pooled all-venue model;
+  3. hierarchical/shared model with venue-specific deviations;
+  4. similarity-weighted multi-source model that excludes or downweights demonstrably dissimilar venues.
+- Estimate source-target similarity using only pre-race and stable structural information available at prediction time: venue geometry/course characteristics, documented water/track conditions where consistently recorded, and feature/outcome distribution summaries computed strictly on past data. Do not use target-period results to select source venues.
+- Separate stable venue identity effects from transient meeting conditions. A venue should not be declared similar merely because a short recent sample happens to produce similar outcomes.
+- Keep shared effects for genuinely common mechanisms, while allowing venue-specific intercepts, slopes or calibration layers where enough observations support them. Shrink sparse venue estimates toward the shared distribution instead of fitting unstable independent models.
+- Add a negative-transfer gate: for each target venue, compare candidate source sets against the target's own historical baseline using chronological, venue-held-out evaluation. If transfer degrades proper scores or six-ticket decisions, exclude it even if aggregate 24-venue performance improves.
+- Do not let a high-volume venue dominate all others. Report both race-weighted aggregate results and macro-average venue results, plus worst-venue performance and uncertainty.
+- For new or sparse venues, use conservative partial pooling and wider uncertainty rather than confident extrapolation. Only allow a more specialized local model after it has enough settled, representative history.
+- Preserve the distinction between learning shared patterns and copying a venue's raw win rates. Raw rates can reflect different entry/course compositions and sample definitions; compare like-for-like race conditions and actual entry courses.
+
+### 3. Validation protocol
+- Use rolling chronological evaluation with an outer holdout by venue and time. In each fold, build the source-selection rule using training-period data only, then test on a later target-venue period.
+- Compare the four model families above on identical races, prediction cutoffs, result joins and ticket-construction rules.
+- Measure log loss/Brier score and calibration for probability quality, then hit rate, ROI, drawdown and six-ticket coverage for the fixed decision portfolio. Report per-venue and macro-average metrics, not just pooled ROI.
+- Quantify negative transfer as the paired difference between the transferred candidate and the target's own baseline on the same held-out races. Include confidence intervals and meeting/day cluster-aware resampling.
+- Test robustness to source-set changes, short target histories, changing course-entry composition and missing venue metadata. Record which source venues were selected and why for every fold.
+- Prevent selection leakage: source similarity, hyperparameters, venue grouping and calibration must be chosen inside the training fold, never after looking at held-out outcomes.
+- Require improvements to recur across multiple chronological windows and not be driven by one venue or a few high-payout races. If only one venue benefits, label the result venue-specific rather than a system-wide gain.
+
+### Batch 096 validation warning
+The cited domain-adaptation and hierarchical-Bayesian sources support general transfer-learning principles, including negative transfer and preserving domain-specific variation. They do not establish which Japanese boat-racing venues are similar, nor that cross-venue transfer will improve this project's predictions. Existing venue-aware validation and partial-pooling notes are complementary; this batch adds an explicit source-selection/negative-transfer gate. No hit-rate/ROI improvement is claimed and no production change is authorized.
+
+- Evidence grade: A/B for general domain-adaptation risks and methods; C for venue similarity and predictive value until tested on Japanese boat-race data.
+- Status: research only; not adopted.
