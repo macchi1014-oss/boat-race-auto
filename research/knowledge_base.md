@@ -5963,3 +5963,42 @@ Previous batches compare candidate six-ticket portfolios, assess selected-set ca
 
 ### Current implementation status
 This is a research specification and diagnostic proposal, not an executed counterfactual test. The global top six is explicitly only a model-ranking benchmark. No new hit-rate, ROI, or probability-score improvement is claimed. Production forecasts, six-ticket selection, and stake behavior remain unchanged.
+
+
+## Batch 166 — Shrinkage and stability gate for hybrid model weights
+
+### Why this is distinct
+Batch 098 considers combining components with complementary errors, and Batch 152 examines pairwise-probability aggregation. This batch narrows the question to a practical weakness in the user's desired hybrid: **how much should learned weights be trusted when only a limited number of settled races are available or the error relationship changes?** It defines a conservative fallback between a fixed blend and learned weights, rather than assuming that a more adaptive blend is automatically better.
+
+### Research basis
+- Forecast-combination research finds that sophisticated estimated weights do not systematically beat simple averages; weight estimation can be unstable under small samples and structural change. (Blanc & Setzer, 2016, *Journal of Business Research*.)
+- A review of more than 50 years of forecast-combination research emphasizes the joint role of component accuracy, error diversity, and the instability of combination weights. (Wang, Hyndman, Li & Kang, 2023, *International Journal of Forecasting*.)
+- Lichtendahl & Winkler (2020, *International Journal of Forecasting*) show that a weaker component can help when its errors provide genuinely different information, but highly correlated errors can make it redundant or harmful. This supports screening weights and components by out-of-sample behavior, not by in-sample fit alone.
+
+### Proposed protocol (shadow experiment)
+1. **Define the components explicitly.** Freeze the probability-model forecast, the legacy/rule-based forecast, and any market-reference forecast as separate immutable versions. Record input timestamps and missingness for each; do not let a component silently change its data window.
+2. **Create a common comparison set.** Score all components and every candidate blend on identical settled race keys. Report coverage differences separately; never compare one blend on an easier subset simply because another component's inputs were missing.
+3. **Establish simple baselines first.** Evaluate probability-only, legacy-only, and a predeclared fixed blend (for example, equal weight after compatible probability normalization). Fixed blend weights are chosen before the test period and remain unchanged throughout that lock.
+4. **Estimate learned weights only inside chronological training windows.** Use a rolling or expanding prior window to estimate weights, then freeze them for the next untouched time block. Apply regularization/shrinkage toward the fixed blend so a small or noisy training sample cannot produce extreme weights. Weight constraints and penalty strength must be predeclared or selected inside nested chronological validation.
+5. **Measure weight instability.** For each training window record weight vector, maximum absolute change from the previous window, effective component count, and sensitivity to removing one date or meeting. Flag a learned blend that repeatedly swings between near-0 and near-1 weights.
+6. **Use a conservative fallback rule.** If the training sample lacks a predeclared minimum number of distinct dates/meetings, the component error correlation is too uncertain, or the learned weights are unstable under date deletion, revert to the fixed blend for that evaluation block. Do not choose the fallback after observing the block's result.
+7. **Check whether diversity is real.** Compute component-specific proper scores and paired race-level error co-movement on prior data. A component is not valuable merely because its predictions differ; it must add out-of-time information without introducing excessive standalone error. Report both marginal skill and incremental blend skill.
+8. **Evaluate more than one target.** For 120-way probabilities use log loss and multiclass Brier score; for derived position forecasts use separate position-specific scores; for the frozen six-ticket portfolio report hit rate and settlement-based ROI separately. No one metric can substitute for the others.
+9. **Guard against regime drift.** Compare fixed and learned blends across chronological blocks and adequate venue strata. If component performance or error dependence shifts, report the shift and revert to the predeclared conservative blend until new prior data support a revised weight. Do not estimate a weight from the same block it is evaluated on.
+10. **Adoption gate.** A learned-weight hybrid is eligible only if it improves the predeclared out-of-time probability score over both component baselines and the fixed blend, with stable weights across multiple chronological blocks. Any six-ticket ROI benefit must be separately demonstrated with identical stakes, settlement/refund accounting, and block uncertainty. Otherwise retain the fixed blend or the stronger standalone component.
+
+### Failure modes prevented
+- Assuming a fitted optimal weight is more reliable than a fixed blend.
+- Overreacting to a short profitable or unprofitable streak by changing component weights.
+- Confusing forecast diversity with useful independent information.
+- Comparing blends on different race samples because of missing inputs.
+- Claiming that better full-distribution scores automatically improve fixed-six ROI.
+
+### Team handoff
+- Knowledge team: verify historical availability, timestamp, and semantic compatibility of each component's probability vector.
+- Logic team: expose immutable component probabilities and implement shrinkage/fallback only in a shadow branch.
+- Validation team: run nested chronological comparisons, weight-stability diagnostics, date-deletion sensitivity, and identical-race proper-score/portfolio evaluations.
+- Integration team: prefer the fixed blend unless learned weights show repeatable out-of-time gains and stable weights; do not alter production on in-sample results.
+
+### Current implementation status
+This batch is a targeted hybrid-weight research specification, not an executed experiment. It does not claim a new best blend, measured hit-rate/ROI improvement, or calibrated weight schedule. Production model, existing legacy behavior, and six-ticket selector remain unchanged.
