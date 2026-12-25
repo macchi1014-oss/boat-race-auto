@@ -4789,3 +4789,35 @@ Can race-boat performance changes be linked to propeller operating regime and in
 
 ### Batch 131 validation warning
 The J-STAGE study is directly relevant to racing-boat propeller design but does not establish that cavitation or ventilation can be detected reliably from public replay footage, nor that these mechanisms explain any particular prediction miss. Do not convert theoretical plausibility into an unverified racer or motor penalty.
+
+
+## Batch 132 — Track equipment-generation cohorts and the 2025 modified cavitation-plate rollout
+
+### Research question
+Can documented motor hardware-generation changes explain shifts in turning stability or race outcomes, and how can the rollout be separated from venue, motor-number, racer, and calendar-time effects?
+
+### Direct official evidence
+- The Japan Motor Boat Racing Association announced a modified cavitation plate intended to improve turning stability and help prevent capsizing/falling accidents.
+- The official notice states that introduction began at BOAT RACE Karatsu on 2025-09-05 and would proceed sequentially at venues when new motors were introduced.
+- The stated development history includes research beginning in FY2019, prototype testing in simulated races, and an assessment that the modified rear corner shape improved turning stability without impairing running performance.
+- This is a documented equipment intervention, not merely a theoretical hydrodynamic hypothesis. However, the official announcement does not itself establish a measurable betting-prediction effect.
+
+### Data design
+1. Build a venue-by-date hardware cohort table: old/new motor generation, confirmed first-use date, transition window, and evidence source.
+2. Do not assume all motors at a venue changed on the same day; use individual motor or installation records where available. If only venue-level timing is known, mark cohort assignment as uncertain.
+3. Record motor number, racer, race date, venue, course, weather/water state, and any known maintenance/parts replacement.
+4. Separate pre-rollout, transition, and post-rollout periods. Exclude ambiguous transition observations from the primary comparison or model them explicitly.
+5. Keep turning-stability outcomes (turn loss, line deviation, capsize/incident flags where officially recorded) separate from finishing rank and odds.
+6. Treat the modified plate as a hardware-generation indicator, not as a motor-quality score or guaranteed performance advantage.
+
+### Validation gate
+- First collect official rollout dates and confirm coverage across venues; do not extrapolate Karatsu's start date to every venue.
+- Use event-study / staggered-adoption comparisons with venue and calendar-time controls where data permit.
+- Compare like-for-like race phases and control for racer, course, motor lifecycle, weather, and concurrent rule/equipment changes.
+- Use pre-trend checks and negative-control outcomes unlikely to be affected by turning stability.
+- Report transition uncertainty, venue coverage, incidents and sample sizes; account for rare-event uncertainty.
+- Require replicated out-of-sample improvement in race-state or calibrated finish-order predictions, followed by ticket-level evaluation, before adoption.
+- No project-specific predictive gain is established; no production change is authorized.
+
+### Batch 132 validation warning
+The official source supports the intended design effect and staged rollout, not a quantified causal effect on finish order or betting return. Staggered rollout may be confounded by venue motor replacement schedules and time trends. Do not code all post-2025 races as modified-hardware races.
