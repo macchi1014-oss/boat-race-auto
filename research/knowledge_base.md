@@ -4665,3 +4665,34 @@ Does the water-body regime (freshwater, brackish, seawater, or managed pool) add
 
 ### Batch 127 validation warning
 General marine/freshwater physics supports differences in water properties, but large-ship hydrodynamic findings cannot be transferred directly to small hydroplane racing craft. Venue type is a proxy, not a measured salinity value. Keep this feature exploratory until direct data and out-of-sample evidence exist.
+
+
+## Batch 128 — Measure follower-specific exposure to the leader's wake, rather than using a generic wake penalty
+
+### Research question
+Can observable wake exposure explain why a trailing boat loses speed or changes its line, after accounting for lane, speed, distance, and tactical interaction?
+
+### Evidence and scope
+- Official BOAT RACE explanatory material notes that waves in a leading boat's wake can disadvantage following boats, while also describing overtaking and close battles. This supports treating wake as a plausible race-state factor, not assuming a fixed penalty for every trailing boat.
+- General planing-hull hydrodynamics identifies complex interactions among spray, wave breaking, ventilation, and flow separation. These studies provide mechanism context only; they do not quantify Japanese BOAT RACE wake penalties.
+- Prior batches cover coupled first-turn scenarios (089), lateral start gaps (110), and phase-specific performance signatures (116). This batch adds the follower's *observed exposure* to a specific preceding boat's wake over later race phases.
+
+### Observation design
+1. If replay video is publicly accessible and can be processed without user uploads, annotate each visible boat's approximate position, heading/line, and phase.
+2. Record wake source boat, follower boat, relative bearing/angle, approximate separation, overlap with visible wake corridor, and exposure duration; attach timestamp and confidence.
+3. Distinguish direct wake crossing, sustained following within disturbed water, adjacent-lane exposure, and no visible exposure. Keep unknown separate from no exposure.
+4. Record visible response separately: speed/position loss, steering-line change, spray/impact, or no discernible response. Do not infer speed loss from visual impression alone.
+5. Separate wake exposure from the follower's own tactical choice, hull/engine performance, wind, and pre-existing position.
+6. Do not assume the leader always harms the follower; wake may be avoided, crossed strategically, or become irrelevant depending on geometry and conditions.
+
+### Validation gate
+- Start with a small, manually auditable sample of replay footage and test annotation agreement between independent reviewers.
+- Compare baseline race-phase / lane / relative-position model with and without wake-exposure features on identical races.
+- Use race-grouped and time-ordered holdouts to prevent frames from the same race leaking across train/test.
+- Include negative controls by shuffling wake-source identities and exposure timestamps within race.
+- Report video coverage, occlusion, annotation reliability, and missingness; do not label unavailable footage as zero exposure.
+- Require reproducible improvement in intermediate position/speed outcomes and downstream calibrated finish-order probabilities before considering use.
+- No project-specific predictive gain is established; no production change is authorized.
+
+### Batch 128 validation warning
+The official source supports the qualitative existence of wake effects, not their size or universal direction. Video-based exposure labels are observational and may be confounded by line choice and boat speed. Do not add a blanket penalty to trailing boats or claim causal effects without stronger measurement.
