@@ -5694,3 +5694,46 @@ The code inspection confirms the sequential factorization and the stored evaluat
 
 ### Batch 158 validation warning
 The figures above are transcribed from named committed research reports, not newly recomputed in this batch. They establish that several diversification and hybrid policies have already been tested, with mixed relative hit-rate/ROI trade-offs but no profitable aggregate result in the cited cohorts. Different cohort sizes and dates are not directly comparable. This reconciliation does not establish a winning ticket selector. Production logic, live picks, and stake size remain unchanged.
+
+
+## Batch 159 — Heavy-tailed payout concentration, refund accounting, and ROI uncertainty
+
+### Repository evidence motivating this batch
+- Existing paired portfolio reports show large differences between hit rate and ROI: in the 2,071-race backup comparison, alternatives gained hits while losing aggregate return; in the 554-race fixed-six hybrid, hit rate was lower than current while ROI was higher. This indicates that a small number of high-payout outcomes can materially affect return rankings.
+- The 2026-12-25 opposition audit explicitly states that refunds were excluded from several comparisons and that the backup-blend evaluator had `refunds_accounted=false`. It also reports wide paired-bootstrap intervals for the short seven-day comparison and a k=1 ROI lead that reverses when one date is removed.
+- Therefore a point-estimate ROI leaderboard can overstate confidence, especially when a few large payouts dominate and returned/voided stakes are handled inconsistently. The current batch addresses the accounting and uncertainty layer; it does not alter any pick logic.
+
+### Research basis
+- Horse-racing return studies document that realized returns vary systematically across odds bands and that longshot returns are particularly poor on average in some markets; the return distribution is not well summarized by strike rate alone. This is a useful warning about payout heterogeneity, not a transferable claim that boat-race odds have the same bias. <https://lukestein.com/files/barnes-stein-horsebetting.pdf>
+- Empirical betting-market research also finds that historical odds-based strategies do not automatically deliver positive expected returns, even when market biases are observed. Therefore an apparent high-payout subgroup or longshot effect must be independently tested in the relevant market and period. <https://onlinelibrary.wiley.com/doi/10.1111/joes.12473>
+- Track-blocked bootstrap intervals have been used in empirical racing-market analysis, illustrating why clustered resampling is preferable to treating all observations as independent when observations share a venue or event environment. <https://jacobslevycenter.wharton.upenn.edu/wp-content/uploads/2019/10/Parallax-and-Tax-10.11.19.pdf>
+
+### Required return-ledger contract
+For every race and every ticket policy, persist the same auditable fields:
+- race key, prediction timestamp, policy version, six ordered tickets, ticket uniqueness count, stake per ticket, purchased stake, official settlement state, official payout, refund amount, and source timestamp/reference;
+- distinguish a winning settled ticket, losing settled ticket, voided race, cancelled ticket, returned lane/ticket, missing result, and unresolved settlement. Missing is never silently converted to zero return;
+- retain both gross official payout and returned stake as separate columns. Reconcile the sum of ticket-level payouts/refunds to the official race payout page where available.
+
+Report two clearly labeled denominator conventions:
+1. **Purchased-stake ROI (primary comparability):** total official cash returned, including refunds, divided by total purchased stake. This answers what happened to the amount committed at purchase.
+2. **Effective-risk ROI (diagnostic):** total official cash returned excluding returned stake, divided by purchased stake minus returned stake. This estimates return on money actually exposed to race risk. If effective stake is zero, the race contributes no effective-risk denominator and must be counted separately.
+Do not switch between these definitions across reports. Never subtract refunds from cash return and also remove them from the stake denominator without labeling the resulting statistic.
+
+### Robustness and concentration diagnostics
+- Compute each policy's total return contribution by race and by date. Report the top 1, top 3, and top 5 winning races' share of gross return; the top payout's share of net profit; and ROI after removing the single largest winning payout as a sensitivity diagnostic, never as the headline result.
+- Report hit count, payout median, payout 90th/95th percentiles, maximum payout, losing-run length, chronological drawdown, and date-level net-return dispersion alongside ROI.
+- For paired policy comparisons, compute race-level differences in hit indicator, cash return, purchased stake, and net profit on identical race keys. Keep the comparison paired; do not compare unmatched policy cohorts.
+- Use date/week contiguous-block bootstrap as the primary temporal uncertainty method, with meeting-block bootstrap as a secondary venue/meeting sensitivity. Resample blocks, then recompute the ratio of aggregate total returns to aggregate stakes in every replicate. Do not average per-race ROI ratios.
+- Report the percentile interval and the fraction of bootstrap replicates below break-even ROI=100%. The latter is a stability diagnostic, not the posterior probability that the strategy is profitable.
+- Predeclare block length and include a small sensitivity analysis (for example, 3-, 5-, and 7-day blocks) because short windows and changing form/market regimes can make one block length misleading.
+- When comparing many candidate policies, mark the best observed candidate as exploratory. Keep one predeclared primary comparison; use a fresh prospective lock to confirm a selected policy rather than treating the highest retrospective ROI as an unbiased winner.
+- Do not use an IID ticket bootstrap: multiple tickets belong to the same race and share one mutually exclusive race outcome. Do not resample individual tickets as if independent.
+
+### Team handoff and adoption gate
+- Knowledge team: normalize official settlement states and payout/refund semantics across source feeds; record missingness and source conflicts rather than imputing silent zeros.
+- Logic team: leave the forecast and six-ticket selector frozen; emit a complete ticket-level ledger and immutable policy IDs.
+- Validation team: independently reconcile official payouts/refunds, run paired date-block intervals and concentration diagnostics, and report both ROI denominators.
+- Integration team: require consistent positive relative performance on a later untouched prospective lock, complete settlement accounting, acceptable drawdown, and evidence that the result is not carried by one or two exceptional payouts. Absolute ROI remains visible; a relative improvement while below 100% is not profitability.
+
+### Batch 159 validation warning
+This is an evaluation-protocol upgrade motivated by verified repository reports; it is not a new backtest and supplies no new measured hit-rate or ROI improvement. Existing comparisons with `refunds_accounted=false` must retain that limitation and must not be retrospectively described as refund-complete. No pick logic, production model, or stake size is changed.
