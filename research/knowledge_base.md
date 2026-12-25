@@ -4919,3 +4919,37 @@ Can the effect of a preceding boat's wake be represented as a time-local exposur
 
 ### Batch 135 validation warning
 The cited study supports the physical relevance of combined wind and trailing-wave disturbances, but does not quantify wake exposure for modern Japanese six-boat races or establish a universal performance penalty. Video geometry is not a direct measurement of wake height or force. Do not apply a fixed penalty to a racer merely because another boat is ahead.
+
+
+## Batch 136 — Treat displayed start timing as rounded measurement, not exact latent launch time
+
+### Research question
+How should the model handle hundredth-second displayed ST values when tactical conclusions depend on small differences between neighboring boats?
+
+### Official evidence
+- BOAT RACE's official guide explains that the flying-start window is defined relative to the official clock and that start exhibition timing has no race-penalty consequence; exhibition course and timing can differ from the actual race.
+- The official rule material describes start adjudication with slit photographs and specifies a reference edge of the slit line for judgement. The public displayed ST is conventionally expressed to hundredths of a second.
+- These are distinct data products: a rounded displayed ST statistic, an official start/false-start adjudication record, and a high-resolution image used by officials. They must not be treated as interchangeable precision measurements.
+
+### Data design
+1. Store the original displayed ST string/value and its stated decimal precision; do not manufacture extra decimal places.
+2. Represent a displayed hundredth-second value as an interval consistent with rounding (subject to the source's documented convention), rather than as an infinitely precise point.
+3. Keep official F/L status and adjudication outcome in separate fields from the displayed numeric ST.
+4. Keep start-exhibition ST separate from race ST; record the actual entry course and the source timestamp for each.
+5. When constructing adjacent-boat ST gaps, propagate interval uncertainty. If the intervals overlap, classify the gap as unresolved rather than asserting a precise ordering.
+6. Avoid universal one-hundredth-second tactical thresholds. Test candidate gap thresholds as uncertain, context-dependent features and control for course, start formation, racer, venue, and race grade.
+7. Preserve missing values and source-specific formatting; do not convert blank, F, L, or other nonnumeric statuses into numeric zero.
+
+### Validation gate
+- Audit the exact precision and rounding conventions of each source before merging ST data.
+- Compare point-value gap features with interval-aware gap probabilities on identical historical races.
+- Evaluate calibration of predicted ST distributions and adjacent-boat ordering, not only correlation with displayed ST.
+- Use time-ordered and venue-held-out validation; group all six boats from one race together.
+- Run sensitivity checks under plausible rounding intervals and remove races with ambiguous source precision.
+- Use negative controls such as randomized hundredth-second rounding and shuffled boat labels.
+- Report the fraction of adjacent gaps that remain unresolved after precision is accounted for.
+- Require replicated out-of-sample improvement in calibrated race-state and finish-order predictions before adoption.
+- No project-specific predictive gain is established; no production change is authorized.
+
+### Batch 136 validation warning
+The official source supports the distinction between start rules, exhibition, and adjudication; it does not prove a particular statistical rounding model for every third-party data feed. Confirm each feed's actual formatting before applying interval conversion. Do not treat the public ST decimal as the exact timestamp of bow-line crossing.
