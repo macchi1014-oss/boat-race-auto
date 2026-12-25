@@ -4635,3 +4635,33 @@ The cited hydrodynamics literature establishes that depth and confinement can af
 
 - Evidence grade: B for general vessel-depth/confinement physics; C for transfer to BOAT RACE hydroplanes; unverified for official 24-venue bathymetry coverage and project-specific predictive benefit.
 - Status: research only; not adopted.
+
+
+## Batch 127 — Separate venue water salinity / freshwater-seawater regime from generic venue identity
+
+### Research question
+Does the water-body regime (freshwater, brackish, seawater, or managed pool) add predictive information beyond venue identity, temperature, wind, wave height, and measured water flow?
+
+### Evidence and rationale
+- Official BOAT RACE materials describe the 24 venues as including sea, lake, river, and dedicated-pool settings; water type is therefore a meaningful venue-level descriptor, not a universal constant across all venues.
+- Water salinity changes density and other fluid properties, but evidence from general fluid mechanics does not establish a measurable effect on Japanese hydroplane boat-race outcomes. Treat this as a testable mechanism, not a prediction rule.
+- Batch 126 covers course depth and geometry; Batch 124 covers water temperature; Batch 125 covers flow direction/speed. This batch adds water composition / salinity regime as a distinct candidate descriptor.
+
+### Data design
+1. Create a venue metadata field for documented water-body regime: freshwater, brackish/mixed, seawater, managed pool, or unknown.
+2. Store salinity only when an actual measured value, unit, location, and timestamp are available. Never infer salinity from a venue name or broad geographic location.
+3. Keep static venue classification separate from race-day measured water properties; record source, measurement method, spatial coverage, and missingness.
+4. If direct salinity data are unavailable, use the categorical venue regime only for exploratory stratification, not as a substitute for numeric salinity.
+5. Test interaction with temperature and water density only where measurements support it; do not double-count venue identity or water temperature.
+6. Treat venue-specific baseline effects as controls so that salinity is not credited merely for identifying a venue.
+
+### Validation gate
+- First audit all 24 venues for reliable public evidence of water-body type and actual salinity measurement availability.
+- Compare venue-only baseline against baseline plus water regime, and against measured salinity only on common complete samples.
+- Use venue-blocked and time-ordered validation; report coverage and confidence intervals.
+- Run negative controls by shuffling regime labels across venues and salinity timestamps within venue.
+- Require repeatable out-of-sample improvement in calibrated probabilities and ticket-level hit rate / ROI, with adequate settled sample size, before any adoption.
+- No measurable boat-race predictive gain is established by the cited general fluid-mechanics rationale; no production change is authorized.
+
+### Batch 127 validation warning
+General marine/freshwater physics supports differences in water properties, but large-ship hydrodynamic findings cannot be transferred directly to small hydroplane racing craft. Venue type is a proxy, not a measured salinity value. Keep this feature exploratory until direct data and out-of-sample evidence exist.
