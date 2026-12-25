@@ -4345,3 +4345,41 @@ Official materials support the existence of accident-point/rate administration a
 
 - Evidence grade: A for official/venue descriptions of accident-rate administration; B for individual interview evidence of perceived period pressure; C for proposed behavioral modeling; untested for project-specific six-ticket benefit.
 - Status: research only; not adopted.
+
+
+## Batch 119 — Normalize feature meaning and observation windows before comparing racer statistics across venues
+
+### 1. Evidence and motivation
+- Official venue help pages document that nominally similar statistics can use different lookback windows. For example, one venue describes national average ST over the current term, national win rates over the prior six months, and local venue rates over three years; another venue documents a different local-history window and uses recent-ten-start data for lane-specific metrics.
+- Official race-card documentation also distinguishes current-term values, recent six-month values excluding the current meeting, local multi-year values, and motor statistics measured from first use or over recent prior meetings. A field name alone therefore does not fully define its statistical meaning.
+- BOAT RACE data vendors and official race-paper examples expose overlapping fields, but a “recent rate,” “average ST,” “motor rate,” or “lane rate” may differ by venue, period, cutoff, and denominator. Combining these without metadata can create false venue effects or silently compare unlike quantities.
+- Batch 101 covers conditional feature importance and Batch 102 covers staged forecast updates. This batch adds a feature-contract/data-semantic layer: every value must carry its population, lookback, cutoff, update time, denominator and source definition before it enters cross-venue modeling.
+
+### 2. Candidate design
+- Attach a semantic metadata record to every feature: canonical name; source field name; source/venue; unit; population; lookback start/end; whether current meeting is included; calculation formula; denominator; publication timestamp; observation timestamp; and rule/schema version.
+- Keep distinct canonical fields for current-term average ST, recent six-month ST, venue-history ST, lane-conditioned ST, recent-ten-start ST and meeting-to-date ST. Do not merge them into one “average ST” field.
+- For win rates, retain numerator and denominator wherever available, not only the rounded percentage. Record whether the statistic is 1st-place, top-two, or top-three rate, and whether it is national, venue-specific, course-specific, class-specific or event-category-specific.
+- For motor and boat statistics, store first-use date, current-use period, prior-meeting window and number of starts. A rate based on a small number of starts must not be treated as equally reliable as one based on a large sample.
+- Convert time-windowed statistics into explicitly aligned features only after reconstructing their source windows. Where source windows cannot be aligned, preserve them as separate predictors with their own missingness and reliability flags rather than forcing a misleading common scale.
+- Freeze the feature value and its source metadata at the actual forecast cutoff. A current-meeting result, later update, revised average or final period statistic must not leak backward into an earlier forecast.
+- Use hierarchical calibration or within-source standardization only after verifying semantic equivalence. Venue-specific z-scores cannot repair fundamentally different populations or denominators.
+- Preserve raw source values and derived values side by side. If a venue changes its published definition, create a new schema version and a documented transition; do not silently overwrite historical meaning.
+- Add explicit states for “not published,” “not applicable,” “not yet updated,” “source unavailable,” and “invalid measurement.” These must remain distinct from a true zero or poor performance.
+- Build a coverage map for all 24 venues and all feature families, including which fields are truly comparable, conditionally comparable, or venue-specific only.
+
+### 3. Validation protocol
+- Audit official venue help pages, race-card notes and source schemas for all 24 venues. Record exact lookback periods, meeting inclusion rules, update timing, denominators, units and known definition changes.
+- Select representative historical race dates and manually reconcile a sample of source values against the official race-card definitions. Check rounding, truncation and denominator reconstruction.
+- Run schema consistency tests: same canonical feature must have matching semantics, or the pipeline must reject the merge and preserve separate feature identities.
+- Conduct leakage tests by replaying historical forecasts using only values published by each forecast cutoff. Deliberately inject a later update and confirm that the frozen forecast snapshot does not change.
+- Compare models on a common set of races: (A) current raw fields; (B) semantically separated fields; (C) aligned comparable windows; (D) metadata-aware reliability/partial pooling. Report changes in sample coverage as well as predictive metrics.
+- Use venue-held-out and time-held-out tests. If apparent gains disappear when a venue is held out, investigate venue-specific data definitions and source coverage before attributing the effect to racer ability.
+- Evaluate calibration and intermediate outcomes before the fixed 3-main + 3-backup portfolio. Report hit rate, ROI, payout concentration and drawdown on identical settled races, with sample counts and uncertainty intervals.
+- Run negative controls using intentionally mismatched lookback windows, shuffled metadata labels and shifted publication timestamps. The pipeline should detect invalid combinations or the model should lose the apparent signal.
+- No feature should be promoted solely because a harmonized field name makes a cross-venue model easier to train. Require documented semantic equivalence and repeated out-of-time gains.
+
+### Batch 119 validation warning
+Official venue documentation confirms that lookback windows and definitions differ among statistics and venues. It does not establish that metadata normalization itself increases prediction accuracy; it is a prerequisite for valid comparisons and leakage control. Project-wide 24-venue schema coverage remains to be audited. No project-specific hit-rate/ROI gain has been established; no production change is authorized.
+
+- Evidence grade: A for official venue documentation of field definitions and windows; B for cross-source data-contract design; untested for project-specific six-ticket benefit.
+- Status: research only; not adopted.
