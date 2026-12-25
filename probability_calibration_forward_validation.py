@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Research-only chronological calibration audit for the probability shadow model.
 
-Fits calibrators on earlier whole calendar dates and evaluates on later dates.
+Fits separate calibrators for the zero-course and full-course cohorts on earlier
+whole calendar dates, then evaluates each on later untouched dates. Partial-course
+rows are excluded because their probability outputs are not valid for evaluation.
 Never changes live predictions, ticket selection, or main.py.
 """
 import csv
@@ -17,6 +19,7 @@ import numpy as np
 PRED = Path("data/predictions_probability_shadow.csv")
 RESULT = Path("data/results_probability_shadow.csv")
 OUT = Path("data/probability_calibration_forward_validation.json")
+VALID_COURSE_COUNTS = (0, 6)
 
 
 def key(row):
@@ -59,48 +62,37 @@ def deciles(y, p):
     return out
 
 
-def main():
-    if not PRED.exists() or not RESULT.exists():
-        raise SystemExit("Probability shadow CSV files are missing")
-    predictions = {key(r): r for r in read_csv(PRED)}
-    results = read_csv(RESULT)
-    rows = []
-    seen = set()
-    for result in results:
-        k = key(result)
-        pred = predictions.get(k)
-        if not pred or k in seen:
-            continue
-        try:
-            probability = float(pred["six_ticket_probability"])
-            course_count = int(float(pred.get("course_known_count") or 0))
-            hit = int(result.get("main_hit") == "1" or result.get("backup_hit") == "1")
-            date = datetime.strptime(k[0], "%Y-%m-%d").date()
-            if not math.isfinite(probability) or not 0 < probability < 1:
-                continue
-        except (ValueError, TypeError, KeyError):
-            continue
-        rows.append({"date": date, "p": probability, "hit": hit,
-                     "course_known_count": course_count})
-        seen.add(k)
-
-    rows.sort(key=lambda r: (r["date"],))
+def evaluate_cohort(rows):
     dates = sorted({r["date"] for r in rows})
-    if len(dates) < 10 or len(rows) < 300:
-        raise SystemExit(f"Insufficient sample: rows={len(rows)}, dates={len(dates)}")
+    if len(dates) < 10 or len(rows) < 100:
+        return {
+            "status": "insufficient_sample",
+            "rows": len(rows),
+            "unique_dates": len(dates),
+        }
 
-    # Whole-date chronological split: earliest 60% for calibration, latest 40% untouched.
+    # Split whole dates; no race from a test date can enter calibration fitting.
     split = max(1, min(len(dates)-1, int(len(dates) * 0.60)))
     train_dates, test_dates = dates[:split], dates[split:]
-    train = [r for r in rows if r["date"] in set(train_dates)]
-    test = [r for r in rows if r["date"] in set(test_dates)]
+    train_date_set, test_date_set = set(train_dates), set(test_dates)
+    train = [r for r in rows if r["date"] in train_date_set]
+    test = [r for r in rows if r["date"] in test_date_set]
+    if len({r["hit"] for r in train}) < 2:
+        return {
+            "status": "insufficient_training_classes",
+            "rows": len(rows),
+            "unique_dates": len(dates),
+            "train_rows": len(train),
+            "test_rows": len(test),
+        }
+
     x_train = np.asarray([r["p"] for r in train]).reshape(-1, 1)
     y_train = np.asarray([r["hit"] for r in train])
     x_test = np.asarray([r["p"] for r in test]).reshape(-1, 1)
     y_test = np.asarray([r["hit"] for r in test])
     raw = x_test.ravel()
 
-    # Sigmoid calibration is lower variance; isotonic can model non-linear overconfidence.
+    # Sigmoid is lower variance; isotonic can model non-linear overconfidence.
     sigmoid = LogisticRegression(C=1.0, solver="lbfgs", random_state=0)
     sigmoid.fit(x_train, y_train)
     sigmoid_p = sigmoid.predict_proba(x_test)[:, 1]
@@ -108,22 +100,9 @@ def main():
     isotonic.fit(x_train.ravel(), y_train)
     isotonic_p = isotonic.predict(x_test.ravel())
 
-    groups = {}
-    for count in (0, 1, 2, 3, 4, 5, 6):
-        subset = [r for r in test if r["course_known_count"] == count]
-        if not subset:
-            continue
-        groups[str(count)] = metrics(
-            [r["hit"] for r in subset], [r["p"] for r in subset]
-        )
-
-    output = {
+    return {
         "status": "completed",
-        "research_only": True,
-        "does_not_change_live_predictions": True,
-        "target": "six-ticket hit probability",
-        "split": "strict chronological whole calendar dates; earliest 60% train, latest 40% test",
-        "matched_rows": len(rows),
+        "split": "strict chronological whole calendar dates; earliest 60% train, latest 40% untouched test",
         "unique_dates": len(dates),
         "train_dates": [d.isoformat() for d in train_dates],
         "test_dates": [d.isoformat() for d in test_dates],
@@ -136,7 +115,6 @@ def main():
         "test_raw_deciles": deciles(y_test, raw),
         "test_sigmoid_deciles": deciles(y_test, sigmoid_p),
         "test_isotonic_deciles": deciles(y_test, isotonic_p),
-        "test_raw_by_course_known_count": groups,
         "sigmoid_parameters": {
             "coefficient": float(sigmoid.coef_[0][0]),
             "intercept": float(sigmoid.intercept_[0]),
@@ -145,11 +123,76 @@ def main():
             "x": [float(v) for v in isotonic.X_thresholds_],
             "y": [float(v) for v in isotonic.y_thresholds_],
         },
+    }
+
+
+def main():
+    if not PRED.exists() or not RESULT.exists():
+        raise SystemExit("Probability shadow CSV files are missing")
+    predictions = {key(r): r for r in read_csv(PRED)}
+    results = read_csv(RESULT)
+    rows_by_course = {count: [] for count in VALID_COURSE_COUNTS}
+    seen = set()
+    excluded_partial_course_rows = 0
+    excluded_invalid_probability_rows = 0
+    excluded_unsupported_course_rows = 0
+
+    for result in results:
+        k = key(result)
+        pred = predictions.get(k)
+        if not pred or k in seen:
+            continue
+        seen.add(k)
+        try:
+            probability = float(pred["six_ticket_probability"])
+            course_count = int(float(pred.get("course_known_count") or 0))
+            hit = int(result.get("main_hit") == "1" or result.get("backup_hit") == "1")
+            date = datetime.strptime(k[0], "%Y-%m-%d").date()
+            if not math.isfinite(probability) or not 0 < probability < 1:
+                excluded_invalid_probability_rows += 1
+                continue
+        except (ValueError, TypeError, KeyError):
+            excluded_invalid_probability_rows += 1
+            continue
+
+        if 0 < course_count < 6:
+            excluded_partial_course_rows += 1
+            continue
+        if course_count not in VALID_COURSE_COUNTS:
+            excluded_unsupported_course_rows += 1
+            continue
+        rows_by_course[course_count].append({
+            "date": date, "p": probability, "hit": hit,
+        })
+
+    cohort_results = {
+        str(count): evaluate_cohort(sorted(rows, key=lambda r: r["date"]))
+        for count, rows in rows_by_course.items()
+    }
+    usable_rows = sum(len(rows) for rows in rows_by_course.values())
+    if usable_rows < 300:
+        raise SystemExit(f"Insufficient valid rows after cohort filtering: {usable_rows}")
+
+    output = {
+        "status": "completed",
+        "research_only": True,
+        "does_not_change_live_predictions": True,
+        "target": "six-ticket hit probability",
+        "cohort_policy": "fit and evaluate separate calibrators for course_known_count=0 and =6; exclude counts 1-5",
+        "matched_usable_rows": usable_rows,
+        "usable_rows_by_course_count": {
+            str(count): len(rows) for count, rows in rows_by_course.items()
+        },
+        "excluded_partial_course_rows": excluded_partial_course_rows,
+        "excluded_invalid_probability_rows": excluded_invalid_probability_rows,
+        "excluded_unsupported_course_rows": excluded_unsupported_course_rows,
+        "cohorts": cohort_results,
         "caveats": [
             "Calibration improves probability interpretation, not necessarily ticket hit rate or ROI.",
-            "The calibration split is chronological and whole-date; no test labels are used for fitting.",
+            "Each cohort uses a strict whole-date chronological split; test labels are never used for fitting.",
             "Do not deploy a calibrator unless it beats raw probabilities on untouched later dates and remains stable across additional forward windows.",
-            "No production prediction or stake logic is modified.",
+            "Small subgroup and high-probability bins must be reported with counts.",
+            "No production prediction, ticket selection, or stake logic is modified.",
         ],
     }
     OUT.parent.mkdir(exist_ok=True)
