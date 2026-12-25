@@ -3806,3 +3806,34 @@ The 2026 kayak/canoe BART study supports the general idea that environmental con
 
 - Evidence grade: A/B for adjacent paddle-sport time-correction methodology; B for direct descriptive exhibition-rank evidence; C/untested for adjusted-time predictive value in this project.
 - Status: research only; not adopted.
+
+
+## Batch 104 — Treat same-day prior-race results as a confounded state signal, not a fatigue bonus
+
+### 1. Evidence and motivation
+- A Japanese descriptive analysis published in November 2026 compared 103,995 consecutive same-racer, same-day, same-venue race pairs. It reported a lower raw win rate in the second race (20.4% to 14.7%) and a worse mean finish (3.24 to 3.63), but explicitly did not adjust for course, race number, opponent strength or class. This is a descriptive association, not proof of fatigue.
+- A separate analysis using 2024–2026 official program/results data covered 371,643 second starts. Its raw groups differed by prior finish, but the author notes that the apparent differences can be explained by second-race course composition; its matched same-meeting comparison showed little difference for some prior-finish groups. This is a useful warning against interpreting raw same-day sequencing as a causal effect.
+- Research on recovery between repeated sports competitions supports the general possibility that short recovery can affect later performance, but those studies involve different sports and much longer events/recovery demands. They cannot establish a fatigue effect in boat racing.
+
+### 2. Candidate design
+- Add a same-day prior-start context block only when the earlier race result was officially available before the next race's prediction cutoff. Store the earlier race ID, result publication time, next-race cutoff, and elapsed race count/time; never leak later results into an earlier forecast.
+- Do not encode “second race” as an automatic negative score. First estimate the expected next-race performance from the ordinary pre-race factors: actual/predicted course, racer ability/form, opponent field strength, motor state, venue, race number and conditions.
+- Create a prior-race residual: earlier actual performance minus the performance expected for that earlier race. A strong finish from a highly favorable course/field should not be treated as the same evidence as outperforming expectations from a difficult setup; likewise, a poor finish under adverse conditions should not automatically imply a bad current-day state.
+- Keep distinct variables for prior finish, prior performance residual, incident/abnormal-result flag, interval since prior start, number of intervening races, and whether the racer had an unusually demanding or disrupted previous race. Missing prior-start information must remain unknown, not be treated as a neutral or negative result.
+- Test whether prior-race residual adds information beyond the model's existing racer-form and meeting-level features. Test interval and sequence interactions separately; do not infer physical fatigue from a finish position alone.
+- If a prior race involved a false start, disqualification, withdrawal, collision or other abnormal event, route it through the incident/uncertainty treatment rather than treating the placing as an ordinary performance observation.
+- Consider a short-lived within-day latent state only if repeated chronological data support it. Shrink its estimate strongly toward zero when the racer has few prior starts or when the prior race is poorly comparable. Do not carry a same-day effect into later days without separate evidence.
+
+### 3. Validation protocol
+- Reconstruct only information available at each next-race cutoff, including official result publication time. Exclude same-day pairs where ordering or availability cannot be verified.
+- Compare a baseline model with: (A) prior finish only; (B) prior-race residual; (C) interval/sequence variables; and (D) residual plus interval with abnormal-event handling. Keep all other inputs and eligible races identical.
+- Control or stratify for course, race number, racer class/ability, opponent strength, motor, venue, meeting/day and changing water/weather conditions. Use meeting-blocked chronological validation and uncertainty intervals clustered by racer and meeting/day.
+- Run a negative-control check: future same-day results must not predict the current race in a correctly timestamped replay. If they do, the data pipeline has leakage.
+- Report whether the feature improves calibrated joint finishing-order probabilities, and separately whether it changes the fixed 3-main + 3-backup hit rate, ROI, payout concentration and drawdown. Show subgroup sample sizes and avoid causal wording.
+- Require repeatable gains in multiple untouched time windows and venues. If only the raw “second start” indicator appears useful but the residual/interval effect vanishes after adjustment, reject the fatigue interpretation and do not add a blanket penalty.
+
+### Batch 104 validation warning
+The Japanese same-day analyses are large descriptive datasets, but their reported raw differences are confounded and do not establish fatigue or a causal second-start penalty. The adjacent-sport recovery literature supplies only a plausible mechanism, not direct boat-race evidence. The feature is a research hypothesis; no hit-rate/ROI improvement is claimed and no production change is authorized.
+
+- Evidence grade: B for direct descriptive same-day boat-race data; C for adjusted predictive value; C/indirect for physiological recovery transfer.
+- Status: research only; not adopted.
