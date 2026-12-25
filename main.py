@@ -30,7 +30,9 @@ PROBABILITY_SHADOW_FIELDS = [
     "six_ticket_probability", "probability_mass", "course_known_count",
     "course_known_mask", "course_by_lane", "api_course_known_mask",
     "official_course_known_mask", "official_snapshot_captured_at",
-    "official_snapshot_minutes_left", "generated_at"
+    "official_snapshot_minutes_left", "feature_schema_version",
+    "feature_vectors_json", "feature_payload_sha256", "model_parameters_sha256",
+    "race_payload_captured_at", "generated_at"
 ]
 PROBABILITY_SHADOW_RESULT_FILE = os.path.join(DATA_DIR, "results_probability_shadow.csv")
 PROBABILITY_SHADOW_RESULT_FIELDS = [
@@ -947,6 +949,7 @@ def main():
                     ),
                     "official_snapshot_captured_at": (official_snapshot or {}).get("captured_at", ""),
                     "official_snapshot_minutes_left": (official_snapshot or {}).get("minutes_left", ""),
+                    "race_payload_captured_at": now.strftime("%Y-%m-%d %H:%M:%S"),
                     "generated_at": race_now.strftime("%Y-%m-%d %H:%M:%S")
                 }
                 probability_map[key] = probability_row
