@@ -146,6 +146,13 @@ def predict_probability_from_vectors(vectors, model):
         "course_known_count": sum(bool(course_by_lane[lane]) for lane in LANES),
         "course_known_mask": course_known_mask,
         "course_by_lane": ";".join(f"{lane}:{course_by_lane[lane] or 'unknown'}" for lane in LANES),
+        "pl_inference_model_version": model.get("model_version", "unknown"),
+        "pl_inference_main_candidates": ";".join(main),
+        "pl_inference_backup_candidates": ";".join(backup),
+        "pl_inference_top1_lane": axis,
+        "pl_inference_top1_probability": round(weights[axis] / sum(weights.values()), 8),
+        "pl_inference_six_ticket_probability": round(sum(probabilities[x] for x in main + backup), 8),
+        "pl_inference_probability_mass": round(sum(probabilities.values()), 12),
     }
 
 
