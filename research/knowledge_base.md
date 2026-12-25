@@ -6651,3 +6651,23 @@ Source: data/race_snapshot_capture_diagnostics.json; audit scope is the first 10
 4. Keep the current production selector unchanged until a chronological replay shows the fallback is leakage-safe and improves data coverage without degrading prediction quality.
 
 **Decision: HOLD.** A field-wise as-of fallback is a worthwhile research candidate, but no recovered-row count or prediction/ROI gain has yet been measured. No production code, workflow, schedule, or ticket logic changed in this batch.
+
+
+## Batch 183 — Field-wise as-of fallback replay: no valid historical values recovered
+
+### Test scope and method
+- Replayed the stored official snapshot partitions for 2026-12-04 through 2026-12-21 against the saved prediction timestamps in `data/predictions.csv`.
+- 2,796 prediction rows in the date range; 16,293 official snapshot rows; 2,680 prediction races had at least one official snapshot; 2,099 had at least one snapshot captured no later than the prediction timestamp.
+- For each prediction, selected the latest eligible snapshot, then checked missing/invalid boat fields against every earlier eligible snapshot for that same race. All checks were point-in-time safe: no post-prediction capture was considered.
+- Validity rules: course must be integer 1–6; exhibition time must be greater than zero (zero is a parser/source placeholder, not a usable lap time); ST value is usable only when numeric and its paired status is NORMAL/F/L; ST status itself must be NORMAL/F/L.
+
+### Results
+- 651 races had at least one missing/invalid value in their latest eligible row.
+- Across those rows, 12,128 boat-field cells were missing/invalid under the rules above.
+- **Zero** valid values were recoverable from earlier pre-prediction snapshots; **zero** races gained a valid field by field-wise fallback.
+- An initial nullable-only scan appeared to find six recoverable exhibition-time cells in one race. Inspecting the raw records showed all six were literal `0` values from a capture with no published exhibition values, so these are placeholders and must not be treated as data. This is why non-null-only merging is unsafe.
+
+### Decision
+- **Reject field-wise as-of fallback as a coverage-improvement candidate on this dataset.** It produced no valid recovered values across 2,099 point-in-time-covered races.
+- Batch 182's code-path concern remains logically possible in other source states, but the measured replay does not support implementing a fallback now. The larger observed issue is that required values were not yet available at any earlier pre-prediction capture, or were absent from the capture history altogether.
+- Keep the production selector and parser unchanged. Future work should focus on source publication/readiness and capture timing, not merging older null/placeholder fields. No hit-rate/ROI gain was demonstrated or claimed.
