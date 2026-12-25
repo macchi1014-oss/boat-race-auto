@@ -4821,3 +4821,34 @@ Can documented motor hardware-generation changes explain shifts in turning stabi
 
 ### Batch 132 validation warning
 The official source supports the intended design effect and staged rollout, not a quantified causal effect on finish order or betting return. Staggered rollout may be confounded by venue motor replacement schedules and time trends. Do not code all post-2025 races as modified-hardware races.
+
+
+## Batch 133 — Separate propulsive thrust margin from hull resistance across race phases
+
+### Research question
+Can phase-specific acceleration and speed maintenance be understood as the balance between available propulsive thrust and hull/water resistance, rather than treating straight-line speed or motor rating as a single ability measure?
+
+### Evidence and rationale
+- A Japanese study specifically on racing-boat propellers tested full-scale craft and compared propeller designs at the Kiryu racing site. Its results show that performance differences depended on design and operating conditions; one design's advantage in cavitation-tunnel tests did not automatically produce a remarkable full-throttle speed difference in every full-scale comparison.
+- General planing-craft engineering describes the balance between thrust and resistance and notes that planing attitude and wetted geometry change with speed. These mechanisms are relevant context but are not direct measurements of current Japanese race boats.
+- Batch 131 addresses propeller operating regime and ventilation/cavitation; Batch 116 separates launch, straight, turn, and exit signatures. Batch 133 adds the *net thrust margin* concept: a boat accelerates only when effective thrust exceeds resistance, and the margin can change by phase and operating state.
+
+### Observation and data design
+1. Treat net thrust margin as latent unless thrust, torque, RPM, and speed are directly measured; public finish results alone cannot identify it.
+2. Where telemetry exists, preserve synchronized thrust/torque/RPM/speed channels, calibration, sampling rate, and missingness.
+3. Where only official exhibition and race observations exist, use phase-specific performance proxies (e.g., acceleration or speed retention) without labeling them as thrust or resistance.
+4. Separate propeller configuration, motor lifecycle, hull/setup condition, load, trim, water state, and racer control as possible contributors.
+5. Model straight acceleration, sustained straight running, turn entry, and turn exit separately; resistance and effective propulsion need not have the same relative importance in each phase.
+6. Avoid comparing raw speed proxies across venues or camera perspectives without calibration and a common measurement definition.
+
+### Validation gate
+- Audit whether any synchronized telemetry or reliable setup records are available before attempting physical parameter estimation.
+- Compare baseline phase-specific performance model with models adding verified propulsion/setup metadata, using identical race samples.
+- Use time-ordered and venue-blocked holdouts; group observations by race and boat.
+- Test calibration and measurement repeatability; use negative controls such as shuffled telemetry timestamps and unrelated phases.
+- Evaluate intermediate acceleration/speed-retention predictions first, then calibrated finishing-order probabilities and ticket-level outcomes.
+- Require replicated out-of-sample gains and sufficient settled races before adoption.
+- No project-specific predictive gain is established; no production change is authorized.
+
+### Batch 133 validation warning
+The thrust-resistance framework is physically sound, but current public race data do not directly measure net thrust margin. Do not estimate thrust or hull resistance from finishing time alone, and do not infer a weak motor from poor speed without controlling for racer input, propeller, trim, load, and water conditions.
