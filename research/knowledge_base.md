@@ -6497,4 +6497,20 @@ A source-level and paired-output audit found a material validity issue in the ex
 - Any future course feature must be explicitly added to a research scorer and evaluated with a matched no-course control using the same race, same frozen snapshot, same prediction origin, and untouched chronological holdout.
 - No production code, live predictions, ticket selection, or stakes changed.
 
-**Status: source audit and 425-row equality reconciliation complete; previous course-only attribution withdrawn; no hit-rate/ROI improvement established.**
+### Corrected same-race / same-snapshot replay (executed)
+
+A separate control workflow replayed the exact same race object and official snapshot under four conditions. The research branch had 315 complete paired races (314 settled), with no missing race, snapshot, or scorer rows. Artifact: `official-course-feature-control-audit`, run https://github.com/macchi1014-oss/boat-race-auto/actions/runs/51812899937 .
+
+| Variant | Settled | Hits | Hit rate | ROI |
+|---|---:|---:|---:|---:|
+| No official fields | 314 | 45 | 14.331% | 38.838% |
+| Course only | 314 | 45 | 14.331% | 38.838% |
+| Exhibition only | 314 | 48 | 15.287% | 68.259% |
+| Both | 314 | 48 | 15.287% | 68.259% |
+
+- Course-only tickets equal no-official-fields tickets in **315/315** paired races.
+- Both tickets equal exhibition-only tickets in **315/315** paired races.
+- This confirms on a matched replay that the legacy scorer does not use official course number. Exhibition-only is a separate candidate with +0.956 pp hits and +29.421 pp ROI in this sample, but it remains loss-making and is not approved for production.
+- The earlier main-branch 425-row equality count and this branch's 315-row matched replay are different dataset snapshots; use the matched 315-race control for causal attribution.
+
+**Status: source audit and matched 315-race control completed; previous course-only attribution withdrawn; exhibition-only remains shadow-only; no positive ROI or production improvement established.**
