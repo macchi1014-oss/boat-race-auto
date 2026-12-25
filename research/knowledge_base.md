@@ -6850,3 +6850,25 @@ Separate six-ticket misses into (A) the winning first-place lane was absent from
 - Top-1 ranking accuracy did not change because temperature scaling preserves score order. The test therefore supports probability-scale calibration stability across the four observed dates, not hit-rate or ROI improvement.
 - Limitation: dates after 12/18 lack legacy-model observations in the current joined export; venue samples are small and non-independent. The next proper replication requires a later chronological period with the same legacy scoring inputs, and venue-level shrinkage rather than per-venue independent fitting.
 - Decision: keep temperature 11.6 as a shadow research candidate only; no production changes. Do not claim universal venue stability or betting improvement.
+
+
+## Batch 192 — Pairwise cohort feature ablation: motor-score contribution to first-place ranking (2026-12-26)
+
+### Purpose and method
+- Audit whether the existing weighted aggregate lane score is being pulled away from the actual winning first-place lane by any one of its five input features. This is a ranking diagnostic only; it does not reconstruct or change the Plackett–Luce ticket selector.
+- Joined current predictions and settled results by date/venue/race. Restricted to the same-model `pairwise_plackett_luce_2025_v1` cohort: 501 settled races, 2026-12-18 through 2026-12-21.
+- Reconstructed the stored aggregate score as the sum of each feature's saved point map multiplied by its saved weight. Re-ranked lanes after removing one feature at a time; no outcomes or payouts were used to form the scores.
+- For the headline top-rank comparison, ties were treated neutrally: if the winner shared the highest score with k lanes, it contributed 1/k rather than being arbitrarily resolved by lane number. Top-three coverage uses the corresponding fractional treatment at the boundary.
+
+### Results
+- Full five-feature aggregate: tie-aware top-1 equivalent 135.5/501 (27.05%); top-3 equivalent 360.0/501 (71.86%).
+- Remove motor_top_2_percent entirely: top-1 equivalent 168.0/501 (33.53%), a +6.49 percentage-point difference; top-3 equivalent 357.67/501 (71.39%), -0.47pp.
+- Removing national_win_rate reduced top-1 to 22.95% under deterministic lane tie-break; national win rate was the strongest individual feature in the separate field-rank audit (164/501 top-ranked, 32.73%). This indicates the national signal should be retained.
+- Individual field top-1 hit counts in the same 501-race cohort: national win rate 164/501 (32.73%); local win rate 134/501 (26.75%); motor top-2 96/501 (19.16%); average start timing 133/501 (26.55%); exhibition time 111/382 valid observations (29.06%).
+- The no-motor result is a retrospective four-day ablation. It is not a ticket-level hit-rate or ROI test; the 501-race cohort is small, the feature ranks are correlated, and removing a feature changes tie frequency and score geometry.
+
+### Interpretation and decision
+- Motor top-2 has the weakest individual first-place ranking in this cohort, and its removal improves the aggregate's tie-aware top-1 ranking while barely changing top-three coverage. This is a concrete reason to test a reduced motor contribution, not evidence that motor data is generally useless: it may still help second/third-place ordering or identify upside.
+- Keep national win-rate signal. Do not remove motor from production or change any weights yet.
+- Next validation: compare a small predeclared motor-weight ladder (current 2, reduced 1, zero) on a strictly later same-model holdout, scoring both winner-axis ranking and the fixed six-ticket hit/ROI portfolio; preserve the current model as control.
+- Decision: SHADOW CANDIDATE ONLY / HOLD. No production code, weights, tickets, stakes, or schedules changed. No hit-rate or ROI improvement demonstrated.
