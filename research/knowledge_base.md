@@ -4272,3 +4272,40 @@ Official race-paper examples demonstrate that multiple exhibition and context fi
 
 - Evidence grade: A/B for official examples of multi-channel race/exhibition data; C for phase decomposition and proposed video labels; untested for project-specific six-ticket benefit.
 - Status: research only; not adopted.
+
+
+## Batch 117 — Separate listed racer weight, required ballast and effective race load; test weight effects conditionally
+
+### 1. Evidence and motivation
+- Official BOAT RACE guidance states minimum racer-weight standards of 52 kg for men and 47 kg for women, and explains that racers below the minimum must make up the difference with weight adjustment. The minimum standards were changed for men from 51 kg to 52 kg from races beginning on 1 November 2020; historical records must therefore be interpreted under the rule in force on the race date.
+- Official BOAT RACE explanatory material says lower weight can be advantageous in general, while heavier weight may provide some stability in rough water. This is a conditional mechanism, not a universal linear rule that lighter always wins.
+- A listed racer-weight field is not necessarily the same as total effective load during the race. If the source records the racer's own weight but not the ballast amount, the actual combined load and ballast placement are unknown. Do not infer them from the listed weight alone.
+- Weight is strongly entangled with racer identity, sex/category, class, body build, age, conditioning, race selection and venue. Between-racer comparisons can therefore mistake differences in ability or field composition for a weight effect. A recent observational analysis also explicitly warns that its grouped win-rate comparisons do not isolate within-racer causal effects and that listed weight may omit adjustment weight.
+- This batch adds a distinct physical/context feature family to Batch 116's boat-phase signatures. It does not assume weight has a large predictive contribution; it tests whether any incremental signal survives within-racer and race-context controls.
+
+### 2. Candidate design
+- Preserve the raw published weight, its timestamp, source and definition. Separately store the applicable minimum-weight rule by date and category, plus any explicitly published adjustment-weight/ballast amount and placement. Never manufacture missing ballast values.
+- Where the data permits, derive (A) listed body-weight deviation from the applicable minimum; (B) documented ballast amount; and (C) documented effective combined load. Keep these fields separate and label unknown values as unknown.
+- Model weight as a potentially nonlinear, conditional variable. Test smooth curves or predeclared bands rather than assuming each additional kilogram has a constant penalty. Avoid data-driven narrow thresholds without adequate sample size.
+- Estimate within-racer changes over time, controlling for course, venue, class, opponent strength, motor condition, wind, wave/water state, race phase and meeting/day context. Use racer fixed effects or hierarchical partial pooling; report between-racer and within-racer estimates separately.
+- Test interactions only as hypotheses: weight/load × rough-water state; weight/load × course; weight/load × start/acceleration phase; documented ballast × turn stability. Do not encode the qualitative rough-water stability claim as a fixed bonus before testing.
+- Include rule-regime indicators around the 2020 men's minimum-weight change and other applicable historical rule changes. Do not pool pre-change and post-change observations as if they shared one threshold.
+- If only the published body-weight field is available, call the feature “listed body weight,” not “race load.” If adjustment amount, ballast position or total load is unavailable, explicitly retain that limitation.
+- Do not infer a racer's health, dieting behavior, fatigue or psychological state from weight changes. Use weight only as a recorded race-context variable and avoid attributing an individual cause.
+
+### 3. Validation protocol
+- Audit source schemas across venues and years: confirm what the displayed weight field means, whether it is captured at the relevant race/meeting time, whether adjustment weight is separately available, and whether missingness is systematic.
+- Validate rule lookup against official date-effective rules, including the 2020 men's threshold change. Unit-test boundary cases immediately below, at and above each applicable minimum.
+- Compare nested chronological models on identical races: (A) baseline without weight; (B) add listed body weight; (C) add documented adjustment/effective-load fields where available; (D) add predeclared conditional interactions. Use a common-sample comparison so optional ballast coverage does not create a false gain.
+- Use within-racer chronological evaluation and racer-held-out evaluation separately. A gain that exists only between racers but disappears within racer should be treated as likely composition/identity confounding, not evidence of a portable weight effect.
+- Check calibration and intermediate outcomes such as ST/launch residual, first-turn position and turn/exit performance before evaluating joint finishing-order probabilities and the fixed 3-main + 3-backup portfolio.
+- Stratify by water-state severity and venue only when sample sizes support it; use hierarchical shrinkage and report uncertainty rather than unstable small-cell estimates.
+- Run negative controls: shuffled weights within date/venue/class strata, future weight values shifted backward in time, and randomized rule thresholds. Investigate any apparent predictive effect under these invalid controls.
+- Report feature coverage, sample counts, missing ballast rate, hit rate, ROI, payout concentration and drawdown independently. Require repeatable out-of-time incremental value across multiple venues before considering adoption.
+- If weight adds no robust six-ticket benefit after controls, leave it out of the prediction score even if a descriptive association exists.
+
+### Batch 117 validation warning
+Official sources support the applicable minimum-weight rules, the need for weight adjustment below the minimum, and the possibility that water conditions alter the qualitative effect. They do not provide a calibrated per-kilogram performance coefficient or prove a project-specific prediction edge. Published weight must not be equated with effective race load when ballast data are absent. No project-specific hit-rate/ROI gain has been established; no production change is authorized.
+
+- Evidence grade: A for official minimum-weight rules and qualitative explanation; B/C for observational associations and conditional modeling design; untested for project-specific six-ticket benefit.
+- Status: research only; not adopted.
