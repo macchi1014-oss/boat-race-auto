@@ -6935,3 +6935,29 @@ Separate six-ticket misses into (A) the winning first-place lane was absent from
 - **HOLD full motor input unchanged.** No demonstrated stable hit-rate or ROI improvement from reducing motor influence; do not tune motor strength from this reused four-day sample.
 - Before any prospective motor experiment, persist the exact model input vector / source timestamps alongside each shadow prediction. Then freeze a predeclared alpha candidate and evaluate on a later untouched chronological block with paired date-level hit and return reporting.
 - No production code or live prediction changes in this batch.
+## Batch 196 — PL inference input audit and forward-validation readiness (2026-12-26)
+
+### Scope
+- Checked the current research branch's main.py, trifecta_live_model.py, frozen model JSON, and the complete PL shadow prediction/result CSVs.
+- No production files or live prediction logic were changed.
+
+### Findings
+1. The PL inference vector is built inside build_live_vectors() and is not returned by predict_probability_race(). The vector contains 26 values per lane: six continuous inputs each paired with a missingness flag, six course one-hot values, six lane one-hot values, course-minus-lane, and course-missing.
+2. The shadow CSV records ticket/probability summaries, course counts/masks, and the official snapshot timestamp. It does not persist the actual six-lane feature vectors, raw source values for the six continuous inputs, per-field missingness, model parameter hash, or a canonical inference-input fingerprint.
+3. main.py overlays official beforeinfo course_number and exhibition_time onto the ordinary race object before PL inference. The current course masks and official timestamp help identify part of this overlay, but they do not prove all 26 feature inputs were identical during retrospective reconstruction.
+4. Current shadow files contain 2,784 prediction rows through 2026-12-22 and 2,638 result rows only through 2026-12-21. The 144 predictions on 2026-12-22 have no joined result rows yet. Therefore there is no settled, untouched post-2026-12-21 PL cohort available for prospective confirmation in this data snapshot.
+
+### Recommended research-branch instrumentation (not implemented)
+For each newly generated PL shadow row, persist a compact, deterministic audit payload:
+- feature_schema_version, model_version, and SHA-256 of the exact model JSON bytes (or canonicalized model parameters);
+- all six lane vectors exactly as consumed by inference (156 numeric values total), preferably canonical JSON rather than reconstructing from snapshots;
+- per-lane raw six-feature inputs and missingness flags, if payload size permits;
+- source provenance/timestamps for base race data and official beforeinfo, plus the official snapshot ID/captured_at;
+- SHA-256 of canonicalized feature payload and a boolean inference-complete marker.
+Keep this instrumentation shadow-only; do not alter ticket selection, model coefficients, or production behavior. Add unit tests that (a) recompute the stored vector fingerprint, (b) replay stored vectors through the frozen model and reproduce all six tickets/probability summaries, and (c) verify missing-value handling and the official-beforeinfo overlay.
+
+### Validation decision
+- Model performance: not evaluated; no new hit-rate or ROI gain established.
+- Forward validation: HOLD until settled results after 2026-12-21 are available.
+- Input reproducibility: current logging is insufficient for exact future forensic replay; the proposed feature-payload logging would close the main gap.
+- Production: no change. Research-branch instrumentation should be tested independently before any merge.
