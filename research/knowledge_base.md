@@ -5459,3 +5459,34 @@ Can the probability model retain genuine racer-specific and venue/course-specifi
 
 ### Batch 151 validation warning
 Partial pooling is a candidate method, not a demonstrated improvement for this repository. The cited methodological examples do not use boat-race data. Small samples should widen uncertainty and shrink estimates; they must not be used to invent a racer tendency. No hit-rate or ROI gain is established, and this note does not authorize production changes.
+
+
+## Batch 152 — Pairwise preference cycles and aggregation diagnostics in the live probability model
+### Research question
+Does converting pairwise racer-comparison logits into one averaged utility per racer discard meaningful non-transitive comparisons, and can cycle diagnostics or alternative aggregation improve ordered-finish probabilities?
+
+### Repository-specific observation
+- The current frozen inference implementation computes a pairwise logit for every lane pair, averages the signed comparisons involving each lane into a single utility, then exponentiates utilities and applies a Plackett–Luce-style sequential ranking distribution.
+- This is a practical way to turn pairwise signals into one coherent ranking distribution, but it compresses all pairwise relationships into six scalar utilities. It does not expose whether the pairwise comparisons form strong cycles (A>B, B>C, C>A), nor whether one racer's average utility hides sharply context-dependent pairwise edges.
+- The current parameter file identifies the model as pairwise_plackett_luce_2025_v1 and reports 54,815 training races / 822,225 pair rows. These counts are metadata, not independent evidence that the deployed six-ticket selection is calibrated.
+- This is distinct from Batch 092's broad requirement for a coherent full finishing-order distribution: Batch 152 specifically audits the information loss in the existing pairwise-logit-to-utility aggregation step and proposes a controlled comparison of aggregation methods.
+
+### Candidate diagnostics and alternatives
+1. Preserve the exact current model and predictions as immutable baseline. For each race, retain the 15 pairwise logits before utility aggregation.
+2. Measure cycle strength for every three-racer subset: sign-cycle frequency, minimum edge magnitude in a cycle, and weighted cycle intensity. Summarize by venue, course certainty, field strength, and prediction confidence.
+3. Measure pairwise transitivity and rank reversals under small perturbations of feature inputs or model coefficients. Distinguish robust cycles from near-zero/noisy edges.
+4. Compare current mean-utility aggregation with (a) Bradley–Terry maximum-likelihood utility fitting to the pairwise probabilities, (b) regularized least-squares projection of pairwise logits onto a transitive utility scale, and (c) a cycle-aware ranking model only if sample size and compute permit.
+5. Do not simply force every pairwise edge to agree with the final ranking. Report residual edge disagreement after projection and retain uncertainty when the pairwise graph is cyclic.
+6. Use the same underlying pairwise scores and identical race inputs for every candidate, so the test isolates aggregation rather than changing features or training data.
+7. Ensure each candidate yields a normalized distribution over ordered three-lane outcomes and, if extended to complete orders, a normalized distribution over all six-lane permutations.
+
+### Validation gate
+- Add a diagnostic-only replay first; do not change live or shadow picks during the initial audit.
+- Use chronological holdouts and entire-meeting holdouts. Fit any alternative aggregation parameters on training data only.
+- Compare pairwise predictive log loss, ordered top-three log loss, Brier score, calibration by probability band, and six-ticket probability coverage. Then compare the fixed 3-main/3-backup hit rate, ROI, and drawdown with identical stake and payout assumptions.
+- Report cycle frequency, average edge strength, and the share of races in which alternative aggregation changes any of the six selected tickets. Break out by sample size, venue, course-known status, and race-condition strata.
+- Include negative controls by permuting lane labels within races and by perturbing negligible pairwise edges; a large apparent gain under these controls indicates a faulty evaluation pipeline.
+- Require replicated out-of-sample gains in probability quality and no material hit-rate/ROI degradation before a candidate may proceed to shadow comparison. No candidate is adopted by this note.
+
+### Batch 152 validation warning
+A cycle in model-implied pairwise preferences is not automatically a real tactical interaction; it may arise from noisy estimates, correlated features, or misspecification. Bradley–Terry and Plackett–Luce assumptions may themselves be inadequate. This repository-specific code observation motivates an experiment, not a claim of model failure. No measured hit-rate or ROI improvement is established, and production logic remains unchanged.
