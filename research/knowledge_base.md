@@ -5092,3 +5092,37 @@ Does the timing and pattern of rainfall near a race provide information beyond a
 
 ### Batch 140 validation warning
 JMA sources establish how rainfall can be measured and how localized events can be missed by coarse summaries; BOAT RACE material establishes venue water-type differences. Neither source proves that rainfall changes a specific venue's race outcomes through salinity, water density, wave state, or boat handling. Treat these as hypotheses requiring direct measurements, not automatic feature effects.
+
+
+## Batch 141 — Separate solar glare, direct/diffuse radiation, and water-surface viewing geometry
+
+### Research question
+Can direct sunlight and reflected glare create race-specific visibility or visual-tracking conditions that are not captured by clock time, broad weather labels, or sunshine duration alone?
+
+### Evidence and rationale
+- JMA surface-observation documentation lists sunshine duration, global solar radiation, and visibility as distinct observed elements, and describes the instruments and observation arrangements. This supports keeping radiation and visibility as separate measurements rather than treating them as interchangeable.
+- JMA publishes direct and diffuse solar-radiation data for selected stations, with documented observation times and quality/missing-value conventions. These are potential environmental proxies, but station coverage is sparse and does not directly measure glare at each boat-race venue.
+- BOAT RACE official material describes venue water surfaces and differences in surrounding environments. It supports venue-specific geometry as relevant context, but does not quantify glare effects on racers or prove a lane advantage.
+- Batch 138 addresses clock-time adaptation and schedule confounding. Batch 141 focuses on the physical illumination field and its geometry; clock time is only a coordinate for solar position, not the explanatory feature itself.
+
+### Data design
+1. Retain direct solar radiation, diffuse solar radiation, global solar radiation, sunshine duration, cloud cover, and visibility as separate variables with source, timestamp, units, quality flags, and station/grid distance.
+2. Compute solar elevation and azimuth from race venue coordinates and exact race timestamp; retain the raw timestamp and calculation convention.
+3. Where the course layout is documented, derive a venue-relative solar bearing and compare it with the direction of the main straight, start line, and first-turn viewing/approach axes. Do not infer racer eye direction or line-of-sight without evidence.
+4. Treat reflected glare from the water as an unobserved mechanism unless a direct camera/sensor measure is available. Solar angle and radiation are proxies, not direct glare readings.
+5. If official race video is available, evaluate image-based brightness clipping, contrast loss, and glare coverage only with fixed camera identity, exposure/white-balance metadata where possible, and a reproducible frame-sampling protocol. Do not interpret camera glare as proof that a racer experienced the same visual impairment.
+6. Separate daylight level from direct-beam intensity and diffuse illumination. A bright overcast sky may have high diffuse light but little direct-beam glare; a low sun can have a different geometry at similar total radiation.
+7. Align all features strictly to the forecast cutoff. Keep post-start images or later observations out of pre-race features.
+8. Keep venue, season, cloud, rain, fog, visibility, wind, and race program as confounders or interaction terms only when sample size supports them.
+
+### Validation gate
+- First audit station coverage and temporal resolution for all 24 venues; record station distance and whether measurements are observed, interpolated, or modeled.
+- Test whether solar-position and direct/diffuse-radiation variables add information beyond clock time, date/season, cloud, visibility, and conventional weather.
+- Use within-venue and venue-held-out evaluation; compare same solar-angle ranges across different clock times/seasons where data permits.
+- Pre-register a small set of physically motivated course-relative angle bands; avoid arbitrary angle-bin fishing.
+- Use negative controls such as solar azimuth rotated to an unrelated direction or timestamps shifted to another race day.
+- Evaluate calibration and finishing-order probability first, then ticket hit rate/ROI on identical settled races and prediction cutoffs.
+- Require independent replication and measurable out-of-sample gain before adoption. No project-specific gain is established and no production change is authorized.
+
+### Batch 141 validation warning
+JMA data establish that radiation, sunshine duration, and visibility can be separately observed, but the cited station products do not provide direct per-venue water-glare measurements. BOAT RACE venue descriptions do not establish a measured glare effect on racer performance. Treat glare and racer visual impairment as hypotheses; do not assign a universal sunlight penalty or lane bias from solar angle alone.
