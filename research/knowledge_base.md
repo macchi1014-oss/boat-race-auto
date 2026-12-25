@@ -6250,3 +6250,36 @@ Time-ordered forecasting evaluations should preserve chronological order; repeat
 
 ### Current implementation status
 A new 144-race paired shadow artifact was captured and verified. 141 races have a unique legacy-only reserve candidate; 3 safely fall back to the unchanged probability portfolio. The outcome file has no 2026-12-22 settled rows in this snapshot, so the block remains pending and unscored. **Production model, live selector, stakes, and user-facing predictions remain unchanged.**
+
+
+## Batch 171 — Correct model provenance labels in the one-slot shadow artifact
+
+### Audit finding
+A field-level provenance audit compared all 144 rows in `data/legacy_reserve_shadow_20261222.csv` against the contemporaneous 2026-12-22 rows in `data/predictions.csv`. The shadow artifact's `legacy_six` is sourced from the archived `baseline_main_candidates` plus `baseline_backup_candidates` fields, while the probability control comes from the current probability candidate fields. The previous artifact incorrectly populated `legacy_model` with `pairwise_plackett_luce_2025_v1`, the probability model identifier, rather than identifying the legacy baseline source.
+
+### Correction
+- Renamed the source identifier value in all 144 rows to `rank_score_baseline_unversioned`.
+- This is a descriptive provenance label, not a claim that a formal versioned legacy model exists. The archived baseline candidate fields are the source of the six-ticket comparison.
+- Ticket combinations, row keys, forecast timestamps, reserved candidate, and k=1 shadow portfolios are unchanged.
+- The field `legacy_model` is retained for schema compatibility; downstream analysis must treat the value as a source-family label and not a model release/version.
+
+### Integrity checks
+- Reconciled all 144 shadow rows to 144 same-race 2026-12-22 prediction rows.
+- Verified that the six legacy tickets match the concatenation of `baseline_main_candidates` and `baseline_backup_candidates` for every reconciled race.
+- Confirmed the probability-model identifier remains separately recorded in `probability_model`.
+- No settled 2026-12-22 outcomes are present in `results_probability_shadow.csv` in this repository snapshot (latest settled date: 2026-12-21); therefore the block remains unscored.
+
+### Decision
+Treat Batch 170's ticket set as unchanged but use the corrected provenance label for all future analysis. Do not score or promote the candidate based on this correction. The k=1 selector remains shadow-only; production model and user-facing picks remain unchanged.
+
+### Research rationale
+Chronological forecast evaluation requires matching the true source procedure, prediction origin, and identical test cases; mislabeled model provenance can invalidate a comparison even when ticket values themselves are correct. Rolling-origin and prequential evaluation must preserve the information available at each forecast origin (Cerqueira et al., 2022; Tashman, 2000). See https://pmc.ncbi.nlm.nih.gov/articles/PMC9718476/ and https://link.springer.com/article/10.1007/s10618-022-00894-5.
+
+### Team handoff
+- Knowledge team: preserve the corrected source-family label and distinguish source provenance from formal model version.
+- Logic team: no selector change; maintain k=1 as a fixed shadow candidate.
+- Validation team: use only matched settled outcomes, exact race keys, and identical fixed-six stake; report pending rows separately.
+- Integration team: no production adoption until longer chronological evidence demonstrates robust improvement.
+
+### Current implementation status
+The provenance label was corrected without changing any prediction or ticket. The 144-race block is still pending and unscored. **No hit-rate or ROI improvement is claimed; production remains unchanged.**
