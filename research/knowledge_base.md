@@ -6411,3 +6411,34 @@ Executed the corrected course-cohort-isolated forward calibration experiment thr
 - Research-only. No production prediction, ticket selection, or stake logic changed.
 
 **Status: forward experiment executed successfully; raw remains default; no hit-rate/ROI improvement claimed; production unchanged.**
+
+
+## Batch 176 — Expanding-window calibration stability: no robust case for deployment
+
+Added a research-only expanding-window validation script and wired it into the calibration workflow. Run: https://github.com/macchi1014-oss/boat-race-auto/actions/runs/51811122424 . Both the original chronological cohort calibration and the new rolling-window script completed successfully; the rolling JSON artifact was downloaded and inspected. The follow-up commit corrected the script's descriptive window-count text; the executed run contains four valid two-date test windows per cohort.
+
+### Design
+- Separate `course_known_count=0` and `=6`; exclude partial counts 1–5 and invalid probabilities.
+- Expanding training history, with calibrators refit at each origin; evaluate on four consecutive, non-overlapping two-calendar-date test windows.
+- The four test windows cover Dec 14–21, 2026. Each window's labels remain outside that window's fit.
+- Pooled scores combine the four out-of-time windows, not in-sample predictions.
+
+### Pooled rolling holdout results
+| Cohort | Method | Test n | Brier | Log-loss |
+|---|---|---:|---:|---:|
+| 0 known courses | Raw | 155 | **0.190510** | **0.566972** |
+| 0 known courses | Sigmoid | 155 | 0.193132 | 0.573624 |
+| 0 known courses | Isotonic | 155 | 0.193045 | 0.572226 |
+| 6 known courses | Raw | 980 | 0.206185 | **0.600979** |
+| 6 known courses | Sigmoid | 980 | **0.206149** | 0.601698 |
+| 6 known courses | Isotonic | 980 | 0.207216 | 0.611248 |
+
+### Decision
+- Zero-course cohort: raw probabilities beat both calibrators on both pooled proper scores. The small apparent isotonic gain from the single 60/40 split does not reproduce across the expanding-window test.
+- Full-course cohort: sigmoid Brier is effectively tied with raw (0.000036 lower), but log-loss is worse; isotonic is worse on both. This is not a robust, multi-metric improvement.
+- Individual two-day windows vary; no calibrator wins consistently enough to justify replacing raw probabilities.
+- **Decision: HOLD calibration changes; keep raw probabilities in both cohorts.** Do not tune further on these same test windows; use later newly accumulated dates for the next independent confirmation.
+- Observed ticket hit rates are unchanged across methods because only probability values are transformed. This is not evidence of improved hit rate or ROI.
+- Research-only; live predictions, ticket choices, stakes, and the partial-course fallback are unchanged.
+
+**Status: rolling stability experiment executed and artifact inspected; no calibrator approved; no hit-rate/ROI improvement claimed; production unchanged.**
