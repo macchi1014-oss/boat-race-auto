@@ -4153,3 +4153,42 @@ Official venue guides document meaningful differences in wind exposure, daily wi
 
 - Evidence grade: A/B for official venue-specific descriptive evidence; C for the proposed geometry transformation and mechanism; untested for project-specific six-ticket benefit.
 - Status: research only; not adopted.
+
+
+## Batch 114 — Model start-runway length and pre-start depth separately from the selected course
+
+### 1. Evidence and motivation
+- Batch 088 already addresses the probability of actual course entry; Batch 110 addresses adjacent-course start gaps and attack scenarios. This batch isolates a different variable: the longitudinal position at which each boat begins its final acceleration ("起こし") and the effective distance/time available to accelerate before crossing the start line.
+- BOAT RACE's official guide to course-taking states that when multiple boats contest inside positions, the resulting "deep" entry can shorten the run-up distance to the start line; this can make timing more difficult and may create opportunities for dash boats. It also identifies the innermost boat in the dash formation ("カド") as strategically important. This supports treating course number and run-up condition as separate inputs, not equating an inside course with a uniformly favorable start.
+- The official guide to start timing likewise explains that after course entry is settled, boats move toward the line to time their starts, and a deep entry or an unexpected course can make timing harder. These are official explanatory descriptions, not calibrated numeric effects.
+- Practitioner material emphasizes that the visible course order alone does not establish each boat's acceleration-start position; the start exhibition may differ from the actual race. Such observations are useful for defining video annotations, but must not be treated as proof that the same position repeats in the race.
+- Therefore, the proposed feature is not another "前付け" or "深イン" label. It is a measurable, boat-specific pre-start geometry/time variable, with explicit uncertainty when the camera view or data do not support measurement.
+
+### 2. Candidate design
+- Keep three fields distinct for each boat and race: predicted/actual entry course; longitudinal起こし position relative to the start line; and estimated effective run-up distance/time from起こし to the start line. Do not infer the latter two from course number alone.
+- When synchronized video or trustworthy positional telemetry exists, annotate boat position at the acceleration onset and at line crossing. Convert pixel measurements only after camera calibration and perspective correction; raw screen distance is not physical distance when camera angle/zoom changes.
+- Prefer physical distance and elapsed time where available. If only a fixed camera is available, store an ordinal/interval annotation (e.g., clearly short / ordinary / long / unobservable) with inter-annotator confidence rather than fabricating meters.
+- Record the whole pre-start formation: order, lateral spacing, who contests inside positions, which boat becomes the innermost dash boat/corner, and whether the formation changes after the exhibition. A boat's own run-up can depend on the actions of other boats.
+- Derive relative features: each boat's run-up versus its own historical baseline for that venue/course; run-up difference versus adjacent boats; and run-up relative to the other boats in the same start formation. Keep these separate from Batch 110's lateral/adjacent start-gap scenario.
+- Model a non-linear interaction between run-up length, course, acceleration/exhibition evidence, racer-specific ST stability, and wind component. A longer run-up is not automatically better: it can permit more acceleration but also requires timing control; a shorter run-up may constrain acceleration but the boat may still execute a good start.
+- Use exhibition-to-race transfer probabilities from Batch 108/102: exhibition formation and起こし are evidence about likely race setup, not guaranteed actual race conditions. Store exhibition and actual-race labels separately.
+- Where no reliable video/telemetry exists, mark run-up as unavailable. Do not impute "deep" solely because a boat moved inside or because the resulting ST was slow; that would leak outcome information into the explanatory feature.
+- Do not interpret an observed short run-up as a fixed finish-position penalty. Translate it through start execution and the first-turn state distribution, retaining alternative scenarios where the actual formation is uncertain.
+- Keep a provenance record for each annotation: source clip, race/date, camera angle, frame interval, calibration method, annotator, and confidence. Do not require the user to manually upload footage; prioritize publicly accessible footage or already available records, and treat missing video as normal.
+
+### 3. Validation protocol
+- Build a small annotation reliability set before modeling. Have independent annotators label起こし position/run-up category from the same clips; report agreement and adjudicate unclear camera views. If agreement is poor, do not use the feature as a numeric predictor.
+- Verify camera calibration on known fixed landmarks and test whether estimated distance changes spuriously with zoom, pan, crop or camera switching. Keep uncalibrated clips ordinal-only or exclude them.
+- Audit temporal ordering: the feature must be observable before the forecast cutoff. Actual-race起こし/formation cannot be used in a pre-race forecast unless it is legitimately available at that stage; if only exhibition data are available, evaluate them as a forecast-time proxy.
+- Compare nested chronological models on identical races: (A) course and existing ST features; (B) add exhibition-derived run-up category; (C) add calibrated physical distance/time; (D) add relative run-up and formation interactions; (E) add wind/acceleration interactions. Keep Batch 088 course-entry probabilities and Batch 110 lateral-gap features fixed to isolate incremental value.
+- Evaluate intermediate outcomes first: actual ST residual, ST variance, line-crossing rank, and first-turn position/entry. Then assess calibrated joint finishing-order probabilities and the fixed 3-main + 3-backup portfolio.
+- Use race-day/meeting-blocked holdouts and venue-blocked checks. Report separate performance for ordinary枠なり,前付け/深い進入, and changed exhibition-to-race formations, with sample counts.
+- Run negative controls: randomly shift起こし timestamps/positions within clips, permute boat labels, and compare against camera-only nuisance features. If performance remains similar, the model may be exploiting clip/camera artifacts rather than race geometry.
+- Report hit rate, ROI, payout concentration and drawdown independently on identical settled races, with meeting/day-clustered uncertainty intervals and main/backup split. Require improvement across untouched chronological windows and more than one venue before adoption.
+- If the feature improves ST/first-turn prediction but not six-ticket outcomes, retain it as an intermediate-state research feature only. Do not claim betting value from explanatory plausibility.
+
+### Batch 114 validation warning
+Official BOAT RACE guidance supports the qualitative mechanism that contested/deep entry can shorten run-up and complicate start timing. It does not provide calibrated per-meter effects or establish that a longer run-up improves finishing probability. Numeric extraction requires calibrated footage/telemetry and annotation reliability; public video availability may be incomplete. No project-specific hit-rate/ROI gain has been established; no production change is authorized.
+
+- Evidence grade: A for official qualitative rules/explanations; C for video-derived measurement design; untested for project-specific six-ticket benefit.
+- Status: research only; not adopted.
