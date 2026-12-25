@@ -68,7 +68,7 @@ def main():
         cohorts[str(c)]={"unique_dates":len(dates),"rows":len(cohort),"windows":windows,
             "pooled_nonoverlap_test":{m:metric(v["y"],v["p"]) for m,v in pooled.items() if v["y"]}}
     out={"status":"completed","research_only":True,"does_not_change_live_predictions":True,
-         "method":"expanding chronological train; five possible non-overlapping two-calendar-date test windows starting after first nine dates; calibrators refit each origin",
+         "method":"expanding chronological train; four possible non-overlapping two-calendar-date test windows starting after first nine dates; calibrators refit each origin",
          "cohort_policy":"course_known_count 0 and 6 evaluated separately; partial 1-5 excluded",
          "cohorts":cohorts,"excluded":excluded,
          "caveats":["Small per-window samples; compare pooled proper scores and direction of change, not isolated best windows.",
