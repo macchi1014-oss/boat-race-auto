@@ -3590,3 +3590,38 @@ The cited literature supports using pari-mutuel odds as an information-rich but 
 
 - Evidence grade: A/B for general pari-mutuel market-information and bias concepts; C for transfer to Japanese boat-race prediction; untested for project-specific benefit.
 - Status: research only; not adopted.
+
+
+## Batch 098 — Select hybrid predictors by complementary errors, not by averaging every model
+
+### 1. Evidence and motivation
+- Forecast-combination research identifies both component accuracy and error diversity as important. A weaker model can sometimes add value when its errors differ from a stronger model, while a weak model with highly correlated errors is often redundant or harmful.
+- Lichtendahl and Winkler's 2020 discussion in the *International Journal of Forecasting* illustrates that screening out weak or highly correlated forecasts and using a robust combination can perform nearly as well as a more complex combination. It cautions that not every combination helps.
+- A 2022 *European Journal of Operational Research* paper studies diversity-aware forecast combination and reports that forecast diversity can improve combination performance in its tested forecasting tasks.
+- Research on competitive-event forecasting also warns that naive averaging can be ineffective when outcomes are mutually exclusive and dependent; stacking can be a better framework when properly trained and validated. These are general forecasting findings, not evidence of a Japanese boat-race edge.
+
+### 2. Candidate design for the boat-race hybrid
+- Treat each genuinely distinct prediction logic as a separate candidate: probability/finishing-order model, traditional venue-and-racer rules, longshot-oriented logic, and market-odds benchmark where reliable time-stamped odds exist.
+- On a common chronological out-of-sample set, record each candidate's race-level probability errors and six-ticket success/failure pattern. Do not judge diversity from different model names or different-looking tickets alone.
+- Measure error dependence between candidates, including whether they miss the same races and whether one candidate contributes useful coverage on races the others miss.
+- Retain a candidate only if it has acceptable standalone quality or demonstrable complementary value. A high-ROI result from a tiny number of longshots is not sufficient evidence by itself.
+- Prefer a restrained, interpretable combination: start with a strong champion and add one complementary challenger at a time. Avoid unrestricted averaging of all scores or probabilities.
+- For the full finishing-order distribution, combine coherent joint outcome probabilities or use a stacking layer trained on out-of-fold predictions. Never combine independent per-boat scores as if the six boats' outcomes were independent.
+- Keep separate portfolio roles where justified: the stable component may inform the main three combinations, while a complementary longshot component may inform backup combinations. This is a hypothesis to test, not a fixed rule.
+- Constrain weights and use regularization or simple robust rules when the training sample is small. If the learned blend is unstable across time windows, prefer the simpler champion.
+- Preserve candidate-level predictions, model versions, training cutoffs and combination weights so every historical decision can be replayed exactly.
+
+### 3. Validation protocol
+- Generate out-of-fold predictions for every component using only information available before each race. Fit any stacking weights only on earlier out-of-fold predictions; never train the combiner on in-sample component predictions.
+- Compare champion alone, each challenger alone, naive average, and diversity-aware/stacked blend on identical chronological holdouts and identical six-ticket construction.
+- Evaluate probability quality with log loss/Brier score and calibration; evaluate decision quality with main/backup hit rate, ROI, drawdown and payout concentration. Report the distribution of race-level outcomes, not just aggregate ROI.
+- Measure incremental contribution with paired comparisons: performance on races uniquely helped by the challenger, races harmed by it, and the overlap in misses. Include uncertainty intervals clustered by meeting/day.
+- Run ablations removing one component at a time. If removing a component does not degrade out-of-sample performance, it has not demonstrated useful contribution.
+- Test stability across venues, odds bands, field conditions and successive chronological windows. Guard against selecting a blend because of one or two high-payout outliers.
+- Require repeated gains on untouched future windows and no unacceptable deterioration in hit rate, calibration or drawdown before any production adoption. If evidence is mixed, retain the blend in shadow mode.
+
+### Batch 098 validation warning
+The cited forecast-combination literature supports testing accuracy and error diversity together, and warns that indiscriminate averaging can hurt. Most evidence comes from general forecasting, business forecasting or other competitive sports, not Japanese boat racing. Whether traditional longshot logic contributes genuinely complementary errors to the current probability model remains an empirical question. No hit-rate/ROI improvement is claimed and no production change is authorized.
+
+- Evidence grade: A/B for general forecast-combination principles; C for transfer to boat-race prediction; untested for project-specific benefit.
+- Status: research only; not adopted.
