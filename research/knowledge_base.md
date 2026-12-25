@@ -6997,3 +6997,19 @@ Keep this instrumentation shadow-only; do not alter ticket selection, model coef
 - Research-only; no production selection changes.
 - Input replay design is materially more robust, but final CI remains pending and no hit-rate/ROI gain has been demonstrated.
 - Keep production adoption on HOLD until final-head CI passes and new settled shadow data supports forward replay.
+## Batch 199 — Batch 198 final CI and shadow-data freshness audit (2026-12-26)
+
+### CI result
+- Prediction Logic Tests run #54 for final Batch 198 code commit 57aadc3965d42e7d90a185edf0793fe663fa9889 completed successfully; all listed job steps, including Run ranking tests, concluded success.
+- Snapshot Storage Migration Checks run #460 for the same code commit also completed successfully.
+- The current research branch head is 3d5ad9c290bc42e559773c33fe45836aa29db481 (Batch 198 knowledge-base record commit). The CI run was attached to the preceding code commit; the following commit only changed this knowledge-base file.
+
+### Forward-data availability
+- Re-fetched the tracked shadow files. predictions_probability_shadow.csv contains 2,784 rows, latest prediction date 2026-12-22; results_probability_shadow.csv contains 2,638 rows, latest settled date 2026-12-21.
+- The tracked prediction CSV still has the legacy 19-column header and no stored feature_vectors_json, payload hash, model hash, or raw PL output audit columns. Therefore the new replay payload implementation has not yet been populated in the committed shadow dataset.
+- No new settled post-2026-12-21 PL cohort is present. The 144 predictions dated 2026-12-22 remain outside the settled results file.
+- main.py rewrites the probability shadow CSV using PROBABILITY_SHADOW_FIELDS on its normal run; historical records loaded under the old header will have empty values for newly introduced audit fields, while future generated rows can populate them. This is a storage-format transition, not retrospective recovery of old exact feature vectors.
+
+### Decision
+- Keep production adoption on HOLD. CI now verifies the Batch 198 code changes, but no new forward replay cohort exists and no hit-rate/ROI improvement has been measured.
+- Next useful evidence requires a subsequent normal data-collection run that writes the expanded schema, then a settled cohort with non-empty feature vectors and matching payload/model fingerprints.
