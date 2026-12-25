@@ -5767,3 +5767,40 @@ Earlier work established that odds can serve as a time-stamped benchmark, but di
 
 ### Current implementation status
 This is a research specification, not a claim that the repository currently has complete 120-combination odds snapshots. Odds-source availability, quote semantics, timestamp coverage, and settled race joins must be audited before any experiment. Production predictions and ticket selection remain unchanged.
+
+
+## Batch 161 — Race-level selective participation and coverage–risk evaluation
+
+### Why this is distinct
+Previous work examined uncertainty, six-ticket construction, and portfolio selection, but did not define a separate decision layer for **whether to place a six-ticket portfolio on a race at all**. This batch keeps race prediction and wagering participation distinct: every eligible race still receives a forecast, while a separate gate may recommend no stake when evidence is weak. This is not a change to the production policy.
+
+### Research basis
+- Selective prediction evaluates the trade-off between coverage (the share of cases on which a system acts) and selective risk (error among acted-on cases). Sweeping a predeclared confidence threshold produces a risk–coverage curve rather than a single cherry-picked accuracy number. (El-Yaniv & Wiener, 2010; Geifman & El-Yaniv, 2017; overview and equations summarized in the cited selective-prediction teaching material.)
+- A reject option can improve aggregate performance while worsening performance in particular subgroups; therefore, overall coverage–risk curves alone are insufficient. (Shah et al., ICML/PMLR, 2022.)
+
+### Proposed evaluation protocol (shadow only)
+1. **Preserve forecast coverage.** Generate and store the ordinary six-ticket prediction for every eligible race, including races later classified as no-bet. Never delete abstained races from prediction-quality reporting.
+2. **Separate two decisions.** The forecast layer ranks outcomes and constructs the fixed six-ticket set. A participation layer independently returns `BET` or `PASS`; it must not rewrite the forecast or quietly reduce the ticket count while still reporting a six-ticket policy.
+3. **Use only pre-decision signals.** Candidate gate inputs may include calibrated probability mass covered by the six tickets, top-six probability gap, race-level uncertainty, missing/late feature flags, prediction disagreement, and validated market-reference diagnostics. Any market input must obey the point-in-time rules from Batch 160. Do not use realized payout, post-start information, final odds unavailable at decision time, or the result.
+4. **Predeclare operating points.** On chronological training data, select a small set of target coverages (for example 100%, 90%, 80%, 70%) and a simple threshold rule. Freeze the thresholds before evaluating the next chronological block. Do not search dozens of thresholds and report only the best ROI.
+5. **Plot coverage against multiple risks.** At each operating point report exact-trifecta hit rate among bet races, miss rate, and probability-score quality for all forecasted races. For the wagered subset report total stake, total return, purchased-stake ROI, net profit, maximum drawdown, losing-run length, and payout concentration. Include uncertainty intervals using date/week blocks, not independent tickets.
+6. **Make the economics of PASS explicit.** A PASS race has zero stake and zero return in the participation policy; it is not a losing bet and must not be counted as a miss in bet-level hit rate. Also report race coverage and total number of skipped opportunities so apparent ROI improvement cannot hide a policy that almost never acts. For whole-period capital accounting, show cumulative cash deployed and net profit across the full calendar window.
+7. **Audit subgroup behavior.** Recompute coverage, hit rate, ROI, and uncertainty by venue, race-time band, field/data completeness, confidence band, and other predeclared operational strata where sample size permits. Check whether lower coverage actually lowers risk in each adequately sampled stratum. If a subgroup becomes too small, label it inconclusive rather than pooling it away.
+8. **Compare fairly.** Compare always-bet baseline and selective policy on identical race keys, with the same six tickets, unit stake per ticket, settlement/refund rules, and time window. The only changed variable is BET/PASS. Report both the paired difference and absolute policy results. Keep model version, gate version, and threshold provenance immutable.
+9. **Control selection uncertainty.** Threshold selection belongs only to training/calibration blocks. Use a later untouched chronological lock for confirmation, then continue prospective shadow tracking. Require adequate distinct dates and meetings; a large count of races from one short period is not a substitute for temporal diversity.
+10. **Adoption gate.** A PASS gate remains shadow-only unless it shows repeatable improvement in risk at a useful coverage level, does not merely concentrate exposure in one venue/date, preserves adequate capital deployment, and has stable net-return/drawdown behavior on untouched periods. Positive ROI in a low-coverage slice alone is not sufficient.
+
+### Interpretation and safeguards
+- Better selective hit rate is expected to trade off against lower coverage; it does not prove better underlying prediction.
+- A higher ROI can arise simply because fewer races are staked, especially when one or two large payouts dominate. Always show coverage, total stake, net profit, payout concentration, and block uncertainty beside ROI.
+- Do not interpret a high-confidence subset as a universally safe subset. Confidence rankings may fail or reverse across venues, time bands, and changing data regimes.
+- Report forecast quality on all races separately from wager performance on accepted races. This preserves learning from PASS races and prevents survivorship bias.
+
+### Team handoff
+- Knowledge team: verify which pre-start uncertainty and completeness signals are reliably available at the actual decision timestamp.
+- Logic team: implement a deterministic, versioned BET/PASS shadow gate without modifying the six-ticket forecast.
+- Validation team: run the predeclared chronological coverage–risk and paired economics evaluation, including subgroup and date-block uncertainty.
+- Integration team: retain PASS as advisory-only until the untouched prospective lock and operational coverage requirements pass.
+
+### Current implementation status
+This batch defines a research and evaluation protocol only. No new backtest, measured hit-rate/ROI improvement, or production change is claimed. Existing production forecasts and stake behavior remain unchanged.
