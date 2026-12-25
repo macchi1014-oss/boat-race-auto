@@ -4309,3 +4309,39 @@ Official sources support the applicable minimum-weight rules, the need for weigh
 
 - Evidence grade: A for official minimum-weight rules and qualitative explanation; B/C for observational associations and conditional modeling design; untested for project-specific six-ticket benefit.
 - Status: research only; not adopted.
+
+
+## Batch 118 — Separate accident-rate qualification pressure from observed start/racing ability
+
+### 1. Evidence and motivation
+- Accident points and accident rate are administrative aggregates used in class qualification; venue-published race papers show accident rate as accident points divided by starts and describe a threshold relevant to class status. The point schedule can depend on incident type and race context, so a raw F count is not a complete reconstruction of the official rate.
+- Official BOAT RACE interview material includes a racer describing how the beginning of a new qualification period changed their subjective sense of pressure after accident-rate accumulation. This is useful evidence that administrative period state may be behaviorally salient for at least some racers; it is not evidence that every racer changes start aggression in the same direction.
+- Accident rate is not the same as a direct measurement of current risk preference, skill, or expected finishing position. It is affected by past incidents, number of starts, incident severity, race type and the remaining time in the qualification period. It may also affect class eligibility and future race selection, creating selection effects.
+- Batch 107 and 111 examine F-related start-policy changes and post-F recovery. This batch instead tests whether proximity to an administrative accident-rate threshold or qualification-period boundary adds a distinct, time-varying context signal, without duplicating F-count or post-F recency.
+- Public data may omit some point-bearing violations such as bad navigation or waiting-action violations. A reconstructed accident rate from incomplete public fields must be labeled partial, never treated as the official complete figure.
+
+### 2. Candidate design
+- Maintain a date-effective qualification-period calendar and official rule schedule. For each racer and forecast date, store only information already available by the forecast cutoff: published accident points/rate if available, known incident history, starts in the period, and days/starts remaining in the period.
+- Keep separate variables for (A) official published accident rate; (B) independently reconstructed partial rate and its known omissions; (C) incident-type counts; (D) distance to the relevant administrative threshold; and (E) time remaining until period reset. Never silently substitute a partial rate for an official one.
+- Test nonlinear proximity bands only as predeclared hypotheses. Do not assume a universal “near threshold means conservative” or “new period means aggressive” rule. Individual responses may differ, and the effect may depend on the race's strategic value and the racer's own history.
+- Separate administrative pressure from underlying ability: estimate within-racer changes while controlling for course, opponent strength, venue, grade, motor condition, start opportunity, race type, meeting position and recent form. Use hierarchical racer-specific slopes with shrinkage; avoid noisy individual conclusions from a few starts.
+- Examine intermediate behavior separately: ST distribution and variance, false-start/late-start incidence, first-turn position, tactical course changes and incident rate. Do not interpret a slower ST alone as proof of risk aversion; it may reflect start conditions, depth, wind or execution.
+- Keep the qualification-period reset distinct from Batch 111's elapsed time since a particular F. Include F recency/F count as controls so the new feature cannot merely rediscover the post-F trajectory.
+- Model administrative consequences and race behavior separately. A class downgrade or eligibility change may alter future opponent composition and race assignment; that is a field-selection pathway, not necessarily a direct change in a racer's performance.
+- Avoid using future final-period accident totals, later class outcomes, or post-cutoff incidents in a historical forecast. Any live model must timestamp when the relevant public status became observable.
+
+### 3. Validation protocol
+- Audit official rule versions and period boundaries by date. Reconcile published accident-rate examples against source event records where possible; document missing violation categories and uncertainty in any reconstructed value.
+- Compare nested chronological models on identical races: (A) baseline with ordinary racer/course/ST features; (B) add F count and post-F variables from Batches 107/111; (C) add qualification-period calendar only; (D) add official accident-rate/threshold proximity; (E) add racer-specific partial-pooled interactions.
+- Use within-racer and racer-held-out tests separately. A between-racer association that vanishes within racer is not evidence of a portable pressure effect.
+- Test the reset boundary using event-time windows before and after the qualification-period change, while controlling for calendar season, race assignment, class changes and other concurrent rule changes. Use placebo reset dates and pseudo-thresholds as negative controls.
+- Evaluate ST calibration, start variance, first-turn state and incident outcomes before the calibrated full finishing-order distribution and fixed 3-main + 3-backup portfolio. Report hit rate, ROI, drawdown and payout concentration on identical settled races.
+- Use meeting/day-clustered uncertainty intervals and minimum sample thresholds. Report official-rate coverage separately from partial-rate coverage; do not compare them as if they were the same feature.
+- If the signal appears only in incident frequency or class assignment but not in forecastable race-state or ticket outcomes, retain it as a monitoring/context variable rather than a betting-score feature.
+- Require stable out-of-time effects across multiple venues and qualification periods, plus no signal under placebo dates/thresholds, before any adoption proposal.
+
+### Batch 118 validation warning
+Official materials support the existence of accident-point/rate administration and provide individual testimony that period resets can affect subjective pressure. They do not establish a universal behavioral response or a calibrated prediction effect. Publicly reconstructed rates may omit violation categories and should not be represented as official complete values. No project-specific hit-rate/ROI gain has been established; no production change is authorized.
+
+- Evidence grade: A for official/venue descriptions of accident-rate administration; B for individual interview evidence of perceived period pressure; C for proposed behavioral modeling; untested for project-specific six-ticket benefit.
+- Status: research only; not adopted.
