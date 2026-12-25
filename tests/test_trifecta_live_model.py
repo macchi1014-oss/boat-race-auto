@@ -1,6 +1,12 @@
+import json
 import unittest
 
-from trifecta_live_model import predict_probability_race
+from trifecta_live_model import (
+    feature_payload_fingerprint,
+    model_parameter_fingerprint,
+    predict_probability_from_vectors,
+    predict_probability_race,
+)
 
 
 class CourseAvailabilityDiagnosticsTests(unittest.TestCase):
@@ -47,6 +53,15 @@ class CourseAvailabilityDiagnosticsTests(unittest.TestCase):
         self.assertEqual(len(result["main_candidates"].split(";")), 3)
         self.assertEqual(len(result["backup_candidates"].split(";")), 3)
         self.assertAlmostEqual(result["probability_mass"], 1.0, places=10)
+        vectors = json.loads(result["feature_vectors_json"])
+        self.assertEqual(len(vectors), 6)
+        self.assertTrue(all(len(v) == 26 for v in vectors.values()))
+        self.assertEqual(result["feature_payload_sha256"], feature_payload_fingerprint(vectors))
+        self.assertEqual(result["model_parameters_sha256"], model_parameter_fingerprint(model))
+        self.assertEqual(result["feature_schema_version"], "pl_live_features_v1")
+        replay = predict_probability_from_vectors(vectors, model)
+        for key in ("main_candidates", "backup_candidates", "top1_lane", "six_ticket_probability", "probability_mass"):
+            self.assertEqual(result[key], replay[key])
 
 
 if __name__ == "__main__":
