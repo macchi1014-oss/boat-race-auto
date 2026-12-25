@@ -3398,3 +3398,41 @@ The official sources establish the six-boat structure, relevant race-card inform
 
 - Evidence grade: A for official race structure and settlement guidance; B for the need for coherent ranking probabilities; C for the best model family and incremental betting value.
 - Status: research only; not adopted.
+
+
+## Batch 093 — Monitor live model degradation and distinguish drift types before retraining
+
+### 1. Evidence and motivation
+- A 2022 review of performance-aware concept-drift detectors describes how changes in real-world data-generating processes can degrade deployed predictive models. It distinguishes drift in input distributions from changes in the relationship between inputs and outcomes, and surveys detectors based on observed prediction errors.
+- A 2025 resampling/performance-estimation chapter describes concept drift as potentially abrupt, gradual, or recurring. It discusses chronological out-of-sample validation and prequential evaluation, and cautions that ordinary random cross-validation can bias performance estimates under temporal change.
+- A long-run Boat Race forecasting study (Oxford–Cambridge rowing, not Japanese motorboat racing) repeatedly generated pre-event forecasts using only information available at each historical cutoff and compared models with multiple out-of-sample loss functions. This is a useful forecasting-evaluation precedent, but its event and binary outcome differ substantially from six-boat Japanese racing.
+- The key operational distinction is between a model becoming wrong because the race population/conditions changed, the feature distribution changed, data quality changed, or the mapping from features to outcomes changed. These require different responses; automatic retraining after any alert can amplify noise.
+
+### 2. Candidate monitoring design
+- Maintain a rolling, strictly chronological stream of frozen predictions, feature snapshots, model version, prediction cutoff, eventual result, and settlement status. Never overwrite the forecast that was actually issued.
+- Monitor four layers separately:
+  1. Data integrity: missingness, delayed fields, schema changes, impossible values, source outages and timestamp shifts.
+  2. Covariate drift: changes in venue/course/racer mix, weather, motor population, entry patterns and feature distributions.
+  3. Probability quality: rolling log loss/Brier score, calibration slope/intercept, reliability by probability band, and top-k calibration once results settle.
+  4. Decision quality: fixed six-ticket hit rate, ROI, payout distribution, ticket churn and performance against unchanged baselines.
+- Use both short and long windows. Short windows react quickly but are noisy; long windows are stable but slow. Display sample counts and uncertainty alongside every alert.
+- Use risk-adjusted sequential monitoring: compare observed loss to a predeclared baseline with race-day/meeting clustering; use control charts, sequential tests or drift detectors only after calibrating their false-alarm rate on historical replay.
+- Separate covariate shift from conditional/performance drift. A venue or racer mix change may alter aggregate hit rate even if within-stratum skill is stable; stratified and reweighted diagnostics help distinguish composition changes from genuine degradation.
+- Define graded actions in advance: data-quality alert → freeze interpretation; covariate shift alert → inspect coverage and subgroup mix; calibration alert → evaluate recalibration on a validation window; sustained out-of-sample degradation → run challenger/retraining experiments. Alerts alone never authorize production replacement.
+- Keep a champion model and shadow challengers. Run challengers on the same point-in-time inputs and compare paired forecasts and the same six-ticket decision rule. Preserve rollback capability and model/version lineage.
+- Avoid repeatedly tuning thresholds against the same recent window. Use predeclared thresholds, an untouched evaluation period, and a documented cooldown / minimum evidence rule to prevent oscillation between versions.
+
+### 3. Validation protocol
+- Replay the monitoring system over historical chronological data with synthetic abrupt, gradual and recurring shifts, plus realistic source outages and missingness. Measure detection delay, false-alarm rate and missed-drift rate.
+- Compare rolling windows, exponentially weighted summaries and sequential detectors under identical replay conditions.
+- Evaluate drift alerts against both proper probability losses and six-ticket decision outcomes; do not trigger on ROI alone because payouts are highly variable.
+- Stratify by venue, course, class, racer sample size, entry type and weather to detect composition effects. Reweight to a fixed reference mix as a diagnostic, not as a substitute for real-world performance.
+- Require minimum settled sample counts and multiple independent race days before a performance alert can trigger a challenger experiment. Report confidence intervals and effective sample sizes.
+- Test the full response policy: alert, diagnosis, recalibration/challenger, blind comparison, adoption decision and rollback. Measure whether the policy improves future out-of-sample quality versus no intervention.
+- Keep all thresholds and intervention rules fixed before the final chronological test; record the model, data and monitoring-code hashes for reproducibility.
+
+### Batch 093 validation warning
+The sources support the general need to monitor distribution change and prediction degradation and to use time-ordered evaluation. The Oxford–Cambridge Boat Race study is an adjacent event, not evidence about Japanese motorboat prediction. The proposed monitoring policy is an engineering/research framework; no project-specific degradation detector has yet been replay-tested, and no hit-rate/ROI improvement is claimed. No production change or automatic retraining is authorized.
+
+- Evidence grade: A/B for general concept-drift and temporal-evaluation principles; C for transfer to this six-ticket Japanese boat-race pipeline until tested on its own data.
+- Status: research only; not adopted.
