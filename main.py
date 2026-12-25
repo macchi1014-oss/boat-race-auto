@@ -53,7 +53,8 @@ PREDICTION_FIELDS = [
     "evaluation_summary", "evaluation_details",
     "missing_metrics", "baseline_main_candidates",
     "baseline_backup_candidates", "selection_model",
-    "course_known_count"
+    "course_known_count", "candidate_ranking_schema_version",
+    "candidate_lane_scores_json", "candidate_ranking_json"
 ]
 
 RESULT_FIELDS = [
@@ -254,6 +255,28 @@ def predict_race(race):
         )
     )
 
+    # Research-only audit payload. This records the complete ordered 24-ticket
+    # ranking and unrounded lane scores; the selection logic below is unchanged.
+    candidate_ranking_schema_version = "legacy_rank_points_full24_v1"
+    candidate_lane_scores_json = json.dumps(
+        {lane: scores[lane] for lane in sorted(scores, key=int)},
+        ensure_ascii=False,
+        separators=(",", ":")
+    )
+    candidate_ranking_json = json.dumps(
+        [
+            {
+                "rank": rank,
+                "combination": f"{first}-{second}-{third}",
+                "score": total,
+                "first_lane": first
+            }
+            for rank, (total, first, second, third) in enumerate(combinations, start=1)
+        ],
+        ensure_ascii=False,
+        separators=(",", ":")
+    )
+
     # 本線：最上位の1着軸から上位3通り
     main = combinations[:3]
     main_axis = main[0][1]
@@ -319,7 +342,10 @@ def predict_race(race):
         confidence_level,
         evaluation_summary,
         json.dumps(evaluation_details, ensure_ascii=False),
-        ";".join(missing_metrics)
+        ";".join(missing_metrics),
+        candidate_ranking_schema_version,
+        candidate_lane_scores_json,
+        candidate_ranking_json
     )
 
 
@@ -373,7 +399,10 @@ def record_prediction_snapshots(stadiums, prediction_map, now):
                     "main_candidates": prediction.get("main_candidates"),
                     "backup_candidates": prediction.get("backup_candidates"),
                     "confidence_score": prediction.get("confidence_score"),
-                    "evaluation_details": prediction.get("evaluation_details")
+                    "evaluation_details": prediction.get("evaluation_details"),
+                    "candidate_ranking_schema_version": prediction.get("candidate_ranking_schema_version"),
+                    "candidate_lane_scores_json": prediction.get("candidate_lane_scores_json"),
+                    "candidate_ranking_json": prediction.get("candidate_ranking_json")
                 },
                 "racers": racers,
                 "preview": preview
@@ -890,7 +919,10 @@ def main():
                 confidence_level,
                 evaluation_summary,
                 evaluation_details,
-                missing_metrics
+                missing_metrics,
+                candidate_ranking_schema_version,
+                candidate_lane_scores_json,
+                candidate_ranking_json
             ) = prediction
 
             # Preserve the established rank-model picks for paired comparison.
@@ -974,6 +1006,9 @@ def main():
                 "baseline_backup_candidates": baseline_backup_text,
                 "selection_model": selection_model,
                 "course_known_count": selected_course_known_count,
+                "candidate_ranking_schema_version": candidate_ranking_schema_version,
+                "candidate_lane_scores_json": candidate_lane_scores_json,
+                "candidate_ranking_json": candidate_ranking_json,
                 "generated_at": datetime.now(JST).strftime("%Y-%m-%d %H:%M:%S")
             }
 
