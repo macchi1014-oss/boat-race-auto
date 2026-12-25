@@ -5737,3 +5737,33 @@ Do not switch between these definitions across reports. Never subtract refunds f
 
 ### Batch 159 validation warning
 This is an evaluation-protocol upgrade motivated by verified repository reports; it is not a new backtest and supplies no new measured hit-rate or ROI improvement. Existing comparisons with `refunds_accounted=false` must retain that limitation and must not be retrospectively described as refund-complete. No pick logic, production model, or stake size is changed.
+
+## Batch 160 — Trifecta market-quote coverage and model–market residual validation
+
+### Why this is a distinct test
+Earlier work established that odds can serve as a time-stamped benchmark, but did not specify how to compare a full ordered-trifecta probability distribution with the market without creating false probabilities from partial quote coverage. This batch defines that comparison as a shadow diagnostic only.
+
+### Research basis
+- Research on deriving probability forecasts from betting odds shows that the method used to remove market margin can change forecast accuracy; normalized inverse odds are a useful baseline, not a universal truth. Shin-style methods have outperformed simple normalization in some fixed-odds datasets, but those findings cannot simply be transferred to Japanese pari-mutuel trifecta pools. (Štrumbelj, 2014, *International Journal of Forecasting*.)
+- Research on pari-mutuel markets documents that pool shares and realized frequencies can differ systematically, including favorite–longshot effects; market prices should therefore be treated as an informative benchmark, not ground truth. (Ottaviani & Sørensen, 2009, *American Economic Review*.)
+- Pari-mutuel probabilities are also studied as uncertainty intervals rather than necessarily a single perfectly known probability distribution (Montes et al., 2019, *Information Sciences*).
+
+### Proposed protocol (shadow only)
+1. **Define the outcome universe.** For a six-boat race, enumerate all 120 ordered first–second–third combinations (6×5×4). Join each quote to the exact race, combination, and capture timestamp. Never normalize a subset of quotes as if it were the complete 120-outcome market.
+2. **Enforce point-in-time alignment.** Store quote capture time, odds value, source, and whether the quote is provisional/final. Compare only quotes captured at or before the prediction decision time. Do not use final odds to evaluate a prediction made earlier unless explicitly labelled as a separate closing-market benchmark.
+3. **Separate quote types.** Distinguish displayed odds, estimated payout, pool share, and settled payout. Do not invert an estimated payout and call it a probability unless its semantics and pool/commission treatment are established.
+4. **Create market baselines only with adequate coverage.** If all 120 valid odds are available at one coherent snapshot, calculate raw inverse-odds weights and normalize them to sum to one as a transparent baseline. Record the normalization factor and coverage. Treat this as a benchmark transformation, not a proven unbiased probability. If coverage is incomplete, retain only quote-level diagnostics; do not fabricate the missing mass.
+5. **Compare distributions, not just the selected six tickets.** Evaluate the model and market over the same 120 outcomes using multiclass log loss and Brier score, plus calibration by predicted-probability band. Separately report whether each ranks the realized combination in its top 1/3/6/10. Avoid claiming a market edge from a top-six hit-rate difference alone.
+6. **Test residual value without leakage.** On earlier chronological training periods, fit a small, regularized calibration layer using model log-probability, market log-weight, and their interaction. Freeze it before the next time block. Compare model-only, market-only, and blended forecasts on identical settled races. Keep venue/time strata only where sample size supports them.
+7. **Keep probability quality and ticket economics separate.** First assess full-distribution scores. Then evaluate the fixed six-ticket portfolio under the same stake, settlement/refund rules, and actual payouts. Report hit rate, purchased-stake ROI, payout concentration, and uncertainty intervals. A better probability score does not guarantee better six-ticket ROI.
+8. **Decision gate.** Do not adopt an odds blend unless it improves out-of-time probability scores and demonstrates stable incremental value across multiple chronological blocks, with complete quote coverage and settlement joins. Otherwise retain it as a market-reference diagnostic.
+
+### Failure modes this protocol is designed to prevent
+- Treating partial trifecta quotes as a complete probability distribution.
+- Mixing provisional and final odds or using post-decision quotes (look-ahead leakage).
+- Assuming fixed-odds margin-removal methods are automatically valid for pari-mutuel trifecta pools.
+- Calling a model–market disagreement an exploitable edge without calibration and realized-outcome validation.
+- Selecting a blend from one profitable date or one unusually large payout.
+
+### Current implementation status
+This is a research specification, not a claim that the repository currently has complete 120-combination odds snapshots. Odds-source availability, quote semantics, timestamp coverage, and settled race joins must be audited before any experiment. Production predictions and ticket selection remain unchanged.
