@@ -4953,3 +4953,35 @@ How should the model handle hundredth-second displayed ST values when tactical c
 
 ### Batch 136 validation warning
 The official source supports the distinction between start rules, exhibition, and adjudication; it does not prove a particular statistical rounding model for every third-party data feed. Confirm each feed's actual formatting before applying interval conversion. Do not treat the public ST decimal as the exact timestamp of bow-line crossing.
+
+
+## Batch 137 — Preserve photo-finish adjudication and near-tie label uncertainty
+
+### Research question
+How can the research dataset distinguish an authoritative official finishing order from rounded elapsed-time fields when two boats finish too closely for the displayed time to express their separation?
+
+### Evidence and rationale
+- Official venue guidance explains that close finishes may be decided by photo-finish review. This means the authoritative order can depend on adjudication evidence finer than the precision of ordinary public timing displays.
+- Batch 123 adds finish-time differences as a secondary measure of closeness. Batch 137 addresses a different issue: the reliability and provenance of the *outcome label* itself when the finish is extremely close.
+- The official result is the settlement target; rounded time values are supporting measurements and must not override the adjudicated order.
+
+### Data design
+1. Preserve the official settled finishing order and settlement status as the primary outcome label, with source URL, retrieval time, and any later correction/version.
+2. Store displayed race time and precision separately from official rank; never reconstruct the rank by sorting rounded times.
+3. If an official photo-finish notice, image, or adjudication flag is available, record its existence and reference, but do not infer an unreported margin or manually overrule the official result.
+4. Add a near-tie/label-review flag only when supported by an official notice or a defensible documented timing-resolution rule. Otherwise keep closeness as an uncertain secondary indicator.
+5. Separate photo-finish review from false-start adjudication, withdrawals, accidents, and dead heats or other special settlement cases; each has a different effect on the target and ticket settlement.
+6. When joining independent result feeds, reconcile official rank and settlement status first. Preserve conflicting source values for audit rather than silently selecting the most convenient one.
+7. For model training, use the official settled rank as the categorical target. Do not use displayed rounded time as a pseudo-exact continuous margin unless measurement precision and definition are documented.
+
+### Validation gate
+- Audit official-result correction history and the availability of photo-finish flags or images across venues and years.
+- Measure disagreement rates between official settled order and independently mirrored result feeds, especially in near-tie cases.
+- Compare models trained on official rank labels with any candidate timing-derived labels only on identical races; official rank remains the reference standard.
+- Exclude unresolved or unsettled cases from ticket ROI evaluation until settlement is authoritative; report exclusions separately.
+- Use a blinded audit sample to verify that near-tie flags are reproducible and do not leak post-race adjudication into pre-race features.
+- Test whether near-tie frequency predicts uncertainty in secondary timing measures, not whether it changes the official outcome.
+- No project-specific predictive gain is established; no production change is authorized.
+
+### Batch 137 validation warning
+The source confirms that photo-finish decisions can matter in close races, but it does not provide a universal numeric threshold for a near tie or imply that public replay images have official adjudication resolution. Never derive a precise physical gap from rounded times or unofficial video. The settled official result remains the ground truth for model evaluation and betting settlement.
