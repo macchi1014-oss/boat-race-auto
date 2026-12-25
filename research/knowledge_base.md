@@ -4600,3 +4600,38 @@ The cited hydrodynamic and on-water racing literature supports treating water fl
 
 - Evidence grade: B for the general relevance of flow/depth in on-water hydrodynamics; C for transfer to six-boat motorboat racing; unverified for BOAT RACE venue-level data coverage and project-specific predictive benefit.
 - Status: research only; not adopted.
+
+
+## Batch 126 — Audit static course bathymetry and depth confinement as venue-level context
+
+### 1. Evidence and distinction
+- Marine hydrodynamics research shows that water depth relative to hull draft, together with vessel speed and channel confinement, can change resistance, pressure distribution, trim and wake behavior. The relationship is nonlinear and can vary across subcritical, critical and supercritical depth-based Froude regimes.
+- Recent numerical work on planing craft and experimental/numerical work on confined waterways reinforce that depth and lateral boundaries can matter physically, but the studied hulls, speeds and geometries are not equivalent to BOAT RACE hydroplanes. These papers support a hypothesis to investigate, not a direct performance rule for the six racing lanes.
+- This batch is distinct from Batch 100 (tide phase / intraday water-state transitions), Batch 122 (spatially varying surface weather/water observations), Batch 124 (water temperature) and Batch 125 (measured current vectors). It concerns relatively stable venue/course geometry: bathymetry, depth profile, course width, bank/boundary proximity and their measurement uncertainty.
+- Because race courses are managed water areas and public, lane-resolved bathymetry may not be readily available, the first task is a source-coverage audit. No venue depth or lane advantage may be invented from maps, photographs or general geography.
+
+### 2. Candidate data design
+- For each venue, seek authoritative hydrographic or venue engineering records that specify water depth, measurement date, reference datum, spatial resolution, sensor/survey method and whether the values represent maintained course depth or surrounding water.
+- Keep static course geometry separate from dynamic water level, tide, current, wave height and weather. A charted depth at a stated datum is not the same as actual water depth on race day.
+- If supported by source data, represent depth as a spatial profile or grid rather than a single venue average. Record lane/course coordinates and the relationship between measurement locations and start, first turn, backstretch and final turn.
+- Store course width and boundary geometry only where measured/officially documented. Distinguish natural bank, retaining wall, floating boundary, shoal and dredged channel; do not assume a hydrodynamic bank effect without a relevant physical basis.
+- Where hull draft or underwater geometry is not publicly measured for the racing boat, do not calculate a false depth-to-draft ratio. Keep depth and draft fields separate and mark draft unavailable.
+- Treat venue bathymetry as a slow-changing venue attribute with survey date and validity interval. Require re-survey or a source update before assuming it remains current after dredging, construction, sedimentation or other waterway changes.
+- If reliable lane-resolved depth exists, exploratory features may include minimum documented depth along a course segment, depth variation across lanes and depth-change near turns. Avoid deriving features at finer spatial resolution than the source supports.
+- Do not translate large-ship shallow-water formulas or published percentage resistance changes directly into a boat-race speed correction. Hull type, scale, operating regime, water depth and course geometry differ.
+
+### 3. Validation protocol
+- First audit all 24 venues for official depth charts, engineering descriptions, public bathymetric surveys, course dimensions and update dates. Record unavailable venues explicitly; do not fill gaps with nearest-coast or generic map depth.
+- Independently verify coordinate reference systems, vertical datum, units, survey date and whether the depth applies inside the actual racing course.
+- Establish whether depth changes meaningfully over the racing area and whether available resolution can distinguish lane/turn segments. If not, retain only a coarse venue descriptor or reject the feature.
+- Test only venues with credible coverage. Compare baseline predictions against baseline plus verified static bathymetry on the exact same races, using venue-blocked and chronological holdouts.
+- Control for venue identity, course geometry, season, water level/tide, weather and race class. Since a static venue feature is highly confounded with venue identity, use within-venue or carefully designed cross-venue tests to show incremental value beyond a venue intercept.
+- Run negative controls by shuffling venue-depth assignments across venues and by using stale survey versions. Check whether any apparent signal disappears when venue identity and other fixed venue traits are controlled.
+- Evaluate probability calibration, top-three membership, exact-order accuracy and the fixed 3-main + 3-backup ticket hit rate/ROI. Report venue coverage and uncertainty; do not claim 24-venue generalization from a small subset.
+- Require replicated incremental out-of-time benefit and reliable survey provenance before any ticket-selection use. Otherwise keep bathymetry as a documented research covariate only.
+
+### Batch 126 validation warning
+The cited hydrodynamics literature establishes that depth and confinement can affect some vessel hulls, but does not establish the magnitude or even the direction of effects for BOAT RACE hydroplanes. Public, current, lane-resolved depth data across all 24 venues have not been established. No formula or venue-specific depth advantage should be imported from unrelated ship classes. No project-specific hit-rate/ROI gain has been established; no production change is authorized.
+
+- Evidence grade: B for general vessel-depth/confinement physics; C for transfer to BOAT RACE hydroplanes; unverified for official 24-venue bathymetry coverage and project-specific predictive benefit.
+- Status: research only; not adopted.
