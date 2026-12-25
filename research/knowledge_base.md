@@ -5428,3 +5428,34 @@ Can a racer's throttle-control pattern—when they release, maintain, or reapply
 
 ### Batch 150 validation warning
 Official sources confirm the lever's function and describe different turn-control techniques, not the predictive value of replay-derived throttle labels. Hand/lever visibility, frame rate, perspective, occlusion, and simultaneous steering/body movement can make annotation unreliable. Never infer exact throttle position or motor output from video appearance; do not interpret a deliberate release to avoid a collision or manage a start as weak acceleration. No hit-rate or ROI improvement is established, and production logic remains unchanged.
+
+
+## Batch 151 — Partial pooling for sparse racer × venue × course effects
+### Research question
+Can the probability model retain genuine racer-specific and venue/course-specific tendencies without overreacting to tiny samples? The target is sparse interaction effects (for example, a racer's performance at one venue from one course), not a blanket venue adjustment.
+
+### Evidence and rationale
+- Hierarchical/partial-pooling models provide a middle ground between complete pooling (one common effect) and no pooling (independent estimates for every subgroup). Estimates for small-sample groups are pulled toward a broader parent estimate, while groups with more evidence retain more of their own signal.
+- The Stan case study on repeated binary trials explains partial pooling and evaluates predictive calibration and uncertainty; sports-performance literature also highlights repeated-measure dependence and the need for group-aware validation.
+- This is relevant to boat racing because 24 venues × 6 courses × many racers creates a large number of thinly sampled intersections. A raw subgroup hit rate can look extreme from only a few starts and should not be treated as a stable tendency.
+- This is not the same as Batch 081 (context-adjusted contribution), 083 (career trajectory), 096 (cross-venue transfer), 101 (correlated-feature importance), or 106 (pairwise matchup). Batch 151 addresses estimation stability when a potentially useful subgroup has limited observations.
+
+### Candidate model design
+1. Keep the current frozen probability model and the traditional score model as immutable baselines.
+2. For a clearly defined outcome (start execution, top-3 finish, or ordered finishing position), estimate nested effects: global baseline → venue effect → course-within-venue effect → racer effect → racer-by-venue/course interaction. Use only hierarchy levels supported by the actual sample and identifiers.
+3. Apply stronger shrinkage to sparse interactions and allow data-rich effects to move farther from the parent estimate. Estimate shrinkage from training data only; do not hand-pick it from test outcomes.
+4. Include recency only as a separately tested time component. Do not let recent form silently replace the longer-run racer effect.
+5. Preserve uncertainty intervals and sample counts for every subgroup. If a subgroup has too little evidence, return a parent-level estimate rather than a confident fabricated local rule.
+6. For six-boat race probabilities, integrate the adjusted racer strengths into a coherent joint finishing-order model; do not independently modify six marginal probabilities in a way that breaks probability mass or ordering coherence.
+7. Avoid duplicate counting: if venue/course or racer tendencies are already represented in the model's features, test incremental interaction effects conditionally rather than adding the same signal twice.
+
+### Validation gate
+- First audit whether the current historical data has reliable racer IDs, venue, actual course, start/finish outcomes, and time-ordered prediction cutoffs. Report sample counts and missingness by hierarchy level.
+- Compare on identical chronological holdouts: current frozen probability model; pooled model; no-pooling subgroup estimates; partial-pooling model. Tune all hyperparameters inside training windows only.
+- Also run leave-one-meeting-out and, where feasible, leave-one-venue-out tests to distinguish within-known-group performance from transfer to unseen groups.
+- Score probability quality with log loss and Brier score plus calibration by sample-size band; then assess ordered finish probabilities, 3-main/3-backup hit rate, ROI, and drawdown at the same stake and odds/payout convention.
+- Use bootstrap or posterior intervals clustered by meeting/date; do not treat all races as independent observations.
+- Require a meaningful out-of-sample gain across multiple time blocks, no material calibration harm, and no single-venue dependence before considering adoption. Keep the new layer in shadow mode until that gate passes.
+
+### Batch 151 validation warning
+Partial pooling is a candidate method, not a demonstrated improvement for this repository. The cited methodological examples do not use boat-race data. Small samples should widen uncertainty and shrink estimates; they must not be used to invent a racer tendency. No hit-rate or ROI gain is established, and this note does not authorize production changes.
