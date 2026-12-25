@@ -5521,3 +5521,36 @@ Are the live probability model's predicted probabilities reliable not only overa
 
 ### Batch 153 validation warning
 Calibration is not the same as increasing hit rate or ROI. A probability correction can improve log loss while leaving the selected tickets unchanged, or can improve aggregate calibration while worsening a small venue subgroup. Sparse subgroup results need wide uncertainty intervals and shrinkage; they must not become confident venue rules. No measured repository-specific gain is established. Production logic remains unchanged.
+
+
+## Batch 154 — End-to-end point-in-time feature availability and replay-leakage audit
+### Research question
+Can every feature used for a boat-race prediction be proven to have been available at that prediction's actual decision time, including official before-information snapshots, changing exhibition/course data, derived racer statistics, and later corrections? Does historical evaluation replay the exact information vintage rather than the latest version now stored?
+
+### Repository inspection and concrete findings
+- Inspected the current research-branch `main.py`, `snapshot_storage.py`, and `trifecta_live_model.py`. This is a code-path audit, not a claim that a measured prediction result is wrong.
+- `load_official_beforeinfo_map()` reads official snapshots for the date and chooses the latest `captured_at` per race. `race_with_official_beforeinfo()` overlays the snapshot's `course_number` and `exhibition_time` into the race preview supplied to the probability model.
+- The probability-shadow row stores `official_snapshot_captured_at`, `official_snapshot_minutes_left`, and `generated_at`, which is a useful start for lineage. In the current live flow, the map is loaded before the race loop and the row's generation time is recorded during that loop; this ordering makes the selected snapshot plausibly pre-generation for that run.
+- However, the selection function itself does not accept a prediction cutoff or explicitly assert `captured_at <= generated_at`. It selects the latest snapshot available in the loaded store, not the latest snapshot explicitly constrained to an arbitrary historical prediction timestamp. Therefore, a replay reconstructed later from mutable/latest snapshot data could accidentally give an earlier prediction a later exhibition or course observation.
+- `record_prediction_snapshots()` stores the race payload and prediction together with a `captured_at` timestamp, while official snapshots are a separate stream. A historical replay must join these streams by race key and decision cutoff, not merely by race key or by taking the latest row.
+- `snapshot_storage.latest_by_race()` also defines "latest" by capture time for a race; this is appropriate for current-state retrieval but is not by itself a point-in-time historical join.
+- The probability feature builder consumes racer stats, motor rate, average start timing, exhibition time, age, and course assignment. For every one of these, event date alone is insufficient: the audit needs the time the value became observable from the source, not just the time the underlying event occurred.
+
+### Candidate logic and data-pipeline improvements
+1. Define one immutable `prediction_cutoff_at` for each forecast and pass it explicitly into every feature/snapshot retrieval function. Do not derive the cutoff independently at multiple points in the loop.
+2. Add a point-in-time selector: for each race and feature stream, choose the latest observation with a valid `captured_at <= prediction_cutoff_at`; reject future, malformed, timezone-ambiguous, or missing timestamps rather than silently using them.
+3. Preserve both `event_time` (when the underlying race/statistic occurred) and `available_at` / `captured_at` (when this source made the value available). For corrected or revised source values, retain immutable versions instead of overwriting historical values.
+4. Freeze the complete feature vector actually passed to inference, its source snapshot IDs/timestamps, model version, feature-code version, cutoff, and generated time. A stored prediction list alone is not a substitute for the feature vector that produced it.
+5. Add an automated invariant test that deliberately inserts a later official snapshot and verifies that a replay at an earlier cutoff returns exactly the earlier feature values and unchanged predictions. Also test equal timestamps, timezone offsets, missing timestamps, duplicate snapshots, and late-arriving corrections.
+6. Run a leakage ablation on the same chronological holdout: (a) existing replay, (b) strict point-in-time replay, and (c) feature-family removal for any stream whose availability cannot be established. Compare feature parity, top-three log loss/Brier, six-ticket coverage, fixed 3-main/3-backup hit rate and ROI. Keep payout settlement and race inclusion identical.
+7. Audit rolling statistics and racer-level aggregates separately: ensure the target race is excluded, and that each historical value uses only races whose results had already been published/ingested by the forecast cutoff. A race that finished earlier is not necessarily a statistic already available in the source feed.
+8. Keep this audit diagnostic/shadow-only until the same historical races can be reconstructed from immutable snapshots. If the old source vintage was never retained, mark those rows unreconstructable instead of substituting today's value.
+
+### Validation gate and team handoff
+- Knowledge team: maintain a field-by-field registry of source, event time, availability time, capture time, update/correction behavior, and intended decision cutoff.
+- Logic team: implement the cutoff-aware selector and immutable feature-vector capture as an isolated candidate; do not change the production predictor as part of this research note.
+- Validation team: run the late-snapshot injection test and strict point-in-time replay on chronological, meeting-separated holdouts. Report how many rows are fully reconstructable, how many are excluded, and whether predictions change.
+- Integration team: accept only if the audit passes, the evaluation is reproducible, and any claimed metric change survives untouched out-of-sample testing. If predictions change but metrics do not improve, retain the audit fix only if it corrects a demonstrated validity defect; do not market it as a hit-rate/ROI improvement.
+
+### Batch 154 validation warning
+The inspected live ordering does not establish that the current production inference is using future information: the official snapshot map is loaded before predictions are generated, and timestamps are recorded. The concrete gap is that the selector is not cutoff-parameterized and the repository needs an explicit, automated proof that historical reconstruction cannot use later snapshots. No leakage-caused performance inflation, hit-rate gain, or ROI gain has yet been measured. This batch authorizes an audit/candidate test only; production logic remains unchanged.
