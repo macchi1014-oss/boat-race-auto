@@ -3969,3 +3969,37 @@ The cited datasets are descriptive analyses from independent racing-data sites, 
 
 - Evidence grade: B for convergent large-sample descriptive evidence; C for the proposed racer-specific hierarchical transfer model; untested for project-specific finishing-order and six-ticket value.
 - Status: research only; not adopted.
+
+
+## Batch 109 — Test whether start-time volatility matters differently by actual course and tactical role
+
+### 1. Evidence and motivation
+- A recent all-24-venue descriptive analysis covering 55,171 races reports a large raw difference in inside-course win rates between racers grouped by historical ST variance. The difference narrows substantially after matching/stratifying by annual win rate and average ST; within the matched groups the reported inside-course gap is much smaller (roughly 3.4 percentage points on average).
+- In the same analysis, the relationship appears concentrated on the inside: higher ST variability is associated with more late starts and lower inside win rates, while courses 2–4 show little or no consistent difference in the reported comparison. The author suggests a tactical explanation: an inside boat may be more vulnerable when its start is late, while an outside boat may sometimes benefit from taking a higher-variance aggressive start.
+- This is descriptive, non-peer-reviewed evidence and does not establish causality. It is nevertheless a useful refinement to Batch 108: start volatility should not automatically be treated as one global racer penalty. Its value may depend on actual course and tactical role, and much of the raw association may be explained by ability and average ST.
+- Official BOAT RACE explanatory material also identifies average ST, F/L records and motor performance as distinct race-card information, supporting the need to keep start behavior and equipment context separately represented rather than collapsing them into a single rating.
+
+### 2. Candidate design
+- Define historical ST volatility using only valid official starts before the prediction cutoff. Keep mean ST, variance/standard deviation, late-start tail probability and active-F state as separate variables.
+- Estimate volatility within racer and actual-entry-course contexts where sample size permits. Do not use boat number as a substitute for actual course when lane changes occur.
+- Test a course-by-volatility interaction, with particular attention to the inside (actual course 1) versus outside courses. Treat course 2–6 separately where enough observations exist; do not assume all outside roles are identical.
+- Control for racer ability/form, average ST, class, experience, active F count, venue, race grade, motor state, opponent composition and water/weather conditions. Use hierarchical shrinkage so small course-specific histories do not create extreme volatility estimates.
+- Separate the mechanism into two stages: (A) probability of a materially late official start given the racer's context-adjusted ST distribution; (B) how that start state changes first-turn position and finishing-order probabilities by actual course. Do not directly convert volatility into a fixed finish-position penalty.
+- Test whether a high-variance inside racer is especially exposed to being overtaken by adjacent outside boats, while allowing that the same volatility may have a different or negligible effect for an outside racer. Any such interaction must be estimated from race-level joint outcomes, not inferred from marginal win rates alone.
+- Keep Batch 108's exhibition-to-official transfer coefficient distinct from official-ST volatility. A racer may have a stable official ST but poor exhibition transfer, or variable official ST despite a consistent exhibition pattern.
+- Do not treat the recent descriptive percentages as universal thresholds. Learn cutoffs and shrinkage from training data only, or use continuous standardized volatility.
+
+### 3. Validation protocol
+- Rebuild the historical ST distribution using strict as-of timestamps, excluding F/L and abnormal starts from the ordinary-start variance estimate while retaining their separate state indicators. Audit actual-course accuracy and minimum sample counts.
+- Use chronological, meeting-blocked holdouts. Estimate racer/course volatility only from earlier races; prevent the test race or later races from contributing to the feature.
+- Compare: (A) baseline with mean/course-specific ST; (B) add global racer volatility; (C) add actual-course-by-volatility interaction; (D) add late-start tail probability and first-turn transition model. Keep race eligibility and all other inputs identical.
+- Report calibration of late-start probabilities and first-turn position by actual course, then coherent full finishing-order probability quality. Check whether any apparent inside effect survives adjustment for racer ability and mean ST.
+- Run negative controls by shuffling racer volatility within matched ability/mean-ST/venue strata. If the interaction persists after identity shuffling, it may be a context artifact rather than a racer-specific effect.
+- Evaluate the fixed 3-main + 3-backup portfolio on identical settled races; report hit rate, ROI, payout concentration and drawdown separately, with meeting/day-clustered uncertainty intervals. Show main and backup independently.
+- Require repeated out-of-time gains across multiple venues and periods. If the feature only explains late starts or first-turn position but not final-order probabilities or ticket outcomes, retain it as a diagnostic/uncertainty signal only. No global penalty should be adopted from one descriptive analysis.
+
+### Batch 109 validation warning
+The 55,171-race all-venue analysis is a recent descriptive note, not a peer-reviewed causal study; its reported effect attenuates after matching ability and mean ST, and course-specific sample sizes and selection rules need independent reproduction. The official BOAT RACE page is explanatory material, not predictive validation. No evidence here establishes a project-specific hit-rate/ROI gain. No production change is authorized.
+
+- Evidence grade: B/C for recent direct descriptive evidence; A for official definitions/context of race-card inputs; untested for the proposed course-conditioned volatility feature.
+- Status: research only; not adopted.
