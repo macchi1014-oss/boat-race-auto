@@ -3555,3 +3555,38 @@ The cited domain-adaptation and hierarchical-Bayesian sources support general tr
 
 - Evidence grade: A/B for general domain-adaptation risks and methods; C for venue similarity and predictive value until tested on Japanese boat-race data.
 - Status: research only; not adopted.
+
+
+## Batch 097 — Treat pari-mutuel odds as a time-stamped market benchmark, not ground truth
+
+### 1. Evidence and motivation
+- Pari-mutuel prices aggregate the wagers of many participants, so they can contain information not present in an individual feature set. Economic research on pari-mutuel markets explains how final pool shares and realized outcomes relate, while also showing that market probabilities need not be perfectly calibrated.
+- The American Economic Review paper “Surprised by the Parimutuel Odds?” discusses the favorite–longshot pattern and the information revealed by realized pool shares. Its theoretical and empirical setting is horse-race pari-mutuel betting, not Japanese motorboat racing.
+- A review of sports-betting research finds that favorite/longshot patterns vary by market structure and number of possible outcomes. Findings from fixed-odds bookmaker markets must not be transferred mechanically to pari-mutuel markets or to BOAT RACE trifecta odds.
+- Therefore, odds should be tested as a separate consensus signal and benchmark. They are not labels, objective probabilities, or proof that a low-odds combination is good value.
+
+### 2. Candidate design for this project
+- Capture odds only with an explicit timestamp and prediction cutoff. Never use final odds, post-start updates, or any snapshot unavailable at the intended decision time.
+- Keep separate fields for market type and odds type: win/place, exacta, trifecta, and any other pool must not be mixed. A trifecta payout quote is not interchangeable with a single-boat win probability.
+- Build a market-only baseline and compare it with the existing racer/engine/course/flow model on exactly the same settled races.
+- Where a complete and internally consistent set of combination odds is available, test a carefully normalized implied distribution as a market benchmark. Record the normalization method and pool/take assumptions; do not call raw inverse odds “true probability”.
+- For combination markets, compare market ranking and probability mass at the ticket-set level. Do not derive a three-boat joint probability by multiplying independent boat probabilities; finishing positions are mutually exclusive and dependent.
+- Test whether the model adds information beyond the market: compare model-only, market-only, and a restrained blend. Estimate blend weights using training data only and retain a market feature only when it improves out-of-sample probability quality or the fixed six-ticket decision.
+- Track odds movement between an earlier snapshot and the final pre-start snapshot as a distinct feature. The movement may reflect new information, changing pool composition, or noise; it must not be assumed to be smart money.
+- Measure market disagreement: flag races where the model strongly disagrees with the market, then evaluate those cases by venue, field size, odds range, and confidence. Disagreement is a diagnostic cohort, not an automatic longshot signal.
+- Preserve the project's upside behavior by testing whether market information improves selection of the six combinations without simply removing all high-payout candidates. Evaluate main and backup tickets separately.
+
+### 3. Validation protocol
+- Freeze prediction time, odds snapshot time, odds source, market type, and ticket construction. Reject records whose odds timestamp is missing or later than the cutoff.
+- Use chronological walk-forward evaluation with identical race joins. Compare model-only, market-only, and blended challengers on the same races.
+- Evaluate probability quality with log loss/Brier score and calibration where valid market probabilities can be constructed; evaluate ranking separately from calibration. For the fixed 3-main + 3-backup portfolio, report hit rate, ROI, payout distribution, and drawdown.
+- Report results by venue, odds band, market type, and model-market disagreement. Use paired uncertainty estimates clustered by meeting/day; do not select a blend from pooled ROI alone.
+- Re-estimate any market calibration or blend weights over time. Do not assume a historical favorite/longshot pattern is stable or applies to this market.
+- Stress-test missing snapshots, stale odds, low-liquidity pools, late odds movement, refunds/voids, and changes in the odds feed. Missing market data must not silently become a zero or a neutral odds value.
+- Require repeated improvement in untouched chronological windows and sufficient settled samples before considering adoption. A market signal that improves probability scores but worsens the six-ticket return profile must be reported as a trade-off, not a win.
+
+### Batch 097 validation warning
+The cited literature supports using pari-mutuel odds as an information-rich but potentially biased benchmark. The cited studies are primarily about horse racing and general sports-betting markets; they do not demonstrate predictive or ROI gains for Japanese motorboat racing, BOAT RACE trifecta odds, or this project's six-ticket strategy. Odds-feed availability, timestamp integrity, pool mechanics and calibration must be verified from the project's own records. No hit-rate/ROI improvement is claimed and no production change is authorized.
+
+- Evidence grade: A/B for general pari-mutuel market-information and bias concepts; C for transfer to Japanese boat-race prediction; untested for project-specific benefit.
+- Status: research only; not adopted.
