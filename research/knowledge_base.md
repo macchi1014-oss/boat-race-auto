@@ -6514,3 +6514,49 @@ A separate control workflow replayed the exact same race object and official sna
 - The earlier main-branch 425-row equality count and this branch's 315-row matched replay are different dataset snapshots; use the matched 315-race control for causal attribution.
 
 **Status: source audit and matched 315-race control completed; previous course-only attribution withdrawn; exhibition-only remains shadow-only; no positive ROI or production improvement established.**
+
+
+## Batch 179 — Venue × assigned-course prior: strict same-snapshot forward test with fixed six-ticket evaluation
+
+Built an explicit course-aware research scorer because the legacy `predict_race()` does not consume `course_number`. The candidate estimates historical win frequency by venue × assigned course, shrinks the venue estimate toward the global course prior (Laplace smoothing, fixed alpha=20), then blends the course-prior rank with the mean rank of national/local win rates.
+
+### Point-in-time and leakage controls
+- Source: `data/racer_history.csv` joined to settled `data/race_results.csv`.
+- A race is eligible only when all six entrants have six unique `snapshot_course_number` values, all six rows share the same nonblank `snapshot_captured_at`, and all six positive `snapshot_minutes_before_deadline` values agree within 0.05 minutes.
+- Training: 401 races, whole dates 2026-12-02–15 (14 dates).
+- Untouched test: 239 races, whole dates 2026-12-16–21 (6 dates).
+- Training course priors are expanding-window out-of-fold: each training date uses only earlier dates. Test priors use training dates only.
+- Blend weight selected on training six-ticket hit rate (then top-1 winner ranking), not ROI. Selected course-prior weight = 0.4.
+- Ticket policy held fixed at 3 main + 3 backup, 600 yen per race. Baseline is a research comparator using mean national/local win-rate ranks; it is not the complete production model.
+
+### Untouched test results
+| Method | Hits / 239 | Six-ticket hit rate | ROI |
+|---|---:|---:|---:|
+| National/local rank baseline | 34 | 14.23% | 31.30% |
+| Venue × course prior only | 43 | 17.99% | 70.38% |
+| Hybrid (course weight 0.4) | 52 | **21.76%** | 52.78% |
+
+Hybrid vs baseline: +7.53 percentage points hit rate, +10.88 pp top-1 winner rank accuracy, +21.48 pp ROI. Both baseline and hybrid remain materially loss-making; the candidate does not establish positive expected returns.
+
+### Robustness and timing caveats
+- Paired results: hybrid-only hits 26 races; baseline-only hits 8.
+- Whole-date block bootstrap (5,000 resamples across six test dates): 95% interval for hit-rate difference +3.02 to +10.93 pp. ROI-difference interval -0.36 to +41.17 pp, which includes zero; ROI gain is not statistically established.
+- Hybrid hit rate exceeded baseline on 5 of 6 test dates; one date (Dec 16) was worse.
+- Lead-time subgroup results were not uniform:
+  - 0–1 min: baseline 12.07%, hybrid 22.41% (n=58)
+  - 1–3 min: 14.17%, 21.67% (n=120)
+  - 3–5 min: 20.45%, 13.64% (n=44; hybrid worse)
+  - 5+ min: 5.88%, 41.18% (n=17; too small to trust)
+- This heterogeneity means a single 0.4 blend weight is not yet a safe deployment setting. The 3–5 minute result in particular requires a training-only time-conditioned weight experiment and another untouched forward window.
+
+### Decision
+**SHADOW CANDIDATE ONLY — do not merge into production.** The hit-rate signal is promising on this holdout, but the sample spans only six test dates, the lead-time effects vary, and ROI uncertainty includes no improvement. Next: train-only freshness-conditioned weight selection, then a new untouched-date test; compare directly against the full live six-ticket model before any adoption.
+
+Artifacts and run:
+- Workflow run: https://github.com/macchi1014-oss/boat-race-auto/actions/runs/51813684653
+- Artifact ID: 17859251726
+- Script: `venue_course_prior_forward_validation.py`
+- Workflow: `.github/workflows/venue-course-prior-forward-validation.yml`
+- Script commit: `ce63cc6`; script content SHA `eeb129301afa590cc88087510f1359adf02baf32`
+
+**Status: strict same-snapshot forward test and paired date-block robustness completed; promising hit-rate candidate, no proven ROI improvement, production unchanged.**
