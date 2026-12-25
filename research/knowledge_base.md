@@ -6723,3 +6723,30 @@ Source: data/race_snapshot_capture_diagnostics.json; audit scope is the first 10
 - No hit-rate or ROI improvement was tested or demonstrated; this is a data-coverage result only.
 
 **Status: 1,621 paired races / 11 observed dates; +18 valid cells (+0.06pp) in one race; HOLD; no prediction-performance gain established.**
+
+
+## Batch 186 — Six-ticket ordering integrity and upside-location audit (2026-12-26)
+
+### Purpose
+Check whether the stored order of the three main and three backup combinations carries a stable realized signal, and whether the historical high-payout reserve is concentrated in particular ticket positions. This is a diagnostic of the existing six-ticket portfolio, not a proposed reordering rule.
+
+### Method
+- Joined `data/predictions.csv` to `data/race_results.csv` on date, stadium, and race number.
+- Included settled rows with a winning combination and payout: 4,255 matched races, covering 2026-11-24 through 2026-12-21.
+- For each hit, recorded the exact position (1st/2nd/3rd) in main_candidates or backup_candidates. A race can appear once in each group if the same winning combination is duplicated across groups; therefore group-position counts must not be summed as unique race hits.
+- Split by selection_model to avoid blending the legacy blank-label period with the later pairwise model. The sample contained 3,701 blank-label rows, 501 `pairwise_plackett_luce_2025_v1`, and 53 partial-course rank-point rows.
+
+### Results
+- Main hit positions: 1st 185, 2nd 170, 3rd 149 (504 main hits in total).
+- Backup hit positions: 1st 118, 2nd 99, 3rd 84 (301 backup hits in total).
+- Main/backup group hit counts overlap; there were 648 unique races with at least one hit in either group.
+- Legacy blank-label subset: main positions 136 / 131 / 117; backup 103 / 81 / 80. This preserves a clear main-ticket order gradient, while backup hit counts also decline by slot.
+- Pairwise model subset: main positions 48 / 39 / 31; backup 14 / 18 / 4. Main order gradient remains visible, but backup position 2 slightly exceeds position 1 in this smaller sample.
+- Payouts >= ¥10,000 in the legacy blank-label subset: main positions 1/2/3 = 1/5/4; backup positions 1/2/3 = 4/8/6. The later pairwise subset had no >=¥10,000 hit in these position counts.
+- Across all rows, backup positions 2 and 3 account for 14 of the 18 legacy high-payout hits, while main positions 2 and 3 account for 9 of 10. These are realized outcome frequencies, not a causal effect of slot position.
+
+### Interpretation and decision
+- Do not shuffle or reverse ticket order: observed main hit frequency declines with position in both the legacy and pairwise subsets. The backup ordering is less stable, especially in the pairwise sample, and needs a larger out-of-time sample before any positional change.
+- Preserve the existing backup portfolio's upside function for now: the historical high-payout hits are disproportionately found outside backup slot 1, but the evidence does not show that moving those tickets would improve fixed-budget hit rate or ROI.
+- HOLD: no ticket-selection, ordering, staking, or production changes. This audit does not establish a hit-rate or ROI improvement; it only supports retaining current ordering pending stronger prospective validation.
+- Limitations: realized hit position is conditioned on the current selector's output; payout counts are sparse and heavy-tailed; date-level dependence and market odds are not controlled; the 53 partial-course rows are too few for policy inference.
