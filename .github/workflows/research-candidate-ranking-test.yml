@@ -7,6 +7,8 @@ on:
     paths:
       - "main.py"
       - "tests/test_candidate_ranking_capture.py"
+      - "tests/test_hybrid_candidate_policy.py"
+      - "research/hybrid_candidate_policy.py"
       - ".github/workflows/research-candidate-ranking-test.yml"
       - "requirements.txt"
   workflow_dispatch:
@@ -32,7 +34,9 @@ jobs:
           if [ -f requirements.txt ]; then
             pip install -r requirements.txt
           fi
-      - name: Compile prediction module
-        run: python -m py_compile main.py
-      - name: Run candidate ranking capture tests
-        run: python -m unittest discover -s tests -p "test_candidate_ranking_capture.py" -v
+      - name: Compile prediction and research policy modules
+        run: python -m py_compile main.py research/hybrid_candidate_policy.py
+      - name: Run candidate ranking and hybrid policy tests
+        run: |
+          python -m unittest discover -s tests -p "test_candidate_ranking_capture.py" -v
+          python -m unittest discover -s tests -p "test_hybrid_candidate_policy.py" -v
