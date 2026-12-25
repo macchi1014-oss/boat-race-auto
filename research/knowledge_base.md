@@ -3660,3 +3660,39 @@ The cited conformal-prediction literature supports methods for uncertainty sets 
 
 - Evidence grade: A/B for general conformal uncertainty methods; C for sequential/dependent application; untested for boat-race-specific predictive benefit.
 - Status: research only; not adopted.
+
+
+## Batch 100 — Model intraday water-state transitions, tide phase and local wind shifts
+
+### 1. Evidence and motivation
+- Official BOAT RACE material describing Miyajima notes that the venue can experience a substantial tidal range, that tidal current can disturb start timing, and that wind direction may reverse between earlier and later races in the same day. It also describes venue-layout features that can make starting position and acceleration timing more difficult.
+- Official racer interviews on venue strategy emphasize checking wind direction and strength on the day and reassessing each race rather than assuming a whole-day average remains valid.
+- This is direct Japanese boat-race context, but the source is a venue-specific qualitative account, not a controlled statistical estimate of the causal effect of tide or wind transitions across all 24 venues.
+- Existing weather-snapshot work addresses time-varying wind and weather. This batch adds the distinct idea of modeling the *state transition* of the water and local conditions over the meeting, including tide phase/current where relevant, rather than treating each race's weather snapshot as an isolated row.
+
+### 2. Candidate design
+- Create a venue capability table identifying which venues have meaningful tide/current exposure and which have reliable, time-stamped tide or current observations. Do not apply tide features uniformly to all 24 venues.
+- For tide-sensitive venues, encode predicted/observed tide phase, rising/falling direction, time relative to high/low water, and current direction/strength only when the source and timestamp are reliable. Keep astronomical tide predictions distinct from observed local current.
+- For every race, preserve the exact observation time for wind direction, wind speed, wave height and water condition. Derive change-from-prior-race features only when both observations are valid and close enough in time.
+- Represent wind as a vector (not only a compass label) and calculate whether it is shifting, strengthening or weakening relative to the course orientation. Preserve venue-specific course orientation; a north wind does not mean the same thing at every venue.
+- Add meeting-day transition features: wind-direction reversal, speed change, wave-height change, tide turning point, and elapsed time since the last reliable observation. Treat missing or stale observations as unknown, not calm conditions.
+- Test interactions with actual entry course, exhibition start position/ST, racer start reproducibility, and venue-specific geometry. A changing current or wind may affect the start and first turn differently; do not assume a single universal coefficient.
+- Separate slow-moving baseline venue characteristics from transient race-state changes. Do not let a one-day unusual condition rewrite the long-term venue profile.
+- Use transition features first as a race-context adjustment and uncertainty flag. Only allow them to change finishing-order probabilities or the six-ticket portfolio if they add stable out-of-sample value.
+- Keep video observations optional and corroborative; the feature pipeline should work from accessible structured records wherever possible.
+
+### 3. Validation protocol
+- Identify tide-sensitive venues before testing and pre-register the relevant tide/current features. Compare tide-aware and no-tide models only on the same eligible races.
+- Use chronological meeting-blocked validation. Ensure the observation timestamp precedes the prediction cutoff; never use post-race weather or tide readings.
+- Compare isolated snapshot features against transition features and against a venue-specific time-of-day baseline. This tests whether the *change* itself adds information beyond the current condition.
+- Evaluate start-related intermediate outcomes (ST deviation, actual entry course, false/late start where available) separately from final finishing order. Do not infer a causal mechanism from correlation alone.
+- Report per-venue and tide-phase sample counts, calibration, log loss/Brier score, six-ticket hit rate, ROI and uncertainty intervals. Use meeting/day cluster-aware estimates.
+- Test robustness to observation gaps, forecast-versus-observation differences, daylight/time-of-day effects, season, and changes in race schedule. Avoid confounding tide phase with race number or time of day.
+- Run ablations: no environment features; wind snapshot only; wind transition; tide phase only; combined wind+tide transition. Require incremental gains across multiple future windows, not a single venue/day.
+- If only one tide-sensitive venue benefits, retain a venue-specific research rule rather than claiming a universal 24-venue improvement. No production adoption without sufficient sample size and a separate approval gate.
+
+### Batch 100 validation warning
+The official sources establish that tidal current and changing wind can matter at specific venues such as Miyajima, and that conditions should be reassessed during the day. They do not quantify a general predictive edge or establish that these features improve Japanese boat-race hit rate or ROI. Tide/current data availability, timestamp alignment, venue applicability and confounding with time of day must be tested. No performance gain is claimed and no production change is authorized.
+
+- Evidence grade: A for official venue-specific operational context; C for predictive utility until tested across race records.
+- Status: research only; not adopted.
