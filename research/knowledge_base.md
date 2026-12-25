@@ -4496,3 +4496,39 @@ The Biwako page demonstrates spatially separated local weather observations, whi
 
 - Evidence grade: A/B for the existence of venue-specific spatial observations and water-surface context; C for proposed gradient features; untested for project-specific six-ticket benefit.
 - Status: research only; not adopted.
+
+
+## Batch 123 — Preserve finish-time margins as a graded outcome, not only ordinal finishing positions
+
+### 1. Evidence and motivation
+- Official BOAT RACE result pages expose ordered finishing places and recorded race times for classified boats, alongside start information and the official winning combination. The published result is richer than a single six-boat permutation, although not every boat necessarily has a displayed time in every result.
+- The result time is a race-level elapsed time for each classified boat, not a direct measurement of the gap at the finish line. Differences between displayed times can be used only as a coarse margin proxy after verifying timing definition, rounding precision and which boats have valid times.
+- The official English BOAT RACE explanation describes the 1800 m race as three laps of 600 m and confirms that the contest is decided by boats racing around the two turn markers. Final time therefore reflects the full race, including start, turns, incidents and pace, rather than isolated finish-line speed.
+- This batch is distinct from Batch 092 (coherent full finishing-order probabilities) and Batch 095 (abnormal/incident outcomes): it proposes retaining the degree of separation between classified positions as an auxiliary learning target, to distinguish a narrow miss from a decisive miss and improve error diagnosis. It must not replace official order or settlement labels.
+
+### 2. Candidate design
+- Store official finishing rank, raw displayed race-time string, parsed numeric time, time precision, missing-time reason where known, official result status and source timestamp as separate fields.
+- Preserve the original time string and parsing audit trail. Do not silently convert blank, non-finisher, disqualified, withdrawn or incident-affected rows to zero or an imputed time.
+- Derive pairwise time differences only when both boats have valid, comparable official times from the same race and the timing convention is confirmed. Label the measure displayed_elapsed_time_gap, not finish_line_gap.
+- Because displayed times may be rounded (for example, to tenths of a second), treat small differences within display resolution as interval-censored/ambiguous rather than exact physical margins. Do not infer sub-tenth ordering from rounded values; official rank remains authoritative.
+- Use time-gap target as an auxiliary task: estimate whether predicted first/second/third boats were close to or far from the actual rank boundary, and whether a wrong ordering was a near miss or a large performance separation.
+- For a predicted 3-boat set, calculate separate diagnostics for correct top-three membership, exact ordered trifecta, pairwise order inversions, and time-gap-weighted severity of each inversion. Keep these as separate metrics; do not collapse them into one score that hides exact ticket performance.
+- Where all six boats have comparable times, examine within-race normalized gaps (e.g. relative to the race median or winner's time) to reduce distortion from venue/day speed conditions. Where only some boats have times, avoid treating the observed subset as a complete six-boat pace ranking.
+- Evaluate whether margin residuals identify systematic model weaknesses: underestimated dominant leaders, overestimated late challengers, incorrect first-turn scenario, or a predicted close contest that became decisive. These are post-race diagnostics, not features available before the race.
+- If video or intermediate timing is available from an authorized source, keep it as a separate higher-resolution label. Never pretend final race time reveals exact first-turn or finish-line separation.
+
+### 3. Validation protocol
+- Audit a sample across venues and race classes to confirm which finishers receive official time values, time precision, blank-value conventions and whether timing precision changed historically.
+- Reconcile parsed data against the official result page. Check that parsed order and settlement outcome match the official record before computing any margin metric.
+- Compare exact same settled races and same prediction snapshots. Baseline model uses ordinal outcomes only; auxiliary model adds margin-based training/diagnostics. Keep all inputs strictly pre-race; post-race times may only be labels.
+- Use chronological and meeting-blocked holdouts. Evaluate whether auxiliary margin targets improve probability calibration, top-three membership, exact-order log loss/rank score and the fixed 3-main + 3-backup ticket hit rate/ROI.
+- Report relationship between margin error and actual ticket miss type. A near miss must not be counted as a hit, and any weighted diagnostic must not alter official return calculation.
+- Run sensitivity tests to displayed rounding: exclude near-resolution gaps, treat them as intervals, and compare with raw numeric subtraction. If the result depends on arbitrary treatment of rounded ties, reject the metric.
+- Stratify by venue, race class, weather, incident status and number of boats with valid times. Avoid comparisons driven by selective missingness among lower finishers.
+- Require consistent out-of-time improvement on the same race sample before adding the auxiliary target to training. If it only improves post-race explanation, keep it as an evaluation diagnostic rather than a ticket-selection input.
+
+### Batch 123 validation warning
+Official result pages establish that finishing order and displayed race times are available for at least some classified boats. They do not establish that displayed elapsed-time differences equal precise finish-line margins, nor that all six boats always have comparable times. Timing precision, rounding, missingness and historical consistency require a multi-venue audit. No project-specific hit-rate/ROI gain has been established; no production change is authorized.
+
+- Evidence grade: A for official result order/time fields; B for the three-lap race structure; C for proposed margin-based auxiliary labels; untested for project-specific six-ticket benefit.
+- Status: research only; not adopted.
