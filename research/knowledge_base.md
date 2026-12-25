@@ -5295,3 +5295,38 @@ Within the same assigned motor and race meeting, does a racer's propeller setup/
 
 ### Batch 146 validation warning
 Official guidance confirms that racers can adjust supplied propellers, but it does not provide a complete, standardized, timestamped history of each adjustment or prove that more adjustment improves performance. Do not infer undocumented propeller geometry, treat adjustment frequency as skill, or credit a racer's setup with gains that may be due to motor allocation, meeting progression, weather, or reporting bias.
+
+
+## Batch 147 — Treat motor tilt angle as a declared setup choice with course- and phase-dependent trade-offs
+
+### Research question
+Does the declared motor-to-hull tilt angle add predictive information when interpreted as a setup choice that trades initial acceleration/turning stability against straight-line extension, conditional on venue rules, racer tactics, weather, and race scenario?
+
+### Evidence and rationale
+- Official BOAT RACE guidance defines tilt as the angle at which the motor is mounted to the boat and states the commonly used discrete settings (approximately -0.5° through 3°, subject to venue restrictions). It describes smaller angles as generally favoring initial acceleration and larger angles as generally favoring straight-line extension.
+- Official guidance also notes that the usable angle range differs by racecourse. Therefore, a raw tilt value is not directly comparable across venues without the venue's allowed range and race-date rule context.
+- Official material on racer maintenance says racers prepare motors and propellers in light of venue characteristics, weather, and their own racing style. Tilt should therefore be treated as a deliberate setup decision, not an intrinsic motor-quality or racer-ability rating.
+- Engineering and racing sources on other planing craft similarly describe setup trade-offs among acceleration, top speed, running attitude, and handling, but their hulls, propellers, and race formats differ. Their quantitative effects must not be transferred to Japanese boat racing.
+- Batch 146 concerns propeller adjustment/tuning; Batch 147 isolates the publicly declared motor tilt setting. Batch 116 concerns phase-specific boat performance; this batch asks whether a known setup choice shifts the balance among those phases.
+
+### Data design
+1. Store the declared tilt angle exactly as published for the specific race, with source, observation time, venue, and allowed venue range. Distinguish missing, not announced, and unavailable values from zero degrees.
+2. Align the tilt announcement with the prediction cutoff. Do not use later updates or the official-race setting in a prediction made before it was announced.
+3. Encode tilt as both a numeric value and a venue-relative position within the permitted range. Do not assume the relationship is linear or identical across venues.
+4. Keep tilt separate from propeller adjustment, motor parts replacement, motor identity, racer identity, and hull/boat assignment. Preserve each as its own time-varying or static field.
+5. Predefine phase-specific hypotheses: smaller tilt may support launch/initial acceleration and a more planted turn response; larger tilt may support straight-line extension but could change turn stability/response. These are hypotheses, not universal rules.
+6. Model the setting as a choice influenced by venue, course, weather, water state, racer style, motor condition, and intended tactic. Account for selection/confounding: a racer may choose a higher tilt precisely because they intend an outside attack or have a particular motor condition.
+7. Record any venue-specific exceptional settings or rule changes; never assume every venue permits the same maximum or minimum.
+8. Where official announcements are only race-day snapshots, do not infer that the setting remained unchanged throughout all practice runs or prior races.
+
+### Validation gate
+- Build a 24-venue, date-specific tilt-rule and announcement-availability matrix before modeling.
+- Compare baseline; baseline plus venue/course; baseline plus motor and propeller/setup fields; and baseline plus tilt with predeclared phase interactions on identical races and prediction cutoffs.
+- Use within-racer, within-venue repeated comparisons where possible; control for motor allocation, propeller changes, parts replacement, weather, water state, lane/course, race number, and opponent field.
+- Use propensity or matched comparisons to reduce setup-choice confounding; hold out entire dates and venues.
+- Test intermediate launch, straight, and turn/exit outcomes before calibrated finishing-order probabilities and ticket hit rate/ROI.
+- Include negative controls such as tilt values shifted to another race or a venue-ineligible tilt value.
+- Require replicated out-of-sample improvement and sufficient official announcement coverage before adoption. No project-specific gain is established and no production change is authorized.
+
+### Batch 147 validation warning
+Official BOAT RACE material supports the existence and broad intended trade-off of tilt settings, but it does not establish a universal causal performance effect or an optimal setting for any racer, motor, course, or weather condition. Because tilt is selected in response to the expected race and equipment condition, naive correlations are confounded. Do not score high tilt as universally fast, low tilt as universally safe, or infer setup from video when the declared value is missing.
