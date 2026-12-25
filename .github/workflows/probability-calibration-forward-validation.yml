@@ -6,7 +6,8 @@ on:
       - research/multi-team-pilot
     paths:
       - ".github/workflows/probability-calibration-forward-validation.yml"
-      - "probability_calibration_forward_validation.py"\n      - "probability_calibration_rolling_validation.py"
+      - "probability_calibration_forward_validation.py"
+      - "probability_calibration_rolling_validation.py"
       - "data/predictions_probability_shadow.csv"
       - "data/results_probability_shadow.csv"
   workflow_dispatch:
@@ -29,7 +30,16 @@ jobs:
         run: python -m pip install --disable-pip-version-check numpy scikit-learn
       - name: Run chronological cohort-isolated calibration
         run: python probability_calibration_forward_validation.py
-      - name: Run expanding-window calibration stability test\n        run: python probability_calibration_rolling_validation.py\n      - name: Upload rolling calibration report\n        uses: actions/upload-artifact@v4\n        with:\n          name: probability-calibration-rolling-validation\n          path: data/probability_calibration_rolling_validation.json\n          if-no-files-found: error\n          retention-days: 30\n      - name: Upload calibration report
+      - name: Run expanding-window calibration stability test
+        run: python probability_calibration_rolling_validation.py
+      - name: Upload rolling calibration report
+        uses: actions/upload-artifact@v4
+        with:
+          name: probability-calibration-rolling-validation
+          path: data/probability_calibration_rolling_validation.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload calibration report
         uses: actions/upload-artifact@v4
         with:
           name: probability-calibration-forward-validation
