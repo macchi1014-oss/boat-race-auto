@@ -6319,3 +6319,35 @@ Forecast evaluation should respect chronological order and the information actua
 - Integration team: keep k=1 shadow-only pending settled, cohort-specific evidence.
 
 **Status: cohort audit complete; 144 rows identified as early-information forecasts; outcomes pending; production unchanged.**
+
+
+## Batch 173 — Quantify partial-course probability failure and verify the fallback gate
+
+### Paired historical audit
+Joined `data/predictions_probability_shadow.csv` to `data/results_probability_shadow.csv` on exact date, venue, and race keys. There are 2,638 paired settled races (2026-12-05 through 2026-12-21), of which 2,585 have nonblank probability outputs and are not explicitly marked as partial-course fallback rows. The partial-course subgroup with valid probability outputs contains 239 races (course-known counts 1–5); another 53 partial-course rows have blank probabilities and are excluded from probability scoring.
+
+For the valid-output subgroup, course-known counts showed severe instability:
+- 1 known course: n=55; mean top-1 probability 0.9701 vs observed top-1 hit rate 0.0364; top-1 Brier 0.9060. Six-ticket probability mean 0.4169 vs observed six-ticket hit rate 0.0909; six-ticket Brier 0.1829.
+- 2 known courses: n=45; mean top-1 probability 0.6679 vs observed 0.0444; top-1 Brier 0.4429. Six-ticket probability mean 0.8643 vs observed 0.0000; six-ticket Brier 0.7498.
+- 3 known courses: n=44; mean top-1 probability 0.5337 vs observed 0.3182; top-1 Brier 0.2331. Six-ticket probability mean 0.9062 vs observed 0.0455; six-ticket Brier 0.7826.
+- 4 known courses: n=58; mean top-1 probability 0.4684 vs observed 0.4310; top-1 Brier 0.2052. Six-ticket probability mean 0.5648 vs observed 0.0862; six-ticket Brier 0.3048.
+- 5 known courses: n=37; mean top-1 probability 0.3749 vs observed 0.5946; top-1 Brier 0.2698. Six-ticket probability mean 0.3204 vs observed 0.1351; six-ticket Brier 0.1624.
+
+Across the 54 valid forecasts assigning at least 90% to the top-1 lane, only 2 were correct (3.70%); all 54 were in partial-course rows (52 with one known course, 2 with two known courses). These are strong warning signals, but subgroup sample sizes are limited and the results are retrospective diagnostics, not a fresh independent holdout.
+
+### Code-path verification
+Inspected `main.py` at the prediction selection path. The current code explicitly checks `0 < course_known_count < 6`, switches the selected picks back to the established rank baseline, marks the model version with `_partial_course_fallback_base`, and blanks `top1_probability`, `six_ticket_probability`, and `probability_mass`. It also records `selection_model=rank_points_v1_partial_course`. Thus the fallback guard is already present in the current branch; no code change was needed in this batch.
+
+### Decision
+Keep the partial-course fallback as a hard gate. Never use partial-course probability outputs for calibration, confidence display, six-ticket selection, or ROI ranking. Preserve the rows for diagnostic/audit purposes, but exclude them from probability-model performance claims. Keep zero-course and full-course cohorts separately reported as well; do not assume their performance is interchangeable. No production change and no new improvement claim.
+
+### Validation follow-up
+Add an automated assertion to future evaluations: if `0 < course_known_count < 6`, the selected model must be `rank_points_v1_partial_course`, probability fields must be blank, and the model version must carry the fallback suffix. Also report counts by course-known count and prohibit mixing invalid probability rows into Brier/ECE summaries. Probability calibration must compare forecast probabilities with observed event frequencies using proper scores and reliability bins; small high-probability groups should be shown with counts and not interpreted as definitive evidence. See the calibration survey (https://link.springer.com/article/10.1007/s10994-023-06336-7) and forecast reliability guidance (https://iea-wind.org/wp-content/uploads/2022/07/IEAWind_Task36_Recommended_Practice_Part3_2nd_Edition_public.pdf).
+
+### Team handoff
+- Knowledge team: retain the measured partial-course failure profile and provenance.
+- Logic team: no new change; preserve the existing hard fallback and do not tune around invalid probability outputs.
+- Validation team: add assertions and subgroup reporting; use only valid probability outputs for probability calibration.
+- Integration team: keep partial-course probability forecasts out of production confidence and selection decisions.
+
+**Status: historical failure quantified; existing fallback guard verified; no production change; no hit-rate/ROI improvement claimed.**
