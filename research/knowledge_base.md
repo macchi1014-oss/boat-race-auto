@@ -4113,3 +4113,43 @@ The 2026 parts-replacement figures are aggregate descriptive statistics and are 
 
 - Evidence grade: B/C for recent direct descriptive replacement data; A/B for official motor-cycle allocation/reset context; C for proposed event-time response modeling; untested for project-specific six-ticket benefit.
 - Status: research only; not adopted.
+
+
+## Batch 113 — Convert raw wind vectors into venue- and course-relative exposure before modeling race effects
+
+### 1. Evidence and motivation
+- Batch 086 already proposed time-varying wind-vector snapshots; Batch 100 already proposed intraday water-state transitions. This batch does not add another raw wind feature. It adds a geometry-aware transformation layer: the same compass wind direction can act as headwind, tailwind, crosswind, or oblique wind relative to a particular start straight and turn zone, depending on venue orientation and local shielding.
+- Official venue descriptions show why a universal “headwind helps X / tailwind helps Y” rule is unsafe. Tokuyama describes a sheltered bay and relatively stable home-side left-cross/tail-like wind, with calm conditions supporting its inside advantage; rising tide plus stronger wind can create chop and increase opportunities for 2/3-course turns. (Official Tokuyama venue guide.)
+- Karatsu describes a north-south water layout and a recurring daily pattern in which early races are more often headwind and later races more often tailwind, linked to land/sea-breeze changes. Its guide also records the 2025-12 pit-location change, illustrating that venue geometry and operating configuration can change and must be versioned.
+- Amagasaki's official guide describes strong-wind interactions that differ by direction: stronger headwind can make slow-course acceleration more difficult and favor center attacks, while stronger tailwind can make boats run wide at the first turn and create opportunities for inside-lane turns. These are venue-guide observations, not universal causal coefficients.
+- Tsu's official guide notes that headwind/tailwind can materially alter start feel and that wind and speed vary through the day. This supports aligning weather to each race's actual start time rather than assigning one daily weather value.
+- The evidence supports venue-relative representation and interaction testing, not a fixed direction-based betting rule.
+
+### 2. Candidate design
+- Maintain a versioned venue geometry table: start-line bearing, home-straight direction, first-turn location/orientation, approximate local shielding sectors, waterway axis, and any known layout/pit/turn-mark changes. Record source and effective dates for every geometry version.
+- Convert meteorological wind direction/speed into a vector in a consistent coordinate convention. Project it onto venue-local axes to derive signed head/tail component and crosswind component relative to the start straight. Preserve the original raw vector and units for auditability.
+- Where reliable geometry exists, derive a separate approximate component relative to the first-turn approach/turn zone. Do not assume the start-line headwind component equals the wind experienced at the first turn; treat local exposure as a separate, lower-confidence estimate.
+- Add non-linear wind-speed bands or smooth terms and direction-by-speed interactions. A 1 m/s breeze and a strong wind from the same direction need not have proportional effects.
+- Interact local wind components with actual course/formation, predicted start execution, racer ST stability, and venue. In particular, test whether head/tail exposure changes the start-time-to-first-turn transition, while crosswind exposure changes lane holding or turn-out behavior.
+- Include time-of-day and within-day wind change explicitly. Do not use a single daily mean where race-time observations or short-window forecasts are available.
+- Represent shelter/topography as venue-specific modifiers only when supported by documented geography or repeated measured data. Avoid hand-coded narrative labels such as “sheltered” becoming unconditional numeric bonuses.
+- Keep tide/water level, wave/chop and current separate from wind projections. Their interactions may be tested, but correlated environmental variables must not be counted twice.
+- Keep confidence/availability metadata: station location, observation age, whether wind is measured at the venue or a distant weather station, and whether direction is reported as the direction wind comes from or blows toward. Normalize direction conventions before projection.
+- If venue bearing or observation quality is unknown, retain raw wind features and omit derived projections rather than fabricate geometry.
+
+### 3. Validation protocol
+- Audit coordinate systems, compass conventions, units, venue orientation, measurement-station distance, timestamp alignment, and geometry-version effective dates. Check special layouts and pit/launch-side changes before pooling historical races.
+- First validate the transformation itself with hand-checkable examples: a wind aligned with the start straight should produce near-zero crosswind; a perpendicular wind should produce near-zero head/tail component; reversing direction should reverse component signs.
+- Compare nested chronological models on identical races: (A) raw wind speed/direction; (B) venue-relative start-line components; (C) add first-turn exposure; (D) add course/ST/venue interactions; (E) add documented shelter modifiers. Retain raw features only if they add value beyond the transformed representation or help with measurement error.
+- Evaluate intermediate outcomes separately: ST residual and variance, start-line rank, first-turn position/entry, turn-out/wide-running proxy if reliably coded, and final joint finishing-order calibration. A final-result association alone cannot establish the proposed mechanism.
+- Use venue-blocked and time-blocked holdouts. Require gains across more than one venue and season; do not let one venue's direction pattern dominate a pooled coefficient.
+- Test stability around seasonal wind shifts and known geometry/operating changes. If the effect changes after a venue layout change, split the geometry regime rather than averaging incompatible periods.
+- Run placebo tests with rotated/reversed wind vectors and shuffled timestamps. If arbitrary directions perform similarly, the feature may be capturing season, time-of-day or other confounding.
+- Compare the fixed 3-main + 3-backup portfolio on the same settled races. Report hit rate, ROI, payout concentration and drawdown independently, with meeting/day-clustered uncertainty intervals and main/backup split.
+- Require incremental out-of-time calibration and portfolio improvement before adoption. If only ST/first-turn prediction improves but six-ticket hit/ROI does not, retain as an intermediate race-state feature for further research, not as a proven betting improvement.
+
+### Batch 113 validation warning
+Official venue guides document meaningful differences in wind exposure, daily wind changes and venue-specific interactions. These are descriptive venue explanations, not controlled causal estimates. The projection features are proposed transformations and must be checked against actual geometry, weather timestamps and historical outcomes. No project-specific hit-rate/ROI gain has been established; no production change is authorized.
+
+- Evidence grade: A/B for official venue-specific descriptive evidence; C for the proposed geometry transformation and mechanism; untested for project-specific six-ticket benefit.
+- Status: research only; not adopted.
