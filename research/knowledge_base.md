@@ -5056,3 +5056,39 @@ Does short-duration wind fluctuation near the start and first turn add informati
 
 ### Batch 139 validation warning
 Meteorological evidence establishes that gusts and mean wind are different measurements, not that gustiness improves boat-race predictions. Wind stations may be distant from the water or use incompatible averaging conventions. Do not infer gusts from a single mean-wind reading, and do not interpret missing gust data as calm conditions.
+
+
+## Batch 140 — Track rainfall onset, intensity, and accumulated wetting as distinct time-varying inputs
+
+### Research question
+Does the timing and pattern of rainfall near a race provide information beyond a simple rain/no-rain flag or daily precipitation total, and can any effect be separated from wind, visibility, and venue water conditions?
+
+### Evidence and rationale
+- The Japan Meteorological Agency defines precipitation over explicit accumulation windows and provides analyzed rainfall at 1 km grid resolution, updated every 30 minutes; its rapid-update product uses 10-minute updates. This allows local, time-aligned rainfall history to be reconstructed more precisely than a daily weather label.
+- The JMA notes that localized heavy rain can develop over a short period and affect a limited area, so a distant station or daily total may miss the rainfall actually occurring at a venue.
+- BOAT RACE's official educational material describes the 24 venues as having different water types (seawater, freshwater, brackish water) and discusses water properties as relevant environmental context. It does not establish a quantified race-performance effect of rainfall or prove that rainfall measurably changes salinity during a meeting.
+- Batch 138 covers clock-time/daylight and schedule confounding; Batch 139 covers wind gustiness. Batch 140 adds precipitation's own onset/intensity/accumulation trajectory, while keeping any resulting water-surface change as an unverified downstream hypothesis.
+
+### Data design
+1. Preserve precipitation source, grid/station location, observation timestamp, accumulation window, units, quality flags, and retrieval timestamp.
+2. Keep separate fields for current 10-minute rainfall, rolling 30/60-minute totals, prior 3/6-hour accumulation, event onset time, duration, peak intensity, and time since rain stopped.
+3. Use venue-local grid cells and nearby gauges; do not treat a regional forecast or distant airport station as a direct observation at the race surface.
+4. Distinguish observed rainfall from forecast rainfall and ensure each forecast stage uses only information available at its cutoff.
+5. Align rainfall windows separately to exhibition, start, and first-turn time. Do not let later rainfall leak into earlier predictions.
+6. Keep rain/no-rain, rainfall intensity, accumulation, and change-of-state indicators separate; a dry interval after rain is not equivalent to a venue that remained dry.
+7. Record concurrent wind, temperature, humidity, visibility, and measured water-state variables separately. Do not infer salinity, water density, wave height, or surface friction from rainfall alone.
+8. If water conductivity/salinity, turbidity, or other water measurements exist, retain them as independently measured variables with location and calibration; otherwise leave those mechanisms unobserved.
+9. Model interactions with venue water type and drainage/exposure only when supported by venue-specific records. Do not assign a universal rain penalty or lane bias.
+
+### Validation gate
+- Audit whether high-resolution historical rainfall can be aligned to race start times and whether the venue is covered by a representative grid/gauge.
+- Compare baseline model, baseline plus conventional weather, and baseline plus time-resolved rainfall features on identical races and prediction cutoffs.
+- Use within-venue, same-season comparisons and venue-held-out validation; control for wind, visibility, time of day, race number, and event program.
+- Test rainfall onset and cessation separately from accumulated amount; pre-register plausible windows to avoid searching many arbitrary intervals.
+- Use negative controls such as rainfall shifted to a different hour/day or assigned from a distant unrelated grid cell.
+- Report grid/gauge distance, missingness, update latency, accumulation-window definitions, and uncertainty.
+- Evaluate intermediate environmental-state prediction first, then calibrated finishing-order probabilities and ticket-level hit rate/ROI on identical settled races.
+- Require replicated out-of-sample improvement before adoption; no project-specific predictive gain is established and no production change is authorized.
+
+### Batch 140 validation warning
+JMA sources establish how rainfall can be measured and how localized events can be missed by coarse summaries; BOAT RACE material establishes venue water-type differences. Neither source proves that rainfall changes a specific venue's race outcomes through salinity, water density, wave state, or boat handling. Treat these as hypotheses requiring direct measurements, not automatic feature effects.
