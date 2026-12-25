@@ -4532,3 +4532,37 @@ Official result pages establish that finishing order and displayed race times ar
 
 - Evidence grade: A for official result order/time fields; B for the three-lap race structure; C for proposed margin-based auxiliary labels; untested for project-specific six-ticket benefit.
 - Status: research only; not adopted.
+
+
+## Batch 124 — Treat water temperature as a distinct, time-aligned environmental variable
+
+### 1. Evidence and distinction
+- Official BOAT RACE pre-race information pages publish water temperature alongside air temperature, wind speed, wave height and start-exhibition information. Examples across different dates show materially different water-temperature readings, including cold-season and warm-season conditions.
+- Official race-result sheets also record race-level weather, wind and wave conditions, demonstrating that environmental context can be attached to settled outcomes. Pre-race feature use must nevertheless rely only on readings available before the relevant race.
+- This batch is distinct from Batch 086 (time-varying wind), Batch 100 (intraday water-state/tide transitions) and Batch 122 (spatial water-surface/weather gradients): the new candidate is the measured temperature of the water itself, its timestamp/measurement scope, and whether it adds predictive information beyond air temperature and other environmental variables.
+- No assumption is made that warmer or colder water necessarily benefits a particular course, racer, motor or performance phase. The direction and practical value must be learned from controlled historical comparisons.
+
+### 2. Candidate data design
+- Capture water temperature as a numeric field with original displayed value, unit, source URL, venue, observation timestamp, race association and source-reported observation scope (e.g. current time or earlier race reference).
+- Keep water temperature separate from air temperature, wind speed/direction, wave height, tide phase and any derived water-state index. Never substitute air temperature for missing water temperature.
+- Preserve the exact observation time. If the official page labels the reading as being at an earlier race or at a general observation time, do not label it as a measurement at the target race's start.
+- Build lag features only from observations genuinely available before the target race: latest prior value, elapsed time since observation, and within-day change when at least two valid prior readings exist.
+- Avoid forward filling across long gaps without an explicit maximum-age rule. Store missingness and age-of-reading indicators; do not fabricate venue readings.
+- Test non-linear effects and interactions only as hypotheses: water temperature × air temperature, water temperature × time of day, water temperature × venue, water temperature × motor identity/maintenance state, and water temperature × racer/boat performance profile. Apply regularization and minimum sample thresholds to avoid sparse interaction overfit.
+- Do not infer water viscosity, density, engine temperature, propeller behavior or a mechanical causal pathway from the displayed water-temperature field alone. These would require direct measurements or separate engineering evidence.
+- Retain venue-specific measurement protocols and sensor location metadata where available. A reading from one sensor or point should not be treated as a whole-course average unless the source establishes that scope.
+
+### 3. Validation protocol
+- Audit official pages across all 24 venues and seasons to establish whether water temperature is consistently available, its units, observation timing, sensor scope and historical stability.
+- Compare four nested models on identical settled races and identical pre-race snapshots: baseline without water temperature; add latest water temperature; add observation age/intraday change; then add only pre-registered interactions.
+- Use chronological and meeting-blocked holdouts, and report venue-level coverage so apparent gains are not driven by a small subset of venues or warm/cold seasons.
+- Control for air temperature, season, time of day, wind, wave height, tide phase, venue and race class. Check collinearity and ensure the water-temperature coefficient is not merely standing in for season or time.
+- Run missingness sensitivity checks, age-of-reading cutoffs and shuffled-water-temperature negative controls. A shuffled or stale reading should not retain the same apparent benefit.
+- Evaluate probability calibration, top-three membership, exact-order performance and the fixed three-main/three-backup ticket hit rate and ROI on the same out-of-time sample. Keep any improvement in explanation separate from improvement in actual ticket returns.
+- Require replicated incremental gain across multiple venues and time periods before considering any use in ticket selection. If the variable only helps in a narrow seasonal/venue subset, gate it to that verified scope or leave it diagnostic-only.
+
+### Batch 124 validation warning
+Official pre-race pages confirm that water temperature is published in at least some venue/date/race contexts, but the examples do not establish complete 24-venue historical coverage, uniform sensor protocols or stable observation timing. No verified causal mechanism or project-specific predictive gain has been established. Water temperature must not be used as a simple warm/cold rule. No production change is authorized.
+
+- Evidence grade: A for existence of official displayed water-temperature observations; C for proposed feature engineering and interaction hypotheses; untested for project-specific hit-rate/ROI benefit.
+- Status: research only; not adopted.
