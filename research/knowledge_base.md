@@ -6778,3 +6778,26 @@ Separate six-ticket misses into (A) the winning first-place lane was absent from
 - However, blindly expanding the axis pool is not validated: omitted winners usually ranked low in the existing aggregate, and adding axes would displace combinations under the fixed six-ticket budget. Need a separate chronological shadow test for a narrowly defined alternative axis policy and its displaced-ticket regret.
 - Do not use the retrospective ROI split as a forecast claim; it is conditioned on the realized winner's axis inclusion. The partial-course subset is small and weak.
 - HOLD: no production changes. This is an error-location result, not a demonstrated hit-rate or ROI improvement.
+
+
+## Batch 188: Third-ranked axis one-slot rescue test (fixed six tickets)
+
+### Question and method
+- Follow-up to Batch 187: can a third aggregate-ranked first-place axis be covered by changing only one ticket, without increasing the six-ticket budget?
+- Joined `data/predictions.csv` to `data/race_results.csv` by date/venue/race; required a settled result, six existing tickets, and parseable pre-race `evaluation_details`.
+- Reconstructed a pre-race lane score by summing each metric's stored points multiplied by its stored weight; ranked lanes by this score. No result or payout was used to choose the replacement.
+- Candidate policy: if the third-ranked lane is not already a ticket's first lane, find the weakest-scored existing first-lane axis and replace its last-listed ticket's first lane with the third-ranked lane, retaining that ticket's second/third lanes. If this would duplicate a lane, do not swap. Exactly six tickets and ¥600 stake remain.
+- This is a deliberately narrow shadow heuristic, not a claim that a low-ranked lane should generally be added. The test uses only existing ticket tails and stored pre-race scores.
+
+### Results
+- 4,199 eligible settled rows: 3,645 legacy/unlabelled rows and 554 pairwise Plackett-Luce rows.
+- Legacy/unlabelled aggregate (mostly historical development period): baseline 637/3,645 hits (17.48%), ¥1,572,780 return / ¥2,187,000 stake (71.91% ROI). One-slot axis-3 variant: 630 hits (17.28%), ¥1,671,110 return (76.41% ROI). It rescued 7 baseline misses but displaced 14 baseline hits; net hit count fell by 7. Return rose ¥98,330 because the retained/added hit payouts were uneven, not because hit rate improved.
+- Pairwise model cohort, 554 rows from Dec 18–21: baseline 157/554 (28.34%), ¥204,710 / ¥332,400 (61.59% ROI). Variant 156/554 (28.16%), ¥215,720 / ¥332,400 (64.90% ROI). It rescued 2 misses but lost 3 baseline hits; net hit count fell by 1. Return increased ¥11,010 due to payout mix.
+- Pairwise daily hit counts baseline → variant: Dec 18, 27→28 (one rescue); Dec 19, 35→35; Dec 20, 50→47 (three displaced hits); Dec 21, 42→43 (one rescue). The apparent aggregate ROI gain is not consistent across days.
+- For comparison, replacing with the fourth-ranked axis on the pairwise cohort yielded 152/554 hits (27.44%) and 60.24% ROI; fifth-ranked yielded 147/554 (26.53%) and 61.65% ROI. Neither is attractive.
+
+### Interpretation and decision
+- A third-ranked axis one-slot swap does not improve hit count in either cohort; the pairwise result is especially fragile across four days.
+- The ROI increase is driven by payout composition and comes with displaced winning tickets. It does not establish a repeatable return advantage or positive expected value.
+- HOLD: do not change production ticket selection. Keep the current six-ticket output and preserve this as a shadow-only hypothesis. A credible next test needs a longer, later chronological holdout and an explicitly calibrated first-place probability / displacement-cost criterion rather than rank position alone.
+- No production changes; no demonstrated hit-rate improvement; ROI uplift is exploratory and unvalidated.
