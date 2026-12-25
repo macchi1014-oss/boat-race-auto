@@ -6750,3 +6750,31 @@ Check whether the stored order of the three main and three backup combinations c
 - Preserve the existing backup portfolio's upside function for now: the historical high-payout hits are disproportionately found outside backup slot 1, but the evidence does not show that moving those tickets would improve fixed-budget hit rate or ROI.
 - HOLD: no ticket-selection, ordering, staking, or production changes. This audit does not establish a hit-rate or ROI improvement; it only supports retaining current ordering pending stronger prospective validation.
 - Limitations: realized hit position is conditioned on the current selector's output; payout counts are sparse and heavy-tailed; date-level dependence and market odds are not controlled; the 53 partial-course rows are too few for policy inference.
+
+
+## Batch 187 — First-place axis omission versus second/third-place combination miss (2026-12-26)
+
+### Purpose and method
+Separate six-ticket misses into (A) the winning first-place lane was absent from every ticket's first position, and (B) the winning first-place lane was represented, but the exact 1-2-3 combination was not. This identifies whether errors arise before or after axis selection.
+- Joined predictions and settled results on date/stadium/race; 4,255 settled matched races, 2026-11-24 through 2026-12-21.
+- Axis inclusion means the winner's first-place lane appears as the first element of at least one of the six stored combinations. This is a retrospective diagnostic, not a live feature.
+- Read each race's stored `evaluation_details` rankings and summed the five existing field point maps (national/local win rate, motor top-2, average ST, exhibition time) to obtain a descriptive aggregate lane rank. It is not a new trained model; exhibition rank is absent when exhibition data is unavailable.
+
+### Results
+- Winning first-place lane was present in at least one ticket axis in 3,114/4,255 races (73.19%); absent in 1,141/4,255 (26.81%).
+- The 1,141 axis-omitted races are structurally unwinnable with the stored six tickets: 0 hits, ¥0 return, ¥631,800 stake.
+- Axis-included races had 648 hits in 3,114 (20.81%); aggregate return ¥1,634,810 on ¥1,868,400 stake (87.50% ROI). This group includes the 53 partial-course rank-point rows.
+- By model:
+  - Legacy blank-label: axis omitted 1,053/3,701, 0 hits; axis included 648/2,648, 24.47% hit, 102.60% ROI.
+  - Pairwise Plackett-Luce: axis omitted 74/501, 0 hits; axis included 154/427, 36.07% hit, 78.41% ROI.
+  - Partial-course rank-point: axis omitted 14/53, 0 hits; axis included 3/39, 7.69% hit, 16.37% ROI.
+- In axis-omitted races with aggregate ranks available (1,128):
+  - Winning first-place lane's mean aggregate rank was 4.58; only 119 (10.55%) ranked in the aggregate top three.
+  - Individual-field top-three frequency: national win rate 377/1,128 (33.42%); local win rate 402/1,128 (35.64%); motor top-2 381/1,128 (33.78%); average ST 484/1,128 (42.91%); exhibition 194/454 (42.73%).
+- In axis-included races (3,071 with aggregate ranks), mean winner aggregate rank was 1.82; 3,017 (98.24%) were aggregate top three.
+
+### Interpretation and decision
+- The largest hard ceiling is first-place axis coverage: more than one quarter of settled races had no ticket whose first lane matched the eventual winner. No second/third-place reshuffle can repair those races.
+- However, blindly expanding the axis pool is not validated: omitted winners usually ranked low in the existing aggregate, and adding axes would displace combinations under the fixed six-ticket budget. Need a separate chronological shadow test for a narrowly defined alternative axis policy and its displaced-ticket regret.
+- Do not use the retrospective ROI split as a forecast claim; it is conditioned on the realized winner's axis inclusion. The partial-course subset is small and weak.
+- HOLD: no production changes. This is an error-location result, not a demonstrated hit-rate or ROI improvement.
