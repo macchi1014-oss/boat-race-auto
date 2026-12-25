@@ -6835,3 +6835,18 @@ Separate six-ticket misses into (A) the winning first-place lane was absent from
 - Limitations: the holdout is one seven-day block and only 537 legacy races; no venue/racer subgroup stability, confidence intervals, independent second holdout, or comparison to an empirically estimated base-rate prior yet. Calibration does not improve top-1 ranking accuracy by construction and does not prove higher ticket hit rate or ROI. Pairwise model probability calibration remains untested due to zero training rows under that model label in the pre-holdout period.
 - Portfolio/expected-value limitation: available historical files provide settled winning combination and payout but not a complete, time-stamped pre-race trifecta odds surface for all 120 combinations. Therefore the displaced-ticket expected value cannot be calculated honestly from this dataset; payout-weighted hindsight is not a substitute for pre-race expected value.
 - Decision: RESEARCH CANDIDATE ONLY / HOLD. Keep production logic and six tickets unchanged. Next test should check stability by date and venue, fit shrinkage/temperature only on training folds, and use a timestamped full-coverage odds source before claiming expected-value or ROI improvement.
+
+
+## Batch 191 — Calibration stability by date and venue
+- Follow-up to Batch 190: reused the same fixed legacy temperature (11.6), with no refit on holdout data. Rejoined current prediction/result CSVs and retained only legacy rows with all five feature-point maps and a valid settled winning lane.
+- Actual available chronological holdout is 537 races across four dates (2026-12-15 to 2026-12-18), not seven dates: legacy-model rows are absent on later dates in the current joined export. The 537-race overall holdout result in Batch 190 is unchanged.
+- Daily calibrated proper scores beat the uniform six-lane reference on all four available dates:
+  - 12/15 n=156: Brier 0.7957, log loss 1.6605.
+  - 12/16 n=168: Brier 0.7910, log loss 1.6681.
+  - 12/17 n=156: Brier 0.7579, log loss 1.5577.
+  - 12/18 n=57: Brier 0.7622, log loss 1.5713.
+  - Uniform reference: Brier 0.8333, log loss 1.7918.
+- Venue audit: 19 of 24 venues represented, with only 8–45 races per venue. The calibrated aggregate Brier beat uniform in 18/19 represented venues; venue 5 (n=29) was worse (0.8560 vs 0.8333), and its log loss was also worse (1.8144 vs 1.7918). This sample is too small for venue-specific tuning or deployment.
+- Top-1 ranking accuracy did not change because temperature scaling preserves score order. The test therefore supports probability-scale calibration stability across the four observed dates, not hit-rate or ROI improvement.
+- Limitation: dates after 12/18 lack legacy-model observations in the current joined export; venue samples are small and non-independent. The next proper replication requires a later chronological period with the same legacy scoring inputs, and venue-level shrinkage rather than per-venue independent fitting.
+- Decision: keep temperature 11.6 as a shadow research candidate only; no production changes. Do not claim universal venue stability or betting improvement.
