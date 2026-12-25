@@ -3901,3 +3901,36 @@ The cited Pairwise-Elo paper demonstrates a general method on sumo, MMA, StarCra
 
 - Evidence grade: A/B for general pairwise-rating methodology; C/indirect for transfer to six-boat races; untested for Japanese boat-race pair effects and project-specific benefit.
 - Status: research only; not adopted.
+
+
+## Batch 107 — Treat an active F penalty as a state-dependent start-policy shift, not a generic ability penalty
+
+### 1. Evidence and motivation
+- A Japanese within-racer comparison covering January 2024–September 2026 reports that, among 1,405 racers with at least ten starts in both states, official-race ST averaged about 0.020 seconds later when the racer carried an active-period F than when not carrying one; 93.9% of racers showed a later average. This is a descriptive matched-person comparison, not a fully randomized causal estimate.
+- The same analysis reports that exhibition ST does not reveal the full race-day shift: the observed exhibition-ST difference was smaller than the official-race difference, while exhibition time changed little. Thus, using exhibition ST as a direct correction for the active-F effect may miss the behavioral component.
+- A separate five-year descriptive dataset reports lower mean ST and win rates for F1/F2 groups, but group composition and sample-size differences mean those raw rates must not be interpreted as an isolated causal penalty.
+- This refines, rather than replaces, Batch 090's start-execution distribution: active F status may shift the racer's start policy because the cost of another false start is state-dependent. It does not mean the racer's underlying speed or overall ability has fallen.
+
+### 2. Candidate design
+- Represent active-period F count and its validity window explicitly, using the same period definition as the official program. Do not confuse career F history, current-period F, and a recent F incident.
+- Separate latent start capability from start-policy choice. The former describes the racer's ordinary execution distribution; the latter captures a possible cautious shift under an active penalty state.
+- Estimate the within-racer change in official ST between active-F and no-active-F states, with hierarchical shrinkage by racer and controls for course, venue, class, race grade, field strength, wind/water state and calendar period.
+- Model the probability of a later-than-usual start and the full ST distribution, not only a fixed additive 0.020-second adjustment. Allow the effect to vary with F count, remaining penalty exposure, course, and race context only when sample sizes support those interactions.
+- Keep exhibition ST and exhibition time as separate observations. Do not assume exhibition ST fully reveals the official-race cautious shift; test whether the residual gap between expected official ST and exhibition ST is systematic and stable.
+- Do not apply a blanket finish-probability deduction to every F-holding racer. Translate any validated start-policy shift through the race-level start and first-turn model, accounting for neighboring boats and the possibility that a slower start changes risk for both the racer and opponents.
+- Avoid double-counting: if active F is already represented in an existing start model or course-specific prior, do not add a second manual penalty. Retain the feature as a challenger until incremental value is demonstrated.
+
+### 3. Validation protocol
+- Reconstruct active-F status exactly as known at each prediction cutoff; verify period boundaries and publication timestamps. Exclude any F information that became known only after the forecast.
+- Use within-racer comparisons and chronological, meeting-blocked holdouts. Control for course, venue, grade, opponent composition, motor and environmental conditions; cluster uncertainty by racer and meeting.
+- Compare: (A) no active-F state feature; (B) active-F indicator; (C) F-count-specific start-distribution shift; (D) shift plus exhibition-ST interaction. Keep all other inputs and eligible races identical.
+- Evaluate official ST distribution calibration first, then first-turn/position probabilities and coherent full finishing-order probabilities. A better ST forecast alone is not proof of better finishing-order prediction.
+- Report effect estimates separately for 1-course and 2–6 courses, F1 and F2+, racer subgroups, and venue groups; show sample sizes and uncertainty intervals. Do not generalize sparse F2+ estimates.
+- Compare the fixed 3-main + 3-backup portfolio on identical settled races. Report hit rate, ROI, payout concentration and drawdown independently from probability calibration.
+- Require repeatable gains in multiple untouched chronological windows. If the effect appears only in raw group averages or vanishes after within-racer/context adjustment, reject the feature. Check for duplicate application against existing F/start variables.
+
+### Batch 107 validation warning
+The 2026 within-racer analysis provides useful direct descriptive evidence but is not a randomized causal study and is not an independent project backtest. The RIETI 2026 study shows that competitive context can change effort and risk-taking in Japanese speedboat racing, but its mixed-sex competition question is not a direct estimate of active-F effects. Neither source establishes that an F-state feature improves six-ticket predictions. No hit-rate/ROI improvement is claimed and no production change is authorized.
+
+- Evidence grade: B for direct within-racer descriptive evidence; A/B for the broader principle that competitive context can alter effort/risk-taking; C/untested for project-specific predictive value.
+- Status: research only; not adopted.
