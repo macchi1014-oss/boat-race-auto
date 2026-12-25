@@ -6041,3 +6041,59 @@ Batch 098 studies complementary component errors, and Batch 166 governs the stab
 
 ### Current implementation status
 This is a new research specification, not an executed replay or a measured model improvement. No new hit-rate, ROI, calibration, or conditional-score gain is claimed. Production predictions, hybrid weights, and six-ticket selection remain unchanged.
+
+
+## Batch 168 — Paired shadow replay: hit-frequency advantage and legacy upside concentration
+
+### Purpose
+This batch executes the first direct, fixed-budget comparison supporting Batch 167. It uses archived race-by-race forecasts rather than inferring old-model performance from aggregate dashboard totals. The question is not whether to blend immediately, but what distinct role the legacy rank model actually contributes.
+
+### Data and strict inclusion
+- Joined `data/predictions_probability_shadow.csv`, `data/predictions.csv`, and `data/results_probability_shadow.csv` by date, venue, and race number.
+- Required identical `generated_at` timestamps, six unique tickets per model, a settled trifecta result, and a payout record.
+- For 2026-12-05 through 2026-12-17, used the contemporaneous rank-model picks recorded in `predictions.csv` where the selection-model field was blank (before the later selector integration).
+- For 2026-12-18 through 2026-12-21, used the explicit `baseline_main_candidates` / `baseline_backup_candidates` fields and excluded probability-shadow rows marked as partial-course fallback, so the probability side represented the actual probability candidate rather than the fallback baseline.
+- Strict paired sample: **2,517 races across 17 dates**. Excluded 11 early-period timestamp mismatches and 110 later-period rows lacking an eligible pure-probability/baseline pair. Both portfolios were fixed at six distinct 100-yen tickets (600 yen per race).
+
+### Paired results
+| Metric | Probability model | Legacy rank model |
+|---|---:|---:|
+| Settled races | 2,517 | 2,517 |
+| Six-ticket hits | 727 | 420 |
+| Hit rate | 28.88% | 16.69% |
+| Total stake | ¥1,510,200 | ¥1,510,200 |
+| Total return | ¥1,005,000 | ¥995,740 |
+| ROI | 66.55% | 65.93% |
+| Net | -¥505,200 | -¥514,460 |
+
+The probability model's hit-rate advantage was **+12.20 percentage points**. Paired hit discordance: probability-only hits 485 races; legacy-only hits 178; both hit 242; neither hit 1,612. Only 17 races had exactly the same six-ticket set.
+
+### What the legacy component contributes
+The 178 legacy-only hits returned ¥722,510 in total, an average winning payout of about **¥4,059**. The 485 probability-only hits returned ¥731,770, an average of about **¥1,509**. Thus, in this sample the legacy model's exclusive hits were much less frequent but substantially more payout-heavy. This is evidence of a distinct upside/longshot profile, not evidence that adding all legacy tickets improves ROI.
+
+### Uncertainty and interpretation
+- Overall ROI difference was only **+0.61 percentage points** for the probability model (¥9,260 more return on the same stake).
+- A date-cluster bootstrap over the 17 daily blocks gave an approximate 95% interval for the ROI difference of **-13.50 to +13.23 percentage points**. The return advantage is therefore not established; a few large payouts can move ROI materially.
+- Both six-ticket portfolios remained loss-making on this sample. A higher hit rate must not be described as profitability.
+- This is a paired historical shadow audit, not an untouched final confirmation. It does not estimate a new hybrid weight, and it does not prove that a hybrid selector will capture legacy upside without sacrificing probability-model hits.
+
+### Decision
+1. **Keep the probability model as the hit-frequency reference.** Its paired hit-rate advantage is large in this archived sample.
+2. **Do not discard legacy signals wholesale.** Its exclusive winning tickets were fewer but carried much higher average payouts, consistent with preserving a limited upside/longshot role.
+3. **Do not blend probabilities or replace tickets yet.** The aggregate ROI difference is small and uncertain, and both approaches lose money at the tested fixed stake.
+4. **Next experiment:** on the same frozen race set, compare predeclared six-ticket portfolios that reserve 0, 1, or 2 positions for legacy-only candidates while retaining a fixed six-ticket budget. Train/choose any gating rule only on earlier dates, evaluate on later untouched dates, and report hit rate, ROI, exclusive-hit payout distribution, and date-block uncertainty separately. Do not select the best reserve count after viewing the full sample.
+5. **Adoption gate:** retain a legacy reserve only if it improves a predeclared out-of-time portfolio objective without materially degrading hit rate, and the result repeats on a later untouched block.
+
+### Research basis
+- Incremental predictive validity should be assessed out of sample to avoid overfitting and unstable in-sample conclusions (Pratiwi, Dusseldorp & de Rooij, 2024).
+- Conditional predictive-ability testing compares forecast usefulness in different information states and accounts for estimation uncertainty (Giacomini & White, 2006).
+- Proper-score decompositions help separate calibration, information content, and conditional forecast weaknesses (2023 study in *Quarterly Journal of the Royal Meteorological Society*).
+
+### Team handoff
+- Knowledge team: preserve the timestamp, version, fallback marker, and source provenance for every paired row.
+- Logic team: prototype only the predeclared 0/1/2 legacy-ticket reserve policies; leave the probability distribution unchanged in the first selector-only test.
+- Validation team: use chronological train/holdout separation, paired race keys, fixed stakes, and date-block uncertainty; report all predeclared variants, not only the winner.
+- Integration team: keep production unchanged until the later untouched test confirms a repeatable benefit.
+
+### Current implementation status
+A paired historical replay was executed and summarized above. The hit-frequency difference is measurable in this sample; the ROI difference is small and uncertain. The legacy-only wins show a higher-payout profile, but no hybrid portfolio has yet been validated. **No production picks, weights, selector rules, or stakes were changed.**
