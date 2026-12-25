@@ -2,6 +2,7 @@
 import itertools
 import json
 import math
+import hashlib
 from pathlib import Path
 
 LANES = tuple("123456")
@@ -9,6 +10,20 @@ CONTINUOUS = ("national_win", "local_win", "motor_top2", "avg_st", "exhibition",
 DEFAULTS = {"national_win": 5.5, "local_win": 5.5, "motor_top2": 35.0,
             "avg_st": 0.17, "exhibition": 6.8, "age": 40.0}
 PERMUTATIONS = tuple(itertools.permutations(LANES, 3))
+FEATURE_SCHEMA_VERSION = "pl_live_features_v1"
+
+
+def _canonical_json(value):
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False)
+
+
+def feature_payload_fingerprint(vectors):
+    payload = {lane: [float(x) for x in vectors[lane]] for lane in LANES}
+    return hashlib.sha256(_canonical_json(payload).encode("utf-8")).hexdigest()
+
+
+def model_parameter_fingerprint(model):
+    return hashlib.sha256(_canonical_json(model).encode("utf-8")).hexdigest()
 
 
 def _num(value):
@@ -74,12 +89,13 @@ def build_live_vectors(race):
     return vectors
 
 
-def predict_probability_race(race, model=None, model_path="data/trifecta_probability_model.json"):
-    """Return a six-ticket shadow prediction and probability diagnostics; never alters main picks."""
-    model = model or load_model(model_path)
-    vectors = build_live_vectors(race)
-    if vectors is None:
+def predict_probability_from_vectors(vectors, model):
+    """Replay inference from the exact stored six-lane feature vectors."""
+    if vectors is None or set(str(k) for k in vectors) != set(LANES):
         return None
+    vectors = {lane: [float(x) for x in vectors[lane]] for lane in LANES}
+    if any(len(vectors[lane]) != 26 or any(not math.isfinite(x) for x in vectors[lane]) for lane in LANES):
+        raise ValueError("Invalid PL feature vector payload")
     mean, scale = model["scaler_mean"], model["scaler_scale"]
     coef, intercept = model["coefficient"], float(model["intercept"])
     pair_logits = {}
@@ -114,11 +130,9 @@ def predict_probability_race(race, model=None, model_path="data/trifecta_probabi
     if len(main) != 3 or len(backup) != 3 or len(set(main + backup)) != 6:
         return None
     course_by_lane = {}
-    preview_racers = (race.get("preview") or {}).get("racers") or {}
     for lane in LANES:
-        preview = preview_racers.get(lane) or preview_racers.get(int(lane)) or {}
-        course = _num(preview.get("course_number"))
-        course_by_lane[lane] = str(int(course)) if course is not None and 1 <= course <= 6 else ""
+        course_flags = vectors[lane][12:18]
+        course_by_lane[lane] = str(course_flags.index(1.0) + 1) if sum(course_flags) == 1.0 else ""
     course_known_mask = "".join("1" if course_by_lane[lane] else "0" for lane in LANES)
 
     return {
@@ -133,3 +147,19 @@ def predict_probability_race(race, model=None, model_path="data/trifecta_probabi
         "course_known_mask": course_known_mask,
         "course_by_lane": ";".join(f"{lane}:{course_by_lane[lane] or 'unknown'}" for lane in LANES),
     }
+
+
+def predict_probability_race(race, model=None, model_path="data/trifecta_probability_model.json"):
+    """Return six shadow tickets plus a lossless, replayable feature audit payload."""
+    model = model or load_model(model_path)
+    vectors = build_live_vectors(race)
+    if vectors is None:
+        return None
+    result = predict_probability_from_vectors(vectors, model)
+    result.update({
+        "feature_schema_version": FEATURE_SCHEMA_VERSION,
+        "feature_vectors_json": _canonical_json(vectors),
+        "feature_payload_sha256": feature_payload_fingerprint(vectors),
+        "model_parameters_sha256": model_parameter_fingerprint(model),
+    })
+    return result
