@@ -6894,3 +6894,23 @@ Separate six-ticket misses into (A) the winning first-place lane was absent from
 - The six-ticket event probability passes a basic chronological aggregate-calibration check, but the portfolio remains materially loss-making. Keep the model shadow-only; no production changes.
 - Do not tune PL motor influence based on Batch 192. A valid feature ablation requires rerunning `predict_probability_race()` counterfactually with a declared transformation to the motor input, then evaluating on a later untouched holdout with paired ticket hit, ROI, and probability scores. The frozen model's learned coefficient alone is not an ablation result.
 - Decision: HOLD. Calibration signal is promising; profitability is not demonstrated. Preserve all six tickets and current model as control.
+
+
+## Batch 194 — Plackett–Luce motor ablation: input-parity gate failed (2026-12-26)
+
+### Purpose and audit
+- Follow-up to Batch 193: attempt a true counterfactual motor-input ablation by rerunning the frozen `predict_probability_race()` logic, rather than using the unrelated `evaluation_details` rank-points maps.
+- Reconstructed the frozen 26-feature inference from `trifecta_live_model.py` and `data/trifecta_probability_model.json`. Candidate live inputs were taken from the latest six-racer record in `data/snapshots/race/` at or before each saved shadow prediction's `generated_at`; a second parity check used the nearest available six-racer snapshot.
+- Compared reconstructed six-ticket outputs at unchanged motor input against the exact stored `main_candidates + backup_candidates` for the same PL shadow rows. This is the required control-parity check before interpreting any counterfactual.
+
+### Results
+- For 703 PL shadow predictions dated 2026-12-18 through 2026-12-21, 559 had a six-racer snapshot available in the four daily race snapshot files inspected.
+- Latest snapshot at or before `generated_at`: exact six-ticket parity on only 162/559 (28.98%).
+- Nearest snapshot regardless of before/after: exact parity on 232/559 (41.50%); median timestamp offset was 0 minutes, so timestamp proximity alone does not explain the mismatch.
+- A preliminary motor ladder (current / half-strength toward the model default / replace motor value with default and mark missing) was run on the subset with settled results, but its unchanged-motor reconstruction did not reproduce the stored model outputs. Therefore those counterfactual hit/ROI figures are invalid as model comparisons and are deliberately not reported as evidence.
+- The parity gap indicates that the retained race snapshots are not the exact input state used by the shadow prediction, or that some input/source/normalization detail is not represented in those snapshots. It would be unsafe to infer that weakening or removing motor improves or worsens PL.
+
+### Decision and next work
+- HARD HOLD: no motor-weight/input change, no production changes, and no model adoption.
+- Before any valid ablation, identify the exact raw six-lane input payload (or persist it alongside each shadow prediction) and reproduce the saved six tickets at 100% parity on a control cohort. Only then compare predeclared motor transformations on a later untouched holdout.
+- This batch produces no demonstrated hit-rate, ROI, or calibration improvement. It prevents a false conclusion from non-parity data.
