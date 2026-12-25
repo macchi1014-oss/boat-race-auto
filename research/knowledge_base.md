@@ -6872,3 +6872,25 @@ Separate six-ticket misses into (A) the winning first-place lane was absent from
 - Keep national win-rate signal. Do not remove motor from production or change any weights yet.
 - Next validation: compare a small predeclared motor-weight ladder (current 2, reduced 1, zero) on a strictly later same-model holdout, scoring both winner-axis ranking and the fixed six-ticket hit/ROI portfolio; preserve the current model as control.
 - Decision: SHADOW CANDIDATE ONLY / HOLD. No production code, weights, tickets, stakes, or schedules changed. No hit-rate or ROI improvement demonstrated.
+
+
+## Batch 193 — Frozen Plackett–Luce live-shadow probability audit + Batch 192 attribution correction (2026-12-26)
+
+### Batch 192 attribution correction (important)
+- Re-inspected `main.py` and `trifecta_live_model.py`. The `evaluation_details` field in `predictions.csv` is produced by the established `predict_race()` rank-points baseline before the Plackett–Luce shadow output is selected. Therefore, Batch 192's feature-rank ablation on the 501 rows labelled `pairwise_plackett_luce_2025_v1` actually measures the embedded rank-points baseline feature maps, not the frozen Plackett–Luce model.
+- Withdraw Batch 192's interpretation that removing motor improves the Plackett–Luce model or that its result supports reducing the PL motor contribution. The reported numbers may be retained only as a rank-points baseline diagnostic; they must not be used to tune or describe the PL model.
+- The frozen PL inference uses a 26-column feature vector (six continuous racer attributes with missingness indicators, course one-hot, lane one-hot, course-lane difference and course-missing indicator), pairwise linear logits, then Plackett–Luce ranking. It is not the five-weight rank-points model. No PL motor ablation has yet been performed.
+
+### Correct PL shadow evaluation
+- Sources: `data/predictions_probability_shadow.csv` and `data/results_probability_shadow.csv`, joined by date/venue/race. Keep model version `pairwise_plackett_luce_2025_v1`; exclude partial-course rows and retain only course_known_count 0 or 6.
+- Usable paired shadow cohort: 2,346 races, 2026-12-05 through 2026-12-21. Chronological split: 1,788 races before 2026-12-18; 558-race holdout 2026-12-18 through 2026-12-21.
+- Fixed-six ticket event: at least one of the six saved trifecta combinations matches the result. Training: 557/1,788 hits (31.15%); mean predicted six-ticket probability 30.74%; Brier 0.2063 versus constant training-rate reference 0.2145. Holdout: 177/558 hits (31.72%); mean predicted probability 32.16%; Brier 0.2120 versus train-rate constant reference 0.2166. Aggregate event probability is reasonably aligned in this holdout, with a modest Brier improvement over the constant reference.
+- Holdout simulated portfolio: 558 races × ¥600 = ¥334,800 stake; ¥233,810 return; ROI 69.84%; net -¥100,990. Thus calibration is not equivalent to profitable ticket selection.
+- Full 2,346-race shadow cohort: 734/2,346 hit races (31.29%); mean predicted six-ticket probability 31.07%; ¥1,407,600 stake; ¥983,790 return; ROI 69.89%; net -¥423,810.
+- Top-1 lane probability is materially underconfident in the holdout: mean forecast 46.88% vs observed top-1 lane win frequency 57.35%; Brier 0.2480 vs constant training-frequency reference 0.2447. Do not apply a top-1 probability calibration or use it as a confidence label without further chronological validation.
+- Model-version output and shadow-result files are the appropriate sources for evaluating the PL model; `evaluation_details` in the primary predictions file is not.
+
+### Decision and next work
+- The six-ticket event probability passes a basic chronological aggregate-calibration check, but the portfolio remains materially loss-making. Keep the model shadow-only; no production changes.
+- Do not tune PL motor influence based on Batch 192. A valid feature ablation requires rerunning `predict_probability_race()` counterfactually with a declared transformation to the motor input, then evaluating on a later untouched holdout with paired ticket hit, ROI, and probability scores. The frozen model's learned coefficient alone is not an ablation result.
+- Decision: HOLD. Calibration signal is promising; profitability is not demonstrated. Preserve all six tickets and current model as control.
