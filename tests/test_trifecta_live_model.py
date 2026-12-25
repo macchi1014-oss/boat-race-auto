@@ -59,6 +59,9 @@ class CourseAvailabilityDiagnosticsTests(unittest.TestCase):
         self.assertEqual(result["feature_payload_sha256"], feature_payload_fingerprint(vectors))
         self.assertEqual(result["model_parameters_sha256"], model_parameter_fingerprint(model))
         self.assertEqual(result["feature_schema_version"], "pl_live_features_v1")
+        self.assertEqual(result["pl_inference_main_candidates"], replay["main_candidates"])
+        self.assertEqual(result["pl_inference_backup_candidates"], replay["backup_candidates"])
+        self.assertEqual(result["pl_inference_model_version"], "test")
         replay = predict_probability_from_vectors(vectors, model)
         for key in ("main_candidates", "backup_candidates", "top1_lane", "six_ticket_probability", "probability_mass"):
             self.assertEqual(result[key], replay[key])
