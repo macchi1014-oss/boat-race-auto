@@ -5843,3 +5843,47 @@ Batch 157 addresses stage-wise first/second/third-place probability calibration,
 
 ### Current implementation status
 This is a new validation specification, not an executed calibration experiment. It supplies no measured hit-rate, ROI, or probability-calibration improvement. Production model and six-ticket selector remain unchanged.
+
+
+## Batch 163 — Joint trifecta distribution coherence and marginal consistency
+
+### Why this is distinct
+The current probability architecture produces a joint ordered top-three distribution through pairwise racer utilities and a Plackett–Luce-style ranking process. Batch 157 evaluates first/second/third-stage calibration, while Batch 162 evaluates the probability mass of the selected six tickets. This batch addresses a different structural question: **does the joint 120-outcome distribution imply internally coherent win, second-place, and third-place marginals, and do those marginals agree with independently evaluated stage forecasts?** It is a diagnostic of probability construction, not a new ranking or ticket-selection rule.
+
+### Research basis
+- Proper scoring rules assess probabilistic forecasts, but no single score fully characterizes forecast quality; complementary scores and decompositions are needed to understand different failure modes. (Gneiting & Raftery, 2007; and the 2025 multivariate scoring-rules review.)
+- Multiclass calibration requires checking the relationship between the full probability vector and observed class frequencies; classwise or aggregate checks can reveal different defects. (Kull et al., *Classifier calibration: a survey*, Machine Learning, 2023.)
+- Calibration procedures should be fitted on data independent of the data used to train the underlying model; otherwise reported probability quality can be optimistic. (scikit-learn calibration documentation.)
+
+### Proposed protocol (shadow diagnostic)
+1. **Preserve the joint distribution.** For each six-boat race, store all 120 ordered trifecta probabilities (P(i,j,k)), race key, decision timestamp, model version, and input snapshot hash. Confirm probabilities are finite, nonnegative, and sum to one within a declared numerical tolerance.
+2. **Derive marginals from the same joint distribution.** Compute first-place marginal (P_1(i)=sum_{j
+e i,k
+e i,j}P(i,j,k)); second-place marginal (P_2(j)=sum_{i
+e j,k
+e i,j}P(i,j,k)); and third-place marginal (P_3(k)=sum_{i
+e k,j
+e i,k}P(i,j,k)). Each six-element marginal must sum to one. For every racer, the three marginal probabilities are separate finish-position events, not mutually exclusive across positions.
+3. **Derive conditional transition probabilities.** Where (P_1(i)>0), compute (P(2=jmid1=i)) by summing (P(i,j,k)) over valid third-place racers and dividing by (P_1(i)). Where (P(1=i,2=j)>0), compute (P(3=kmid1=i,2=j)) from the corresponding joint slice. Mark zero/near-zero denominators as undefined rather than inserting arbitrary values.
+4. **Check mathematical coherence.** Verify that each joint cell equals its chain-rule decomposition within tolerance; all conditional distributions sum to one over legal remaining racers; impossible repeated-racer outcomes have exactly zero mass; and summing conditionals reconstructs the original joint distribution. Log maximum absolute residual and the count of failed race vectors.
+5. **Compare against independent stage forecasts.** If separate first-, second-, or third-place heads exist, compare their outputs to the marginals derived from the joint 120-way distribution on identical races. Report per-racer absolute difference, rank correlation, and proper score on realized position labels. Do not average incompatible stage scores into a single opaque number.
+6. **Evaluate realized position probabilities.** For each race, score the realized winner under (P_1), the realized second-place racer under (P_2), and the realized third-place racer under (P_3), using multiclass log loss and multiclass Brier score. Also report rank accuracy and calibration diagnostics. This identifies whether an apparent trifecta miss originates in winner probability, runner-up probability, or third-place probability.
+7. **Use paired temporal validation.** Compare joint-derived marginals and any independent stage heads on identical settled race keys. Fit any calibration map only on earlier chronological blocks and score it on later untouched blocks. Use date/week block uncertainty and report subgroup results only when adequately sampled.
+8. **Keep structural and predictive failures separate.** A normalization/chain-rule violation is an implementation defect even if hit rate looks good. A coherent distribution with poor realized scores is a predictive weakness, not a math bug. Report these categories separately.
+9. **Adoption gate.** Repair a demonstrated coherence bug immediately in a shadow branch with regression tests; do not assume the repair improves prediction. Any predictive recalibration or model redesign requires out-of-time gains in position-specific proper scores without worsening the full trifecta score or subgroup stability. No change to ticket selection is implied.
+
+### Failure modes prevented
+- Treating first/second/third marginals as three independent forecasts when they must arise consistently from one joint ranking distribution.
+- Comparing stage-head scores computed on different race samples or with incompatible denominators.
+- Hiding a joint-distribution construction bug behind a respectable aggregate hit rate.
+- Mistaking mathematically coherent probabilities for empirically accurate probabilities.
+- Fitting calibration on the same races used to claim improvement.
+
+### Team handoff
+- Knowledge team: confirm the exact semantics and availability of the stored 120-way probability vectors and any separate stage-head outputs.
+- Logic team: add deterministic shadow exports for derived marginals, conditional slices, and coherence residuals without altering picks.
+- Validation team: run normalization, chain-rule, conditional-sum, and position-specific proper-score audits on identical settled race keys.
+- Integration team: distinguish mandatory mathematical bug fixes from optional predictive changes; keep the latter out of production until chronological validation passes.
+
+### Current implementation status
+This is a new diagnostic specification. It does not claim that separate stage heads currently exist or that the audit has been run. No measured hit-rate, ROI, or probability-score improvement is claimed. Production probabilities, predictions, and the six-ticket selector remain unchanged.
