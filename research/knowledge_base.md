@@ -5664,3 +5664,33 @@ This batch identifies an explicit, testable decision layer in the current model:
 
 ### Batch 157 validation warning
 The code inspection confirms the sequential factorization and the stored evaluation's insufficient-sample status. It does not show that any particular stage is miscalibrated, nor that stage-wise correction will improve six-ticket hit rate or ROI. Exact-input parity verifies reproducibility only. This batch authorizes diagnostic shadow work; the frozen model, ticket selector, production predictions, and stake size remain unchanged.
+
+
+## Batch 158 — Reconcile portfolio-selection research with existing paired audits
+
+### Why this reconciliation is necessary
+- A repository-wide tree and report audit found that several ticket-allocation and axis-diversification experiments already exist outside the knowledge-base narrative. Batch 156's proposed comparisons must not be treated as wholly new or as untested hypotheses without first reconciling these artifacts.
+- The audit distinguishes different cohorts and estimands. Their counts/results must not be pooled or casually compared because race dates, input sources, policies, and settlement/provenance gates differ.
+
+### Verified empirical evidence already present in the branch
+1. **Backup portfolio complementarity** — `BACKUP_PORTFOLIO_COMPLEMENTARITY_AUDIT_20261222.md`: 2,071 paired races (2026-11-25 to 2026-12-21), with a 1,607-race train period and 464-race holdout. Baseline scored 448 hits / 21.63% / 72.75% ROI. `fixed_2_axes` scored 487 / 23.52% / 68.35%; `conc3_to3_else2` scored 484 / 23.37% / 69.70%. Higher hit rates did not yield higher aggregate ROI. The report found genuine candidate-only hits, but baseline-only missed payouts were larger in aggregate. Fixed mixes did not generalize consistently; decision: HOLD / NO ADOPTION.
+2. **Axis policy forward validation** — `AXIS_POLICY_HOLDOUT_AUDIT_20261222.md`: train 1,607 races and held-out test 464 races. Training selected `fixed_3_axes` with only +0.17 percentage points ROI over baseline. On the untouched test, it had +2.37pp hit rate and +4.48pp ROI relative to baseline, but absolute ROI was only 54.39% (both policies materially loss-making). Other test policies scored higher, but selecting among them after viewing the holdout would leak test outcomes. Decision: research-only; no adoption.
+3. **Fixed-budget hybrid fill** — `FIXED_BUDGET_HYBRID_FILL_TEST_20261222.md`: 554 paired settled races. The fixed-six hybrid scored 149 hits / 26.90% / 86.08% ROI, versus current six 157 / 28.34% / 61.59% and saved baseline six 86 / 15.52% / 73.55%. It improved return over current six in this retrospective cohort but remained loss-making and had lower hit rate. The variable-ticket hybrid's 87.61% ROI is not directly budget-comparable because ticket count and stake differed. Decision: shadow only.
+4. **Independent opposition audit** — `AFTERNOON_OPPOSITION_AUDIT_20261225.md`: runner-up axis swap underperformed current axis on 1,572 paired races (16.48% vs 16.67% hit rate; 62.88% vs 63.27% ROI). A separate 1,915-race daily three-axis result showed +0.94pp hits and +3.24pp ROI versus baseline, but aggregate ROI was 70.20% and protocol sensitivity remained. Seven-day backup blend comparisons were all loss-making and uncertainty intervals were wide; the k=1 ROI lead reversed when one date was removed. The audit also reiterates that the latest second/third-ordering exact-input subset had 180 rows but zero settled joined rows and was not representative by default.
+5. These reports are branch artifacts from separate tests; their results are not interchangeable. In particular, the 180-row exact-input parity check validates inference reproducibility, not outcomes, and must not be mixed with the 554-, 1,034-, 1,572-, 1,915-, 2,071-, or 464-race portfolio cohorts.
+
+### Updated interpretation for Batch 156
+- The current three-main / three-backup selection problem is already being actively tested through axis diversification, backup complementarity, fixed-budget hybrid fill, and forward validation.
+- Therefore, do not spend another cycle merely re-running generic “global top-six vs diversified six” retrospective comparisons. The next genuinely distinct test should isolate whether the frozen probability model's 120-outcome distribution adds value to ticket selection over the existing empirical policy families, using exact same race IDs, same prediction-time cutoffs, same six unique tickets, and identical ¥600 total stake.
+- The global top-six probability selector is a useful mathematical benchmark only if the full 120-outcome probabilities are available and point-in-time valid. Its summed model probability is the model's claimed coverage, not verified coverage until calibrated against settled outcomes.
+- Keep probability-driven selection, axis-diversification policies, and legacy baseline as separate arms. Do not splice their best historical components after looking at holdout results. Define a training-only rule or a small predeclared set, then lock it prospectively.
+- Compare both hit rate and ROI, plus return concentration, maximum drawdown, per-date stability, venue/course slices, unique-ticket count, and prediction coverage. Keep refunds and voided races accounted for consistently; the fixed-six stake denominator must remain ¥600 for every eligible race.
+
+### Team handoff and decision
+- Knowledge team: maintain a single experiment ledger linking each policy name to its source script, artifact, cohort dates, input cutoff, and stake/ticket definition.
+- Logic team: create a deterministic bridge that exports the full 120-outcome probability vector and compares selectors on common race IDs; do not retrain or recalibrate the frozen model in this selector experiment.
+- Validation team: independently reconcile row counts and settlement joins, freeze a later untouched date window, and report paired race-level differences with date/meeting block uncertainty intervals.
+- Integration team: use existing negative and mixed findings as controls; no candidate is adopted unless a genuinely later prospective lock confirms the intended hit-rate/ROI trade-off and absolute economics are acceptable.
+
+### Batch 158 validation warning
+The figures above are transcribed from named committed research reports, not newly recomputed in this batch. They establish that several diversification and hybrid policies have already been tested, with mixed relative hit-rate/ROI trade-offs but no profitable aggregate result in the cited cohorts. Different cohort sizes and dates are not directly comparable. This reconciliation does not establish a winning ticket selector. Production logic, live picks, and stake size remain unchanged.
