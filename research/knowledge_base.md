@@ -4566,3 +4566,37 @@ Official pre-race pages confirm that water temperature is published in at least 
 
 - Evidence grade: A for existence of official displayed water-temperature observations; C for proposed feature engineering and interaction hypotheses; untested for project-specific hit-rate/ROI benefit.
 - Status: research only; not adopted.
+
+
+## Batch 125 — Separate actual water-current vectors from tide phase and surface-wave observations
+
+### 1. Evidence and scope
+- Peer-reviewed work on on-water racing identifies water flow and depth as environmental variables below the surface, distinct from wind, waves and water temperature. It also emphasizes that environmental effects are difficult to quantify without appropriately located measurements.
+- Research on rowing-course hydrodynamics has modeled basin-scale circulation and local boat-flow effects, showing why water depth, wind stress, boundaries and turbulence can interact. This is transferable physical context only; it is not direct evidence that a particular BOAT RACE venue or course has a measurable current-related advantage.
+- Batch 100 already covers tide phase and intraday water-state changes; Batch 122 covers spatial differences in surface observations. Batch 125 adds the distinction between a tide/calendar proxy and the actual local water-velocity vector (direction and speed), including possible vertical and spatial variation. Tide phase alone must not be treated as a direct current measurement.
+
+### 2. Candidate representation
+- If an authoritative venue or public hydrological source provides current measurements, store raw current speed, direction, units, sensor depth, sensor location, timestamp, averaging interval, instrument/source identity and quality flags.
+- Keep current observations separate from tide height/phase, water level, wave height, wind vector, water temperature and venue-wide weather summaries.
+- Where coordinate conventions and course orientation are known, transform the measured vector into course-relative components (along-course and cross-course). Preserve the original vector and transformation metadata so that coordinate errors can be audited.
+- Align observations to the target race's pre-start time. Store age of observation and avoid carrying stale measurements forward across unobserved periods.
+- Treat depth-profile measurements separately from surface current. Do not assume a surface reading represents the flow experienced by the hull or propeller.
+- Do not derive a current vector from tide phase, water level, wind direction or visible surface texture alone. If no direct current measurement exists, mark the field unavailable; do not create a synthetic current label.
+- If course geometry and sensor coverage permit, examine whether local flow varies around the start area, first turn and backstretch. Do not infer a local flow map from a single sensor.
+- Candidate interactions (current component × course direction, venue geometry, water depth, wind, and race phase) are exploratory only. Require adequate sample size and shrinkage; avoid assigning fixed course advantages without replicated evidence.
+
+### 3. Validation protocol
+- First perform a source-availability audit across the 24 venues: direct current data, sensor type, depth, location, historical archive, update frequency, licensing/access and whether readings are available before race start.
+- Establish whether any candidate source measures current velocity itself or only tide/water level. Reject proxies mislabeled as direct current observations.
+- Check sensor calibration, timestamp alignment, coordinate orientation and continuity. Compare nearby sensors only when their locations and depths are documented.
+- Run nested, same-race comparisons: baseline with existing weather/tide features; add direct current only where genuinely measured; then test course-relative vector components. Keep the sample identical within each comparison.
+- Use venue-blocked and chronological holdouts. Report coverage and sample size by venue; do not claim all-venue transfer from a single waterway or a small number of sensors.
+- Use negative controls: shuffle current vectors across races, reverse direction labels, perturb timestamps, and compare against tide-only models. A signal that survives incorrect spatial or temporal alignment is likely confounding or leakage.
+- Evaluate probability calibration, top-three membership, exact-order performance, and the fixed 3-main + 3-backup ticket hit rate/ROI. Track whether any benefit is concentrated in particular venues or conditions.
+- Require replicated out-of-time improvement and evidence that the source is genuinely pre-race before considering ticket-selection use. Otherwise retain current as a research-only environmental descriptor.
+
+### Batch 125 validation warning
+The cited hydrodynamic and on-water racing literature supports treating water flow as a distinct physical environmental factor, but it does not establish a measurable current effect on BOAT RACE outcomes or prove that direct current data are publicly available at the 24 venues. No current vector may be inferred from tide phase alone. No project-specific hit-rate/ROI gain has been established; no production change is authorized.
+
+- Evidence grade: B for the general relevance of flow/depth in on-water hydrodynamics; C for transfer to six-boat motorboat racing; unverified for BOAT RACE venue-level data coverage and project-specific predictive benefit.
+- Status: research only; not adopted.
