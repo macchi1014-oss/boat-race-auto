@@ -4192,3 +4192,44 @@ Official BOAT RACE guidance supports the qualitative mechanism that contested/de
 
 - Evidence grade: A for official qualitative rules/explanations; C for video-derived measurement design; untested for project-specific six-ticket benefit.
 - Status: research only; not adopted.
+
+
+## Batch 115 — Separate the declared six-boat field, pre-start withdrawals, F/L exclusions and post-start incidents in forecast and settlement records
+
+### 1. Evidence and motivation
+- The official BOAT RACE guide explains that a false start (F) or late start (L) boat is excluded from the race and bets involving that boat are refunded. This is not equivalent to an ordinary low finishing position or a model miss.
+- Official venue guidance describes the start exhibition as a chance to observe pit-out, course-taking and start timing, and notes that the actual race course may differ from the exhibition. The declared race card, exhibition formation and actual starter/settlement field are therefore distinct states.
+- The official race-card guidance identifies racer, class, performance and motor data as prediction inputs, but the field used for a forecast must be frozen at its actual forecast cutoff. A later withdrawal, replacement or exclusion must not silently rewrite the earlier forecast snapshot.
+- This is a distinct data-integrity and portfolio-accounting layer, not a new racer-skill feature. It prevents the model from learning from post-cutoff information and prevents refunds, cancellations or non-starters from being mislabeled as losing tickets.
+- Official descriptions also distinguish pre-start F/L exclusion from ordinary race completion. Other abnormal states such as withdrawal before start, race cancellation, disqualification, and post-start accident must be stored according to the official result/settlement record, not collapsed into one generic “did not finish” category.
+
+### 2. Candidate design
+- Preserve a time-stamped event ledger per race: initial published field; changes to entries; exhibition participation; official start/withdrawal status; start F/L exclusions; post-start incidents; official result; and final ticket settlement.
+- Store the six declared boat slots independently from the effective starter set. Each event should include boat/racer identity, event type, effective timestamp, publication/observation timestamp, source, and whether it was knowable at the prediction cutoff.
+- Keep at least four separate field states: (A) published/declared entry; (B) field known at forecast cutoff; (C) actual race-start participants after pre-start withdrawals and F/L exclusions; (D) official settlement state. Do not overwrite one state with another.
+- Freeze prediction inputs and the candidate combinations at the exact forecast timestamp. If a late change arrives before the chosen forecast cutoff, create a new versioned forecast; if it arrives after the cutoff, preserve the original forecast and evaluate it under the predeclared policy.
+- Represent a pre-start withdrawal or substitution as a field-change event, not as an ordinary racer-performance feature. If an alternate entrant is officially substituted, record the new racer identity and all relevant timing; do not transfer the withdrawn racer's form, motor context or odds to the replacement.
+- Represent F/L as an exclusion/refund state for ticket accounting, not as a bottom-place finish. Where the selected combination includes an F/L boat, apply the official refund/settlement treatment for that ticket and race. If a ticket does not include the excluded boat, settle it against the actual official result as specified by the rules.
+- Keep post-start accident, disqualification, race cancellation and abandonment as distinct official states. Their effect on the final order and ticket settlement must come from the official result and payout records; do not infer a payout or invent a finishing order.
+- Define an explicit evaluation policy for races with field changes: (1) original-cutoff forecast performance; (2) reforecast performance only if a documented later forecast was actually produced before betting cutoff; and (3) excluded/ineligible cases. Report these groups separately.
+- Do not use post-cutoff withdrawal, F/L or incident outcomes as pre-race predictors. They may be used for settlement, quality control, or a separately defined live-update model only when observable before that live forecast.
+- Maintain separate counts for forecasted races, eligible settled races, refunded tickets, partially refunded races, cancelled/void races, and unresolved settlement records. The ROI denominator must use actual invested amount after refunds, with an auditable rule for partially refunded combinations.
+- Reconcile race IDs, boat numbers, racer IDs, result status, payout rows and ticket combinations against official source records. Flag missing/duplicate results and mismatched field sizes before scoring any model.
+- When a race has fewer than six effective starters, do not silently force six-runner probability normalization or invent a missing racer. Use the official field state and a model representation explicitly designed for the actual field, or mark the race unsupported.
+
+### 3. Validation protocol
+- Build event-ledger unit tests for ordinary six-boat completion, pre-start withdrawal, official substitution, F/L exclusion with refund, post-start incident, disqualification, cancellation/void, partial refund and missing settlement data.
+- Verify each test case against official result and payout records. Confirm that refund amounts and invested-capital denominators reconcile exactly to the published settlement.
+- Conduct a cutoff audit: reconstruct what was published/observable at the original forecast timestamp and ensure no later event or revised field information enters the feature snapshot.
+- Compare backtest results under (A) current settlement handling and (B) corrected event-ledger handling. Report changes in eligible sample count, hit rate, invested amount, returned amount and ROI; separate true model-prediction changes from accounting corrections.
+- Recompute main and backup ticket outcomes independently, including combinations that contain an excluded boat and combinations that do not. Confirm that duplicate combinations, invalid boat IDs and unsupported field sizes are rejected.
+- Run chronological replay tests using archived snapshots, and verify that the same forecast timestamp reproduces the same field state and settlement result.
+- Keep model evaluation separate from event-frequency reporting. A high F/L or incident rate is not evidence that the pre-race model predicts those events unless the feature was available before the forecast and evaluated prospectively.
+- No adoption decision should be based on a small number of refunded or void races. Report exact counts and use sensitivity analysis with and without exceptional-settlement races.
+- This batch changes evaluation integrity and may change measured historical ROI without changing any prediction. Label such changes “settlement/accounting correction,” never “prediction improvement.”
+
+### Batch 115 validation warning
+Official BOAT RACE materials explicitly state that F/L boats are excluded and relevant tickets refunded. The exact handling of other withdrawal, cancellation, disqualification and incident cases must be taken from the applicable official result/payout records and rules. This batch is a proposed audit and accounting design; no project-specific error has yet been demonstrated and no hit-rate/ROI improvement is claimed. No production prediction change is authorized.
+
+- Evidence grade: A for official F/L exclusion/refund and official race-state descriptions; B/C for the proposed event-ledger and replay design; untested for project-specific data corrections.
+- Status: research only; not adopted.
