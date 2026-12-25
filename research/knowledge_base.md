@@ -4459,3 +4459,40 @@ The identified sites describe broad access to official-record-derived data and m
 
 - Evidence grade: B for the services' own descriptions of coverage and upstream data; A only for the underlying official source-of-record once reconciled; untested for project-specific six-ticket benefit.
 - Status: research only; not adopted.
+
+
+## Batch 122 — Test spatial gradients in venue weather and water-surface conditions, not only one venue-wide reading
+
+### 1. Evidence and motivation
+- The BOAT RACE Biwako venue AI/data page publishes its own weather observations at three water-area positions (1-mark side, center and 2-mark side), alongside general weather/wave information. This demonstrates that at least one venue exposes spatially resolved conditions rather than a single scalar weather reading.
+- Official BOAT RACE materials also describe venue-specific original exhibition measurements and water-surface characteristics; official Fukuoka venue guidance emphasizes that wind direction changes can coincide with different wave/undulation states. These sources support treating local water-area conditions as potentially heterogeneous, not assuming that a single weather station fully represents every part of the course.
+- Batch 086 addresses time-varying wind snapshots, Batch 100 covers intraday water-state/tide transitions, and Batch 113 transforms wind vectors relative to course direction. This batch is distinct: it asks whether spatial differences across the water area (1-mark, center, 2-mark) predict which phase/side of the race is affected, after controlling for the overall venue weather state.
+- Spatial sensor readings may not be available at every venue or every race. Missing spatial coverage must not be interpreted as calm conditions or zero gradient. Sensor position, height, shielding, calibration and timestamp alignment can also create apparent gradients unrelated to actual boat-level exposure.
+
+### 2. Candidate design
+- Where published, store each sensor location separately with its coordinates/venue map reference, measurement height if documented, sensor type, units, calibration/maintenance metadata and exact observation timestamp.
+- Retain raw local wind direction/speed, temperature, pressure and any available wave/water observations at 1-mark side, center and 2-mark side. Do not collapse them into one average before preserving the raw values.
+- Derive only physically interpretable gradients after checking sensor alignment: 1-mark-to-center and center-to-2-mark differences, along-course and cross-course components, and short-window temporal change. Treat direction as circular data; do not subtract compass degrees naively across the 0/360 boundary.
+- Keep the venue-wide official weather reading as a separate baseline. Candidate features are local deviation from venue-wide conditions, spatial range, direction disagreement and time-varying gradient; avoid treating a single sensor discrepancy as a real spatial pattern.
+- Align observations to the race forecast cutoff and expected race start. Use only readings already published/observable at that time. If sensors update at different intervals, retain per-sensor timestamps and do not forward-fill stale readings without an age flag.
+- Relate spatial gradients to race-state transitions, not a universal lane bonus: start-line conditions, first-turn entry/turn stability, 1-mark approach/exit and later-lap retention. The likely effect may depend on course geometry, wind direction, tide/current phase and the boat's path through the water.
+- Separate true water-surface wave/undulation measurements from atmospheric wind readings. A local wind gradient is not itself a wave measurement; do not label it as such without an independent sensor or validated physical transformation.
+- Build a venue coverage registry. For venues with no spatial sensor network, retain the feature as unavailable and use the ordinary weather model; do not fabricate equivalent values from a single distant station.
+- Apply reliability weighting only from documented sensor age, quality flags and calibration. Do not infer sensor quality from whether its reading agrees with a model expectation.
+
+### 3. Validation protocol
+- Audit whether spatial readings are archived historically or only displayed for the current meeting. Confirm exact sensor positions, units, update intervals, timestamps and whether readings are measured or derived.
+- For venues with multiple sensors, compare simultaneous observations and inspect missingness, stale readings, outliers, sensor resets and maintenance periods. Establish repeatability before building gradients.
+- Compare nested chronological models on identical eligible races: (A) venue-wide weather baseline; (B) add time-varying course-aligned wind from Batch 113; (C) add spatial sensor deviations/gradients; (D) add predeclared interactions with course, tide/water state and race phase.
+- Evaluate intermediate outcomes first: ST residual/variance, first-turn entry and position, turn stability, and post-turn position changes. Then evaluate calibrated full finishing-order probabilities and the fixed 3-main + 3-backup portfolio.
+- Use venue-blocked holdouts and a strict common-sample comparison. Report results for sensor-covered races separately from the all-venue model so that different venue/sample composition cannot masquerade as a spatial-feature gain.
+- Run negative controls: shuffle sensor-location labels, shift one sensor's timestamp, reverse spatial ordering, and compare gradients from non-race periods. A valid signal should weaken under these intentionally incorrect mappings.
+- Test sensitivity to sensor placement and height; if the effect changes materially under small timestamp/position perturbations, treat the feature as unreliable.
+- Report sensor coverage, data age, missingness and quality exclusions with sample counts. Compare hit rate, ROI, payout concentration and drawdown on identical settled races, with meeting/day-clustered uncertainty intervals.
+- Require repeatable out-of-time benefit across multiple meetings and more than one venue with comparable sensor geometry before adoption. If only intermediate-state prediction improves, retain as a research diagnostic rather than a ticket-selection feature.
+
+### Batch 122 validation warning
+The Biwako page demonstrates spatially separated local weather observations, while official venue material supports venue-specific water-surface and wind context. This does not establish that the gradients are archived consistently, comparable across venues, or predictive of finishing outcomes. Historical availability, sensor metadata and measurement reliability must be audited first. No project-specific hit-rate/ROI gain has been established; no production change is authorized.
+
+- Evidence grade: A/B for the existence of venue-specific spatial observations and water-surface context; C for proposed gradient features; untested for project-specific six-ticket benefit.
+- Status: research only; not adopted.
