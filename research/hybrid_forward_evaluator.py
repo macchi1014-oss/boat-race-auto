@@ -20,6 +20,7 @@ from pathlib import Path
 from research.hybrid_candidate_policy import build_hybrid_portfolio
 
 KEYS = ("date", "stadium_number", "race_number")
+RANKING_SCHEMA = "legacy_rank_points_full24_v1"
 
 
 def read_csv(path):
@@ -38,7 +39,52 @@ def parse_tickets(value):
         tickets = [item.strip() for item in str(value or "").split(";") if item.strip()]
     if len(tickets) != 3:
         raise ValueError("Each PL component must contain exactly three tickets")
+    for ticket in tickets:
+        parts = ticket.split("-")
+        if len(parts) != 3 or any(not part.isdigit() or not 1 <= int(part) <= 6 for part in parts):
+            raise ValueError("Invalid trifecta ticket: " + repr(ticket))
+        if len(set(parts)) != 3:
+            raise ValueError("Trifecta ticket repeats a lane: " + repr(ticket))
     return tickets
+
+
+def index_rows(rows, label):
+    indexed = {}
+    duplicates = set()
+    for row in rows:
+        row_key = key(row)
+        if row_key == ("", "", ""):
+            continue
+        if row_key in indexed:
+            duplicates.add(row_key)
+        indexed[row_key] = row
+    if duplicates:
+        example = sorted(duplicates)[0]
+        raise ValueError("Duplicate " + label + " race keys: " + str(len(duplicates)) + "; example=" + repr(example))
+    return indexed
+
+
+def validate_ranking(ranking, schema_version):
+    if schema_version != RANKING_SCHEMA:
+        raise ValueError("unsupported legacy ranking schema: " + str(schema_version or "missing"))
+    if not isinstance(ranking, list) or len(ranking) != 24:
+        raise ValueError("legacy ranking must contain 24 rows")
+    combinations = []
+    ranks = []
+    for item in ranking:
+        if not isinstance(item, dict):
+            raise ValueError("legacy ranking rows must be objects")
+        combo = str(item.get("combination") or "")
+        parts = combo.split("-")
+        if len(parts) != 3 or any(not part.isdigit() or not 1 <= int(part) <= 6 for part in parts) or len(set(parts)) != 3:
+            raise ValueError("invalid legacy ranking combination: " + repr(combo))
+        combinations.append(combo)
+        ranks.append(int(item.get("rank", 0)))
+    if len(set(combinations)) != 24:
+        raise ValueError("legacy ranking contains duplicate combinations")
+    if sorted(ranks) != list(range(1, 25)):
+        raise ValueError("legacy ranking ranks must be exactly 1..24")
+    return ranking
 
 
 def score(tickets, winning, payout, stake_per_slot=100):
@@ -72,9 +118,9 @@ def summarize(rows):
 
 
 def evaluate(probability_rows, legacy_rows, result_rows):
-    probability = {key(row): row for row in probability_rows if key(row) != ("", "", "")}
-    legacy = {key(row): row for row in legacy_rows if key(row) != ("", "", "")}
-    results = {key(row): row for row in result_rows if key(row) != ("", "", "")}
+    probability = index_rows(probability_rows, "probability prediction")
+    legacy = index_rows(legacy_rows, "legacy prediction")
+    results = index_rows(result_rows, "settled result")
 
     paired = []
     skipped = defaultdict(int)
@@ -84,8 +130,7 @@ def evaluate(probability_rows, legacy_rows, result_rows):
             pl_main = parse_tickets(p_row.get("main_candidates"))
             pl_backup = parse_tickets(p_row.get("backup_candidates"))
             ranking = json.loads(l_row.get("candidate_ranking_json") or "[]")
-            if not isinstance(ranking, list) or len(ranking) != 24:
-                raise ValueError("legacy ranking must contain 24 rows")
+            ranking = validate_ranking(ranking, l_row.get("candidate_ranking_schema_version"))
             winning = result.get("winning_combination", "")
             if not winning:
                 raise ValueError("missing winning combination")
