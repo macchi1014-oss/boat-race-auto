@@ -152,6 +152,33 @@ def rank_scores(boats, field, higher, weight):
 
 
 
+def build_rank_candidate_ranking(scores):
+    """Return the legacy top-four pool and its fully ordered 24 trifecta candidates."""
+    top_boats = sorted(
+        scores,
+        key=lambda lane: (-scores[lane], int(lane))
+    )[:4]
+
+    combinations = []
+    for first, second, third in permutations(top_boats, 3):
+        total = (
+            scores[first] * 3
+            + scores[second] * 2
+            + scores[third]
+        )
+        combinations.append((total, first, second, third))
+
+    combinations.sort(
+        key=lambda item: (
+            -item[0],
+            int(item[1]),
+            int(item[2]),
+            int(item[3])
+        )
+    )
+    return top_boats, combinations
+
+
 def predict_race(race):
     racers = race.get("racers") or {}
     preview = race.get("preview") or {}
@@ -230,30 +257,7 @@ def predict_race(race):
     if used_metrics < 3:
         return None
 
-    top_boats = sorted(
-        scores,
-        key=lambda lane: (-scores[lane], int(lane))
-    )[:4]
-
-    combinations = []
-    for first, second, third in permutations(top_boats, 3):
-        total = (
-            scores[first] * 3
-            + scores[second] * 2
-            + scores[third]
-        )
-        combinations.append(
-            (total, first, second, third)
-        )
-
-    combinations.sort(
-        key=lambda item: (
-            -item[0],
-            int(item[1]),
-            int(item[2]),
-            int(item[3])
-        )
-    )
+    top_boats, combinations = build_rank_candidate_ranking(scores)
 
     # Research-only audit payload. This records the complete ordered 24-ticket
     # ranking and unrounded lane scores; the selection logic below is unchanged.
