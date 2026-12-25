@@ -4074,3 +4074,42 @@ The practitioner sources provide hypotheses about F recency and exhibition obser
 
 - Evidence grade: B for general context-sensitive start behavior; C for practitioner-reported post-F timing hypotheses; untested for a post-F recovery curve and project-specific predictive value.
 - Status: research only; not adopted.
+
+
+## Batch 112 — Treat a parts replacement as a time-stamped intervention with uncertain response, not a fixed negative or positive motor score
+
+### 1. Evidence and motivation
+- A 2026 Japanese descriptive analysis reports 18,404 starts with a parts replacement and 312,220 without one. The raw first-place rates were 14.7% and 16.7%, respectively. The author notes that some replacements are followed by improved performance, but the aggregate replacement group performs worse; this is consistent with confounding by indication (parts are more likely to be changed when the motor is already unsatisfactory), not proof that replacement itself harms performance.
+- The same analysis reports heterogeneous raw outcomes by component: piston-ring replacements were more common and had a smaller negative difference than several less frequent major-component replacements. These unadjusted component-specific rates are not causal effects and should not be converted into fixed component penalties.
+- Official BOAT RACE explanatory material states that motors are allocated by lottery and regularly inspected/replaced on an annual cycle that differs by venue. A motor number therefore identifies a unit only within its current deployment cycle; historical performance from the previous cycle must not be carried forward as if it belonged to the same physical motor.
+- RIETI's study of Japanese speedboat racing describes racer maintenance and adjustment of a multi-part engine, supporting the importance of equipment state and maintenance context. It does not estimate the predictive effect of a particular replacement.
+- This extends Batch 087's motor lifecycle/maintenance context: the distinct question is how to represent the replacement as a time-stamped intervention, separate pre-change weakness from post-change response, and measure whether the next exhibition/run confirms improvement.
+
+### 2. Candidate design
+- Store each replacement as an event with race/meeting ID, timestamp, component, count/quantity if available, source, and whether the event was known before the forecast cutoff. Never overwrite the prior motor-state history.
+- Separate three concepts: (A) pre-replacement motor condition/trend; (B) the fact and type of replacement; (C) observed post-replacement response. A replacement may be a reaction to poor condition, so its raw association with poor results must not be interpreted as a harmful treatment effect.
+- Create component-specific candidate categories only where definitions and sample sizes are reliable. Keep major engine components, piston/ring changes, electrical/fuel-related changes and propeller-related adjustments distinct; do not combine unlike maintenance events into a single “parts changed” penalty.
+- Measure post-change response using subsequent observations available before each later race: exhibition time/ST residual versus condition-adjusted expectation, motor rotation or other verified performance observations if available, and racer comments only as a separately coded low-reliability source. Keep the first post-change observation distinct from later stabilization.
+- Estimate an event-time trajectory: immediate next run, subsequent starts within the meeting, and later meetings in the same motor-use cycle. Do not assume an immediate gain or a fixed recovery duration.
+- Account for the reason for replacement when observable (inspection finding, poor performance, preventive maintenance, damage/incident); otherwise mark reason unknown. Do not infer a specific fault from the component name alone.
+- Retain motor-cycle identity and venue-specific annual replacement date. Reset motor historical performance at the new cycle; use hierarchical priors for newly introduced motors rather than treating zero starts or zero top-two rate as poor performance.
+- Separate motor-level effects from racer-motor compatibility and racer adjustment skill. A change may help one racer more than another; only estimate this interaction with sufficient repeated observations and shrinkage.
+- Do not double-count with Batch 087 motor lifecycle/compatibility or Batch 103 condition-adjusted exhibition performance. The post-change response feature must be incremental to current motor metrics, raw/adjusted exhibition and racer ability.
+- Keep replacement status as a context/uncertainty flag if response data are absent. Do not automatically lower or raise a racer's predicted ability because a component was changed.
+
+### 3. Validation protocol
+- Audit component labels, replacement timestamps, motor-cycle boundaries, and forecast-time availability. Confirm that the post-change exhibition/run really occurred after the replacement and before the forecast cutoff.
+- Use chronological meeting-blocked validation. All motor performance estimates and post-change trajectories must be computed from information available before each target race.
+- Compare: (A) existing motor metrics; (B) add generic replacement indicator; (C) add component-specific event indicators; (D) add post-change response observations; (E) add racer-motor compatibility only where repeated data support it. Keep eligible races and all other inputs identical.
+- Address confounding by indication: compare pre-change trends between replacement and non-replacement cases, match/adjust on prior motor performance, meeting, venue, racer, component, race grade and incident state, and use event-study plots to check pre-trends. Do not describe adjusted associations as causal unless identification assumptions are defensible.
+- Evaluate the next-run intermediate task separately from final finishing-order probabilities. Report whether the replacement predicts a measurable change in exhibition/official performance, then whether that information adds calibrated joint-order value.
+- Stratify by component, motor age/cycle stage, venue, racer, and time since replacement. Report sample counts and uncertainty; suppress sparse component-specific estimates and avoid extrapolating from rare major repairs.
+- Run negative controls using pseudo-replacement dates and shuffled component labels. If similar “effects” appear before the event or under shuffled labels, suspect trend confounding, selection or timestamp leakage.
+- Compare the fixed 3-main + 3-backup portfolio on identical settled races. Report hit rate, ROI, payout concentration and drawdown independently, with meeting/day-clustered uncertainty intervals and main/backup split.
+- Require repeated gains across untouched chronological windows and venues. If replacement status alone is negatively associated but post-change performance observations explain the response, retain the response feature rather than a blanket replacement penalty. No production weight change is authorized without out-of-time improvement.
+
+### Batch 112 validation warning
+The 2026 parts-replacement figures are aggregate descriptive statistics and are vulnerable to confounding by indication; they do not show that replacement causes worse results. The official BOAT RACE material supports annual motor-cycle resets and lottery allocation, while RIETI describes maintenance context, not component-specific predictive effects. No evidence establishes a project-specific hit-rate/ROI gain. No production change is authorized.
+
+- Evidence grade: B/C for recent direct descriptive replacement data; A/B for official motor-cycle allocation/reset context; C for proposed event-time response modeling; untested for project-specific six-ticket benefit.
+- Status: research only; not adopted.
