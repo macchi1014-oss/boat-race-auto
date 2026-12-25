@@ -4727,3 +4727,34 @@ When a boat encounters disturbed water, can the observed effect be explained by 
 
 ### Batch 129 validation warning
 Published planing-boat and ship-wake experiments provide physical context but do not directly quantify effects in six-boat Japanese hydroplane races. Visual overlap is not proof of hydrodynamic reinforcement or cancellation. Treat annotations as uncertain observational features and require independent validation.
+
+
+## Batch 130 — Observe turn-entry yaw, roll, and line stability as a coupled maneuver signature
+
+### Research question
+Can observable turn-entry and turn-exit motion—especially heading change, heel/roll, and lateral line deviation—provide information about maneuver execution beyond a single exhibition turn-time or finishing position?
+
+### Evidence and rationale
+- Research on planing-hull maneuverability models turning and zig-zag responses with coupled degrees of freedom; model behavior depends on speed, hull geometry, loading, and rudder input. This supports a coupled-motion framing rather than treating heading and roll as independent scores.
+- Reviews of high-speed craft maneuvering describe coupling among yaw, roll, sway, and trim, while also noting limited generalizable experimental data for some stability characteristics.
+- Batches 110, 114, and 116 cover start-gap tactics, approach geometry, and phase-specific performance. Batch 130 focuses specifically on observable maneuver execution through the turn: entry, apex, and exit.
+
+### Observation design
+1. If replay footage is available with a sufficiently stable camera view, annotate each boat's approximate heading/trajectory at turn entry, apex, and exit.
+2. Record visible heel/roll direction and magnitude only with a calibrated or repeatable visual reference; otherwise use coarse categories and low confidence.
+3. Measure line deviation and recovery: entry width, apex position, exit drift, and time/frames to resume a stable heading.
+4. Separate maneuver outcome from maneuver quality: a wide line may be tactically intentional, and a tight line may still lose speed or position.
+5. Include initial speed proxy, relative position, lane, wave/wake exposure, and venue geometry as confounders; do not infer actual speed from pixel displacement without camera calibration.
+6. Keep racer-specific repeatability separate from boat/motor and venue effects. Do not label a single unusual turn as a stable racer trait.
+
+### Validation gate
+- Establish camera calibration, frame rate, viewing angle, and annotation repeatability before extracting numeric motion features.
+- Compare baseline race-phase / position / exhibition model with and without turn-motion features on the same race set.
+- Split by whole race, venue, and time; guard against leakage from multiple frames of one maneuver.
+- Use negative controls such as shuffled boat identities and shifted maneuver timestamps.
+- Evaluate intermediate outcomes first (position change, line stability, recovery duration), then calibrated finishing-order probabilities and ticket outcomes.
+- Require independent video annotation and replication across venues; report visibility and missingness.
+- No project-specific predictive gain is established; no production change is authorized.
+
+### Batch 130 validation warning
+General planing-hull maneuverability research does not directly describe Japanese six-boat hydroplane racing craft. Apparent heel and trajectory are affected by camera perspective and tactical choice. Do not infer hidden forces, speed, or racer skill from uncalibrated video.
