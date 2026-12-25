@@ -6351,3 +6351,31 @@ Add an automated assertion to future evaluations: if `0 < course_known_count < 6
 - Integration team: keep partial-course probability forecasts out of production confidence and selection decisions.
 
 **Status: historical failure quantified; existing fallback guard verified; no production change; no hit-rate/ROI improvement claimed.**
+
+
+## Batch 174 — Enforce course-cohort isolation in the forward calibration experiment
+
+### Audit finding
+A follow-up code review found that `probability_calibration_forward_validation.py` still admitted all nonblank probability rows into one pooled calibrator, including the 1–5-known-course rows that Batch 173 had identified as invalid for probability evaluation. The script displayed course-count subgroup metrics after fitting, but that did not prevent partial-course observations from influencing the fitted sigmoid and isotonic calibrators. It also fitted one global calibrator across the zero-course and full-course regimes, despite the earlier decision not to assume those regimes are interchangeable.
+
+### Research-only correction
+Updated `probability_calibration_forward_validation.py`:
+- Exclude all rows with `0 < course_known_count < 6` before either fitting or scoring.
+- Exclude unsupported course counts and invalid/non-finite probability values, and report their counts.
+- Fit and evaluate separate calibrators for `course_known_count=0` and `course_known_count=6`.
+- Use whole-calendar-date chronological splits independently inside each cohort; the later dates remain untouched for evaluation.
+- Report raw, sigmoid-calibrated, and isotonic-calibrated Brier/log-loss metrics and decile reliability summaries per cohort.
+- Keep the script research-only; it does not edit `main.py`, live predictions, ticket selection, or stakes.
+
+### Validation status and decision
+The revised script was committed and fetched back from the target branch. Static content checks confirmed the partial-course exclusion and separate cohort fitting are present. The calibration experiment itself has **not yet been executed**, so there are no new Brier/log-loss results and no evidence that either calibrator improves out-of-time performance. A successful script fetch is not a successful model validation.
+
+Keep the current production model and selection logic unchanged. Do not apply either calibrator until the revised experiment has run successfully and each cohort demonstrates stable improvement on untouched future dates. If a cohort lacks sufficient dates or both outcome classes in its training split, report it as insufficient rather than pooling it with the other cohort.
+
+### Team handoff
+- Knowledge team: retain the distinction between zero-course and full-course forecast origins.
+- Logic team: no production model change; calibration is a separate post-processing research candidate.
+- Validation team: run the corrected script and inspect per-cohort raw-vs-calibrated proper scores and reliability deciles.
+- Integration team: hold all calibrators until repeated chronological holdouts support adoption.
+
+**Status: calibration leakage-by-cohort defect corrected in research script; source re-fetch verified; experiment execution pending; no hit-rate/ROI improvement claimed; production unchanged.**
