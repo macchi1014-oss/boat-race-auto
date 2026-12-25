@@ -3625,3 +3625,38 @@ The cited forecast-combination literature supports testing accuracy and error di
 
 - Evidence grade: A/B for general forecast-combination principles; C for transfer to boat-race prediction; untested for project-specific benefit.
 - Status: research only; not adopted.
+
+
+## Batch 099 — Quantify race-level uncertainty and six-ticket coverage, not just point confidence
+
+### 1. Evidence and motivation
+- Conformal prediction constructs prediction sets using past prediction errors, offering a way to communicate uncertainty beyond a single most-likely outcome. Classical finite-sample coverage relies on exchangeability; sequential race data, changing conditions and meeting-level dependence make that assumption questionable.
+- Online conformal methods adapt prediction sets as observations arrive. Bhatnagar et al. (ICML 2023) study approximately valid coverage under changing distributions and seek guarantees across sub-intervals, not only across the entire history.
+- Adaptive conformal inference research for time series addresses non-exchangeability and temporal dependence, but guarantees depend on the precise method and assumptions. Recent work also emphasizes that realized coverage itself has sampling uncertainty under temporal dependence.
+- These methods support a research direction for uncertainty reporting; they do not directly prove that conformal methods improve boat-race hit rate or ROI.
+
+### 2. Candidate design for six-ticket prediction
+- Keep the coherent full finishing-order distribution as the underlying forecast. Derive uncertainty summaries from that joint distribution rather than treating each boat's position as independent.
+- In addition to the top six combinations, record how much total predicted probability mass those six combinations cover. This distinguishes a concentrated six-ticket forecast from one where probability is spread across many plausible outcomes.
+- Construct a prediction set of finishing orders using a calibration score based on historical out-of-sample probability assigned to the realized order. Calibrate the score only on predictions generated before the result was known.
+- Track both set coverage (whether the actual order appears in the set) and set size. A set that always includes nearly every permutation is not useful merely because its coverage is high.
+- Translate the prediction set into an explicit diagnostic for the fixed six-ticket portfolio: whether the actual result is among the six, whether it is inside the broader plausible set but outside the six, or outside even the broader set. Do not describe broader-set coverage as a ticket hit.
+- Use race-context strata only when sample sizes permit: venue, actual course composition, weather/wind class, exhibition-data availability and confidence band. Report uncertainty intervals; do not claim exact conditional guarantees for tiny subgroups.
+- Consider adaptive calibration windows so recent errors can influence uncertainty estimates, but keep a fixed-window baseline and a no-adaptation baseline. Adaptation must not change the underlying production probabilities automatically.
+- Show uncertainty in practical terms: probability mass covered by the six tickets, broader-set size, historical coverage in comparable races, and a clear “high uncertainty” flag when evidence is sparse or the distribution is diffuse.
+- Preserve high-payout candidates as a separate decision dimension. A broad uncertainty set is not itself a reason to discard longshots; compare whether longshot tickets add useful coverage or only dilute the six-ticket portfolio.
+
+### 3. Validation protocol
+- Generate chronological out-of-sample joint-order probabilities and calibrate prediction sets using only earlier settled races. Respect meeting/day clustering and avoid random shuffling.
+- Compare fixed calibration, rolling calibration and online adaptive calibration on identical future windows. Record target coverage, empirical coverage, set size, and coverage uncertainty.
+- Evaluate six-ticket probability mass, six-ticket hit rate, broader-set coverage and ROI separately. Never conflate coverage of a large set with success of the six-ticket strategy.
+- Examine coverage by venue and other predeclared groups, but suppress or pool unstable estimates when counts are insufficient. Use block-aware uncertainty intervals for realized coverage.
+- Stress-test sudden/gradual/recurrent distribution changes, missing inputs, rare outcomes and delayed result joins. Verify that adaptation does not leak future results into earlier predictions.
+- Compare against simple baselines: top-k joint probability mass, fixed historical quantile thresholds and the existing confidence labels. Retain conformal machinery only if it improves uncertainty usefulness or decision quality without unacceptable set inflation.
+- Require multiple untouched chronological windows and adequate sample counts before using calibrated uncertainty to alter stake allocation or ticket selection. Until then, use it as a research-only reporting layer.
+
+### Batch 099 validation warning
+The cited conformal-prediction literature supports methods for uncertainty sets and adaptive coverage under specified assumptions. Time dependence, drift and correlated races complicate direct guarantees; empirical coverage must be measured with dependence-aware uncertainty. None of the cited papers establishes improved Japanese boat-race forecasting, six-ticket hit rate or ROI. No production change is authorized and no performance gain is claimed.
+
+- Evidence grade: A/B for general conformal uncertainty methods; C for sequential/dependent application; untested for boat-race-specific predictive benefit.
+- Status: research only; not adopted.
