@@ -6207,3 +6207,46 @@ Forecast combination research emphasizes out-of-sample evaluation, model accurac
 
 ### Current implementation status
 A chronological selector experiment was run on archived paired data. The one-slot reserve improved both hit rate and ROI in the 501-race later block, but the sample is only four dates and both portfolios remain loss-making. This is preliminary evidence, not proof of a stable or profitable improvement. **Production model, live six-ticket selector, stakes, and user-facing predictions remain unchanged.**
+
+
+## Batch 170 — Extend the one-slot reserve shadow set with a later 144-race paired block
+
+### Objective
+Carry Batch 169's fixed six-ticket k=1 candidate into the next available chronological archive block without looking at its outcomes or changing production. This creates a pre-specified comparison artifact that can be scored only after matching official settled results become available.
+
+### Source audit and eligibility
+- Read the branch snapshots of `data/predictions_probability_shadow.csv`, `data/predictions.csv`, and `data/results_probability_shadow.csv`.
+- Found **144 probability forecasts dated 2026-12-22** with matching same-race legacy baseline rows and identical `generated_at` timestamps.
+- All 144 rows use `pairwise_plackett_luce_2025_v1` as the probability model; the baseline six-ticket list is present for all 144.
+- Each probability control portfolio has six distinct tickets. A unique legacy-only ticket exists in **141/144** races. In the other three, the legacy six-ticket set is already contained in the probability six-ticket set; to preserve exactly six distinct tickets, the k=1 shadow portfolio falls back to the unchanged probability six rather than dropping a ticket or inventing one.
+- At the time of this repository snapshot, `results_probability_shadow.csv` contains settled rows only through 2026-12-21. Therefore the 2026-12-22 block has **no joined settled outcomes yet** in this dataset and is not scored here.
+
+### Captured artifact
+Created `data/legacy_reserve_shadow_20261222.csv` with 144 race-level rows and these frozen fields:
+- race key (date, venue, race number) and forecast timestamp;
+- probability model version and legacy selector identifier;
+- probability six-ticket control;
+- legacy six-ticket baseline;
+- the first unique legacy-only ticket, if any;
+- the resulting fixed-six k=1 shadow portfolio;
+- settlement status initialized to `pending`.
+
+The file was re-fetched from GitHub and byte-for-byte verified after commit. All 144 rows pass the six-distinct-ticket integrity check for both control and k=1 shadow portfolios.
+
+### Decision and limitations
+- This is an **unscored later archive holdout**, not a performance result. No hit rate, ROI, payout advantage, or improvement is claimed.
+- Do not tune the reserve rule using this block. Keep the k=1 rule exactly as specified in Batch 169.
+- When official results are appended, join only by the full race key and verify settlement/payout status. Exclude voids/refunds from ordinary win/loss denominators and report them separately according to the project's settlement policy.
+- Score k=0 and k=1 on exactly the same eligible rows and fixed ¥600 stake. Report paired hit discordance, ROI, payout concentration, per-date results, and date-block uncertainty. If this later block is used for any rule selection, it ceases to be an untouched confirmation block; a still-later block will then be required.
+
+### Research rationale
+Time-ordered forecasting evaluations should preserve chronological order; repeated or sequential holdouts are preferable to random splits when the data have temporal dependence, and performance claims require genuinely unseen outcomes (Evaluation Procedures for Forecasting with Spatiotemporal Data, 2021; Tashman, 2000). Forecast-combination methods should be judged on later out-of-sample performance rather than the same data used to choose the rule (Shaub, 2020).
+
+### Team handoff
+- Knowledge team: preserve source snapshot, timestamps, model versions, and the pending settlement status.
+- Logic team: keep k=1 unchanged and do not generate new candidate variants from the 2026-12-22 outcomes.
+- Validation team: score the captured 144 rows only after settled results are present; publish exact join counts and exclusions.
+- Integration team: no production action until this block and additional later blocks provide stable evidence.
+
+### Current implementation status
+A new 144-race paired shadow artifact was captured and verified. 141 races have a unique legacy-only reserve candidate; 3 safely fall back to the unchanged probability portfolio. The outcome file has no 2026-12-22 settled rows in this snapshot, so the block remains pending and unscored. **Production model, live selector, stakes, and user-facing predictions remain unchanged.**
