@@ -4038,3 +4038,39 @@ The cited Japanese studies are recent descriptive analyses, not randomized or pe
 
 - Evidence grade: B/C for direct Japanese descriptive race-data evidence; C for proposed pre-race adjacent-gap probability modeling; untested for project-specific six-ticket benefit.
 - Status: research only; not adopted.
+
+
+## Batch 111 — Model post-F start recovery as a time-varying trajectory, not a permanent active-F flag
+
+### 1. Evidence and motivation
+- Batch 107 treats active-period F as a state-dependent start-policy shift. A further distinction is whether that shift is strongest immediately after the incident and then changes as the racer accumulates subsequent starts or approaches the end of the penalty period.
+- Recent Japanese boat-race practitioner analyses explicitly recommend separating F1/F2, the timing of the F incident, subsequent official ST, and current exhibition behavior. These are useful hypotheses and operational observations, but are not controlled evidence that a particular recovery curve exists.
+- BOAT RACE Biyori's official-channel material describes a display-ST versus actual-ST difference indicator, reinforcing that the gap between exhibition and official starts can be measured as its own signal. It does not by itself prove that the gap tracks post-F recovery.
+- RIETI's 2026 study using more than 175,000 women's starts in Japanese speedboat racing finds that competitive context can alter effort and risk-taking as measured by ST and F events. This supports treating start behavior as context-sensitive rather than a fixed ability trait, but its research question is not a direct post-F recovery study.
+
+### 2. Candidate design
+- Preserve the active-F indicator and F count from Batch 107, then add incident recency: elapsed calendar days, number of official starts since the most recent F, and whether the racer has entered a new meeting since the incident.
+- Estimate a time-varying post-F start-policy trajectory. Compare monotonic decay, piecewise stages (immediate aftermath / later starts / near period expiry), and a flexible but strongly regularized curve; do not assume recovery is linear or complete at a fixed number of starts.
+- Separate F1 and F2 trajectories. F2 may have different incentives and selection effects, but do not hard-code a larger ST delay without sufficient data.
+- Track official ST residuals after controlling for course, venue, race grade, opponent composition, motor and environmental conditions. The relevant signal is change relative to the racer's own expected ST, not raw ST alone.
+- Include exhibition ST and the exhibition-to-official ST gap as separate observations. Test whether exhibition behavior becomes more informative as time passes after F; do not assume exhibition ST immediately reflects official start policy.
+- Distinguish a true behavioral recovery from changing race assignments, course mix, grade, opponent strength, or the fact that only racers who continue to start remain observable. Model the probability of appearing in the sample and report selection sensitivity.
+- Keep start-policy recovery separate from underlying racer ability, motor performance, and incident-related physical/technical condition. Do not interpret a slower ST as psychological fear without direct evidence.
+- Translate a validated ST trajectory through the start/first-turn scenario model, not as a direct fixed finishing-position deduction. Avoid double-counting with active-F, ST volatility, and exhibition-transfer features in Batches 107–109.
+
+### 3. Validation protocol
+- Reconstruct the exact F incident date, official publication time, penalty-period boundaries, subsequent starts and prediction cutoffs. Verify whether the relevant F event was already known when each historical forecast would have been made.
+- Use within-racer longitudinal comparisons with chronological, meeting-blocked validation. Estimate trajectories only from prior observations and cluster uncertainty by racer and meeting.
+- Compare: (A) no F-state feature; (B) active-F/F-count indicators from Batch 107; (C) add time-since-F; (D) add number-of-starts-since-F and piecewise recovery; (E) add exhibition-to-official gap interactions. Keep all other inputs and eligible races identical.
+- Control for actual course, venue, race grade, field strength, motor, environmental state, racer form and changing race assignments. Report F1 and F2 separately, and use shrinkage for sparse histories.
+- Evaluate official-ST residual calibration and late-start tail probabilities first, then first-turn scenario accuracy and coherent finishing-order probability quality. An improved ST trajectory forecast is not evidence of improved six-ticket results by itself.
+- Run negative controls by assigning pseudo-F dates to comparable non-F periods and by shuffling incident dates within racer histories. Apparent recovery patterns under these controls indicate seasonality, assignment effects or leakage.
+- Assess survivorship/selection: compare all eligible post-F starts with the subset having complete exhibition data, and use sensitivity analysis for missing or withdrawn observations.
+- Evaluate the fixed 3-main + 3-backup portfolio on identical settled races; report hit rate, ROI, payout concentration and drawdown separately with meeting/day-clustered uncertainty intervals.
+- Require repeated out-of-time gains across multiple periods and enough F1/F2 histories. If recency adds no value beyond active-F status, retain the simpler Batch 107 representation. No blanket post-F delay or recovery bonus is authorized.
+
+### Batch 111 validation warning
+The practitioner sources provide hypotheses about F recency and exhibition observation, not controlled causal estimates. The RIETI paper supports context-sensitive effort/risk-taking in Japanese speedboat racing but does not estimate post-F recovery. The BOAT RACE Biyori indicator is a useful measurement concept, not proof of recovery. No project-specific hit-rate/ROI improvement is established and no production change is authorized.
+
+- Evidence grade: B for general context-sensitive start behavior; C for practitioner-reported post-F timing hypotheses; untested for a post-F recovery curve and project-specific predictive value.
+- Status: research only; not adopted.
