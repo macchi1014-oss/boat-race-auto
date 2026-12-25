@@ -3478,3 +3478,41 @@ The 2025 forecasting-monitoring paper directly supports sequential monitoring of
 
 - Evidence grade: A/B for forecast-error-based sequential monitoring as a general method; C for transfer and operating thresholds in this six-ticket boat-race pipeline.
 - Status: research only; not adopted.
+
+
+## Batch 095 — Separate ordinary race outcomes from incident-driven outcomes with competing-risk states
+
+### 1. Evidence and motivation
+- BOAT RACE's official glossary defines racer accident rate as accident points accumulated during the class-review period divided by starts; it is a historical administrative indicator, not a direct probability that a particular incident will occur in the next race. It should not be treated as a standalone forecast of a race accident.
+- Competing-risk methods are designed for settings where distinct event types can prevent or alter the event of primary interest. A 2024 Annual Review explains cause-specific hazards, cumulative incidence and subdistribution hazards, and emphasizes that the correct quantity depends on the research question.
+- Sports time-to-event methodology explicitly discusses time-varying outcomes, competing injury types, and recurrent events. It also warns that sparse event counts can bias estimates; the cited paper gives a practical minimum-events-per-transition caution, so rare race incidents must not be modeled with many unconstrained parameters.
+- Multistate models extend competing-risk models by representing intermediate states and transitions. This offers a useful conceptual structure for race records: ordinary running, a recorded incident/abnormal event, and the eventual official disposition are not interchangeable observations.
+
+### 2. Candidate race-model design
+- Define event labels only from verifiable official result/incident records. Keep separate categories where data quality permits: ordinary completed race, false start/late start penalties, disqualification, withdrawal/non-start, and in-race abnormal events such as capsize/contact/mechanical trouble. Do not infer an incident from a low finishing position alone.
+- Use a two-layer outcome representation:
+  1. probability of an ordinary completed race versus a documented abnormal/penalty pathway;
+  2. conditional finishing-order distribution given the pathway that actually occurred.
+- Where timestamps or intermediate race states are unavailable, do not invent an event sequence. Use a simpler competing-outcome classification at race level rather than pretending to know the exact transition time.
+- Treat official accident rate as a historical exposure-normalized descriptor. Test whether it adds incremental out-of-sample value after accounting for starts, recent form, F/L history and other legitimate pre-race information. Check leakage: only information available before the target race may be used.
+- Distinguish racer-level exposure from race-level exposure. A racer may have a higher historical incident count simply because they have more starts; use exposure-aware rates and uncertainty intervals rather than raw counts.
+- Do not collapse all abnormal outcomes into one generic “bad result” label. Different event types have different mechanisms and different implications for the other five boats' finishing positions.
+- Do not overstate causal interpretation: an association between a racer attribute and an incident label does not establish that the attribute caused the incident.
+- Keep the main ordinary-race probability model and the incident/abnormal-outcome model independently calibrated. Combine them only through a clearly defined joint probability calculation; do not simply add an arbitrary incident-risk bonus to a ticket score.
+- For the six-ticket output, compare expected portfolio performance both with and without the incident component. If the incident branch is too uncertain or too rare to estimate reliably, retain it as a monitoring/uncertainty flag rather than forcing a ticket change.
+
+### 3. Validation protocol
+- Audit official outcome coding first: estimate label completeness, agreement between result records and incident notices, and rates of unknown/ambiguous classification. Keep unknown separate from “no incident”.
+- Use chronological and meeting-blocked validation. Prevent the same incident, meeting context, or post-race notice from leaking into pre-race features.
+- Report per-event counts and uncertainty intervals. If an event type has too few examples, pool categories only when their definitions are substantively compatible; otherwise use a simple prior or leave that branch unmodeled.
+- Evaluate event-probability calibration and discrimination separately from conditional finishing-order quality. Also evaluate the joint probability of the final official outcome.
+- Compare a baseline model without incident states against the competing-risk/multistate challenger using proper scoring rules, class-wise recall/precision, calibration, and the fixed six-ticket hit-rate/ROI simulation.
+- Use meeting/day cluster-aware uncertainty estimates because races within the same event context may be dependent.
+- Stress-test missing incident reports, changing classification rules, refunds/voids, and rare-event imbalance. Never count an unobserved or unjoined result as a clean ordinary race.
+- Require a later untouched time window and sufficient event counts before considering any effect usable. Report whether apparent gains come from better event classification, better ordinary finishing-order prediction, or merely a few high-payout outliers.
+
+### Batch 095 validation warning
+The official BOAT RACE glossary establishes what the published accident-rate statistic means; it does not establish that it predicts the next race's incident or finishing order. Competing-risk and multistate methods are supported by general statistical and sports-methodology literature, but their value for Japanese motorboat race forecasting remains untested. Rare-event scarcity, incomplete incident labels and dependence between races are major risks. No hit-rate/ROI improvement is claimed and no production change is authorized.
+
+- Evidence grade: A/B for the statistical framework and official accident-rate definition; C for race-specific predictive utility until independently validated.
+- Status: research only; not adopted.
