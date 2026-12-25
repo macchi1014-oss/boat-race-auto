@@ -5887,3 +5887,40 @@ e i,k}P(i,j,k)). Each six-element marginal must sum to one. For every racer, the
 
 ### Current implementation status
 This is a new diagnostic specification. It does not claim that separate stage heads currently exist or that the audit has been run. No measured hit-rate, ROI, or probability-score improvement is claimed. Production probabilities, predictions, and the six-ticket selector remain unchanged.
+
+
+## Batch 164 — Selection-aware confidence bounds for small-sample hit-rate claims
+
+### Why this is distinct
+Batches 161–163 add participation decisions, selected-six calibration, and joint-distribution coherence. A separate remaining risk is declaring a selected subset "reliable" because its observed hit rate looks high after repeatedly trying thresholds, venues, confidence bands, or time windows. This batch defines a conservative evidence gate for claims about accepted-race hit rate, distinct from ROI evaluation and probability calibration.
+
+### Research basis
+- Selection-conditional inference shows that uncertainty statements valid for a random test case may fail for cases chosen by a data-dependent selection rule. The 2025 *Confidence on the focal* framework explicitly studies selection rules including top-K selection and constructs coverage conditional on selection. (Jin & Ren, JRSS B, 2025.)
+- Online selective conformal inference highlights that sequential selection can create temporal multiplicity and that calibration data must be chosen carefully; guarantees require assumptions and a valid selection-aware procedure, not merely thresholding an uncertainty score. (Bao et al., JMLR, 2025.)
+- Conditional coverage remains difficult: marginal coverage does not imply exact conditional validity for arbitrary covariate subsets, and subgroup claims need careful scope. (Jin et al., JRSS B, 2025.)
+
+### Proposed protocol (shadow evaluation)
+1. **Define the claim before analysis.** State whether the target is exact-trifecta hit rate among BET races, selected-six coverage, or a position-specific event. Do not use "accuracy" as an ambiguous umbrella.
+2. **Separate discovery from confirmation.** Any search over confidence thresholds, venue subsets, time bands, feature combinations, or candidate gates is exploratory. Freeze one candidate and its threshold on prior chronological data; evaluate it once on a later untouched lock.
+3. **Report denominators and intervals.** For every selected subset, show hits, accepted races, distinct dates, distinct meetings, raw rate, and a binomial interval as a descriptive baseline. Because race outcomes can cluster by date/meeting, add date- or meeting-block uncertainty; do not treat tickets from the same race as independent observations.
+4. **Use selection-aware calibration where formal coverage claims are desired.** If thresholds or focal races are selected adaptively, ordinary marginal intervals are not automatically valid conditional on selection. Use a method whose assumptions match the actual selection process, or label intervals descriptive/approximate rather than guaranteed.
+5. **Control repeated looks.** If monitoring a live shadow policy after every new day, predeclare review cadence and stopping criteria. Repeatedly checking ordinary 95% intervals and stopping at the first favorable result inflates false-positive risk. Use a sequentially valid confidence sequence or a predeclared alpha-spending procedure where formal ongoing claims are required.
+6. **Do not overclaim subgroup safety.** A confidence band or venue subset with few distinct dates is inconclusive even if its point estimate is high. Report the number of independent temporal blocks and shrink or suppress unstable subgroup displays rather than presenting tiny samples as reliable.
+7. **Keep hit rate separate from economics.** A selection-adjusted hit-rate interval does not establish positive ROI. Report fixed-stake settlement ROI, net profit, payout concentration, drawdown, and block-bootstrap uncertainty separately under the refund convention in Batch 159.
+8. **Adoption gate.** No confidence label, BET/PASS threshold, or venue-specific rule is promoted based on a retrospectively selected high hit rate. Require the frozen rule to pass the untouched chronological lock and then prospective monitoring with a declared review schedule.
+
+### Failure modes prevented
+- Reusing the same historical races to discover and "confirm" a favorable confidence threshold.
+- Treating a high hit rate from a tiny or temporally concentrated subset as robust evidence.
+- Assuming an ordinary marginal confidence interval remains valid after adaptive selection.
+- Repeated daily peeking until a favorable interval appears.
+- Confusing selected-subset hit-rate reliability with profitable wagering.
+
+### Team handoff
+- Knowledge team: document how confidence bands, thresholds, and venue/time subsets were chosen and whether repeated looks occurred.
+- Logic team: persist the frozen gate ID, threshold, and selection timestamp for every race, including rejected races.
+- Validation team: distinguish exploratory estimates from untouched confirmation; report race/date/meeting denominators and selection-aware or explicitly descriptive uncertainty.
+- Integration team: block production confidence claims and threshold adoption until the frozen prospective evidence gate is met.
+
+### Current implementation status
+This batch is a research and reporting protocol only. No new threshold has been fitted or tested, and no hit-rate, ROI, or calibration improvement is claimed. Production predictions, confidence labels, and ticket selection remain unchanged.
