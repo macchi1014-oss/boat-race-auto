@@ -6442,3 +6442,35 @@ Added a research-only expanding-window validation script and wired it into the c
 - Research-only; live predictions, ticket choices, stakes, and the partial-course fallback are unchanged.
 
 **Status: rolling stability experiment executed and artifact inspected; no calibrator approved; no hit-rate/ROI improvement claimed; production unchanged.**
+
+
+## Batch 177 — Course-hybrid freshness gate audit: apparent gain does not survive operational availability check
+
+The earlier course-hybrid forward test reported a large winner-top1 gain on races with six complete pre-race course snapshots (test n=239; +15.07 percentage points). This follow-up tested whether those snapshots were available sufficiently early to be actionable, using the existing `snapshot_minutes_before_deadline` and `snapshot_captured_at` fields. Research-only workflow: https://github.com/macchi1014-oss/boat-race-auto/actions/runs/51812475446 . Artifact `course-hybrid-timeliness-validation` (ID 17858868730) was downloaded and inspected.
+
+### Design
+- Source: `data/racer_history.csv`; 25,842 entrant rows, 998 valid six-entrant race records from 2026-12-02 through 2026-12-21 after baseline-feature completeness checks.
+- Strict whole-date split: Dec 2–15 train (724 races); Dec 16–21 untouched test (274 races).
+- Baseline: mean within-race rank of national and local win rates.
+- Hybrid: blend baseline rank with the six unique `snapshot_course_number` ranks; choose weight from 0.0–1.0 in 0.1 increments on training dates only.
+- Freshness gate: all six snapshot records must have a capture timestamp and each `snapshot_minutes_before_deadline` must meet the cutoff. Predeclared cutoffs: 5 and 10 minutes.
+
+### Results
+| Gate | Train eligible / coverage | Test eligible / coverage | Train-selected weight | Test baseline top1 | Test hybrid top1 | Test hybrid top2 | Test hybrid top4 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| No freshness gate (earlier test) | 401 | 239 | 0.8 | 30.54% | 45.61% | 61.51% | 92.05% |
+| All six snapshots >=5 min before deadline | 82 / 11.33% | 17 / 6.20% | 0.7 | 52.94% | 47.06% | 76.47% | 100.00% |
+| All six snapshots >=10 min before deadline | 26 / 3.59% | 2 / 0.73% | 0.7 | — | — | — | — |
+
+For the 5-minute test subset, hybrid vs baseline top1 was -5.88 pp, top2 +11.76 pp, top4 +11.76 pp; the sample is only 17 races and cannot support a stable conclusion. The 10-minute test has only two races and is unusable for inference.
+
+### Interpretation and decision
+- The previous +15.07 pp top1 result is conditional on snapshot availability without a minimum lead-time requirement. It does not establish that the signal is reliably available at a practical decision time.
+- With a 5-minute minimum lead, coverage falls to 6.20% of test races and top1 does not improve; top2/top4 gains are descriptive only because n=17.
+- A 10-minute gate leaves only two test races.
+- **HOLD course-hybrid deployment.** Do not infer the course feature is intrinsically ineffective; rather, its current snapshot availability is too late/sparse for a reliable operational validation.
+- Next research priority: improve earlier snapshot capture / point-in-time coverage, then repeat the frozen-weight forward test on newly collected dates. Do not use the same holdout dates to retune.
+- This is winner-rank evaluation only, not six-ticket hit rate or ROI. No hit-rate/ROI gain is established.
+- Research-only; no production prediction, ticket selection, or stake logic changed.
+
+**Status: freshness audit completed and artifact inspected; course hybrid remains HOLD; snapshot-cadence/coverage is the blocking issue; production unchanged.**
