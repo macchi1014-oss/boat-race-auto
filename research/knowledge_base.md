@@ -6283,3 +6283,39 @@ Chronological forecast evaluation requires matching the true source procedure, p
 
 ### Current implementation status
 The provenance label was corrected without changing any prediction or ticket. The 144-race block is still pending and unscored. **No hit-rate or ROI improvement is claimed; production remains unchanged.**
+
+
+## Batch 172 — Feature-availability cohort audit for the 2026-12-22 one-slot shadow block
+
+### Measured audit
+The 144-row shadow block dated 2026-12-22 was joined by date, venue, and race number to `data/predictions_probability_shadow.csv`. All 144 keys matched. The probability-side forecast metadata shows:
+- `generated_at` is the same early-day timestamp (2026-12-22 07:01:02) for all 144 races.
+- `course_known_count=0` for all 144; both API and official course-known masks are `000000` throughout.
+- `official_snapshot_captured_at` and `official_snapshot_minutes_left` are blank for all 144.
+- The corresponding legacy prediction records have `exhibition_count=0` for all 144.
+- No settled results dated 2026-12-22 exist in the current `results_probability_shadow.csv`; its latest settled date remains 2026-12-21.
+
+### Interpretation
+This is a valid paired comparison of the two six-ticket portfolios at the same race/time origin, but it is specifically an **early-information / before-course-and-exhibition-availability cohort**. It must not be pooled unstratified with later pre-start forecasts that include actual course assignments, exhibition times, or updated official snapshots. The present 144 races cannot establish how the one-slot reserve behaves after those late-arriving inputs become available.
+
+### Validation protocol update
+For future shadow evaluation, preserve forecast-origin cohorts separately:
+1. Early program cohort: no course/exhibition information available.
+2. Updated pre-start cohort: course assignment and/or exhibition information available at forecast time.
+3. Near-deadline cohort: latest valid official snapshot, with captured-at timestamp and minutes-to-close.
+
+Compare k=0 and k=1 only within identical race keys and forecast-origin cohorts; do not replace early forecasts with later revisions after seeing outcomes. Report sample count, missingness masks, forecast timestamp, hit rate, ROI, payout concentration, and date-block uncertainty per cohort. If multiple forecasts exist for a race, freeze a predeclared selection rule (e.g. latest snapshot strictly before cutoff) before scoring.
+
+### Decision
+Keep the 144-race block as an early-information cohort. Do not merge it into a generic k=1 performance estimate until its results arrive and its cohort label is retained. No production changes and no hit-rate/ROI improvement claim.
+
+### Research basis
+Forecast evaluation should respect chronological order and the information actually available at each forecast origin; temporal dependence can make ordinary random splits optimistic, and use of later-arriving information creates leakage. See Cerqueira, Torgo & Mozetič, “Evaluating time series forecasting models: An empirical study on performance estimation methods” (2022), https://pmc.ncbi.nlm.nih.gov/articles/PMC9718476/; and the review of spatiotemporal validation procedures, https://www.mdpi.com/2227-7390/9/6/691.
+
+### Team handoff
+- Knowledge team: retain the early-information cohort distinction.
+- Logic team: no change to k=0/k=1 selection rule; later-arriving course/exhibition inputs need separate treatment.
+- Validation team: score only once settled outcomes arrive, with identical-origin paired comparisons and date-block uncertainty.
+- Integration team: keep k=1 shadow-only pending settled, cohort-specific evidence.
+
+**Status: cohort audit complete; 144 rows identified as early-information forecasts; outcomes pending; production unchanged.**
