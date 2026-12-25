@@ -5490,3 +5490,34 @@ Does converting pairwise racer-comparison logits into one averaged utility per r
 
 ### Batch 152 validation warning
 A cycle in model-implied pairwise preferences is not automatically a real tactical interaction; it may arise from noisy estimates, correlated features, or misspecification. Bradley–Terry and Plackett–Luce assumptions may themselves be inadequate. This repository-specific code observation motivates an experiment, not a claim of model failure. No measured hit-rate or ROI improvement is established, and production logic remains unchanged.
+
+
+## Batch 153 — Probability calibration by subgroup and selective shrinkage audit
+### Research question
+Are the live probability model's predicted probabilities reliable not only overall but also across venues, courses, confidence bands, field conditions, and sample-size groups—and can post-hoc or hierarchical calibration correct systematic subgroup errors without damaging global calibration?
+
+### Evidence and rationale
+- Proper probabilistic forecasting requires checking whether events assigned probability p occur at approximately frequency p, not merely checking classification accuracy. Calibration can differ between subpopulations even when aggregate calibration appears acceptable.
+- Hierarchical partial pooling can stabilize estimates for small groups, but calibration corrections fitted separately to tiny subgroups are especially prone to overfitting. The correction must shrink toward a global or parent-group mapping when subgroup evidence is weak.
+- Methodological examples in hierarchical repeated-trial modeling explicitly assess predictive calibration on held-out outcomes; sports analytics research emphasizes repeated measurements and group structure. These establish a sound validation approach, not proof of gain on boat-race data.
+- This is distinct from Batch 093/094 drift monitoring (change over time), Batch 092 coherent order distributions (normalization and joint ordering), Batch 151 partial pooling of racer-condition effects, and Batch 152 pairwise aggregation cycles. Batch 153 checks the reliability of the resulting probabilities across meaningful subgroups.
+
+### Candidate audit
+1. Start with frozen predictions recorded before the race cutoff and join only settled outcomes. Preserve exact prediction timestamp and feature availability; exclude post-cutoff leakage.
+2. Audit calibration of top-1 lane probabilities, ordered top-three combination probabilities, and six-ticket coverage probability separately. Do not confuse top-1 calibration with exact trifecta calibration.
+3. Report reliability diagrams, calibration intercept/slope, Brier score, log loss, and observed-vs-predicted rates by probability bins. Use adaptive bins with minimum sample thresholds and show counts and uncertainty intervals.
+4. Break down only predeclared, decision-relevant groups: venue, actual-course-known vs unknown, confidence band, field strength, weather/water regime where coverage permits, and race-date blocks. Avoid searching dozens of arbitrary subgroups and reporting only favorable slices.
+5. Quantify the gap between aggregate and subgroup calibration. A model may look calibrated overall while systematically overestimating one venue/course and underestimating another.
+6. If a correction is justified, compare global logistic recalibration, isotonic calibration with sufficient data, and hierarchical calibration with partial pooling across subgroup mappings. Fit calibration on a separate chronological calibration window, not the final test period.
+7. Keep ranking and ticket selection unchanged in the first calibration experiment to isolate probability correction. A separate later experiment may test whether calibrated probabilities improve ticket selection or stake allocation; no stake changes are part of this note.
+
+### Validation gate
+- Verify settled labels, payout joins, timestamp integrity, duplicate races, and minimum date coverage before calculating metrics. The previously recorded shadow evaluation with zero valid settled joins remains insufficient for outcome-based conclusions until the required settled-date threshold is met.
+- Use chronological train/calibration/test partitions and meeting/date-clustered uncertainty intervals. Do not randomly split races from the same meeting across calibration and test.
+- Compare frozen baseline vs each calibration method on identical held-out races using log loss, Brier score, calibration slope/intercept, reliability error, and subgroup coverage. Also report whether the correction changes any of the six tickets.
+- Require improvement in out-of-sample proper scoring and no material degradation in the key subgroup or six-ticket coverage before promoting a calibrator to shadow comparison.
+- Report all prespecified subgroups, including those with no improvement; do not select only winning venues or probability bins.
+- Do not claim ROI improvement unless the same frozen ticket set is separately settled and evaluated using actual payout records. No production update is authorized.
+
+### Batch 153 validation warning
+Calibration is not the same as increasing hit rate or ROI. A probability correction can improve log loss while leaving the selected tickets unchanged, or can improve aggregate calibration while worsening a small venue subgroup. Sparse subgroup results need wide uncertainty intervals and shrinkage; they must not become confident venue rules. No measured repository-specific gain is established. Production logic remains unchanged.
