@@ -6980,3 +6980,20 @@ Keep this instrumentation shadow-only; do not alter ticket selection, model coef
 - Research-only instrumentation is in place; no prediction performance gain is claimed.
 - HOLD any model or production adoption until the final test suite is confirmed green and a later untouched settled cohort can be replayed from stored vectors and evaluated.
 - New shadow rows should now carry the exact input payload needed to prevent the Batch 194/195 retrospective reconstruction ambiguity.
+## Batch 198 — PL replay payload validation hardening (2026-12-26)
+
+### Audit and changes
+- Re-audited the Batch 197 integration path: main.py spreads the returned PL shadow dictionary into the shadow CSV row. The fallback only replaces the selected ticket/probability fields; the separate pl_inference_* raw PL fields and feature payload remain intact. This confirms raw PL outputs are not overwritten by the partial-course fallback.
+- Hardened replay lane-key normalization so JSON string keys and integer lane keys are handled consistently before exact six-lane validation.
+- Extended unit tests to verify fingerprint invariance to JSON key order, raw PL top1/six-ticket/mass diagnostics against vector replay, and rejection of malformed 25-value lane vectors.
+- Re-fetched the modified model and test files after writes; both matched their returned content SHAs.
+
+### CI status
+- The final-head Prediction Logic Tests workflow run #54 was created for commit 57aadc3965d42e7d90a185edf0793fe663fa9889.
+- At the time of this record, the job was still in progress at checkout; no final pass/fail conclusion is claimed.
+- Earlier run #50 passed, but it ran against the earlier initial implementation, not this final hardened commit.
+
+### Decision
+- Research-only; no production selection changes.
+- Input replay design is materially more robust, but final CI remains pending and no hit-rate/ROI gain has been demonstrated.
+- Keep production adoption on HOLD until final-head CI passes and new settled shadow data supports forward replay.
