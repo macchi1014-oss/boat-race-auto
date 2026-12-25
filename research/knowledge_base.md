@@ -6671,3 +6671,27 @@ Source: data/race_snapshot_capture_diagnostics.json; audit scope is the first 10
 - **Reject field-wise as-of fallback as a coverage-improvement candidate on this dataset.** It produced no valid recovered values across 2,099 point-in-time-covered races.
 - Batch 182's code-path concern remains logically possible in other source states, but the measured replay does not support implementing a fallback now. The larger observed issue is that required values were not yet available at any earlier pre-prediction capture, or were absent from the capture history altogether.
 - Keep the production selector and parser unchanged. Future work should focus on source publication/readiness and capture timing, not merging older null/placeholder fields. No hit-rate/ROI gain was demonstrated or claimed.
+
+
+## Batch 184 — Same-day race snapshot source complement audit: lightweight captures add one complete race, but coverage gain is rare
+
+### Scope and point-in-time method
+- Compared the two existing same-day race snapshot streams for 2026-12-21: `data/snapshots/race/20261221.part000.jsonl` (552 rows) and `data/snapshots/race_fast/20261221.part000.jsonl` (1,494 rows), against all 144 saved predictions for that date.
+- For each prediction, independently selected the latest record from each stream with `captured_at <= generated_at`. No later capture was used.
+- Evaluated preview fields for all six lanes: course number (integer 1–6), exhibition time (>0), and start timing (nonblank numeric value). Compared the normal race stream alone with the union of both streams.
+
+### Results
+- Both streams had an eligible pre-prediction record for all 144 races.
+- Latest normal race stream: 1,683 / 2,592 valid preview cells (64.93%); 91 / 144 races had all 18 preview cells.
+- Latest lightweight stream: 714 / 2,592 valid preview cells (27.55%); 36 / 144 races had all 18 preview cells.
+- Combining the latest eligible record from each stream added **18 valid cells in exactly one race** (2026-12-21, venue 16, race 12): all six lanes' course, exhibition time, and ST values. Union coverage rose from 64.93% to 65.63% (+0.69 percentage points); fully complete races rose from 91 to 92.
+- In that one race, the normal snapshot was captured at 16:01:28 and had no valid values for those 18 cells; the lightweight snapshot at 16:04:41 contained the full set; prediction was generated at 16:15:47. The lightweight capture was therefore 11m06s before prediction and was point-in-time eligible.
+- A within-stream field-wise fallback over earlier captures recovered zero additional cells in either stream on this one-day cohort. The observed gain came from a distinct source stream, not from an older record within the same stream.
+
+### Interpretation and decision
+- The lightweight stream is not a general replacement for the normal race stream: on this cohort its latest-row preview coverage was substantially lower. However, it did provide a real, complete, prediction-time-safe rescue for one race where the normal stream remained blank.
+- This is a small one-day sample and only one rescued race. It does not establish a stable coverage gain or any hit-rate/ROI improvement.
+- Keep this as a research-only candidate: a future multi-day replay should quantify how often the lightweight stream uniquely rescues complete or partial fields, how old those values are at prediction time, and whether they change frozen predictions. Do not merge streams in production on this evidence alone.
+- No production parser, selector, schedule, prediction, ticket, or stake logic changed.
+
+**Status: cross-stream complement confirmed for one race (18 cells) in 144 predictions; overall preview coverage +0.69pp; HOLD pending multi-day replication; no hit-rate/ROI improvement demonstrated.**
