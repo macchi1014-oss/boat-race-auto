@@ -6914,3 +6914,24 @@ Separate six-ticket misses into (A) the winning first-place lane was absent from
 - HARD HOLD: no motor-weight/input change, no production changes, and no model adoption.
 - Before any valid ablation, identify the exact raw six-lane input payload (or persist it alongside each shadow prediction) and reproduce the saved six tickets at 100% parity on a control cohort. Only then compare predeclared motor transformations on a later untouched holdout.
 - This batch produces no demonstrated hit-rate, ROI, or calibration improvement. It prevents a false conclusion from non-parity data.
+
+
+## Batch 195 — Restore PL replay parity with the official-beforeinfo overlay; corrected motor ablation (2026-12-26)
+
+### Replay-source correction
+- Batch 194 reconstructed from the ordinary race snapshot alone. That was incomplete: main.py calls race_with_official_beforeinfo(race, official_snapshot) before predict_probability_race(), overlaying official course_number and exhibition_time into preview.racers. The ordinary race snapshot stores the unmodified API race object, so omitting this overlay caused the low replay parity.
+- Rebuilt each race from the retained six-racer race snapshot and, where the shadow row records official_snapshot_captured_at, overlaid the official snapshot with that exact timestamp. The race snapshot was selected by matching its embedded saved prediction tickets when available; otherwise the nearest complete six-racer snapshot was used.
+- On the settled, complete-course PL holdout (2026-12-18 to 2026-12-21), the unchanged-model control reproduced the stored six tickets on **558/558 races (100%)**. The 559 forecast-row cohort had 558 matched settled outcomes. The official timestamped snapshot was found for 465/558 settled rows; the remaining rows required no official overlay to reproduce their stored tickets.
+- Important limitation: this is exact **ticket-output parity**, not proof that every one of the 26 input columns was byte-for-byte captured for every race. For some rows no race snapshot carried the same embedded ticket set, so the nearest complete six-racer snapshot was used. Future shadow rows should persist the exact six-lane feature payload or a lossless input record and its fingerprint at inference time.
+
+### Corrected exploratory motor-input counterfactual
+- With control parity restored, reran the frozen PL inference on the same 558 settled races. Motor transform was predeclared as shrink observed motor top-2 percentage toward the model default (35) by a factor alpha; missingness indicator was preserved. Alpha=1 is unchanged control, 0.5 halves the deviation from 35, and 0 replaces observed motor values with 35.
+- Control: 177/558 hits (31.72%), stake ¥334,800, return ¥233,810, ROI 69.84%, net -¥100,990.
+- Half-strength motor (alpha=0.5): 175/558 (31.36%), return ¥235,680, ROI 70.39%, net -¥99,120. Relative to control: -0.36 percentage points hit rate, +0.56pp ROI, +¥1,870 net; 4 newly hit races and 6 control hits lost. Hit counts by date were 51, 35, 48, 41 versus control 50, 35, 50, 42, so the tiny aggregate return lift is not a stable hit-rate gain.
+- Motor-to-default (alpha=0): 171/558 (30.65%), return ¥219,350, ROI 65.52%, net -¥115,450. Relative to control: -1.08pp hit rate, -4.32pp ROI, -¥14,460 net; 6 newly hit races and 12 control hits lost.
+- This is a corrected retrospective exploratory rerun on the same four-day holdout previously inspected, not an untouched confirmation. The half-strength ROI difference is small and payout-sensitive; full removal clearly degrades this sample but is not a universal causal estimate.
+
+### Decision
+- **HOLD full motor input unchanged.** No demonstrated stable hit-rate or ROI improvement from reducing motor influence; do not tune motor strength from this reused four-day sample.
+- Before any prospective motor experiment, persist the exact model input vector / source timestamps alongside each shadow prediction. Then freeze a predeclared alpha candidate and evaluate on a later untouched chronological block with paired date-level hit and return reporting.
+- No production code or live prediction changes in this batch.
