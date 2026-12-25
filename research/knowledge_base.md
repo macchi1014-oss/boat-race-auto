@@ -3731,3 +3731,41 @@ The cited work supports the methodological concern that correlated predictors ca
 
 - Evidence grade: A/B for general conditional feature-importance methodology; C for adaptation to race-level boat-race data; untested for project-specific benefit.
 - Status: research only; not adopted.
+
+
+## Batch 102 — Evaluate staged forecast updates by information arrival and incremental value
+
+### 1. Evidence and motivation
+- A forecast is defined partly by the information available at its issue time. A pre-entry forecast, a post-entry forecast, and a final pre-start forecast are different operational products, not interchangeable versions of one historical prediction.
+- A 2026 systematic review of machine-learning prediction models in elite/high-level team sports emphasizes intended decision time, predictor availability, leakage control, validation strategy and probability reliability. It notes that complete-event statistics cannot support an earlier pre-event decision, and that model evaluation must match the actual use-time boundary.
+- Research on revisions in a football score-prediction game found that participants' revisions before matches often worsened forecast accuracy and tended to be excessive. This does not imply that new objective race information is harmful; it warns that revisions should not be assumed to help merely because they are later.
+- Proper scoring-rule literature provides a principled way to compare probability forecasts across stages, while decision-specific evaluation is still needed to establish whether a forecast is useful for the six-ticket portfolio.
+
+### 2. Candidate design for boat-race forecasting
+- Define and preserve distinct forecast stages, for example: (A) early card/entry stage; (B) after exhibition and available weather updates; (C) final pre-start stage. Use only stages for which the necessary source data and timestamps can be reliably captured.
+- Each stage must have its own immutable prediction record, model version, issue timestamp, input snapshot and 3-main + 3-backup tickets. A later forecast must not overwrite the earlier forecast.
+- Build a strict feature-availability ledger: for every input, record source, observation/publication time, retrieval time, and the earliest stage at which it is legitimately usable. If the time is unknown, exclude the feature from the earlier-stage replay.
+- Measure the incremental information value of each stage: compare stage A alone, A+B, and A+B+C on the same races and the same settled outcomes. Report how much probability quality improves after each new information block.
+- Separate objective new information (confirmed actual entry, exhibition performance, updated wind/wave observations, reliable odds snapshots) from discretionary manual score edits. Evaluate them in separate ablations.
+- Keep the underlying probability distribution coherent at each stage. Update the joint finishing-order distribution using only newly available information; do not simply add arbitrary bonuses to individual boat scores.
+- Track forecast revisions explicitly: probability changes for each finishing order, changes in the six selected combinations, and whether a previously selected longshot was removed. Large changes should have a traceable input or a validated update rule.
+- Use a “no-change” baseline and a shrinkage/thresholded update challenger. If new information is weak, noisy or stale, the model may rationally retain most of the earlier forecast rather than force a revision.
+- Distinguish forecast quality from ticket utility. A later-stage probability distribution may improve log loss/Brier score while the six-ticket ROI changes little or worsens; report both without collapsing them into one score.
+- The final pre-start stage must have a hard cutoff before the actual start. Any input published after that cutoff belongs to a different task and must never leak into the final pre-start replay.
+
+### 3. Validation protocol
+- Reconstruct historical data as-of each stage, using source timestamps and archived snapshots. Do not backfill an earlier stage with values later corrected or published.
+- Use chronological, meeting-blocked evaluation. All stages for one race stay together, and all model tuning/feature selection is confined to earlier training periods.
+- Compare stage-specific forecasts on identical eligible races. Report sample attrition at each stage so that the final-stage model is not credited merely because difficult or data-poor races disappeared.
+- Evaluate each stage with joint-order log loss/Brier score and calibration where valid, plus six-ticket main/backup hit rate, ROI, payout concentration and drawdown.
+- Measure incremental paired score differences between stages, with uncertainty intervals clustered by meeting/day. Stratify by whether the new information was genuinely material, missing, stale or contradictory.
+- Run revision diagnostics: frequency and magnitude of probability changes, ticket turnover, direction of changes, and whether changes improve or worsen subsequent scores. Check whether excessive revision is concentrated in particular inputs or conditions.
+- Compare objective-information updates against discretionary revisions and against a frozen earlier forecast. Do not assume that more updates or later updates are inherently better.
+- Require gains to recur in multiple untouched chronological windows. If an update improves probability quality but not the six-ticket decision, retain it as a probability-reporting improvement only; do not claim ROI improvement.
+- Preserve early-stage and final-stage products separately if they serve different user decisions. Do not report final-stage performance as evidence that an early forecast was equally strong.
+
+### Batch 102 validation warning
+The cited systematic review supports matching prediction timing, predictor availability and validation to intended use. The forecast-revision study concerns human football score forecasts, not automated boat-race updates, so its result is a caution against untested revision rather than evidence against objective new data. The value of exhibition, entry, weather or odds updates must be measured using timestamped Japanese boat-race snapshots. No hit-rate/ROI improvement is claimed and no production change is authorized.
+
+- Evidence grade: A/B for prediction-time and leakage-control principles; C for transfer of human revision findings; untested for project-specific incremental value of staged boat-race updates.
+- Status: research only; not adopted.
