@@ -3837,3 +3837,35 @@ The Japanese same-day analyses are large descriptive datasets, but their reporte
 
 - Evidence grade: B for direct descriptive same-day boat-race data; C for adjusted predictive value; C/indirect for physiological recovery transfer.
 - Status: research only; not adopted.
+
+
+## Batch 105 — Model the shape and timing of odds movement, not merely the opening-to-final difference
+
+### 1. Evidence and motivation
+- A 2025 paper published in the *Journal of Behavioral Economics and Finance* uses interim odds from Japanese central horse racing and finds that realized returns are negatively related to last-minute odds changes; the authors argue that final prices alone can miss information contained in the path of odds. This is direct evidence about Japanese pari-mutuel horse racing, but not Japanese boat racing or trifecta pools.
+- A 2025 *Physica A* study models Japanese horse-racing win-odds trajectories and reports a time-varying interaction between herding and informed betting, using 3,450 JRA races from 2008. Its single-win market and historical sample differ from today's BOAT RACE trifecta market.
+- These findings deepen Batch 097: the market benchmark should not be represented by one final quote or one undifferentiated movement value. The trajectory may carry information, but the transfer to boat racing is unproven.
+
+### 2. Candidate design
+- Preserve every available odds snapshot with race ID, combination, pool type, source, timestamp, retrieval timestamp and cutoff eligibility. Never overwrite earlier snapshots with later values.
+- For each combination, derive time-indexed changes in log implied odds or normalized market share across fixed pre-start windows. Keep absolute change, percentage change, direction, acceleration and persistence as separate candidate descriptors; avoid unstable percentage changes when odds are missing or near feed limits.
+- Summarize the whole market's movement as well as individual combinations: concentration/entropy, favorite stability, rank turnover, probability mass entering or leaving the six-ticket candidate set, and disagreement between the model and market at each snapshot.
+- Distinguish a smooth gradual move from a sharp late reversal. A large move may reflect genuinely new information, pool-size effects, late public herding, or a data-feed update; do not label it “smart money” without independent evidence.
+- Compare fixed-time snapshots (for example, early card, mid-preparation, exhibition-complete, and final pre-start) only where those snapshots are reliably captured. The final snapshot must be strictly before the declared cutoff; post-cutoff or post-start values are prohibited.
+- Model the market trajectory as a challenger feature block, not as an automatic ticket filter. Keep model-only, market-level, trajectory-only and restrained blended variants separate. Do not multiply marginal boat probabilities to create trifecta probabilities.
+- Test whether late movement is more useful for identifying combinations whose market probability is changing than for predicting the winning combination itself. It may be a risk/uncertainty indicator even if it adds little direct outcome accuracy.
+- Retain a record of pool size or a defensible liquidity proxy when available. A similar odds change in a thin pool and a deep pool should not automatically be treated as equally informative.
+
+### 3. Validation protocol
+- Audit snapshot coverage and timestamp integrity first. Report missingness and the proportion of races with complete trajectories by venue, market type and time window; do not evaluate only the subset with unusually complete data without showing selection effects.
+- Reconstruct every forecast using only snapshots available at its prediction cutoff. Run a negative-control leakage test in which post-cutoff odds must not improve the historical forecast.
+- Compare final-odds-only (Batch 097 baseline), fixed-window changes, trajectory summaries and trajectory-plus-model challengers on identical chronologically held-out, meeting-blocked races.
+- Assess probability quality and calibration separately from six-ticket main/backup hit rate, ROI, payout concentration and drawdown. Use paired meeting/day-clustered uncertainty estimates and report main and backup results independently.
+- Stratify by venue, pool type, liquidity, odds band, degree of model-market disagreement and whether a move was gradual or abrupt. Check whether gains are concentrated in a small number of extreme payouts.
+- Refit any calibration or blend weights using past data only. Require repeatable improvements across multiple untouched chronological windows before adoption; if only the market's descriptive trajectory is explained, retain it as monitoring information rather than a predictive feature.
+
+### Batch 105 validation warning
+The Japanese interim-odds study is about JRA horse racing, and the stochastic odds-trajectory study is about JRA single-win odds. Neither establishes that late movement predicts BOAT RACE outcomes, especially three-boat exact-order combinations. Market movement can reflect information, pool composition, herding or feed artifacts. No hit-rate/ROI improvement is claimed and no production change is authorized.
+
+- Evidence grade: B for time-varying information in Japanese horse-racing pari-mutuel markets; C/indirect for transfer to boat racing; untested for project-specific benefit.
+- Status: research only; not adopted.
