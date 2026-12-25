@@ -5554,3 +5554,39 @@ Can every feature used for a boat-race prediction be proven to have been availab
 
 ### Batch 154 validation warning
 The inspected live ordering does not establish that the current production inference is using future information: the official snapshot map is loaded before predictions are generated, and timestamps are recorded. The concrete gap is that the selector is not cutoff-parameterized and the repository needs an explicit, automated proof that historical reconstruction cannot use later snapshots. No leakage-caused performance inflation, hit-rate gain, or ROI gain has yet been measured. This batch authorizes an audit/candidate test only; production logic remains unchanged.
+
+
+## Batch 155 — Missingness mechanism, feature-family dropout, and source-coverage robustness
+### Research question
+Does missing race data merely reduce information, or does the pattern of missing values itself encode source timing, venue workflow, race conditions, or racer characteristics? Are the current rank and probability models handling the same missing-data situation in incompatible ways that distort their comparison?
+
+### Repository inspection and concrete findings
+- Inspected the current research-branch `main.py` and `trifecta_live_model.py` feature construction.
+- In the rank-point predictor, each metric is used only when all six boats have a numeric value. If even one boat is missing a metric, that entire metric's ranking contribution is discarded for all six boats. The `missing_metrics` field records the metric name, but the live rank score does not distinguish why it was missing.
+- In the probability model, continuous features are represented as a value plus a missingness indicator. Missing values are filled with fixed defaults (for example, exhibition, start timing, and age each have a default), and a separate indicator tells the model that the value was absent. This is a materially different missing-data policy from the rank model's whole-feature-family dropout.
+- This means a paired rank-vs-probability comparison can change because of both ranking logic and missing-data treatment. Unless coverage patterns are stratified or the missing-data policy is controlled, the experiment may attribute an improvement to the wrong component.
+- Existing `missing_metrics` records which metric failed the all-six completeness rule, but does not yet encode per-lane missingness, missing reason, source age, source identity, or whether the field was structurally unavailable versus delayed/failed ingestion.
+
+### Evidence and interpretation
+- Prediction research distinguishes missing completely at random, missing at random conditional on observed information, and missing not at random; complete-case deletion can reduce usable data and introduce bias, while simple imputation can understate uncertainty. The appropriate approach depends on the missingness mechanism and the prediction-time deployment process. <https://cris.maastrichtuniversity.nl/ws/portalfiles/portal/111593424/Heugten_2022_Missing_Data_in_Prediction_Research.pdf>
+- Research on prediction under informative missingness shows that missingness-pattern-specific prediction can outperform several generic strategies in some settings, but gains depend strongly on the mechanism and effect size; it is not a universal rule to add missing flags. <https://academic.oup.com/biostatistics/article/21/2/236/5092384>
+- Benchmarks find that no single imputation method dominates across all datasets and missingness patterns; model family and missingness rate matter. Therefore, no blanket choice of default imputation, deletion, or indicator-only handling should be assumed best for boat-race data. <https://www.sciencedirect.com/science/article/pii/S1532046423001612>
+
+### Candidate diagnostics and model comparisons
+1. Build a per-race, per-lane, per-feature missingness matrix. For every absent value, retain a reason category where observable: structurally not supplied, not yet published at cutoff, source request failure, parse/validation failure, invalid/out-of-range value, or unknown. Do not infer a reason when it is unavailable.
+2. Measure missingness rates and co-missingness by venue, race time relative to deadline, source, course-known status, feature family, and date. Test whether missingness patterns predict the outcome after controlling for available pre-race information; treat this as predictive association, not causal evidence.
+3. Separate two questions: (a) is a feature missing because it was unavailable at the real decision time? (b) is it missing because the acquisition/parsing pipeline failed? A source failure indicator may describe system reliability rather than race dynamics and may not transport across deployment environments.
+4. Compare four controlled policies on identical chronological folds: current rank all-six complete-case feature-family dropout; current probability default-plus-indicator; train-fold-only median/conditional imputation plus missing flags; and a pattern-specific fallback model trained only where a predefined missingness pattern has adequate support. Keep model capacity and ticket selection fixed where possible.
+5. Add a per-lane partial-coverage rank baseline that ranks only observed boats but explicitly normalizes the available comparison set and records the number of observed lanes. Do not silently compare scores computed from different denominators; test whether missing boats create unfair score inflation or deflation.
+6. Test synthetic masking on complete historical races at realistic, empirically observed rates and patterns. Mask entire feature families, individual lanes, and correlated groups of fields; compare prediction degradation against naturally missing races. Synthetic masking tests robustness but cannot establish the real-world missingness mechanism.
+7. Fit all imputation parameters and missingness-pattern thresholds on training data only. Apply unchanged to later validation/test periods. No full-dataset imputation, random race splitting across the same meeting, or outcome-informed imputation at live prediction time.
+8. Report proper probabilistic scores and calibration, plus fixed six-ticket coverage, hit rate, ROI, drawdown, prediction availability, and subgroup performance by missingness pattern. Include counts and uncertainty intervals; a policy that improves score only by excluding difficult races is not an acceptable win.
+
+### Validation gate and team handoff
+- Knowledge team: maintain source- and field-specific missingness reason/coverage definitions and identify which fields are genuinely available before each prediction cutoff.
+- Logic team: implement a diagnostic missingness matrix and isolated candidate policies; preserve current rank and probability baselines unchanged.
+- Validation team: run paired chronological/meeting-separated tests and synthetic masking; isolate the effect of missingness policy from ranking/model changes.
+- Integration team: promote a candidate only after repeated out-of-sample improvement, adequate coverage, stable subgroup behavior, and no material six-ticket ROI/hit-rate degradation. If missingness indicators merely encode venue/source workflow, require a transportability test before use.
+
+### Batch 155 validation warning
+Missing indicators are not automatically predictive or beneficial, and complete-case deletion is not automatically wrong in every setting. The repository inspection establishes a concrete policy mismatch between the two current predictors, not that either policy currently causes poor results. No measured hit-rate or ROI gain is established. This batch authorizes diagnostic and controlled candidate testing only; production logic remains unchanged.
