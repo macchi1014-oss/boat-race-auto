@@ -4985,3 +4985,38 @@ How can the research dataset distinguish an authoritative official finishing ord
 
 ### Batch 137 validation warning
 The source confirms that photo-finish decisions can matter in close races, but it does not provide a universal numeric threshold for a near tie or imply that public replay images have official adjudication resolution. Never derive a precise physical gap from rounded times or unofficial video. The settled official result remains the ground truth for model evaluation and betting settlement.
+
+
+## Batch 138 — Separate clock-time adaptation from named meeting time bands and race-program selection
+
+### Research question
+Does actual local clock time change race conditions or racer/motor performance, and can that be distinguished from venue identity, race number, program strength, and the selection of which races are scheduled in morning/day/night bands?
+
+### Evidence and rationale
+- The official BOAT RACE guide notes that daytime and post-sunset races can differ in ambient temperature, visual reference points for starting, lighting, and how surface waves appear to racers. This supports treating time-linked operating conditions as potentially relevant, but does not quantify their independent effects.
+- A recent all-race descriptive aggregation reports different inside-course win rates across morning, day, and night groups, while also showing substantial differences among venues within the same band. Its authors caution that venue composition and event scheduling confound the raw time-band comparison.
+- The same aggregation notes that summer twilight schedules and midnight events make broad labels imperfect proxies for actual sunlight and clock time. Therefore, "night race" is not a single physical condition.
+
+### Data design
+1. Preserve scheduled start time and actual start time separately, in venue-local time; retain date, race number, and any delay/postponement.
+2. Derive continuous solar variables where location/date/time support them: minutes relative to sunset, solar elevation, and civil-twilight status. Keep these separate from administrative labels such as morning/day/night/midnight.
+3. Record actual ambient temperature, humidity, wind, visibility/lighting conditions, and water-state observations at the closest valid timestamp; do not use a broad time-band label as a substitute for measured weather.
+4. Store venue lighting configuration and documented upgrade/maintenance effective dates only where official records exist. Do not assume all night venues have identical illuminance, color temperature, glare, or shadow conditions.
+5. Keep race number, grade, series stage, seeded/program category, racer class, and lineup strength as separate covariates because event scheduling can make later races systematically different.
+6. Distinguish within-venue comparisons across different clock times from between-venue comparisons across named time bands. Prefer matched or stratified comparisons within the same venue, race number/grade/program structure, season, and comparable weather.
+7. Model racer-specific night/day adaptation only with adequate repeated observations and partial pooling; do not infer a stable trait from a small number of night starts.
+8. Preserve time-varying conditions and update cutoffs; a forecast at morning card publication cannot use the actual sunset, weather, or lighting observations measured later unless it is explicitly a later forecast stage.
+
+### Validation gate
+- Audit exact start-time availability, timezone handling, schedule revisions, and environmental sensor timestamps.
+- Compare a venue/race-program baseline with models adding continuous clock/solar variables, measured environmental variables, and documented lighting configuration in staged increments.
+- Use within-venue matched comparisons and venue-held-out validation; include season and calendar-time controls.
+- Test whether clock-time features add predictive value after controlling for venue, race number, grade, lineup strength, weather, and water state.
+- Check calibration and subgroup stability for morning, twilight, post-sunset, and midnight periods; avoid treating low-sample groups as reliable.
+- Use negative controls such as shuffled start times within venue-date and solar variables assigned to the wrong date/location.
+- Report sample coverage, schedule/lighting documentation, uncertainty, and the amount of overlap between time groups.
+- Evaluate calibrated finishing-order probabilities and fixed-ticket hit rate/ROI on identical settled races; no adoption based only on descriptive inside-win-rate differences.
+- No project-specific predictive gain is established; no production change is authorized.
+
+### Batch 138 validation warning
+The official guide describes plausible operational differences, and descriptive aggregates show time-band associations, but neither isolates a causal lighting or clock-time effect. Named time bands are strongly entangled with venue, season, race number, grade, and program selection. Do not add a blanket night bonus to inside boats or a night penalty to outside boats.
