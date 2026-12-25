@@ -7013,3 +7013,24 @@ Keep this instrumentation shadow-only; do not alter ticket selection, model coef
 ### Decision
 - Keep production adoption on HOLD. CI now verifies the Batch 198 code changes, but no new forward replay cohort exists and no hit-rate/ROI improvement has been measured.
 - Next useful evidence requires a subsequent normal data-collection run that writes the expanded schema, then a settled cohort with non-empty feature vectors and matching payload/model fingerprints.
+
+
+## Batch 200 — PL forward-audit instrumentation execution-path blocker (2026-12-26)
+
+### Findings
+- Re-fetched the repository metadata: the default branch is `main`; the prediction workflow `.github/workflows/main.yml` is scheduled on the default branch and its checkout step explicitly uses `ref: main`.
+- Compared `main.py` on `main` with the research branch. The research branch contains the Batch 197/198 expanded `PROBABILITY_SHADOW_FIELDS` and writes the exact feature vectors/fingerprints/raw PL inference fields. The default-branch `main.py` does not contain `feature_vectors_json` or the corresponding new audit schema.
+- Therefore normal scheduled production runs cannot populate the new replay payload while this code exists only on `research/multi-team-pilot`. The lack of new payload rows is not merely a wait-for-settlement issue; the scheduled execution path is still running the old default-branch code.
+- The research branch code itself builds the PL shadow prediction after applying the official-beforeinfo overlay, carries the replay payload in the shadow dictionary, and writes it via the expanded field list. This path is present on the research branch.
+- Existing shadow CSV still has the old 19-column header, latest prediction date 2026-12-22, and latest settled result date 2026-12-21. No prospective cohort with stored vectors is available.
+
+### Decision and safe next step
+- Do not change `main`, merge, or alter live ticket selection without explicit user approval.
+- The next valid route is either (a) user-approved merge of only the audit instrumentation after a final review, or (b) a separate research-branch workflow that explicitly checks out the research branch and writes isolated research artifacts. Do not assume workflow_dispatch from the research branch is sufficient: the current production workflow hardcodes checkout of `main`.
+- Until one of those routes is authorized and executed, no new feature-payload data can be expected from the scheduled production collector. Continue retrospective analysis only where valid data exists; no hit-rate or ROI improvement is claimed.
+
+### Verification
+- Repository default branch confirmed as `main` via GitHub repository metadata.
+- `.github/workflows/main.yml` on `main` re-fetched and inspected: scheduled workflow, explicit checkout `ref: main`.
+- `main.py` re-fetched from both refs: research branch has audit fields; `main` does not.
+- Current shadow prediction/result files re-fetched; no schema/data extension since Batch 199.
