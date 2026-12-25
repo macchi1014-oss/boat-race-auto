@@ -5020,3 +5020,39 @@ Does actual local clock time change race conditions or racer/motor performance, 
 
 ### Batch 138 validation warning
 The official guide describes plausible operational differences, and descriptive aggregates show time-band associations, but neither isolates a causal lighting or clock-time effect. Named time bands are strongly entangled with venue, season, race number, grade, and program selection. Do not add a blanket night bonus to inside boats or a night penalty to outside boats.
+
+
+## Batch 139 — Measure wind gustiness and short-window variability separately from mean wind
+
+### Research question
+Does short-duration wind fluctuation near the start and first turn add information beyond the mean wind vector and periodic snapshots already covered in Batches 086 and 113?
+
+### Evidence and rationale
+- The Japan Meteorological Agency distinguishes instantaneous wind from a 10-minute mean and describes natural surface wind as turbulent, with rapid fluctuations in both speed and direction (gusting).
+- A Japan Meteorological Agency research paper on surface observations defines gust events using short-window wind speed relative to the preceding 10-minute mean, demonstrating that a single mean value can conceal materially different short-duration behavior.
+- Meteorological measurement guidance commonly distinguishes a 3-second gust from a 10-minute mean, but sampling and reporting conventions vary. These definitions cannot be assumed for venue sensors unless metadata confirms them.
+- This batch is distinct from Batches 086 (time-stamped snapshots and mean-vector evolution), 113 (course-relative wind direction), and 122 (spatial differences between sensor positions): it focuses on the *distribution and volatility within a short observation window*.
+
+### Data design
+1. Preserve raw wind samples where available, including sampling frequency, averaging interval, sensor response, height, location, calibration, and timestamp.
+2. Keep 10-minute mean speed/direction, short-window maximum (with explicitly defined averaging duration), gust factor, standard deviation, coefficient of variation, and directional variability as separate fields.
+3. Calculate gust factor only when numerator and denominator use compatible, documented periods and units; do not mix instantaneous peak, 3-second mean, and 10-minute mean without recording the definitions.
+4. Derive course-relative gust components only after transforming each short-window vector into the venue/course coordinate system; retain the original north-referenced vectors.
+5. Align the measurement window to forecast cutoff, start, and first-turn phase separately. Do not use post-start gust observations in a pre-start forecast.
+6. Record whether a sensor reports only threshold-exceeding gusts or maxima at fixed intervals; missing gust reports must not be interpreted as zero gustiness.
+7. Treat sensor-site gustiness as a proxy for conditions experienced by boats unless sensor placement and exposure are shown to represent the race surface.
+8. Test interactions with course, start formation, boat heading, and spatial sensor position only where sample size supports them; do not assign a universal penalty to outer or inner lanes.
+
+### Validation gate
+- Audit venue sensor sampling/reporting definitions and whether high-frequency raw data are archived; a published mean wind figure alone is insufficient for volatility features.
+- Compare baseline model, baseline plus mean wind vector, and baseline plus short-window gustiness features on identical races and forecast cutoffs.
+- Validate intermediate prediction of short-window wind behavior before testing race-state and finishing-order probabilities.
+- Use time-ordered and venue-held-out validation; account for sensor height, exposure, missing gust reporting, and weather-regime differences.
+- Run sensitivity analyses across documented gust durations and averaging windows; do not select the best window on the final holdout.
+- Use negative controls such as shuffled timestamps, randomized gust windows, and wind features measured after the prediction cutoff.
+- Report coverage, sensor comparability, uncertainty, and whether any gain persists after mean wind, course-relative direction, and venue are controlled.
+- Evaluate calibrated finishing-order probabilities and ticket-level hit rate/ROI on identical settled races before adoption.
+- No project-specific predictive gain is established; no production change is authorized.
+
+### Batch 139 validation warning
+Meteorological evidence establishes that gusts and mean wind are different measurements, not that gustiness improves boat-race predictions. Wind stations may be distant from the water or use incompatible averaging conventions. Do not infer gusts from a single mean-wind reading, and do not interpret missing gust data as calm conditions.
