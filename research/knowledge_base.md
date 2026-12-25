@@ -5197,3 +5197,36 @@ Does a heat-load indicator combining humidity, radiant heat, and wind add predic
 
 ### Batch 143 validation warning
 WBGT is a recognized environmental heat-load indicator, but the Ministry's values are reference-site measurements or modeled estimates, not direct measurements of every racecourse or any individual racer. Endurance-sport findings cannot be transferred directly to short boat races. Do not infer racer dehydration, fatigue, or health condition from ambient WBGT, and do not apply a generic hot-weather performance penalty without direct, replicated boat-race evidence.
+
+
+## Batch 144 — Test ambient-air density as a possible motor-performance modifier, not a racer or motor rating
+
+### Research question
+Do temperature, station pressure, and water-vapour pressure combine into an air-density/oxygen-availability signal that explains any within-motor variation in performance, beyond the separate weather variables and existing motor/racer features?
+
+### Evidence and rationale
+- JMA surface observations include pressure, temperature, and humidity; its AMeDAS network provides high-resolution temperature/humidity and other weather observations, although coverage and station distance vary. Preserve the exact observation site and timestamp rather than assuming a venue-level measurement.
+- Small internal-combustion-engine experiments report that atmospheric pressure and intake-air temperature can affect engine output; the direction and magnitude depend on engine design and operating conditions. This supports a testable mechanism, not a transferable numerical correction for regulated boat-race motors.
+- Marine outboard service documentation explains that air density depends on temperature, pressure, and water-vapour content and can affect engine power. Manufacturer documentation is useful engineering context, but its stated magnitudes and operating assumptions must not be applied to boat-race engines without direct evidence.
+- Batch 143 adds WBGT/heat-load; Batch 144 is deliberately different: it tests a possible engine-combustion pathway. Keep heat stress, radiant load, and racer physiology out of this feature.
+- Sources: JMA surface observation and AMeDAS descriptions; an AFIT experimental thesis on a small fuel-injected two-stroke engine; marine outboard service documentation on atmospheric effects.
+
+### Data design
+1. Preserve raw station pressure, air temperature, relative humidity, dew point or vapour pressure, timestamp, station elevation, distance/direction from venue, quality flag, and source. Distinguish station pressure from sea-level-reduced pressure.
+2. Derive moist-air density or dry-air partial pressure only when the required inputs and units are available. Store formula/version and raw inputs; do not silently substitute missing humidity or pressure.
+3. Keep derived density separate from temperature, pressure, humidity, and WBGT. Because these variables are mathematically and physically correlated, do not treat them as independent evidence or add all of them indiscriminately.
+4. Align observations to the prediction cutoff and start time; create a small predeclared set of windows (e.g. latest valid observation and prior 1-hour mean/range). Never use post-start observations.
+5. Treat the engine/motor as a shared race-level mechanical system, not as an individual racer trait. Where serial number, allocation, maintenance/parts changes, and motor identity are available, retain them; do not assume all motors respond equally.
+6. Separate potential combustion effects from hull drag, propeller/water interaction, cooling, fuel/mixture setup, engine temperature, and driver execution. Public weather data alone cannot identify these mechanisms.
+7. Test interactions only with adequate data: air-density proxy × motor identity/maintenance state, venue, and race phase. Do not impose a universal weather-based motor ranking or adjust a motor's baseline rating from theory alone.
+
+### Validation gate
+- Audit coverage and representativeness of pressure/temperature/humidity observations at all 24 venues before feature construction.
+- Compare baseline; baseline plus raw weather; baseline plus density proxy; and density proxy with motor/maintenance interactions on identical races and prediction cutoffs.
+- Use within-motor repeated observations where motor identifiers are stable, while controlling for racer, venue, season, motor allocation, maintenance/parts changes, and opponent field.
+- Hold out dates and venues; include negative controls such as shifted weather timestamps and unrelated distant stations.
+- Evaluate intermediate motor-performance outcomes separately from finishing-order probabilities, ticket hit rate, and ROI. Check whether any apparent effect is stable across venues and motor populations.
+- Require replicated out-of-sample gain, calibrated uncertainty, and sufficient data coverage before adoption. No project-specific gain is established and no production change is authorized.
+
+### Batch 144 validation warning
+The cited engine studies and outboard manuals establish only a plausible general engineering mechanism. They do not measure the specific regulated boat-race engine fleet, its calibration, or the magnitude of any race-day effect. Do not transfer reported horsepower percentages, infer an engine's actual intake conditions from a distant weather station, or use this feature to rank motors until direct, time-aligned boat-race evidence survives controlled out-of-sample testing.
