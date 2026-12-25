@@ -6097,3 +6097,62 @@ The 178 legacy-only hits returned ¥722,510 in total, an average winning payout 
 
 ### Current implementation status
 A paired historical replay was executed and summarized above. The hit-frequency difference is measurable in this sample; the ROI difference is small and uncertain. The legacy-only wins show a higher-payout profile, but no hybrid portfolio has yet been validated. **No production picks, weights, selector rules, or stakes were changed.**
+
+
+## Batch 169 — Chronological holdout test of a one-ticket legacy reserve
+
+### Question
+Can the legacy rank model's relatively rare, high-payout exclusive hits be retained by reserving only one of six positions, without materially weakening the probability model's hit frequency? This is a selector-only test: the probability distribution itself is not blended or altered.
+
+### Frozen selection rule
+- Baseline: the probability model's six tickets in their recorded order.
+- Reserve-1: take the first legacy ticket (in the legacy model's recorded order) that is absent from the probability model's six; then fill the remaining five positions with the probability model's tickets in their recorded order, skipping duplicates.
+- Reserve-2: take the first two legacy-only tickets, then fill remaining positions from the probability model in order.
+- If fewer than the requested number of unique legacy-only tickets exist, fill all remaining slots from probability tickets. Every race retains six distinct tickets and ¥600 total stake.
+- This rule uses only archived predictions, not the realized outcome. No re-ranking based on payout or result was used.
+
+### Chronological design
+- Training period: 2026-12-05 through 2026-12-17, 2,016 paired settled races.
+- Holdout period: 2026-12-18 through 2026-12-21, 501 paired settled races.
+- Paired timestamps, race keys, settlement status, six-ticket budget, and the same eligible sample rules as Batch 168 were retained.
+- The training comparison was used to select the smallest legacy reserve with the best hit rate, consistent with the stated priority of hit-rate stability before ROI. Reserve-1 was selected: training hit rate 28.92% vs 28.42% for reserve-0; reserve-2 was lower at 28.47%. Reserve-2 had higher training ROI, but it did not satisfy the hit-rate-first selection rule.
+- The four-date holdout is short and must be treated as preliminary, not a final independent confirmation.
+
+### Results
+| Portfolio | Train hit rate | Train ROI | Holdout hits | Holdout hit rate | Holdout ROI |
+|---|---:|---:|---:|---:|---:|
+| Reserve-0 (probability six) | 28.42% | 66.48% | 154/501 | 30.74% | 66.83% |
+| Reserve-1 | **28.92%** | 69.24% | **160/501** | **31.94%** | **73.88%** |
+| Reserve-2 | 28.47% | 72.50% | 147/501 | 29.34% | 67.08% |
+
+On the 501-race holdout, Reserve-1 added 6 net hits (+1.20 percentage points) and ¥21,210 in return versus Reserve-0, improving ROI by 7.06 percentage points (73.88% vs 66.83%). The inserted legacy-only ticket itself won in 10 races; four wins from the probability model's sixth ticket were displaced, leaving a net gain of six hits. Reserve-1 improved holdout hit rate on each of the four dates, while daily ROI was not uniformly higher (three dates improved, one declined).
+
+Reserve-2 did not reproduce its stronger training ROI in the holdout: holdout hit rate was below the probability-only baseline, and ROI was only 67.08%.
+
+### Interpretation and limits
+- This is an encouraging **preliminary selector signal** for a one-ticket legacy reserve, not proof of a durable improvement.
+- The holdout contains only four daily blocks. One or two payout events can materially change ROI; uncertainty remains wide and date-level generalization is not established.
+- All three portfolios remained below break-even ROI. Reserve-1's 73.88% holdout ROI is better than the comparison baseline but is still loss-making.
+- The one-ticket reserve rule was chosen from the training period, then applied unchanged to the later holdout. The holdout was not used to choose the reserve count.
+- The experiment does not validate a probability blend, a dynamic confidence gate, or a venue-specific override. It only tests one fixed selector position.
+
+### Decision
+1. Retain Reserve-1 as a **shadow candidate** for prospective observation; do not deploy it to production.
+2. Do not adopt Reserve-2 based on the training ROI peak; its holdout hit rate fell below baseline.
+3. Continue recording the probability-six baseline and Reserve-1 side by side on future races, with immutable pre-deadline predictions and identical settlement joins.
+4. Require a longer untouched confirmation spanning substantially more dates before adoption. Predeclare hit-rate non-inferiority, ROI improvement, and date-block uncertainty criteria before examining that confirmation period.
+5. Keep the probability model's full outcome distribution unchanged; any later forecast-level blend must separately pass Batch 167's incremental-information and Batch 166's stability gates.
+
+### Research basis
+- Out-of-sample portfolio comparisons can have low statistical power and are affected by estimation risk; a short apparent advantage should not be treated as conclusive (Kazak & Pohlmeier, 2019, *International Journal of Forecasting*).
+- Forecast-combination weights and strategies do not reliably outperform simple benchmarks when estimation is unstable; conservative selection and out-of-sample confirmation are warranted (Blanc & Setzer, 2016, *Journal of Business Research*).
+- Robust forecast-combination methods explicitly constrain candidate weights and penalize departures from a reference scheme, supporting conservative rather than unrestricted component inclusion (Roccazzella, Gambetti & Vrins, 2022, *International Journal of Forecasting*).
+
+### Team handoff
+- Logic team: preserve Reserve-1 as a fixed shadow selector; do not introduce a learned dynamic gate yet.
+- Validation team: accumulate prospective daily paired records and evaluate after a predeclared minimum number of independent dates.
+- Integration team: no production change until the longer confirmation passes the predefined gates.
+- Knowledge team: keep the rule's exact ticket-ordering and duplicate-handling semantics documented so future replays remain reproducible.
+
+### Current implementation status
+The chronological 0/1/2 reserve comparison was executed on archived paired forecasts. Reserve-1 improved both hit rate and ROI in the 501-race four-date holdout, but the sample is too short to establish statistical reliability or profitability. **Shadow candidate only; production picks, weights, selector, and stakes remain unchanged.**
