@@ -39,6 +39,7 @@ class HybridForwardEvaluatorTests(unittest.TestCase):
                 break
         self.legacy = [{
             "date": "2026-12-27", "stadium_number": "1", "race_number": "1",
+            "candidate_ranking_schema_version": "legacy_rank_points_full24_v1",
             "candidate_ranking_json": json.dumps(ranking),
         }]
         self.results = [{
@@ -58,6 +59,26 @@ class HybridForwardEvaluatorTests(unittest.TestCase):
         report = evaluate(self.pl, [], self.results)
         self.assertEqual(report["eligible_races"], 0)
         self.assertEqual(report["joined_races"], 0)
+
+    def test_rejects_duplicate_ranking_combinations(self):
+        broken = [dict(row) for row in self.legacy]
+        ranking = json.loads(broken[0]["candidate_ranking_json"])
+        ranking[1]["combination"] = ranking[0]["combination"]
+        broken[0]["candidate_ranking_json"] = json.dumps(ranking)
+        report = evaluate(self.pl, broken, self.results)
+        self.assertEqual(report["eligible_races"], 0)
+        self.assertIn("legacy ranking contains duplicate combinations", report["skipped_rows"])
+
+    def test_rejects_duplicate_race_keys_in_source(self):
+        with self.assertRaisesRegex(ValueError, "Duplicate probability prediction race keys"):
+            evaluate(self.pl + self.pl, self.legacy, self.results)
+
+    def test_rejects_unknown_ranking_schema(self):
+        broken = [dict(row) for row in self.legacy]
+        broken[0]["candidate_ranking_schema_version"] = "unknown"
+        report = evaluate(self.pl, broken, self.results)
+        self.assertEqual(report["eligible_races"], 0)
+        self.assertTrue(any("unsupported legacy ranking schema" in reason for reason in report["skipped_rows"]))
 
 
 if __name__ == "__main__":
