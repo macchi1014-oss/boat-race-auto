@@ -5330,3 +5330,37 @@ Does the declared motor-to-hull tilt angle add predictive information when inter
 
 ### Batch 147 validation warning
 Official BOAT RACE material supports the existence and broad intended trade-off of tilt settings, but it does not establish a universal causal performance effect or an optimal setting for any racer, motor, course, or weather condition. Because tilt is selected in response to the expected race and equipment condition, naive correlations are confounded. Do not score high tilt as universally fast, low tilt as universally safe, or infer setup from video when the declared value is missing.
+
+
+## Batch 148 — Separate steering-handle resistance/setup from racer skill and hull stability
+
+### Research question
+Does the documented steering-handle adjustment (lighter or heavier steering feel) relate to racer-specific control consistency or turning outcomes, after separating the boat's mechanical condition, racer preference, course geometry, and race situation?
+
+### Evidence and rationale
+- Official BOAT RACE guidance states that racers adjust steering-handle feel; some prefer a lighter turning action, while others set it heavier with stability as a priority. This directly establishes a racer-adjustable control-interface setting and a potential trade-off in preference.
+- The same official guidance distinguishes steering-handle adjustment from repair of boat damage, which is handled by the venue's repair staff; severe damage may result in reassignment of the boat. This reinforces the need to distinguish routine setup from damage/repair events.
+- BOAT RACE's general equipment guidance says racers prepare equipment in light of venue characteristics, weather, and their own racing style. This supports treating steering feel as a contextual setup choice rather than a fixed racer trait.
+- Batch 145 examines visible hull attitude/motion; Batch 147 examines motor tilt; Batch 148 adds a distinct control-interface variable. A heavy steering feel must not be interpreted as objectively greater hull stability, nor a light feel as objectively faster steering, without measurements.
+- External human-factors literature on control-system force feedback suggests that control resistance can influence operator input and workload, but it is not direct evidence for boat-race steering geometry or performance. The primary project evidence must therefore come from official disclosures and race-level repeated observations.
+
+### Data design
+1. Store steering-handle adjustment only when explicitly documented. Record the original wording, timestamp, source, racer, boat ID, venue, meeting, and whether the statement describes a setting, a preference, or a repair.
+2. If no numeric force/torque measurement is published, retain only a cautious categorical label (e.g. reported light/heavy/standard/unknown). Do not invent a physical torque value or assume that different racers' labels are calibrated to the same scale.
+3. Keep steering setting separate from motor tilt, propeller adjustment, hull/boat identity, damage, repairs, and racer ability. Preserve the timeline of boat reassignment or repair.
+4. Treat the setting as a selected preference potentially conditioned on racer technique, course shape, water state, wind, boat condition, and intended tactical role. Record these confounders where available.
+5. Define phase-specific outcomes before analysis: steering corrections or trajectory smoothness if reliably measurable; turn-entry/exit line and speed retention; course deviation; and repeatability across comparable situations. Do not equate a visually tight turn with superior handling if speed loss or tactical context is unknown.
+6. Video-derived steering behavior must be annotated blind to finishing result where feasible. Camera angle, body posture, handle visibility, and frame rate can obscure actual input; do not infer handle force from hand motion alone.
+7. Track missingness and source wording. A racer comment about "handling" or "steering" is not automatically proof of a handle-resistance adjustment.
+
+### Validation gate
+- Audit whether official or credible public records expose steering-handle settings with sufficient timestamp and racer/boat identity coverage. If not, keep this as a qualitative research note rather than a model feature.
+- Compare baseline; baseline plus boat/motor/venue; and baseline plus documented steering-setting categories on identical races and prediction cutoffs.
+- Prefer within-racer and within-boat repeated comparisons, while controlling for venue, course geometry, wind, water state, repairs/damage, motor/propeller setup, and race tactics.
+- Hold out entire meetings and dates; test for reporting bias by comparing racers with frequent comments against those with little public setup information.
+- Use negative controls such as labels shifted to another race or a different boat assignment.
+- Evaluate intermediate control/trajectory measures before calibrated finishing-order probabilities and ticket hit rate/ROI. Require replicated out-of-sample gain and adequate coverage before adoption.
+- No project-specific gain is established and no production change is authorized.
+
+### Batch 148 validation warning
+Official material establishes that racers may adjust steering feel and that preferences differ; it does not provide standardized force measurements or prove a causal effect on steering precision, stability, or results. Treat public descriptions as noisy categorical observations. Do not infer hidden setup from racer identity, body posture, or a single replay, and do not convert "heavy" or "light" into a universal positive/negative score.
