@@ -6474,3 +6474,27 @@ For the 5-minute test subset, hybrid vs baseline top1 was -5.88 pp, top2 +11.76 
 - Research-only; no production prediction, ticket selection, or stake logic changed.
 
 **Status: freshness audit completed and artifact inspected; course hybrid remains HOLD; snapshot-cadence/coverage is the blocking issue; production unchanged.**
+
+
+## Batch 178 — Audit of the official course/exhibition ablation: course feature was not actually consumed by the legacy scorer
+
+A source-level and paired-output audit found a material validity issue in the existing 12–20-minute official-beforeinfo ablation. The report had labelled one arm `course_only`, but the legacy `main.predict_race()` metric list contains national win rate, local win rate, motor top-2%, average start timing, and exhibition time; it does **not** contain `course_number`. `race_with_official_beforeinfo()` copies official course number into preview data, but the scorer never ranks or scores that field.
+
+### Reconciliation on the existing 425-race ablation history
+- The stored `both` ticket sets (official course + exhibition) are identical to `exhibition_only` in **425/425** races.
+- `course_only` ticket sets happen to equal the saved pre-snapshot baseline in 336/425 races, but differ in 89/425. Because the scorer ignores course number, those differences cannot be attributed to a course feature; the `course_only` arm reruns the scorer against the current daily race object, while the baseline is a previously saved prediction. This is a baseline/replay mismatch, not a valid course-only treatment contrast.
+- Therefore the earlier aggregate `course_only` result (64/423 hits, 54.035% ROI) must **not** be interpreted as the predictive effect of official course information.
+- The `both` = `exhibition_only` identity is consistent with course number being inert in the legacy scorer. It does not show that course is useless; it shows this particular scorer does not consume it.
+
+### Capture pipeline facts
+- `.github/workflows/near-deadline-snapshot.yml` schedules official beforeinfo capture every five minutes.
+- `official_beforeinfo_snapshot.py` targets races within 120 minutes of deadline and suppresses another capture for the same race for four minutes; this is a nominal capture cadence, not proof of complete per-race coverage.
+- The official capture diagnostics last read on 2026-12-26 01:03 JST showed 156 valid race deadlines but zero races in the next 120-minute window, so that run had no preview capture opportunity; this is a time-window condition, not evidence of a parser outage. Historical DOM probe succeeded with all six course, exhibition-time, and ST fields parsed.
+
+### Decision and correction
+- Mark the previous legacy 12–20-minute `course_only` arm as **not a valid course-feature experiment**.
+- Retain its exhibition-only arm as a separate candidate, but do not adopt it based on this audit alone; its hit rate was below baseline despite higher payout-driven ROI, and all methods remained loss-making.
+- Any future course feature must be explicitly added to a research scorer and evaluated with a matched no-course control using the same race, same frozen snapshot, same prediction origin, and untouched chronological holdout.
+- No production code, live predictions, ticket selection, or stakes changed.
+
+**Status: source audit and 425-row equality reconciliation complete; previous course-only attribution withdrawn; no hit-rate/ROI improvement established.**
