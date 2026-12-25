@@ -5590,3 +5590,44 @@ Does missing race data merely reduce information, or does the pattern of missing
 
 ### Batch 155 validation warning
 Missing indicators are not automatically predictive or beneficial, and complete-case deletion is not automatically wrong in every setting. The repository inspection establishes a concrete policy mismatch between the two current predictors, not that either policy currently causes poor results. No measured hit-rate or ROI gain is established. This batch authorizes diagnostic and controlled candidate testing only; production logic remains unchanged.
+
+
+## Batch 156 — Fixed six-ticket selection as a constrained decision problem
+
+### Repository inspection and concrete model behavior
+- The current frozen probability model enumerates all 120 ordered trifecta outcomes from the six boats using a Plackett–Luce-style sequential ranking distribution. Its probabilities are normalized over the complete outcome space.
+- The current six-ticket construction is not simply the six largest individual probabilities: it selects three highest-probability combinations sharing the single highest-utility first-place lane as `main`, then three highest-probability combinations whose first-place lane differs as `backup`. It records the sum of those six probabilities as `six_ticket_probability`.
+- Therefore the current rule intentionally imposes a first-place-axis split. This may protect against a wrong top-boat call, but it can sacrifice total six-ticket hit probability relative to an unconstrained global top-six selection. The size of that trade-off is not known until evaluated on settled, point-in-time races.
+- The code-level observation is specific to `trifecta_live_model.py`; it does not establish that the current rule is poor or that another rule will improve hit rate or return.
+
+### Research synthesis
+- Portfolio-selection research on “picking winners” formalizes the value of choosing a set of candidate solutions rather than evaluating each pick in isolation. It emphasizes that portfolio construction depends on the objective and on dependence among candidate payoffs; diversification is not automatically beneficial in every setting. <https://journals.sagepub.com/doi/10.1111/poms.14013>
+- This literature is only a conceptual guide here. Within one boat race, the 120 exact ordered trifecta outcomes are mutually exclusive and exhaustive. Consequently, for six distinct tickets with equal stake, the probability that at least one ticket hits is exactly the sum of the six selected outcome probabilities. There is no within-race overlap benefit to be gained by treating mutually exclusive trifecta outcomes as correlated events.
+- Expected hit probability and expected monetary return are different objectives. For a ticket with calibrated probability p and a point-in-time gross payout estimate O per unit stake, its simple expected gross return is p × O. With six equal fixed stakes, total expected return is the sum across selected tickets; a high-probability ticket is not necessarily the best-value ticket if its payout is sufficiently low.
+- Multi-outcome betting research also warns that evaluating each outcome in isolation can miss interactions in wealth/utility objectives, and that an apparently attractive portfolio rule can lose when market odds already reflect probabilities or include a margin. This is a reason to keep utility/odds-based selection as a separate candidate, not to import Kelly staking or increase stakes into this fixed-budget project. <https://onlinelibrary.wiley.com/doi/full/10.1111/boer.12474>
+
+### Candidate selection policies — shadow comparison only
+Keep the six-ticket budget fixed at the existing 3 main + 3 backup format and compare:
+1. **Current split baseline:** existing three combinations on the top first-place axis plus three combinations across other first-place axes.
+2. **Global top-six probability:** select the six largest calibrated trifecta probabilities from all 120 outcomes. This is the direct hit-probability-maximizing benchmark for six distinct equal-stake tickets.
+3. **Role-constrained probability:** choose three main tickets from the top first-place axis and three backups from other axes, but explicitly optimize the combined six-ticket probability rather than relying on independent top-three sorting if any role/eligibility constraints are later added.
+4. **Probability × payout-value candidate:** rank eligible tickets using calibrated probability and a payout estimate captured at the same decision cutoff. Evaluate expected gross return separately from hit probability; do not use final closing odds or realized payout to choose a historical ticket.
+5. **Upside-preserving constrained candidate:** reserve at most one or two backup slots for lower-probability, higher-estimated-return outcomes only when their point-in-time expected value and uncertainty justify the trade. Keep the exact slot rule fixed before validation; do not hand-pick longshots after seeing results.
+
+### Required evaluation design
+- Reconstruct the full 120-outcome probability vector and the six selected tickets for every race from immutable, prediction-time inputs. Confirm probabilities sum to one and tickets are six unique valid permutations.
+- Use strictly chronological, meeting-separated evaluation. All probability calibration, payout-estimation parameters, thresholds, and slot rules must be learned or fixed using training/earlier validation data only.
+- For each policy report: six-ticket hit rate, main-only hit rate, backup-only hit rate, total stake, gross return, ROI, net profit, drawdown, average and median payout on hits, and race coverage. Report confidence intervals and per-venue / per-course / probability-band slices with sample counts.
+- Add a decomposition: (a) selection effect with the probability model frozen; (b) calibration effect with ticket selection frozen; (c) payout-estimation/value effect with both held fixed. This prevents a ticket-selection change from being credited for an unrelated model-probability change.
+- For the hit-rate-only comparison, verify empirically that global top-six has at least as much summed model probability as any other six-ticket set on each race; this is a mathematical selection benchmark, not proof that the model probabilities are calibrated.
+- For return comparisons, use odds/payout snapshots available at the actual decision time, record their timestamp and source, and quantify missing/stale odds coverage. Treat pari-mutuel payout estimates as noisy because the pool and final payout can move after the snapshot.
+- Preserve a no-bet/low-confidence diagnostic separately if desired, but do not let exclusion of difficult races inflate the headline result. The user's fixed six-ticket simulation remains the primary comparable series.
+
+### Team handoff and adoption gate
+- Knowledge team: document the source, timestamp, unit, and coverage of any odds/payout snapshot; distinguish estimated odds from official settled payout.
+- Logic team: build a deterministic shadow selector that consumes the existing 120 probabilities and optional point-in-time payout estimates. Do not modify the frozen probability model or production ticket rule.
+- Validation team: run all candidate selectors on identical settled races and exact same input snapshots; use paired race-level differences and date/meeting block bootstrap intervals.
+- Integration team: adopt only if repeated out-of-sample tests show a meaningful improvement in the intended objective without unacceptable deterioration in the other objective, and the result survives venue/course and odds-coverage checks. If no candidate wins clearly, retain the current rule.
+
+### Batch 156 validation warning
+This batch identifies an explicit, testable decision layer in the current model: the first-place-axis split versus global top-six selection. It does not establish a measured improvement in hit rate, ROI, or profit. The research literature on candidate portfolios is not direct evidence for boat-race trifecta profitability, and market odds may already incorporate much of the available information. All alternatives remain shadow-only; production logic and stake size remain unchanged.
