@@ -6156,3 +6156,54 @@ Reserve-2 did not reproduce its stronger training ROI in the holdout: holdout hi
 
 ### Current implementation status
 The chronological 0/1/2 reserve comparison was executed on archived paired forecasts. Reserve-1 improved both hit rate and ROI in the 501-race four-date holdout, but the sample is too short to establish statistical reliability or profitability. **Shadow candidate only; production picks, weights, selector, and stakes remain unchanged.**
+
+
+## Batch 169 — One-slot legacy reserve: chronological fixed-six-ticket selector test
+
+### Objective
+Test whether the legacy model's lower-frequency, higher-payout exclusive wins can be retained by reserving a very small part of the fixed six-ticket portfolio, without changing the probability model's distribution or estimated weights. This is a selector-only experiment following Batch 168.
+
+### Frozen selector rules
+For each eligible paired race:
+- **k=0:** retain the six probability-model tickets unchanged.
+- **k=1:** retain the first five probability-model tickets in their recorded order; replace only the sixth ticket with the first legacy ticket (legacy main order, then legacy backup order) that is not already among the six probability tickets.
+- **k=2:** retain the first four probability tickets; fill two vacancies with the first two distinct legacy-only tickets in the same legacy order.
+- Stake remains six distinct tickets × ¥100 = ¥600 per race. No probability weights are retrained, no odds-based selection is used, and no payout-dependent ticket ordering is permitted.
+- Eligibility and paired race set follow Batch 168 exactly: same forecast timestamp, valid settled outcome, pre-integration contemporaneous legacy picks for 2026-12-05 to 2026-12-17, and explicit baseline picks with partial-course fallback rows excluded for 2026-12-18 to 2026-12-21.
+
+### Chronological split
+- Training/selection period: 2026-12-05 to 2026-12-17, **2,016 races**.
+- Untouched later test period: 2026-12-18 to 2026-12-21, **501 races**.
+- k is not re-selected using the later test results. Training shows k=1 has the highest hit rate of the three tested rules (28.92% vs 28.42% for k=0 and 28.32% for k=2). k=2 has the highest training ROI, but it loses more probability-model hits and is not chosen for this hit-rate-first experiment. Therefore k=1 is carried forward as the predeclared test candidate based on the training hit-rate criterion.
+
+### Results
+| Portfolio | Period | Hits | Hit rate | ROI | Net |
+|---|---|---:|---:|---:|---:|
+| k=0 probability six | Train | 573/2,016 | 28.42% | 66.48% | -¥405,480 |
+| k=1 one legacy reserve | Train | 583/2,016 | 28.92% | 69.24% | -¥372,040 |
+| k=2 two legacy reserves | Train | 571/2,016 | 28.32% | 71.89% | -¥340,000 |
+| k=0 probability six | Later test | 154/501 | 30.74% | 66.83% | -¥99,720 |
+| **k=1 one legacy reserve** | **Later test** | **160/501** | **31.94%** | **73.88%** | **-¥78,510** |
+| k=2 two legacy reserves | Later test | 147/501 | 29.34% | 67.08% | -¥98,960 |
+
+### Later-test interpretation
+- k=1 vs k=0: **+1.20 percentage points** hit rate and **+7.06 percentage points** ROI; return increased by ¥21,210 on the same ¥300,600 total stake.
+- k=1 recorded more hits than k=0 on each of the four later test dates (2026-12-18: 29 vs 27; 12-19: 37 vs 35; 12-20: 51 vs 50; 12-21: 43 vs 42).
+- k=1 ROI was higher on three of those four dates; 12-20 was lower. The aggregate return advantage is still sensitive to payout concentration.
+- k=2 failed to preserve the hit-rate advantage in the later test (29.34% vs 30.74% for k=0), despite its higher training ROI. This is a warning against selecting reserve size by in-sample ROI alone.
+- All three portfolios remained below break-even. k=1 is not profitable and the 501-race/four-date later block is too short to establish durable ROI improvement.
+
+### Decision
+**Promote k=1 to a prospective shadow candidate only; do not adopt in production.** It passed this limited later-period check on hit rate and ROI, with the hit-rate lift appearing on all four later dates. However, this is still a small, adjacent chronological test block with payout-sensitive ROI. Keep k=0 as the control and continue prospective paired recording for additional dates before any production change. Do not increase the reserve to two tickets based on the training ROI result.
+
+### Research rationale
+Forecast combination research emphasizes out-of-sample evaluation, model accuracy, error diversity, and robustness of the combination rule; adding a component is not automatically beneficial. Simple or constrained rules can be more stable than fitting flexible weights on limited samples (Blanc & Setzer, 2016; Lichtendahl & Winkler, 2020; Wang et al., 2023).
+
+### Team handoff
+- Knowledge team: keep the exact paired race key, forecast timestamp, model version, fallback marker, and payout provenance.
+- Logic team: maintain k=1 as a shadow-only selector variant; preserve five probability tickets and substitute only the lowest-priority sixth slot with the first unique legacy candidate.
+- Validation team: accumulate later prospective dates with k=0 control and k=1 shadow, report paired hit discordance, per-date ROI, payout concentration, and date-block uncertainty. Do not tune k again on the current holdout.
+- Integration team: require a materially longer prospective confirmation and no meaningful hit-rate regression before considering adoption.
+
+### Current implementation status
+A chronological selector experiment was run on archived paired data. The one-slot reserve improved both hit rate and ROI in the 501-race later block, but the sample is only four dates and both portfolios remain loss-making. This is preliminary evidence, not proof of a stable or profitable improvement. **Production model, live six-ticket selector, stakes, and user-facing predictions remain unchanged.**
