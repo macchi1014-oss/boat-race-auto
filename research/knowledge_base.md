@@ -6695,3 +6695,31 @@ Source: data/race_snapshot_capture_diagnostics.json; audit scope is the first 10
 - No production parser, selector, schedule, prediction, ticket, or stake logic changed.
 
 **Status: cross-stream complement confirmed for one race (18 cells) in 144 predictions; overall preview coverage +0.69pp; HOLD pending multi-day replication; no hit-rate/ROI improvement demonstrated.**
+
+
+## Batch 185 — Multi-day replication of normal vs lightweight race snapshot complement
+
+### Scope and method
+- Replayed saved predictions on 2026-12-04 through 2026-12-13 and 2026-12-21, where both snapshot streams were present in the research branch. (The lightweight partitions for 2026-12-14 through 2026-12-20 were not present in the branch tree, so those dates are not inferred.)
+- Prediction-time join: for each race, independently selected the latest normal `race` and lightweight `race_fast` snapshot with `captured_at <= generated_at`.
+- Tested 18 preview cells per race: six lanes × course number, exhibition time (>0), and start timing (nonblank). Union counted a cell if either stream had a valid value. Later captures were excluded.
+
+### Results
+- 1,680 prediction rows in the 11 observed dates; 1,621 had an eligible pre-prediction record in both streams (59 races had no eligible lightweight record and were excluded from the paired comparison).
+- Across the 1,621 paired races (29,178 cells):
+  - Normal stream alone: 17,953 valid cells (61.53%).
+  - Union of normal + lightweight latest eligible records: 17,971 valid cells (61.59%).
+  - Net gain: **18 cells / 0.06 percentage points**, all concentrated in one race.
+  - Fully complete races: 961 normal-only vs 962 union.
+- By day, 2026-12-04 through 2026-12-13 produced **zero** additional valid cells from the lightweight stream across 1,477 paired predictions. The only observed rescue was the previously documented 2026-12-21 venue 16 race 12, where all 18 cells were supplied by the lightweight record.
+- The rescue record was captured 11m06s before the saved prediction. It was therefore point-in-time eligible; it did not rely on lookahead.
+- In the paired sample, the lightweight stream did not produce any additional usable field values on the other ten observed dates. It is not a general coverage remedy in this dataset.
+
+### Decision
+- The one-race complement is reproducible as a valid observed event, but its frequency is too low to justify production merge or complexity.
+- **HOLD** the cross-stream merge. Keep the normal stream as the current input; retain lightweight snapshots for diagnostics and continue only if later data show repeated, material rescues.
+- The 59 races without a pre-prediction lightweight capture are missing from paired comparison; do not treat them as evidence of zero potential rescue.
+- No prediction candidates, ranking weights, selectors, ticket construction, stake, capture schedule, or production code changed.
+- No hit-rate or ROI improvement was tested or demonstrated; this is a data-coverage result only.
+
+**Status: 1,621 paired races / 11 observed dates; +18 valid cells (+0.06pp) in one race; HOLD; no prediction-performance gain established.**
