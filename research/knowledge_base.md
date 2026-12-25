@@ -3769,3 +3769,40 @@ The cited systematic review supports matching prediction timing, predictor avail
 
 - Evidence grade: A/B for prediction-time and leakage-control principles; C for transfer of human revision findings; untested for project-specific incremental value of staged boat-race updates.
 - Status: research only; not adopted.
+
+
+## Batch 103 — Estimate condition-adjusted performance from absolute exhibition times, not raw rank alone
+
+### 1. Evidence and motivation
+- The 2026 study “Bayesian additive regression trees (BART) for prediction and correction of winning times in kayak and canoe racing” models race times while accounting for environmental conditions. It reports that wind strength, air temperature and water temperature were influential in its elite kayak/canoe datasets, and uses temporal holdouts. This is adjacent paddle-sport evidence, not Japanese motorboat evidence.
+- A 2026 Japanese boat-race study of exhibition-time rankings across all 24 venues (March 2024–March 2025) reports weak average rank correlation overall, with stronger Top-k relationships in selected leading-racer and condition subsets. It suggests that raw exhibition-time rank alone has limited universal predictive value.
+- Together, these findings motivate a testable distinction: a raw exhibition time is an observed outcome under that race's venue and water/weather conditions; it is not automatically a comparable measure of underlying racer/boat performance across different conditions.
+
+### 2. Candidate design
+- Preserve raw exhibition time and raw exhibition rank unchanged as source facts. Create a separate experimental condition-adjusted exhibition performance feature; never overwrite the original values.
+- Estimate expected exhibition time conditional on venue, course length/layout where relevant, race date/season, water condition, wind vector, wave height and other reliably timestamped pre-start conditions. Use only variables available by the prediction cutoff.
+- Calculate a residual or standardized deviation from the expected time within an appropriate venue/condition reference group. Define sign consistently so that “faster than expected” has an unambiguous positive direction.
+- Where sufficient repeated data exist, include racer, motor and boat-level effects separately. Avoid attributing a fast time to the racer alone when motor condition or water state may explain it.
+- Compare several levels of adjustment: venue-only baseline; venue plus season/time; venue plus observed environmental conditions; and a regularized hierarchical model that partially pools sparse venue-condition groups.
+- Use a robust estimator or heavy-tailed error model to reduce the influence of recording errors, unusual exhibition runs and extreme conditions. Flag missing or questionable observations instead of silently imputing a normal time.
+- Retain both absolute residual and within-race relative position. A racer may be relatively fast within one field but still have a time that is ordinary for that venue and water state; these signals answer different questions.
+- Test interactions with actual entry course, exhibition ST, racer-specific repeatability and motor state. Do not assume that condition-adjusted exhibition speed directly predicts the final finishing order; it may be only one intermediate signal.
+- Restrict the feature to venue/condition regions with adequate reference data. For sparse or novel conditions, shrink toward a broader venue baseline and widen uncertainty rather than extrapolating aggressively.
+- Keep this feature as a challenger input only. Do not change six-ticket selection or production weights until it demonstrates incremental value beyond raw exhibition time, exhibition rank and existing model features.
+
+### 3. Validation protocol
+- Build a timestamped historical table containing raw exhibition times and only pre-cutoff environmental observations. Audit venue, distance, units, timing precision and missingness before modeling.
+- Use chronological meeting-blocked validation. Fit expected-time normalization and all venue/condition parameters on earlier meetings only; score later meetings without refitting on their outcomes.
+- Compare raw time, raw rank, venue-standardized time, and fully condition-adjusted residual on identical races. Add the adjustment blocks one at a time to identify whether environment correction adds value beyond venue identity.
+- Evaluate both the intermediate task (predicting relative exhibition performance or repeatability) and the final task (joint finishing-order probability). Do not use improvement on exhibition-time prediction as proof of improved race-result prediction.
+- Report residual calibration and error by venue and condition, plus final-order log loss/Brier score, six-ticket hit rate, ROI, payout concentration and drawdown. Use meeting/day cluster-aware uncertainty intervals.
+- Run ablations for wind, wave/water, season, venue and motor/racer effects. Check that apparent gains are not caused by time-of-day, race-number or meeting-composition confounding.
+- Stress-test sensor/source changes, inconsistent measurement precision, missing observations, extreme weather and new venue-condition combinations. Keep a missingness indicator and unknown state distinct from calm/normal conditions.
+- Require repeated gains across untouched chronological windows and multiple venues. If gains occur only at a single venue or condition, retain a venue-specific rule and do not generalize to all 24 venues.
+- Compare the fixed 3-main + 3-backup portfolio on exactly the same settled races. A better adjusted-time metric without better probability calibration or ticket decisions is not a reason to adopt the feature.
+
+### Batch 103 validation warning
+The 2026 kayak/canoe BART study supports the general idea that environmental conditions can matter when predicting and correcting race times, but its propulsion, course and measurement context differ from motorboat racing. The 2026 Japanese boat-race exhibition-rank study is directly relevant but reports weak average association and conditional variation; it does not establish that condition-adjusted residual times improve final-order forecasts. No hit-rate/ROI improvement is claimed and no production change is authorized.
+
+- Evidence grade: A/B for adjacent paddle-sport time-correction methodology; B for direct descriptive exhibition-rank evidence; C/untested for adjusted-time predictive value in this project.
+- Status: research only; not adopted.
