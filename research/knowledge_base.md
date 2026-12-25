@@ -3869,3 +3869,35 @@ The Japanese interim-odds study is about JRA horse racing, and the stochastic od
 
 - Evidence grade: B for time-varying information in Japanese horse-racing pari-mutuel markets; C/indirect for transfer to boat racing; untested for project-specific benefit.
 - Status: research only; not adopted.
+
+
+## Batch 106 — Test opponent-specific matchup effects instead of assuming racer ability is fully transitive
+
+### 1. Evidence and motivation
+- A 2026 *Journal of Quantitative Analysis in Sports* paper proposes Pairwise-Elo, extending ordinary Elo to capture intransitive paired advantages: competitor A may tend to outperform B, B may outperform C, while C may outperform A, even when a single total ability ranking cannot represent those relationships. It estimates pairwise winning probabilities and tests whether such effects are present.
+- The broader sports-analytics literature treats Bradley–Terry and related paired-comparison models as tools for estimating competitor strength, with dynamic extensions for strength changes over time. These methods provide a principled baseline, but ordinary transitive ratings can miss opponent-specific interactions.
+- This is a methodological hypothesis, not direct evidence that Japanese boat racers have stable pair-specific advantages. In boat racing, apparent pair effects may instead be caused by lane/course, motor, field composition, race tactics or a small number of encounters.
+
+### 2. Candidate design
+- Construct historical pairwise observations from each valid race: for each pair of racers in the same race, record which finished ahead, while preserving disqualification, withdrawal, dead-heat and abnormal-result states separately rather than forcing them into ordinary wins/losses.
+- Fit a transitive baseline first: a time-varying racer-strength model that estimates each racer's general current ability. Then test whether a regularized pair-specific residual term improves prediction beyond that baseline.
+- Keep matchup effects conditional on context where data permit: actual course/entry, venue, race grade, motor state and field strength. Do not pool all encounters as if the same two racers faced each other under identical conditions.
+- Use hierarchical shrinkage toward zero for pair effects. Most racer pairs will have few direct encounters; an unobserved or weakly observed pair must not receive an extreme estimate.
+- Separate a persistent pair interaction from tactical/strategic interaction that only appears when racers repeatedly occupy particular neighboring courses or compete for the same line. Treat these as distinct hypotheses and require sufficient observations for either.
+- Do not use raw pairwise win percentages as features without uncertainty estimates. A 2–0 history and a 20–10 history are not equally reliable evidence, and both may be confounded by course and opponent strength.
+- Convert the pairwise layer into a race-level feature or probability component only through a coherent six-boat joint-order model. Do not independently multiply pairwise probabilities; pairwise comparisons within a six-boat race are dependent and must satisfy coherent ranking constraints.
+- Retain this as a challenger layer. It must add predictive value beyond general racer strength, venue/course effects and existing opponent-composition features before it can influence the six selected combinations.
+
+### 3. Validation protocol
+- Use chronological, meeting-blocked splits. Estimate pair effects only from encounters completed before each test race; prevent information from later meetings or future pair encounters from entering the rating.
+- Compare: (A) current baseline; (B) dynamic transitive racer ratings; (C) ratings plus regularized pair-specific effects; and (D) context-conditioned pair effects. Keep eligible races and all other inputs identical.
+- Report pair-encounter counts, posterior/standard-error uncertainty, shrinkage magnitude and coverage. Analyze whether estimated pair effects persist across time windows or disappear when venue, course and field strength are controlled.
+- Run a permutation/negative-control test by shuffling racer identities within appropriately matched historical strata. A pairwise layer that appears equally predictive after identity shuffling is likely capturing context or leakage rather than a real racer-specific interaction.
+- Evaluate pairwise probability calibration and full finishing-order log loss/Brier score, then separately evaluate the fixed 3-main + 3-backup hit rate, ROI, payout concentration and drawdown. Use meeting/day-clustered uncertainty intervals.
+- Require gains across multiple untouched chronological windows and enough repeated pair encounters. If pair effects improve fit in training but not held-out prediction, reject the extra complexity; do not report descriptive matchup histories as predictive evidence.
+
+### Batch 106 validation warning
+The cited Pairwise-Elo paper demonstrates a general method on sumo, MMA, StarCraft II and LLM evaluations, not boat racing. Ordinary Elo/Bradley–Terry methods are also mostly demonstrated in head-to-head settings; the proposed conversion to six-boat finishing orders needs explicit dependence handling. No stable racer-pair advantage or project hit-rate/ROI gain is established. No production change is authorized.
+
+- Evidence grade: A/B for general pairwise-rating methodology; C/indirect for transfer to six-boat races; untested for Japanese boat-race pair effects and project-specific benefit.
+- Status: research only; not adopted.
