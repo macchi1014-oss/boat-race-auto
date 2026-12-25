@@ -4233,3 +4233,42 @@ Official BOAT RACE materials explicitly state that F/L boats are excluded and re
 
 - Evidence grade: A for official F/L exclusion/refund and official race-state descriptions; B/C for the proposed event-ledger and replay design; untested for project-specific data corrections.
 - Status: research only; not adopted.
+
+
+## Batch 116 — Represent boat performance as phase-specific signatures: launch/acceleration, straight-line extension, and turn/exit
+
+### 1. Evidence and motivation
+- Batch 087 covers motor lifecycle/compatibility; Batch 103 covers condition-adjusted exhibition time; Batch 108 covers exhibition-to-official ST transfer. This batch adds a distinct decomposition: a single exhibition-time ranking can hide whether a boat is strong in initial acceleration, sustained straight-line speed, cornering stability, or turn exit.
+- Official race-material examples from BOAT RACE Tamagawa show a combined information sheet containing exhibition time, start exhibition, lap/turn exhibition information, motor/boat statistics, recent results, parts replacement and racer comments. This illustrates that different observation channels exist and should not be collapsed into one scalar score.
+- Official Miyajima race-paper data publishes component-related maintenance information and explanatory labels for parts changes, while practitioner/venue materials describe the importance of separating start-to-acceleration, straight-line and turn behavior. Such explanatory material is useful for defining observables, but is not itself evidence of predictive effect.
+- An additional current-data source notes that venue-original exhibition metrics such as one-lap, turning and straight-line times are not available at every venue. Coverage is therefore structurally uneven; missing venue metrics must not be interpreted as poor performance or silently imputed as if measured.
+- The proposed question is whether phase-specific performance features improve the predicted transition from start to first turn, turn exit to straight, and later lap segments, and whether their value depends on course and tactical role.
+
+### 2. Candidate design
+- Define separate performance dimensions, each with its own source and reliability: (A) initial launch/acceleration from start; (B) sustained straight-line extension; (C) corner entry/turning stability; (D) turn-exit acceleration; (E) repeated-lap consistency. Keep official measured times, video-derived observations and subjective comments in separate feature families.
+- Use official venue-specific measurements where available (e.g., one-lap, turning, straight-line or other original exhibition metrics). Maintain a venue-by-date data dictionary for metric definitions, units, timing procedure and availability; do not assume that identically named metrics are comparable across venues without checking the measurement protocol.
+- Where no official phase-specific measurement exists, use structured video annotation only if the view supports the observation. Possible ordinal labels include stable/unstable turn, inside line held / drifted wide, acceleration visible / not visible, and exit response strong / weak. Store annotator confidence and clip provenance; do not convert subjective labels into precise speed values.
+- Estimate racer- and venue-adjusted residuals for each dimension. Compare each boat with peers in the same race and with its own recent baseline, controlling for course, wind, water state, motor age/cycle, maintenance events, and exhibition conditions.
+- Keep phase-specific motor signature separate from racer execution. A racer may make a weak motor look competitive through a clean turn, or lose speed through execution error despite good underlying motor performance. Model racer-by-motor and racer-by-course interactions only with repeated evidence and shrinkage.
+- Map dimensions to race-state transitions rather than a universal finishing-position bonus: launch/acceleration to start execution and first-turn entry; straight-line extension to overlap/attack opportunity; cornering stability to lane retention and turn-out; exit acceleration to post-turn position change; consistency to later-lap retention.
+- Allow role-specific usefulness: launch and acceleration may matter more for some inner-course starts; extension may matter more for dash/attack scenarios; turn stability may matter more when the race is likely to be decided by close first-turn competition. These are hypotheses to test, not hand-coded rules.
+- Add a missingness indicator and source-coverage flag for every metric. Distinguish “not published at this venue,” “not captured for this race,” “measurement invalid,” and “true measured low performance.” Do not treat missing official original-exhibition metrics as a negative signal.
+- Preserve raw measurements and feature timestamps. Use only data available before the forecast cutoff; post-race segment times or replay observations can be used for retrospective labels, never as pre-race inputs.
+- Do not double-count overall exhibition time with its component measurements. Test whether phase features add information after overall exhibition time, motor stats, ST and recent form; if not, prefer the simpler feature set.
+
+### 3. Validation protocol
+- Build a venue-metric coverage matrix across all 24 venues and time periods. Audit exact metric definitions, publication timing, units, data completeness and changes in measurement process. Identify whether a metric is genuinely absent or merely stored under a different field name.
+- Test measurement reliability before outcome modeling. For video labels, use independent annotators, report agreement and exclude ambiguous camera views. For official timing metrics, check repeatability and any venue-specific scale differences.
+- Compare nested chronological models on identical eligible races: (A) current model inputs including overall exhibition; (B) add phase-specific official measurements; (C) add structured video-derived phase labels; (D) add course/tactical-role interactions; (E) add racer-motor compatibility. Report each venue's eligible sample count and do not compare models on different race populations without a common-sample analysis.
+- Evaluate intermediate state outcomes separately: launch/ST residual, first-turn position, turn-out/line retention, post-turn position change, and later-lap retention. Then test calibrated joint finishing-order probabilities and the six-ticket portfolio.
+- Use venue-blocked holdouts to test transfer. A feature available only at a subset of venues must not create apparent gains merely because those venues have different baseline outcomes. Report both within-venue gains and cross-venue generalization.
+- Run ablation tests removing overall exhibition time, motor history, and each phase dimension in turn. If a phase dimension contributes only because it duplicates a correlated existing metric, do not retain it as a separate weight.
+- Run negative controls using shuffled phase labels, shifted race timestamps, and randomized venue metric mappings. If the feature remains predictive under invalid mappings, investigate leakage, venue confounding or data-pipeline errors.
+- Compare the fixed 3-main + 3-backup portfolio on identical settled races. Report hit rate, ROI, payout concentration and drawdown separately, with meeting/day-clustered uncertainty intervals and main/backup split.
+- Require repeated out-of-time gains across multiple venues and seasons. If phase decomposition improves intermediate race-state prediction but not six-ticket outcomes, retain it as a research diagnostic, not as a proven betting edge.
+
+### Batch 116 validation warning
+Official race-paper examples demonstrate that multiple exhibition and context fields can coexist, while venue-original metric availability is not uniform. Practitioner explanations help define performance phases but do not establish their predictive value. Cross-venue metric comparability, publication cutoff and video annotation reliability require auditing. No project-specific hit-rate/ROI gain has been established; no production change is authorized.
+
+- Evidence grade: A/B for official examples of multi-channel race/exhibition data; C for phase decomposition and proposed video labels; untested for project-specific six-ticket benefit.
+- Status: research only; not adopted.
