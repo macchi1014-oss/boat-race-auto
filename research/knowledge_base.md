@@ -5924,3 +5924,42 @@ Batches 161–163 add participation decisions, selected-six calibration, and joi
 
 ### Current implementation status
 This batch is a research and reporting protocol only. No new threshold has been fitted or tested, and no hit-rate, ROI, or calibration improvement is claimed. Production predictions, confidence labels, and ticket selection remain unchanged.
+
+
+## Batch 165 — Six-ticket regret decomposition: forecast error versus portfolio-selection loss
+
+### Why this is distinct
+Previous batches compare candidate six-ticket portfolios, assess selected-set calibration, and evaluate the full 120-way probability distribution. A missing diagnostic is a race-by-race decomposition of **why the realized trifecta was not covered**: was it ranked poorly by the forecast, or did the six-ticket selector fail to include an outcome that the forecast itself ranked highly? This makes model improvement more targeted without changing the production selector.
+
+### Research basis
+- Proper scoring rules evaluate full probabilistic forecasts, but their aggregate values can hide different sources of failure; decompositions into reliability, resolution/information, and uncertainty can make model weaknesses actionable. (Conditional decomposition of proper scores, *Quarterly Journal of the Royal Meteorological Society*, 2023.)
+- Decision-focused forecast evaluation distinguishes the quality of a probability forecast from the regret caused by the downstream decision rule; the decision's cost relative to a perfect-information oracle can be measured separately. (Decision-focused linear pooling, *International Journal of Forecasting*, 2025.)
+- Different proper scoring rules emphasize different aspects of probabilistic forecasts, so ranking quality, probability quality, and realized decision utility should not be collapsed into one metric. (Machete, *Journal of Statistical Planning and Inference*, 2013.)
+
+### Proposed protocol (shadow diagnostic)
+1. **Freeze the forecast and selector.** For each settled six-boat race, retain the immutable 120-outcome probability vector, its complete descending ranking with deterministic tie-break rule, the existing 3-main/3-backup six-ticket set, and the official realized ordered trifecta.
+2. **Record four distinct events.** (a) Realized outcome rank among all 120; (b) whether it falls in the model's global top six; (c) whether it falls in the actual selected six; and (d) whether it falls in main three or backup three. Never redefine ties or candidate membership after observing the result.
+3. **Decompose coverage loss.** Classify misses into: forecast-ranking miss (realized outcome is outside global top six); selector omission (realized outcome is inside global top six but excluded from the actual six); and role-allocation miss (included in six but assigned to a portfolio role whose separate objective failed, while the overall six still covers it). Report counts and rates on identical settled race keys.
+4. **Quantify selection regret.** Compare the frozen selector's six-outcome probability mass with the global top-six probability mass from the same forecast. Their difference is a nonnegative per-race selection-mass gap when both sets contain six unique outcomes. Report mean, median, upper quantiles, and date-block uncertainty. This is a diagnostic of probability mass left unused by the selector, not an oracle estimate of true expected payout.
+5. **Keep forecast regret separate.** The global top-six set is the best six by the model's own probabilities, not the unknowable true optimal set. Therefore label its observed hit rate and payout as a *model-ranking benchmark*, never as an achievable oracle. The realized-outcome rank and full-120 log/Brier scores measure forecast limitations independently.
+6. **Use a two-axis comparison.** Report (i) full-distribution quality: log loss, Brier score, position-specific scores and calibration; and (ii) decision/portfolio outcomes: selected-six coverage, global-top-six benchmark coverage, selection-mass gap, fixed-stake hit rate, purchased-stake ROI, drawdown and payout concentration. Do not infer that closing the selection-mass gap will improve ROI.
+7. **Run counterfactual selector tests only in shadow.** On the same frozen probability vectors, compare current 3+3 selector with global top-six, role-constrained top-six, and other predeclared candidates. Keep ticket count and unit stake identical. Use paired race keys, identical settlement/refund accounting, date-block intervals, and a later untouched chronological lock.
+8. **Attribute improvement before changing logic.** If most misses are forecast-ranking misses, work on features, race-flow assumptions, and probability estimation. If many are selector omissions with material selection-mass gaps, investigate portfolio construction. If overall six coverage is good but main/backup role metrics differ, investigate role allocation. These are diagnostic priorities, not automatic adoption rules.
+9. **Guard against hindsight and multiple testing.** Predeclare candidate selectors and tie-breaking rules; do not enumerate many selector variants and report only the best historical result. Any chosen candidate must be frozen before untouched out-of-time confirmation.
+10. **Adoption gate.** No selector change is justified by a smaller probability-mass gap alone. Require repeatable out-of-time improvement in the intended portfolio metric, stable temporal performance, complete settlement accounting, and no material deterioration in full-distribution probability quality.
+
+### Failure modes prevented
+- Blaming the probability model for outcomes that were highly ranked but discarded by the ticket selector.
+- Blaming the selector when the realized trifecta was ranked poorly across all 120 outcomes.
+- Treating the model's own top six as a true oracle or guaranteed profitable portfolio.
+- Confusing probability mass captured by six tickets with actual payout-weighted return.
+- Changing the selector based on hindsight-selected counterfactuals.
+
+### Team handoff
+- Knowledge team: verify settled result joins, immutable 120-way vectors, and exact historical ticket membership.
+- Logic team: export global top-six benchmark, actual selected-six membership, and per-race probability-mass gap without changing picks.
+- Validation team: produce miss-attribution tables and paired shadow comparisons with date-block uncertainty and full settlement accounting.
+- Integration team: direct feature/model work or selector work according to the dominant measured miss category; require untouched confirmation before adoption.
+
+### Current implementation status
+This is a research specification and diagnostic proposal, not an executed counterfactual test. The global top six is explicitly only a model-ranking benchmark. No new hit-rate, ROI, or probability-score improvement is claimed. Production forecasts, six-ticket selection, and stake behavior remain unchanged.
