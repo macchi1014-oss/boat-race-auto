@@ -5161,3 +5161,39 @@ When measurable water-surface oscillation exists, does its period/frequency stru
 
 ### Batch 142 validation warning
 NOWPHAS and government wave definitions establish that period/frequency structure is measurable at suitable coastal stations; they do not establish that those stations represent boat-race courses. Venue descriptions are qualitative and cannot replace direct measurement. Do not assign a universal long-period/short-period penalty or infer a lane advantage without venue-specific, time-aligned evidence.
+
+
+## Batch 143 — Separate ambient heat load (WBGT) from air temperature and test cumulative exposure cautiously
+
+### Research question
+Does a heat-load indicator combining humidity, radiant heat, and wind add predictive information beyond air temperature and humidity alone, and is there any measurable association with racer performance after accounting for race duration, venue, schedule, and selection effects?
+
+### Evidence and rationale
+- Japan's Ministry of the Environment defines outdoor WBGT using wet-bulb, globe, and dry-bulb temperatures, with weights 0.7, 0.2, and 0.1 respectively. This makes WBGT conceptually distinct from air temperature alone and explicitly includes humidity/evaporative cooling and radiant heat.
+- The Ministry provides measured WBGT at 47 locations and estimated current WBGT at 794 locations; estimated values use air temperature, humidity, solar radiation, and mean wind. The site documents quality flags, missing data, and the possibility that local activity environments can be hotter or otherwise differ from the reference observation.
+- JMA's AMeDAS network observes temperature, humidity, wind, and precipitation at many stations, providing possible component inputs and provenance checks.
+- Sports heat consensus literature describes the importance of environmental heat load and hydration/recovery for prolonged exercise. Boat-race competition is not equivalent to prolonged endurance sport; this literature is only mechanistic background and does not establish a boat-race performance effect.
+- Batch 138 covers clock-time confounding and Batch 141 covers radiation/solar geometry. Batch 143 adds a composite heat-load index and cumulative pre-race exposure, while retaining its component variables so that the composite does not hide which factor contributes.
+
+### Data design
+1. Store WBGT as measured, estimated, or forecast; never mix these without a source-type field. Retain the underlying wet-bulb/globe/dry-bulb or temperature/humidity/radiation/wind components where available.
+2. Keep air temperature, relative humidity, mean wind, solar radiation, globe temperature, WBGT, and heat-alert categories as separate fields. Do not treat them as interchangeable.
+3. Record station/grid location, distance to venue, timestamp, averaging window, quality flag, sensor method, and whether a value was imputed or modeled.
+4. Create time-aligned snapshots for race start and pre-start windows; optionally calculate prior 1-, 3-, and 6-hour exposure summaries. Do not use later observations or a same-day future race's weather in earlier predictions.
+5. Keep ambient venue heat separate from individual racer physiological state. Do not infer dehydration, fatigue, body temperature, hydration strategy, or health status from WBGT or race results.
+6. Where publicly available, test whether repeated same-day starts under high heat are associated with altered performance, but distinguish cumulative exposure from race number, rest interval, event schedule, racer selection, and venue.
+7. If racer-level physiological or hydration data are not lawfully and reliably available, do not create proxies that imply individual health state. Use only public, non-sensitive environmental data.
+8. Include interactions only where pre-specified and supported by sample size; a universal heat penalty or age-specific heat penalty is not justified.
+
+### Validation gate
+- Build a coverage audit across all 24 venues for WBGT observations/estimates and the component meteorological data; document station distance and data quality.
+- Compare baseline, baseline plus conventional weather, and baseline plus WBGT/component features on identical races and prediction cutoffs.
+- Test whether WBGT adds value beyond its constituent variables, avoiding double-counting highly correlated features.
+- Use within-venue, same-season and time-block validation, with venue-held-out testing where coverage permits.
+- Separate first-race vs repeated-start contexts and control for race number, rest interval, class/program assignment, and event schedule.
+- Use negative controls such as shifted WBGT timestamps and distant unrelated observation points.
+- Evaluate calibration and finishing-order probabilities before ticket hit rate/ROI; require replicated out-of-sample improvement and sufficient venue coverage before adoption.
+- No project-specific gain is established and no production change is authorized.
+
+### Batch 143 validation warning
+WBGT is a recognized environmental heat-load indicator, but the Ministry's values are reference-site measurements or modeled estimates, not direct measurements of every racecourse or any individual racer. Endurance-sport findings cannot be transferred directly to short boat races. Do not infer racer dehydration, fatigue, or health condition from ambient WBGT, and do not apply a generic hot-weather performance penalty without direct, replicated boat-race evidence.
