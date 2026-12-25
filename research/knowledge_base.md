@@ -4852,3 +4852,36 @@ Can phase-specific acceleration and speed maintenance be understood as the balan
 
 ### Batch 133 validation warning
 The thrust-resistance framework is physically sound, but current public race data do not directly measure net thrust margin. Do not estimate thrust or hull resistance from finishing time alone, and do not infer a weak motor from poor speed without controlling for racer input, propeller, trim, load, and water conditions.
+
+
+## Batch 134 — Encode first-turn approach geometry as measurable venue features
+
+### Research question
+Can static first-turn geometry explain venue-specific differences in how much room each course has to approach and execute the opening turn, beyond a generic venue label or historical course win rate?
+
+### Evidence and rationale
+- Official Toda venue material documents a narrow overall water width, a narrower home-side width near the first mark, and a deliberately offset first turn mark. It describes how this layout changes the approach path and constrains turning space.
+- BOAT RACE's own educational material explains the geometric path-length difference between an inside lane that must angle toward an offset first mark and an outer lane with a straighter approach. This is a venue-geometry mechanism, not simply a statistical "Toda bias".
+- Official Tamagawa and Shimonoseki venue materials provide other examples of venue-specific first-mark width and water-layout dimensions. These sources support recording actual dimensions, but not assuming one dimension has a universal linear effect on results.
+
+### Data design
+1. Create a versioned venue-geometry registry with source URL, document date, effective date, measurement definition, units, and confidence for each field.
+2. Capture separately: water width at the start line, home-side width at first mark, back-side width at first mark, first-mark offset relative to the second mark/shoreline, and any published approach or pit-to-mark distances.
+3. Preserve the original diagram or source measurement; do not infer a missing dimension from a low-resolution map or a third-party ranking.
+4. Derive lane-specific approximate approach-path geometry only when the course diagram and measurement anchors support it. Store assumptions and uncertainty alongside the derived value.
+5. Keep static geometry distinct from dynamic water depth, water level, current, wind, and temporary course configuration.
+6. Model interactions with actual entry course, start timing/gap, racer turning profile, motor/propulsion phase signature, and race state. Do not use a venue-wide geometry score as a blanket penalty or advantage for a lane.
+7. Version geometry changes after construction, mark relocation, or operational changes; do not silently apply current geometry to historical races.
+
+### Validation gate
+- Audit official measurement coverage and definition consistency across all 24 venues before building a complete registry.
+- Compare baseline venue/course model with models adding verified geometry features on the exact same races.
+- Use venue-held-out and time-ordered validation to test transfer, alongside within-venue comparisons where sufficient data exist.
+- Test physically motivated interactions (geometry × entry course; geometry × start gap; geometry × turning signature) rather than searching many arbitrary venue-feature combinations.
+- Use negative controls such as shuffled venue geometry assignments and geometry values shifted to unrelated venues.
+- Report source coverage, measurement uncertainty, missingness, and sample sizes; partial coverage must not be represented as a complete 24-venue map.
+- Require replicated out-of-sample gains in calibrated finish-order probabilities and ticket-level evaluation before adoption.
+- No project-specific predictive gain is established; no production change is authorized.
+
+### Batch 134 validation warning
+Published venue descriptions often combine dimensions, operating advice, and retrospective course statistics. Treat the physical dimensions as source facts only when explicitly measured; treat claims about which tactics are favored as hypotheses to test. A narrow first-mark width or offset does not by itself prove a particular course has a higher or lower win probability.
