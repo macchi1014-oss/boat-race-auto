@@ -5262,3 +5262,36 @@ Can replay video provide repeatable observations of each boat's visible running 
 
 ### Batch 145 validation warning
 General planing-craft and hydrofoil studies establish that trim and motion are meaningful engineering variables, not that a particular visible attitude predicts boat-race success. Video perspective can reverse or exaggerate apparent angles. Do not assign a universal high-bow/low-bow penalty, infer true trim without calibration, or adopt video-derived features before blinded annotation reliability and out-of-sample validation.
+
+
+## Batch 146 — Separate assigned motor potential from racer-specific propeller setup and tuning response
+
+### Research question
+Within the same assigned motor and race meeting, does a racer's propeller setup/tuning process explain performance changes beyond the motor's historical baseline, racer ability, and general meeting form?
+
+### Evidence and rationale
+- Official BOAT RACE guidance states that motors and propellers are allocated to racers by lottery and that racers adjust the supplied propeller during the meeting. The official guide notes that propeller adjustment can affect motor condition/performance. This establishes that assigned hardware and racer-controlled setup are distinct factors.
+- Official material describes the supplied propeller as a standardized Yamato two-blade unit with nominal dimensions, while racers can adjust it. A common nominal specification does not mean each racer's actual setup state is identical after adjustment.
+- High-speed marine propulsion procedures from ITTC explain that propeller performance depends on operating condition and propulsor/hull interaction; cavitation and ventilation can alter thrust and running condition. This is engineering context only, not a measured effect for the race fleet.
+- This batch is distinct from Batch 087 (motor lifecycle/compatibility), Batch 112 (parts replacement), and Batch 131 (propeller-water interaction/cavitation): it isolates the racer's setup/tuning state as a time-varying factor within a meeting, rather than treating motor identity or a physical failure mode as the explanation.
+
+### Data design
+1. Keep assigned motor ID, boat ID, propeller identity/specification if available, racer ID, venue, meeting, and race timestamp as separate entities. Do not collapse motor and propeller into a single opaque "engine score".
+2. Record each documented propeller adjustment with timestamp, type/category, direction/magnitude if officially disclosed, source, and confidence. If the exact adjustment is not public, mark setup as unknown; never infer blade pitch, cup, rake, or other geometry from a generic comment such as "ペラ調整".
+3. Distinguish setup state before exhibition, after exhibition, and before the official race only when the timeline is documented. Do not use post-race comments or later adjustments in an earlier prediction.
+4. Create within-meeting trajectories: motor baseline before the racer receives it; performance after assignment; performance after each documented adjustment; and carryover when another racer previously used the same hardware. Keep racer, motor, propeller, and meeting effects separable.
+5. Treat adjustment count as a weak process indicator, not a quality score. More adjustments may reflect experimentation, a difficult starting condition, or reporting habits; fewer adjustments may reflect a stable setup or missing reports.
+6. Separate outcomes by phase (launch, straight, turn/exit) and include exhibition observations, but avoid using the same exhibition measurement both as a setup proxy and as an independent validation outcome.
+7. Record source completeness and reporting bias. Official public records may not expose exact geometry or all workshop changes; missing setup data must remain missing, not be filled with a racer-style assumption.
+
+### Validation gate
+- Audit whether public, timestamped setup/propeller-adjustment records exist and cover enough racers, meetings, and venues. If exact setup states are unavailable, restrict the study to documented event-level observations and do not claim to measure propeller geometry.
+- Compare motor-only baseline; motor plus racer-motor compatibility; and motor plus time-varying documented setup/tuning features on identical races and prediction cutoffs.
+- Use within-motor and within-racer repeated comparisons across meetings; control for allocation lottery, meeting progression, parts changes, weather, water state, opponent strength, and race schedule.
+- Hold out entire meetings and dates; test whether apparent gains survive after excluding meetings with unusually rich reporting.
+- Use negative controls such as adjustment reports shifted to the wrong race or reports from a different motor/meeting.
+- Evaluate phase-level performance and probability calibration before ticket hit rate/ROI. Require replicated out-of-sample improvement and robust source coverage before adoption.
+- No project-specific gain is established and no production change is authorized.
+
+### Batch 146 validation warning
+Official guidance confirms that racers can adjust supplied propellers, but it does not provide a complete, standardized, timestamped history of each adjustment or prove that more adjustment improves performance. Do not infer undocumented propeller geometry, treat adjustment frequency as skill, or credit a racer's setup with gains that may be due to motor allocation, meeting progression, weather, or reporting bias.
