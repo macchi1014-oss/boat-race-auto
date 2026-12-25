@@ -5396,3 +5396,35 @@ Does a documented change in hull-bottom surface condition (cleaning, coating con
 
 ### Batch 149 validation warning
 Planing-craft studies establish a plausible relationship between hull roughness and resistance, but they do not measure the specific race-boat hulls or establish that public race records reveal their surface condition. CFD results and commercial-vessel fouling percentages must not be transferred to boat racing. Do not infer hidden hull roughness from a slow race, a photograph, or a racer comment about "出足"; require documented, time-aligned condition evidence and controlled validation.
+
+
+## Batch 150 — Phase-specific throttle-release and re-acceleration control, separate from motor output
+
+### Research question
+Can a racer's throttle-control pattern—when they release, maintain, or reapply throttle through start approach, turn entry, apex, exit, and straight—provide predictive information beyond motor capability, setup, start timing, and visible boat trajectory?
+
+### Evidence and rationale
+- The official BOAT RACE guide states that the racer operates the steering handle with the right hand and throttle lever with the left; the lever raises or lowers motor output, and releasing it reduces output. The race boat has no brake, so deceleration relies on reducing motor output and water resistance.
+- The official basic-turn guide describes a common sequence of reducing speed before the turn, steering through the 180-degree turn, then progressively accelerating toward the straight. The official full-throttle-turn guide describes maintaining throttle through the turn as a distinct technique.
+- These sources establish that throttle release/maintenance/reapplication are meaningful control actions, but they do not provide measured lever position, engine RPM traces, or proof that a particular pattern is universally faster. A visible hand movement is not a calibrated throttle measurement.
+- This topic is distinct from Batch 090 (start execution/ST distribution), Batch 108 (exhibition-to-official ST transfer), Batch 110 (inter-boat start-gap scenarios), Batch 116 (phase-level boat performance), and Batch 145 (visible hull attitude). Batch 150 focuses on the racer's control input and timing, not the resulting speed or hull motion alone.
+
+### Data design
+1. Define phase windows before annotation: pre-start acceleration and adjustment; first-turn approach; turn entry; apex/maximum direction change; exit; back straight; second-turn approach and exit. Use venue geometry and camera calibration where possible.
+2. Annotate only visible, confidently attributable actions: throttle hand/lever appears maintained, released, or re-applied; approximate event time; confidence; camera view and occlusion. Use unknown when the lever or hand is not visible.
+3. Do not estimate exact lever angle, percentage opening, engine RPM, torque, or acceleration from ordinary replay video. Avoid interpreting arm/body movement as throttle action unless the lever-hand relationship is clear.
+4. Separate action timing from outcome: record throttle-action event first, then independently measure phase split, trajectory, speed proxy, turn radius/exit direction, and finish result. This avoids labeling a control action as successful merely because the boat later finished well.
+5. Treat throttle behavior as racer-by-context behavior: condition on course, turn approach geometry, opponent proximity, water state, wind, motor/propeller/tilt, and incident/avoidance context. A release may be a tactical response to traffic, risk, or a compromised line rather than poor skill.
+6. Separate full-throttle-turn classification from the continuous timing of release/reapplication. Record evidence level and do not assume that a single camera angle reveals whether throttle was fully maintained.
+7. Keep racer-specific tendencies only after repeated, comparable observations across races and venues; do not turn one replay into a stable racer trait.
+
+### Validation gate
+- First audit whether public replay footage consistently exposes the throttle lever/left hand at sufficient frame rate and angle. If visibility is poor, classify this feature as unavailable rather than imputing it.
+- Establish annotation agreement between independent reviewers on action class and event timing; publish coverage and disagreement rates.
+- Compare nested models on identical race cutoffs: baseline; baseline plus phase/context features; baseline plus verified throttle events. Hold out entire meetings and dates.
+- Use within-racer comparisons and control for course, field strength, motor, propeller, tilt, hull condition, weather/water, start quality, and traffic/incident context.
+- Test phase-specific outcomes first, then calibrated finish-order probabilities and the existing 3-main/3-backup ticket hit rate and ROI. Include negative controls using shifted event timestamps and unrelated camera segments.
+- Require repeatable out-of-sample gains and adequate annotation coverage before considering production use. No feature is adopted by this note.
+
+### Batch 150 validation warning
+Official sources confirm the lever's function and describe different turn-control techniques, not the predictive value of replay-derived throttle labels. Hand/lever visibility, frame rate, perspective, occlusion, and simultaneous steering/body movement can make annotation unreliable. Never infer exact throttle position or motor output from video appearance; do not interpret a deliberate release to avoid a collision or manage a start as weak acceleration. No hit-rate or ROI improvement is established, and production logic remains unchanged.
