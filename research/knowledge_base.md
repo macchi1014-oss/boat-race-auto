@@ -4758,3 +4758,34 @@ Can observable turn-entry and turn-exit motion—especially heading change, heel
 
 ### Batch 130 validation warning
 General planing-hull maneuverability research does not directly describe Japanese six-boat hydroplane racing craft. Apparent heel and trajectory are affected by camera perspective and tactical choice. Do not infer hidden forces, speed, or racer skill from uncalibrated video.
+
+
+## Batch 131 — Treat propeller operating regime, ventilation, and cavitation as distinct performance mechanisms
+
+### Research question
+Can race-boat performance changes be linked to propeller operating regime and intermittent loss of thrust, rather than attributing all acceleration differences to motor condition or racer ability?
+
+### Evidence and relevance
+- A Japanese Society of Naval Architects paper indexed by J-STAGE reports full-scale racing-boat propeller design and testing, including tests at the Kiryu racing site and cavitation-tunnel comparisons. Its abstract reports that performance differences depended on the prescribed design conditions; this is unusually direct evidence involving racing boats, though it is not a modern six-boat race prediction study.
+- Recent experimental/numerical work on high-speed planing craft describes ventilation (air entering the propeller region) and cavitation (vapor cavities caused by local pressure reduction) as different multiphase phenomena that can reduce propulsive efficiency.
+- Batch 087 and 112 cover motor lifecycle and parts replacement; Batch 116 covers phase-specific boat performance. Batch 131 adds propeller/water interaction as a separate mechanism, not another generic motor score.
+
+### Observation and data design
+1. Preserve official propeller/setup records and any documented maintenance or replacement event with effective date; never infer propeller specification from race outcome.
+2. Separate confirmed propeller configuration from suspected operating symptoms. Do not label cavitation or ventilation from ordinary race video unless diagnostic evidence supports it.
+3. Where video or telemetry exists, record phase-specific acceleration anomalies, spray/air ingestion indicators, vibration/noise only if actually measured, and recovery timing with source and confidence.
+4. Treat propeller behavior as an interaction among setup, load, speed, trim, water state, and maneuver phase; do not assume a configuration is universally superior.
+5. Separate propeller effects from motor output, hull condition, racer throttle/steering decisions, and wake exposure.
+6. Maintain missing/unknown categories; public race records alone may not reveal propeller operating state.
+
+### Validation gate
+- First determine whether reliable public or project data expose propeller configuration, setup changes, or diagnostic measurements for a meaningful sample.
+- Compare baseline model, baseline plus verified setup metadata, and baseline plus verified operating-state observations on identical races.
+- Use time-ordered and venue-blocked holdouts; group all observations from a race together.
+- Test whether candidate features improve intermediate phase-specific performance predictions before finish-order probabilities and ticket outcomes.
+- Use negative controls such as shuffled setup-change dates and unrelated race phases.
+- Report data coverage, uncertainty, and confounding; require replicated out-of-sample improvement before adoption.
+- No project-specific predictive gain is established; no production change is authorized.
+
+### Batch 131 validation warning
+The J-STAGE study is directly relevant to racing-boat propeller design but does not establish that cavitation or ventilation can be detected reliably from public replay footage, nor that these mechanisms explain any particular prediction miss. Do not convert theoretical plausibility into an unverified racer or motor penalty.
