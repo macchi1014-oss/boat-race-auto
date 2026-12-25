@@ -6630,3 +6630,24 @@ Source: data/race_snapshot_capture_diagnostics.json; audit scope is the first 10
 - If repeated fresh observations confirm serialization, propose a minimal isolated capture workflow or separate concurrency group on the research branch first; verify append-only writes and race-key deduplication before considering production.
 
 **Status: workflow definitions and existing 100-run diagnostics audited; shared concurrency and sparse scheduled-event delivery identified as plausible bottlenecks, not proven sole causes; no workflow, scheduler, prediction, ticket, or stake settings changed.**
+
+
+## Batch 182 — Partial official snapshots can mask earlier usable values in prediction-time joins
+
+### Code-path audit
+- `official_beforeinfo_snapshot.py` intentionally saves a capture whenever at least one counted field exists; it does not require all six boats to have complete exhibition time, course, and ST. This preserves partial observations, which is useful for research.
+- `snapshot_storage.latest_by_race()` returns one latest row per race, not the latest valid value per field.
+- More importantly, `official_beforeinfo_asof_audit.py` builds all pre-prediction candidates, then selects exactly one row with `max(eligible, key=captured_at)`. It evaluates that row's six-boat completeness and field availability; it does not fall back to an earlier pre-prediction snapshot for fields missing from the latest row.
+- Therefore, if a race first has a complete snapshot and a later capture is partial (e.g. one field temporarily blank or a page only partly populated), the latest-row selector can discard usable earlier values. This is a demonstrated code-path risk, not yet a measured count of affected races.
+
+### Related source-readiness evidence
+- The stored 2026-12-22 diagnostics show three official pages returned HTTP-successful HTML with the expected table containers but blank exhibition/start cells and zero matching start selectors. Those cases were deferred as “preview fields not yet available or unrecognized”; the DOM samples show blank cells rather than a network failure. Sample size is only three, so this is not a general publication-time estimate.
+- The parser also has a successful historical probe on 2026-12-03 with six exhibition times, six courses, and six ST values. That supports the view that the parser can work on populated pages, but it does not prove every current DOM variant is handled.
+
+### Recommended isolated test
+1. For each race and prediction timestamp, compare the current latest-single-row selection against a field-wise as-of selector that chooses the latest non-null value per boat and field, with every source timestamp constrained to be at or before prediction time.
+2. Keep course, exhibition time, ST numeric value, and ST status flag separate; do not carry a numeric ST across an F/L/unknown status change.
+3. Report the number of races/boats/fields recovered, value age at prediction, conflicts between captures, and whether the recovered values alter frozen predictions. Evaluate hit rate and ROI only on an identical settled-race cohort with fixed tickets and stake.
+4. Keep the current production selector unchanged until a chronological replay shows the fallback is leakage-safe and improves data coverage without degrading prediction quality.
+
+**Decision: HOLD.** A field-wise as-of fallback is a worthwhile research candidate, but no recovered-row count or prediction/ROI gain has yet been measured. No production code, workflow, schedule, or ticket logic changed in this batch.
