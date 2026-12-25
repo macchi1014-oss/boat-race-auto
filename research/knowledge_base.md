@@ -3934,3 +3934,38 @@ The 2026 within-racer analysis provides useful direct descriptive evidence but i
 
 - Evidence grade: B for direct within-racer descriptive evidence; A/B for the broader principle that competitive context can alter effort/risk-taking; C/untested for project-specific predictive value.
 - Status: research only; not adopted.
+
+
+## Batch 108 — Separate racer-specific exhibition-to-race ST transfer from baseline start stability
+
+### 1. Evidence and motivation
+- A 2026 analysis of 1,189 racers with at least 500 exhibition-ST/official-ST pairs each reports a median within-racer correlation of only 0.026; only two racers exceeded 0.20. It separately identifies racers with relatively stable official-race ST. This supports treating exhibition transfer and race-start consistency as distinct properties, not one “start skill” score.
+- A separate 2026 dataset of 17,908 races / 107,448 boat-start observations reports that the historical average ST was closer to the individual official ST than the single-run exhibition ST under its filters: within 0.05 seconds for 57.1% versus 35.5%, with correlations 0.230 and 0.098 respectively. The exact filters and sampling differ, so the numbers should not be pooled with other studies.
+- A four-year 2022–2025 analysis of roughly 1.33 million boat-start records reports very low exhibition-to-official ST correlations (about 0.04–0.07 after exclusions). These independent descriptive analyses converge on a cautious conclusion: a single exhibition ST is generally a weak direct estimate of that racer's official start.
+- This extends Batch 090's start-execution distribution and Batch 107's active-F state treatment. It does not duplicate either: the new question is whether each racer's *transfer function* from practice/exhibition to official race is stable, and whether that is distinct from their normal official-start variance.
+
+### 2. Candidate design
+- For each racer, estimate two separate latent properties from past data: (A) official-start stability (within-context residual variance / tail risk), and (B) exhibition-to-official transfer (within-racer slope/correlation after controlling for context).
+- Use within-racer centered exhibition ST and official ST, not raw cross-racer correlation alone. Remove or separately model active-F states, false starts, late starts, course changes and abnormal observations; do not let a few extreme exhibition values dominate.
+- Estimate a hierarchical regression with partial pooling. Individual estimates based on sparse observations must shrink toward the population distribution and carry uncertainty; do not publish a definitive “exhibition-following” label from a small sample.
+- Include context controls available before the start: actual course, venue, race grade, wind/water conditions, active-F status, field composition and meeting/day. Distinguish stable racer behavior from changes caused by context or a changing penalty state.
+- Test nonlinear transfer cautiously: an exhibition ST that is exceptionally early may be a deliberate practice probe rather than a linear indication of official intent. Use robust slopes or capped/spline effects only if pre-registered and validated.
+- Feed the two properties into different parts of the forecast: transfer strength governs how much weight a single exhibition ST receives; official-start variance governs uncertainty and the range of plausible slit scenarios. Neither should be a blanket ability bonus.
+- Keep historical average ST, course-specific ST and active-F state as separate established inputs. Compare whether the new transfer/stability estimates add information beyond them; prevent double-counting with Batch 090/107.
+- Do not confuse ST consistency with fast ST. A racer can be consistently moderate, highly variable but sometimes fast, or exhibit a practice pattern that does not transfer to race day. Preserve level, variance and transfer as separate quantities.
+
+### 3. Validation protocol
+- Build a timestamp-valid paired dataset linking each exhibition observation to the same race's official ST. Track racer, race, venue, course, active-F status, timestamps and exclusions. Audit matching errors and selection bias before fitting.
+- Use chronological meeting-blocked validation. Estimate each racer's transfer/stability parameters only from earlier starts; evaluate on later starts. Require a minimum history and show effective sample sizes and posterior uncertainty.
+- Compare: (A) historical average/course-specific ST baseline; (B) baseline plus single exhibition ST; (C) baseline plus racer-specific transfer; (D) baseline plus transfer and official-start variance; (E) the same with active-F interaction. Keep race eligibility and all other inputs identical.
+- First evaluate official-ST distribution forecasts: MAE, calibration, residual variance and tail-event prediction. Then evaluate slit/first-turn scenarios and coherent full finishing-order probabilities. Better ST prediction alone is not proof of better ticket outcomes.
+- Report results by venue, course, active-F state, racer-history size and exhibition-ST extremity. Test whether transfer estimates remain stable across early/late chronological windows and do not simply reflect changing race conditions.
+- Compare the fixed 3-main + 3-backup portfolio on identical settled races; report hit rate, ROI, payout concentration and drawdown independently. Include paired uncertainty intervals clustered by meeting/day and racer.
+- Run a negative-control test using another race's exhibition ST or shuffled racer identities within matched strata. If the apparent individual transfer survives such controls, investigate leakage or confounding.
+- Require repeatable out-of-time gains over multiple windows. If transfer improves only ST error but not finishing-order probabilities or the six-ticket portfolio, retain it as a start-uncertainty descriptor only; do not claim hit-rate/ROI improvement.
+
+### Batch 108 validation warning
+The cited datasets are descriptive analyses from independent racing-data sites, not peer-reviewed causal studies, and their eligibility filters differ. They support separating exhibition transfer from official-start stability as a testable feature-engineering idea, but do not establish that either property improves final-order predictions. No hit-rate/ROI improvement is claimed and no production change is authorized.
+
+- Evidence grade: B for convergent large-sample descriptive evidence; C for the proposed racer-specific hierarchical transfer model; untested for project-specific finishing-order and six-ticket value.
+- Status: research only; not adopted.
