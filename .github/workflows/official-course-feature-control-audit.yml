@@ -1,0 +1,42 @@
+name: Official course feature control audit
+
+on:
+  push:
+    branches:
+      - research/multi-team-pilot
+    paths:
+      - ".github/workflows/official-course-feature-control-audit.yml"
+      - "official_course_feature_control_audit.py"
+      - "official_beforeinfo_ablation.py"
+      - "official_beforeinfo_12_20_shadow.py"
+      - "main.py"
+      - "data/official_beforeinfo_ablation_history.csv"
+      - "data/**.json"
+      - "data/snapshots/official/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: research/multi-team-pilot
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - name: Run paired feature control audit
+        run: |
+          python -m py_compile official_course_feature_control_audit.py
+          python official_course_feature_control_audit.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: official-course-feature-control-audit
+          path: data/official_course_feature_control_audit.json
+          if-no-files-found: error
+          retention-days: 30
