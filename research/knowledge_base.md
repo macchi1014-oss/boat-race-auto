@@ -5364,3 +5364,35 @@ Does the documented steering-handle adjustment (lighter or heavier steering feel
 
 ### Batch 148 validation warning
 Official material establishes that racers may adjust steering feel and that preferences differ; it does not provide standardized force measurements or prove a causal effect on steering precision, stability, or results. Treat public descriptions as noisy categorical observations. Do not infer hidden setup from racer identity, body posture, or a single replay, and do not convert "heavy" or "light" into a universal positive/negative score.
+
+
+## Batch 149 — Separate hull-bottom surface condition and roughness from motor and setup effects
+
+### Research question
+Does a documented change in hull-bottom surface condition (cleaning, coating condition, scratches, dents, repairs, or roughness) explain repeatable performance variation after controlling for racer, boat assignment, motor, propeller, tilt, water state, and race phase?
+
+### Evidence and rationale
+- Planing-craft hydrodynamics research identifies hull surface roughness as a contributor to frictional resistance and shows that roughness distribution can affect total resistance, lift, sinkage, and running trim. A 2024 CFD study of a full-scale planing boat examined biofouling-related roughness and found modeled changes in resistance and running state; these numerical magnitudes are specific to its reference hull and assumptions, not transferable to race boats.
+- A 2025 numerical study of planing-craft hulls found that both the magnitude and spatial distribution of roughness matter; the effects differ from simple flat-plate expectations because pressure gradients and wetted regions vary along a planing hull.
+- Research on full-scale hull roughness cautions that equivalent roughness correlations are not universal across coatings and surfaces; direct measurement or validated surface-specific methods are preferable.
+- This is distinct from Batch 131 (propeller-water interaction/cavitation), Batch 145 (visible running attitude), and Batch 146–148 (racer-adjustable motor/propeller/steering settings). Batch 149 concerns the physical condition of the boat's wetted hull surface and documented repairs/cleaning, not the propulsion unit or a visual attitude label.
+
+### Data design
+1. Track boat/hull identity separately from racer and motor identity. Record assignment changes, repair/replacement events, and the exact time interval during which each hull condition applied.
+2. Capture only documented surface-condition events: cleaning, coating work, visible damage, repair, inspection, and any published maintenance note. Preserve original source wording, timestamp, location on hull, and confidence.
+3. If calibrated measurements exist, retain roughness parameters, instrument/method, sample locations, units, and measurement uncertainty. If only video or photographs exist, use cautious categorical labels (e.g. visible damage suspected / not observable); do not estimate micrometre-scale roughness from ordinary replay footage.
+4. Distinguish hull-bottom roughness from surface contamination, paint/coating, scratches, dents, impact damage, transom/keel/appendage condition, and waterline deposits. Do not combine them into a single cleanliness score without validated measurement.
+5. Keep repair/cleaning timestamps and before/after windows. Do not attribute a performance change to the hull if motor, propeller, tilt, racer, ballast, or weather changed at the same time.
+6. Define phase-specific outcomes in advance: launch/acceleration, straight-line extension, turn/exit, and repeatability. Keep apparent speed from video separate from measured time/speed and account for camera angle and tracking error.
+7. Treat the physical hull condition as a time-varying boat-level feature, not a permanent racer ability or motor rating. Unknown condition remains unknown; do not assume all boats are equally smooth or equally maintained.
+
+### Validation gate
+- Audit whether official public records provide boat identity and timestamped cleaning, damage, inspection, or repair data. If coverage is insufficient, retain the topic as a qualitative hypothesis and do not manufacture a hull-condition feature.
+- Compare baseline; baseline plus boat identity/assignment; and baseline plus verified hull-condition events on identical races and prediction cutoffs.
+- Use within-boat repeated comparisons before/after documented events, controlling for racer, motor, propeller, tilt, ballast, repairs, weather, water state, venue, and opponent field.
+- Hold out entire meetings and boats; include negative controls such as repair timestamps shifted to another race or events associated with a different boat.
+- Evaluate phase-level performance and probability calibration before ticket hit rate/ROI. Require replicated out-of-sample gain, measurement reliability, and broad enough coverage before adoption.
+- No project-specific gain is established and no production change is authorized.
+
+### Batch 149 validation warning
+Planing-craft studies establish a plausible relationship between hull roughness and resistance, but they do not measure the specific race-boat hulls or establish that public race records reveal their surface condition. CFD results and commercial-vessel fouling percentages must not be transferred to boat racing. Do not infer hidden hull roughness from a slow race, a photograph, or a racer comment about "出足"; require documented, time-aligned condition evidence and controlled validation.
