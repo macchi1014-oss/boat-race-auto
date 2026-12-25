@@ -6801,3 +6801,26 @@ Separate six-ticket misses into (A) the winning first-place lane was absent from
 - The ROI increase is driven by payout composition and comes with displaced winning tickets. It does not establish a repeatable return advantage or positive expected value.
 - HOLD: do not change production ticket selection. Keep the current six-ticket output and preserve this as a shadow-only hypothesis. A credible next test needs a longer, later chronological holdout and an explicitly calibrated first-place probability / displacement-cost criterion rather than rank position alone.
 - No production changes; no demonstrated hit-rate improvement; ROI uplift is exploratory and unvalidated.
+
+
+## Batch 189: Score-gap gated third-axis swap (chronological cross-model shadow test)
+
+### Question and method
+- Batch 188 showed that an unconditional third-ranked-axis swap did not improve hit count. This batch tests whether the swap should be restricted to races where the stored weighted-score gap between ranks 2 and 3 is small.
+- Reconstructed lane scores strictly from each prediction's stored `evaluation_details`: sum(metric points × stored metric weight), then rank lanes. No result/payout was used in the swap decision.
+- Candidate action remains a single ticket replacement: when rank-3 lane is not already represented as a first-place axis and rank-2 minus rank-3 score gap is at or below threshold T, replace the last-listed ticket under the weakest existing first-place axis with the rank-3 lane, preserving its second/third lanes. Six tickets and ¥600 stake remain fixed.
+- Chronological design: use legacy/unlabelled rows through 2026-12-17 as development/train; test on pairwise Plackett-Luce rows from 2026-12-18 through 2026-12-21. Because the model cohort changes across the split, this is a cross-model transport check, not a clean same-model holdout. Only rows with six complete score ranks and six tickets were eligible.
+
+### Results
+- Development cohort: 3,588 legacy settled rows. Baseline 627 hits (17.47%), ROI 71.66%.
+- Threshold sweep T=0,1,2,3,4,5,6,8,10,12,15,20,30,100. T=20 had the highest development ROI among tested thresholds (76.41%; 622 hits, 17.34%), while hit count was five below baseline. This threshold was selected using development data only.
+- Test cohort: 501 eligible pairwise rows (out of 554 pairwise rows; 53 did not have a complete six-lane score ranking). Baseline 154 hits (30.74%), ¥200,880 return / ¥300,600 stake (66.83% ROI).
+- Applying T=20 to the later pairwise cohort: 154 hits (30.74%, no hit-rate gain), ¥212,990 return / ¥300,600 stake (70.85% ROI), +¥12,110 return and +4.02 percentage points ROI versus baseline.
+- Test displacement accounting: 2 baseline misses were rescued and 2 baseline hits were displaced; net hit count unchanged. 187 rows triggered a ticket swap. Daily hit counts baseline→variant: Dec18 27→28; Dec19 35→35; Dec20 50→48; Dec21 42→43. Daily return changes were +¥10,440, ¥0, -¥5,040, and +¥6,710 respectively.
+- Nearby thresholds were unstable: T=12 yielded 153 hits and 66.59% ROI; T=15 yielded 153 hits and 68.62% ROI; T=30 yielded 153 hits and 70.49% ROI. The modest T=20 result is not a smooth threshold response.
+
+### Interpretation and decision
+- Score-gap gating improves neither holdout hit count nor the number of correctly covered races; it only changes which winning payouts are retained. The ROI uplift is therefore highly sensitive to four days of payout composition and should not be interpreted as a proven expected-return improvement.
+- The train and test model families differ, and the test covers only four dates; transportability and statistical uncertainty remain substantial.
+- HOLD: do not deploy. Keep the T=20 policy shadow-only. A next validation should use a longer same-model prospective holdout, and evaluate calibrated first-place probabilities / expected marginal ticket value rather than this raw score gap alone.
+- No production changes; no demonstrated hit-rate improvement; ROI result is exploratory and unvalidated.
