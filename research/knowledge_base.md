@@ -7034,3 +7034,25 @@ Keep this instrumentation shadow-only; do not alter ticket selection, model coef
 - `.github/workflows/main.yml` on `main` re-fetched and inspected: scheduled workflow, explicit checkout `ref: main`.
 - `main.py` re-fetched from both refs: research branch has audit fields; `main` does not.
 - Current shadow prediction/result files re-fetched; no schema/data extension since Batch 199.
+
+
+## Batch 201 — Research-only collection scheduling feasibility and safety gate (2026-12-26)
+
+### Execution feasibility audit
+- Enumerated the available GitHub Actions integration capabilities in this session. Read/fetch and file-update operations are available, as are workflow-run inspection and rerun of failed jobs; there is no workflow-dispatch/create-run action exposed. The read-only GitHub fetch endpoint cannot invoke Actions dispatch.
+- Confirmed the existing default-branch collector workflow is scheduled and hardcodes checkout of `main`. A workflow added only to `research/multi-team-pilot` can be used for branch push-triggered checks, but its own schedule cannot be relied on as an autonomous scheduled collector while it is not the default-branch workflow. A dispatchable workflow must be registered on the default branch; adding that registration or changing the default collector requires a change to `main`.
+- The existing production collector's main workflow runs `python main.py` and writes numerous prediction, snapshot, history, and shadow artifacts. Pointing that workflow at the research branch would therefore be broader than a narrowly scoped PL audit-data collection and would require a separate safety review.
+
+### Safe design decision
+- Do not add a misleading research-branch cron workflow or claim it will run periodically.
+- Do not alter `main`, default-branch workflow triggers, production ticket selection, or production data-writing behavior without explicit approval.
+- The narrowest safe autonomous route is a default-branch workflow-dispatch/schedule wrapper that checks out the research branch at a pinned ref and runs a dedicated PL audit collector writing only isolated research artifacts. That requires a default-branch workflow registration and explicit permission for that limited main-branch change. Until then, only push-triggered CI and manual research-branch code inspection are verifiable; no new scheduled PL payload cohort can be promised.
+
+### Current evidence status
+- Batch 198 final-head CI passed per Batch 199; this validates the research code tests, not runtime collection on the scheduled branch.
+- Shadow CSV remains legacy-schema (19 columns), with latest forecast date 2026-12-22 and latest settled result date 2026-12-21 at the time of this audit.
+- No new stored-vector replay cohort, no forward hit-rate/ROI improvement, and no production adoption are claimed.
+
+### Verification
+- Re-fetched default-branch repository metadata, workflow directory, `.github/workflows/main.yml`, and `main.py`; confirmed default branch `main`, scheduled collector checkout `ref: main`, and expanded PL payload code only on research branch.
+- Checked exposed GitHub tool capabilities; no workflow dispatch/run-creation action is available in this session.
