@@ -4383,3 +4383,41 @@ Official venue documentation confirms that lookback windows and definitions diff
 
 - Evidence grade: A for official venue documentation of field definitions and windows; B for cross-source data-contract design; untested for project-specific six-ticket benefit.
 - Status: research only; not adopted.
+
+
+## Batch 120 — Separate current class label, qualification-period performance and race-assignment selection effects
+
+### 1. Evidence and motivation
+- BOAT RACE qualification rules use a defined six-month review period, with the resulting class applied in a later half-year. The review period and class-effective period are offset; a racer's current class is therefore not a real-time summary of only their most recent races.
+- Qualification is not determined by win rate alone. The official criteria include performance thresholds and minimum start counts, while class distribution and eligibility constraints influence who is assigned to which races. The same racer can face different opponent populations before and after a class change.
+- Race-paper descriptions of planned program races show that some races are intentionally assembled around class composition and lane placement (for example, a stronger-class racer placed in a designated lane against a mostly lower-class field). Such program design changes the relationship between class and observed finishing outcomes.
+- A class label can consequently act as both a rough skill proxy and a marker of race-assignment selection. If a model gives a universal A1 bonus, it may double-count racer ability already captured by recent results and may mistake easier/harder opponent composition for a class effect.
+- Batch 118 studies qualification-period accident-rate pressure; Batch 119 studies source-window semantics. This batch adds the downstream selection pathway from review-period results to effective class, race assignment and opponent strength.
+
+### 2. Candidate design
+- Store separately: (A) class effective on the race date; (B) class announced for the next period, with announcement timestamp; (C) qualification-period start/end; (D) qualification-period performance available at forecast cutoff; (E) the actual class-eligibility criteria relevant to that transition; and (F) race-program category/selection type.
+- Do not backdate a future class announcement or final qualification result into an earlier forecast. A historical replay must use the class known and effective at that exact forecast time.
+- Represent ability with direct performance measures (recent within-racer form, course-adjusted outcomes, ST, opponent-adjusted results) and treat class as a separate administrative/context variable. Test whether class adds predictive information after those direct measures.
+- Build an opponent-strength measure for each race using the other five racers' pre-race ability estimates, class mix, and recent form. Keep own class, opponent composition and program category as distinct fields.
+- Identify deliberately structured program races and ordinary races separately. Do not interpret a high-class racer's strong results in a favorable program as a pure class effect; likewise do not interpret a low-class racer's poor results against a stacked field as low ability without opponent adjustment.
+- Model class transitions as events with announcement and effective dates. A transition may alter race assignments, travel/meeting frequency and opponent quality; test these as separate pathways rather than applying a discontinuous ability jump on the effective date.
+- Where qualification-period performance is used, include only results accumulated up to the forecast cutoff. Do not use the eventual final rank, future start count or final class assignment as a pre-race predictor.
+- Preserve class-specific eligibility rules and thresholds by historical date. Avoid hardcoding current criteria into older seasons; rule changes and minimum-start requirements must be versioned.
+- For a new or changed class with limited observations, use partial pooling and uncertainty rather than assuming an immediate fixed performance shift.
+
+### 3. Validation protocol
+- Build a date-effective calendar for review periods, announcement dates and class-effective dates. Unit-test boundary dates immediately before, during and after each transition.
+- Reconcile a sample of class labels and qualification-period statistics against official period results and announcements. Verify that class-effective date is not confused with the period in which the qualifying results were earned.
+- Compare nested chronological models on identical races: (A) baseline racer/course/motor/ST features; (B) add current class; (C) add opponent-strength and program-category controls; (D) add class-transition event features; (E) add qualification-period trajectory available at cutoff.
+- Evaluate ordinary races and structured program races separately, then report a common-sample aggregate. Use race-day and meeting-blocked uncertainty intervals.
+- Conduct within-racer tests around class transitions. If performance changes coincide with altered opponent composition or program assignment but not with within-racer state measures, attribute the shift to selection/composition unless evidence supports an ability change.
+- Use propensity/overlap diagnostics to identify combinations of class, venue, program type and opponent strength that have little comparable support. Do not extrapolate class effects into unsupported race populations.
+- Run leakage controls by shifting class announcement dates backward and using eventual class labels in deliberately invalid snapshots; the replay pipeline must reject these future values.
+- Evaluate intermediate outcomes and calibrated finishing-order probabilities before the fixed 3-main + 3-backup portfolio. Report hit rate, ROI, payout concentration, drawdown and sample counts on identical settled races.
+- A class feature is eligible for adoption only if it adds stable out-of-time value beyond direct racer ability and opponent composition, across multiple venues and both ordinary and structured race programs.
+
+### Batch 120 validation warning
+Official materials establish the delayed qualification/effective-class structure, multiple qualification criteria and examples of deliberately structured race programs. They do not establish a universal causal class bonus or a project-specific predictive gain. Class may proxy both ability and selection into race populations; these effects must be separated. No project-specific hit-rate/ROI gain has been established; no production change is authorized.
+
+- Evidence grade: A for official qualification-period/class criteria and venue program descriptions; B for selection-effect interpretation; untested for project-specific six-ticket benefit.
+- Status: research only; not adopted.
