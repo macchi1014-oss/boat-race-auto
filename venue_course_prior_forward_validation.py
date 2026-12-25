@@ -49,13 +49,20 @@ def make_race(key,rows,result):
         if c is None or not c.is_integer() or not 1<=c<=6:return None
         courses[lane]=int(c)
     if set(courses.values())!=set(range(1,7)):return None
+    # All six entrant rows must refer to the same immutable snapshot and
+    # essentially the same positive minutes-to-deadline value.
+    captured={str(r.get("snapshot_captured_at") or "").strip() for r in by_lane.values()}
+    left=[num(r.get("snapshot_minutes_before_deadline")) for r in by_lane.values()]
+    if len(captured)!=1 or not next(iter(captured)) or any(v is None or v<=0 for v in left):return None
+    if max(left)-min(left)>0.05:return None
     nat={lane:num(r.get("national_win_rate")) for lane,r in by_lane.items()}
     loc={lane:num(r.get("local_win_rate")) for lane,r in by_lane.items()}
     if any(v is None for v in [*nat.values(),*loc.values()]):return None
     baseline={lane:statistics.mean([rank_values(nat,True)[lane],rank_values(loc,True)[lane]]) for lane in by_lane}
     return {"key":key,"date":key[0],"venue":key[1],"lanes":list(by_lane),
       "courses":courses,"baseline":baseline,
-      "minutes_left":num(next(iter(by_lane.values())).get("snapshot_minutes_before_deadline")),
+      "minutes_left":statistics.mean(left),
+      "snapshot_captured_at":next(iter(captured)),
       "winner":result.get("winning_combination",""),
       "payout":num(result.get("payout_yen"))}
 
@@ -168,7 +175,12 @@ def main():
     baseline=evaluate(test,0.0,test_stats)
     hybrid=evaluate(test,weight,test_stats)
     course_only=evaluate(test,1.0,test_stats)
-    fresh=[r for r in test if r["minutes_left"] is not None and r["minutes_left"]>=5]
+    lead_bands={}
+    for name,lo,hi in [("0-1min",0,1),("1-3min",1,3),("3-5min",3,5),("5min_plus",5,float("inf"))]:
+        cohort=[r for r in test if lo<=r["minutes_left"]<hi]
+        lead_bands[name]={"races":len(cohort),"baseline":evaluate(cohort,0.0,test_stats),
+          "hybrid":evaluate(cohort,weight,test_stats)}
+    fresh=[r for r in test if r["minutes_left"]>=5]
     fresh_base=evaluate(fresh,0.0,test_stats)
     fresh_hybrid=evaluate(fresh,weight,test_stats)
     out={"status":"completed","research_only":True,"production_unchanged":True,
@@ -182,6 +194,7 @@ def main():
         "roi_pp":round(hybrid["roi_percent"]-baseline["roi_percent"],3),
         "top1_pp":round(hybrid["top1_percent"]-baseline["top1_percent"],3)},
       "test_at_least_5min":{"races":len(fresh),"baseline":fresh_base,"hybrid":fresh_hybrid},
+      "test_lead_time_bands":lead_bands,
       "training_leaderboard":leaderboard,
       "caveats":["Course priors are trained only on earlier whole dates; training rows use expanding out-of-fold priors.",
       "Test holdout is untouched by weight selection.","Six-ticket hit rate/ROI are evaluated at fixed six tickets and 600 yen per race.",
