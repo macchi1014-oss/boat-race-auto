@@ -14,7 +14,12 @@ STAKE_PER_RACE_YEN = 600
 
 
 def _key(row):
-    return tuple(str(row.get(field, "")).strip() for field in KEY_FIELDS)
+    # Be tolerant of UTF-8 BOMs in CSV headers when rows are supplied directly.
+    normalized = {
+        str(name).lstrip("\\ufeff"): value
+        for name, value in row.items()
+    }
+    return tuple(str(normalized.get(field, "")).strip() for field in KEY_FIELDS)
 
 
 def _split_tickets(value):
