@@ -45,6 +45,19 @@ def _valid_combo(value):
     )
 
 
+def _timestamp(value):
+    if not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        if parsed.tzinfo is None:
+            from datetime import timezone
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        return parsed
+    except (TypeError, ValueError):
+        return None
+
+
 def audit_capture(prediction_rows, probability_rows, result_rows=(),
                   deadline_min=20.0, min_minutes_left=12.0):
     """Return eligible settled rows and explicit rejection counts.
@@ -120,17 +133,23 @@ def audit_capture(prediction_rows, probability_rows, result_rows=(),
             rejected["incomplete_course_or_exhibition_inputs"] += 1
             continue
 
-        captured_at = shadow.get("official_snapshot_captured_at", "").strip()
-        if not captured_at:
-            rejected["missing_official_snapshot_timestamp"] += 1
+        captured = _timestamp(shadow.get("official_snapshot_captured_at", ""))
+        generated = _timestamp(shadow.get("generated_at", ""))
+        deadline = _timestamp(pred.get("closed_at", ""))
+        if captured is None or generated is None or deadline is None:
+            rejected["invalid_official_snapshot_timing"] += 1
+            continue
+        if not captured <= generated < deadline:
+            rejected["invalid_prediction_snapshot_order"] += 1
             continue
         try:
-            datetime.fromisoformat(captured_at.replace("Z", "+00:00"))
             minutes_left = float(shadow.get("official_snapshot_minutes_left", ""))
         except (TypeError, ValueError):
             rejected["invalid_official_snapshot_timing"] += 1
             continue
-        if not min_minutes_left < minutes_left <= deadline_min:
+        actual_minutes_left = (deadline - captured).total_seconds() / 60.0
+        if (abs(actual_minutes_left - minutes_left) > 1.0
+                or not min_minutes_left < minutes_left <= deadline_min):
             rejected["outside_near_deadline_window"] += 1
             continue
 
