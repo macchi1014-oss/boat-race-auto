@@ -6,6 +6,8 @@ from collections import Counter
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+from research.legacy_backup_score_audit import validate_legacy_backup_score_audit
+
 
 def _key(row):
     return tuple(str(row.get(k, "")).replace("\ufeff", "").strip()
@@ -91,6 +93,9 @@ def audit_capture(prediction_rows, probability_rows, result_rows=(),
                 or len(set(combos)) != 24
                 or sorted(ranks) != list(range(1, 25))):
             rejected["invalid_24_candidate_ranking"] += 1
+            continue
+        if not validate_legacy_backup_score_audit(pred):
+            rejected["invalid_prediction_time_legacy_backup_scores"] += 1
             continue
 
         probabilities = _json(shadow.get("pl_candidate_probabilities_json"))
