@@ -42,12 +42,10 @@ The seven unit tests cover complete eligibility, incomplete inputs, unsettled ro
   - timestamp-order quality gate: ede688a7971a4744eb280dc1895fb4c9092cb884
   - tests for temporal ordering: 73483e64c6dc59af5435b0f2f14fa18ef6351b91
   - JST interpretation for naive timestamps: eb3def280c2c64834dabfe10ba0bc6204ad62f3e
-- The latest research test runs were still in progress at the time of this report:
-  - Research Candidate Ranking Tests: 52020233551
-  - Snapshot Storage Migration Checks: 52020233511
-- The main workflow run for the bridge commit was queued/pending at the time of this report:
-  - Near Deadline Snapshot Capture: 52020251321
-- Therefore end-to-end bridge execution and CI success are not yet claimed.
+- Research Candidate Ranking Tests 52020233551: completed successfully; the log confirms all seven forward-capture quality tests passed, along with the existing ranking/hybrid/evaluator suites.
+- Snapshot Storage Migration Checks 52020233511: completed successfully.
+- Near Deadline Snapshot Capture 52020211967: in progress; its job has reached the initial checkout phase. The corrected main-branch workflow commit has another queued run 52020251321.
+- End-to-end research-branch capture and a settled eligible race are not yet verified.
 
 ## Decision
 
