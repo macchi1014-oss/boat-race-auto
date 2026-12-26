@@ -18,3 +18,11 @@ A code review of the Batch 234 BOM fix found that both the evaluator and its reg
 - Regression-test confirmation: WAIT for a fresh CI result.
 - Probability-retention performance: NOT EVALUABLE until captured races are settled and joined.
 - Production adoption: HOLD. No production branch files or workflows were changed.
+
+## Follow-up CI status
+After report creation, GitHub surfaced fresh runs for the corrected source commits:
+- Research Candidate Ranking Tests: 52018084812 and 52018088764 — in progress.
+- Snapshot Storage Migration Checks: 52018084770 and 52018088648 — in progress.
+- Prediction Logic Tests: 52018088701 — in progress.
+
+At the latest job inspection, all were still at checkout/setup; the actual test steps had not completed. No fresh passing result is claimed yet.
