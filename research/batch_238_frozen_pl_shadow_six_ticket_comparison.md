@@ -37,12 +37,12 @@ Net paired hit difference: +250 races for PL shadow. This is a meaningful hit-ra
 
 ## Time stability
 Across the 18 date cohorts (Dec 5–22), PL shadow hit rate was higher on 11 dates, lower on 4, and equal on 3. The late Dec 19–22 subset was close:
-- PL shadow: 186/600 hits (31.00%), ROI 66.73%, capped ROI 61.81%.
-- Recorded live: 183/600 hits (30.50%), ROI 65.78%, capped ROI 61.25%.
+- PL shadow: 186/600 hits (31.00%), ROI 66.73%, capped ROI 62.88%.
+- Recorded live: 183/600 hits (30.50%), ROI 65.78%, capped ROI 61.93%.
 
 The early Dec 5–18 subset showed the larger difference:
-- PL shadow: 626/2,182 hits (28.69%), ROI 67.11%, capped ROI 63.23%.
-- Recorded live: 379/2,182 hits (17.37%), ROI 63.24%, capped ROI 52.45%.
+- PL shadow: 626/2,182 hits (28.69%), ROI 67.11%, capped ROI 62.94%.
+- Recorded live: 379/2,182 hits (17.37%), ROI 63.24%, capped ROI 50.56%.
 
 This early-window difference is encouraging but should be treated cautiously: it compares shadow PL tickets to the live-recorded selection, which used different selection logic during part of this period. The late-window comparison is closer to a same-model consistency check and shows only a small advantage.
 
