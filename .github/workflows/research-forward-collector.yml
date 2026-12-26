@@ -33,12 +33,14 @@ jobs:
       - name: Import official snapshots from main
         run: |
           git fetch --no-tags --depth=1 origin main
-          mkdir -p /tmp/main-official
-          git archive FETCH_HEAD data/snapshots/official | tar -x -C /tmp/main-official
-          if [ -d /tmp/main-official/data/snapshots/official ]; then
-            mkdir -p data/snapshots/official
-            cp -a /tmp/main-official/data/snapshots/official/. data/snapshots/official/
-          fi
+          today=$(TZ=Asia/Tokyo date +%Y%m%d)
+          git ls-tree -r --name-only FETCH_HEAD data/snapshots/official | grep -E "/${today}\\.part[0-9]{3}\\.jsonl$" > /tmp/today-official-files.txt || true
+          while IFS= read -r file; do
+            [ -n "$file" ] || continue
+            mkdir -p "$(dirname "$file")"
+            git show "FETCH_HEAD:$file" > "$file"
+          done < /tmp/today-official-files.txt
+          echo "Imported $(wc -l < /tmp/today-official-files.txt) same-day official snapshot partitions from main."
 
       - name: Validate imported official snapshot freshness and coverage
         run: |
@@ -107,7 +109,11 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/predictions.csv data/predictions_probability_shadow.csv data/race_results.csv data/snapshots/official data/research_official_snapshot_import_audit.json
+          git add data/predictions.csv data/predictions_probability_shadow.csv data/race_results.csv data/research_official_snapshot_import_audit.json
+          today=$(TZ=Asia/Tokyo date +%Y%m%d)
+          if [ -f "data/snapshots/official/${today}.part000.jsonl" ]; then
+            git add "data/snapshots/official/${today}.part"*.jsonl
+          fi
           if git diff --cached --quiet; then
             echo "No tracked prediction, result, or imported official snapshot data changed."
             exit 0
