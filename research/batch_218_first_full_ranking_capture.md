@@ -27,15 +27,23 @@ Updated `.github/workflows/research-forward-collector.yml` to fetch and rebase o
 
 The updated workflow was refetched and verified (blob SHA `ee9386eae1fd4c5ff4948a046f4a40780fe27033`).
 
-## Retry status
+## Retry status and persistence confirmation
 
-Retry run `52007049052` was triggered by the workflow update. At the time of this report it was still in progress at checkout; no completion or persistence success is claimed yet.
+Retry run `52007049052` completed successfully:
+https://github.com/macchi1014-oss/boat-race-auto/actions/runs/52007049052
+
+The log confirms the safe rebase and push succeeded. Capture commit: `07eb072` (rebased on report commit `f7dd0ba`).
+
+Post-run GitHub file checks confirmed the research branch now contains:
+- `data/predictions.csv` with the three ranking columns and 192 valid 24-candidate rankings for 2026-12-27 (blob SHA `87ebac1c5496ee3391a62cd907cd851b38c60fc5`).
+- `data/predictions_probability_shadow.csv` with 192 rows dated 2026-12-27 (blob SHA `65dc274446c66951ff12e7219257a8434069a765`).
+- `data/race_results.csv` (blob SHA `a19335250b7cb498f181dcbd3404bebd62a60e87`).
 
 ## Decision
 
 - Full-ranking producer: PASS on 192 real current-day prediction rows.
 - Full-ranking validation: PASS 192/192.
-- First data commit: FAIL due to concurrent research-branch update, not prediction or schema failure.
-- Safe-push fix: committed; retry pending.
-- No new settled performance cohort has been evaluated. Hit rate / ROI impact is not yet measured.
+- Persistence: PASS; research-only data commit pushed successfully after safe rebase.
+- New settled forward pairs: 0, because latest settled result date remains 2026-12-21 while the new predictions are dated 2026-12-27.
+- Hit rate / ROI impact: not yet measurable; do not treat prediction capture as a model improvement.
 - Production branch and production logic unchanged; adoption HOLD.
