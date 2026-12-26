@@ -1014,7 +1014,7 @@ def main():
                 "candidate_ranking_schema_version": candidate_ranking_schema_version,
                 "candidate_lane_scores_json": candidate_lane_scores_json,
                 "candidate_ranking_json": candidate_ranking_json,
-                "generated_at": datetime.now(JST).strftime("%Y-%m-%d %H:%M:%S")
+                "generated_at": race_now.strftime("%Y-%m-%d %H:%M:%S")
             }
 
             if key in prediction_map:
