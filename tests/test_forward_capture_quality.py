@@ -6,7 +6,7 @@ from research.forward_capture_quality import audit_capture
 
 def fixture():
     lanes = "123456"
-    combos = [a+b+c for a in lanes for b in lanes if b != a
+    combos = [a+"-"+b+"-"+c for a in lanes for b in lanes if b != a
               for c in lanes if c not in (a, b)]
     ranking = [{"rank": i+1, "combination": c} for i, c in enumerate(combos[:24])]
     probs = {c: 1/120 for c in combos}
@@ -24,7 +24,7 @@ def fixture():
               "feature_vectors_json":json.dumps(vectors),
               "course_known_count":"6",
               "official_snapshot_captured_at":"2026-12-27T11:40:00+09:00",
-              "official_snapshot_minutes_left":"20"}
+              "official_snapshot_minutes_left":"16"}
     result = {**key, "winning_combination":"1-2-3", "payout_yen":"1000"}
     return pred, shadow, result
 
@@ -53,6 +53,18 @@ class ForwardCaptureQualityTests(unittest.TestCase):
         shadow["generated_at"] = "2026-12-27 12:01:00"
         out = audit_capture([pred], [shadow], [result])
         self.assertEqual(out["rejected"]["timestamp_mismatch"], 1)
+
+    def test_outside_fixed_12_to_20_minute_window_rejected(self):
+        pred, shadow, result = fixture()
+        shadow["official_snapshot_minutes_left"] = "25"
+        out = audit_capture([pred], [shadow], [result])
+        self.assertEqual(out["rejected"]["outside_near_deadline_window"], 1)
+
+    def test_duplicate_prediction_key_rejected(self):
+        pred, shadow, result = fixture()
+        out = audit_capture([pred, dict(pred)], [shadow], [result])
+        self.assertEqual(out["eligible_settled_count"], 0)
+        self.assertEqual(out["rejected"]["duplicate_prediction_key"], 1)
 
 
 if __name__ == "__main__":
