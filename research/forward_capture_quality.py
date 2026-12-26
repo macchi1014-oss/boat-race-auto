@@ -6,7 +6,7 @@ from collections import Counter
 
 
 def _key(row):
-    return tuple(str(row.get(k, "")).replace("\\ufeff", "").strip()
+    return tuple(str(row.get(k, "")).replace("\ufeff", "").strip()
                  for k in ("date", "stadium_number", "race_number"))
 
 
