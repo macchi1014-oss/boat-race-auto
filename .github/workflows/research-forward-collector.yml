@@ -9,6 +9,7 @@ on:
       - 'main.py'
       - 'trifecta_live_model.py'
       - 'snapshot_storage.py'
+      - 'research/import_official_snapshots.py'
       - 'requirements.txt'
       - 'data/trifecta_probability_model.json'
 
@@ -28,6 +29,21 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: research/multi-team-pilot
+
+      - name: Import official snapshots from main
+        run: |
+          git fetch --no-tags --depth=1 origin main
+          mkdir -p /tmp/main-official
+          git archive FETCH_HEAD data/snapshots/official | tar -x -C /tmp/main-official
+          if [ -d /tmp/main-official/data/snapshots/official ]; then
+            mkdir -p data/snapshots/official
+            cp -a /tmp/main-official/data/snapshots/official/. data/snapshots/official/
+          fi
+
+      - name: Validate imported official snapshot freshness and coverage
+        run: |
+          python -m py_compile research/import_official_snapshots.py snapshot_storage.py
+          python research/import_official_snapshots.py
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -91,14 +107,12 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/predictions.csv data/predictions_probability_shadow.csv data/race_results.csv
+          git add data/predictions.csv data/predictions_probability_shadow.csv data/race_results.csv data/snapshots/official data/research_official_snapshot_import_audit.json
           if git diff --cached --quiet; then
-            echo "No tracked prediction or result data changed."
+            echo "No tracked prediction, result, or imported official snapshot data changed."
             exit 0
           fi
-          git commit -m "Capture research full-ranking predictions and results"
-          # A report or another research-only commit may land while capture runs.
-          # Rebase on the latest branch before each push attempt; never force-push.
+          git commit -m "Capture research predictions and imported official snapshots"
           for attempt in 1 2 3; do
             git fetch origin research/multi-team-pilot
             git rebase origin/research/multi-team-pilot
