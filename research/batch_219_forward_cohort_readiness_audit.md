@@ -18,6 +18,10 @@ Blob SHAs checked after the capture:
 - probability shadow: `65dc274446c66951ff12e7219257a8434069a765`
 - results: `a19335250b7cb498f181dcbd3404bebd62a60e87`
 
+## Capture timing / input-quality caveat
+
+The successful run log also reported 0 official beforeinfo snapshots and 0 race-analysis records; it created 192 new predictions and updated 0 existing predictions. This is a one-time early-day card capture, not a refreshed pre-race snapshot with exhibition/start-line updates. It must not be treated as equivalent to the user's desired final pre-race input set. The current push-triggered workflow does not provide repeated collection as race time approaches.
+
 ## Forward-evaluation readiness
 
 The latest settled result date in the stored result file is 2026-12-21. The newly captured full-ranking predictions are dated 2026-12-27. Therefore:
