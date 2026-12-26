@@ -154,7 +154,16 @@ jobs:
           if ! git diff --cached --quiet; then
             git commit -m "Capture same-cycle near-deadline research predictions"
             git fetch origin research/multi-team-pilot
-            git rebase origin/research/multi-team-pilot
+            # The research pipeline can modify tracked data files after the
+            # selected outputs are staged. Preserve those updates during rebase,
+            # then stage and commit them before pushing the research branch.
+            git -c rebase.autoStash=true rebase origin/research/multi-team-pilot
+            git add data/predictions.csv data/predictions_probability_shadow.csv data/race_results.csv \
+              data/research_official_snapshot_import_audit.json data/forward_capture_quality_audit.json
+            git add data/snapshots/official/
+            if ! git diff --cached --quiet; then
+              git commit -m "Save research pipeline updates after rebase"
+            fi
             git push origin HEAD:research/multi-team-pilot
           else
             echo "No research prediction or official snapshot changes to save."
