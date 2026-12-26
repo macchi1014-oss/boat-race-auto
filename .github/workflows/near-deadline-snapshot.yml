@@ -70,6 +70,68 @@ jobs:
         run: python direct_boatcast_preview_capture.py
       - name: Capture official BOAT RACE pre-race information
         run: python official_beforeinfo_snapshot.py
+      - name: Checkout research-only prediction engine
+        uses: actions/checkout@v4
+        with:
+          ref: research/multi-team-pilot
+          path: research-engine
+          persist-credentials: true
+
+      - name: Run same-cycle research prediction capture
+        continue-on-error: true # Research failures must never block official snapshot capture.
+        env:
+          TZ: Asia/Tokyo
+        run: |
+          today=$(date +%Y%m%d)
+          mkdir -p research-engine/data/snapshots/official
+          find data/snapshots/official -maxdepth 1 -type f -name "\${today}.part*.jsonl" \
+            -exec cp -f {} research-engine/data/snapshots/official/ \;
+          cd research-engine
+          python -m py_compile main.py trifecta_live_model.py snapshot_storage.py research/forward_capture_quality.py
+          python research/import_official_snapshots.py
+          python main.py
+          python - <<'PY'
+          import csv, json
+          from pathlib import Path
+          from research.forward_capture_quality import audit_capture
+
+          def read(path):
+              with Path(path).open(newline="", encoding="utf-8-sig") as handle:
+                  return list(csv.DictReader(handle))
+
+          predictions = read("data/predictions.csv")
+          shadows = read("data/predictions_probability_shadow.csv")
+          results = read("data/race_results.csv")
+          audit = audit_capture(predictions, shadows, results)
+          summary = {
+              "research_only": True,
+              "production_predictions_changed": False,
+              "prediction_keys": audit["prediction_keys"],
+              "probability_shadow_keys": audit["probability_shadow_keys"],
+              "settled_result_keys": audit["settled_result_keys"],
+              "eligible_settled_count": audit["eligible_settled_count"],
+              "rejected": audit["rejected"],
+          }
+          Path("data/forward_capture_quality_audit.json").write_text(
+              json.dumps(summary, ensure_ascii=False, indent=2) + "\n",
+              encoding="utf-8",
+          )
+          print(json.dumps(summary, ensure_ascii=False))
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/predictions.csv data/predictions_probability_shadow.csv data/race_results.csv \
+            data/research_official_snapshot_import_audit.json data/forward_capture_quality_audit.json
+          git add data/snapshots/official/
+          if ! git diff --cached --quiet; then
+            git commit -m "Capture same-cycle near-deadline research predictions"
+            git fetch origin research/multi-team-pilot
+            git rebase origin/research/multi-team-pilot
+            git push origin HEAD:research/multi-team-pilot
+          else
+            echo "No research prediction or official snapshot changes to save."
+          fi
+
       - name: Audit exhibition and actual start timing
         run: python official_beforeinfo_st_audit.py
       - name: Build prediction-time-safe late official preview shadow
