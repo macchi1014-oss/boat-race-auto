@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 from collections import Counter
 from datetime import datetime
+from zoneinfo import ZoneInfo
 
 
 def _key(row):
@@ -51,8 +52,7 @@ def _timestamp(value):
     try:
         parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
         if parsed.tzinfo is None:
-            from datetime import timezone
-            parsed = parsed.replace(tzinfo=timezone.utc)
+            parsed = parsed.replace(tzinfo=ZoneInfo('Asia/Tokyo'))
         return parsed
     except (TypeError, ValueError):
         return None
