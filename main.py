@@ -32,6 +32,7 @@ PROBABILITY_SHADOW_FIELDS = [
     "official_course_known_mask", "official_snapshot_captured_at",
     "official_snapshot_minutes_left", "feature_schema_version",
     "feature_vectors_json", "feature_payload_sha256", "model_parameters_sha256",
+    "pl_candidate_probabilities_json",
     "pl_inference_model_version", "pl_inference_main_candidates", "pl_inference_backup_candidates",
     "pl_inference_top1_lane", "pl_inference_top1_probability",
     "pl_inference_six_ticket_probability", "pl_inference_probability_mass",
