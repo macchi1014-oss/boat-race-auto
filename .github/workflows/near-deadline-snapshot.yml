@@ -87,25 +87,48 @@ jobs:
           find data/snapshots/official -maxdepth 1 -type f -name "${today}.part*.jsonl" \
             -exec cp -f {} research-engine/data/snapshots/official/ \;
           cd research-engine
+          set +e
           python -m py_compile main.py trifecta_live_model.py snapshot_storage.py research/forward_capture_quality.py
-          python research/import_official_snapshots.py
-          python main.py
+          compile_status=$?
+          import_status=125
+          prediction_status=125
+          if [ "$compile_status" -eq 0 ]; then
+            python research/import_official_snapshots.py
+            import_status=$?
+            if [ "$import_status" -eq 0 ]; then
+              python main.py
+              prediction_status=$?
+            fi
+          fi
+          export RESEARCH_COMPILE_STATUS="$compile_status"
+          export RESEARCH_IMPORT_STATUS="$import_status"
+          export RESEARCH_PREDICTION_STATUS="$prediction_status"
           python - <<'PY'
-          import csv, json
+          import csv, json, os
           from pathlib import Path
           from research.forward_capture_quality import audit_capture
 
           def read(path):
-              with Path(path).open(newline="", encoding="utf-8-sig") as handle:
+              target = Path(path)
+              if not target.exists():
+                  return []
+              with target.open(newline="", encoding="utf-8-sig") as handle:
                   return list(csv.DictReader(handle))
 
           predictions = read("data/predictions.csv")
           shadows = read("data/predictions_probability_shadow.csv")
           results = read("data/race_results.csv")
           audit = audit_capture(predictions, shadows, results)
+          statuses = {
+              "compile_exit_code": int(os.environ["RESEARCH_COMPILE_STATUS"]),
+              "snapshot_import_exit_code": int(os.environ["RESEARCH_IMPORT_STATUS"]),
+              "prediction_pipeline_exit_code": int(os.environ["RESEARCH_PREDICTION_STATUS"]),
+          }
           summary = {
               "research_only": True,
               "production_predictions_changed": False,
+              "capture_pipeline_success": all(value == 0 for value in statuses.values()),
+              "pipeline_status": statuses,
               "prediction_keys": audit["prediction_keys"],
               "probability_shadow_keys": audit["probability_shadow_keys"],
               "settled_result_keys": audit["settled_result_keys"],
@@ -118,6 +141,11 @@ jobs:
           )
           print(json.dumps(summary, ensure_ascii=False))
           PY
+          audit_status=$?
+          if [ "$audit_status" -ne 0 ]; then
+            echo "Research quality audit failed with exit code $audit_status"
+            exit "$audit_status"
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/predictions.csv data/predictions_probability_shadow.csv data/race_results.csv \
