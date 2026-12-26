@@ -26,3 +26,13 @@ After report creation, GitHub surfaced fresh runs for the corrected source commi
 - Prediction Logic Tests: 52018088701 — in progress.
 
 At the latest job inspection, all were still at checkout/setup; the actual test steps had not completed. No fresh passing result is claimed yet.
+
+## Final validation update
+The corrected latest-branch test run completed successfully:
+- Research Candidate Ranking Tests run 52018088764: success, including compile and all four research test suites (including the BOM regression test).
+- Prediction Logic Tests run 52018088701: success.
+- Snapshot Storage Migration Checks runs 52018084770 and 52018088648: success.
+- An overlapping earlier candidate-ranking run 52018084812 was still in progress at last inspection; the later 52018088764 run is the passing validation for the corrected latest branch.
+
+## Current live-input diagnostic (2026-12-27 07:18 JST)
+The official beforeinfo page loaded successfully, but for the four races within the 120-minute capture window (76.56–114.56 minutes before deadline), the preview table still contained blank exhibition/start values. No new official snapshot rows were saved. This is a source-readiness limitation at that capture time, not evidence that the model's probability logic improved or regressed.
