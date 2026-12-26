@@ -40,3 +40,12 @@ Branch: `research/multi-team-pilot`
 - Fixed `research/import_official_snapshots.py` to add the repository root to `sys.path` before importing `snapshot_storage`.
 - The earlier active run was still using an older workflow revision and had not reached the import step at the time of the last check. A fresh run for the helper fix had not yet appeared in the Actions listing.
 - Final implementation therefore remains unverified until the new run completes. Do not interpret the prior failure as a data-source failure.
+
+
+## Successful end-to-end run (2026-12-27)
+
+- Research Forward Data Capture run `52007620946` completed successfully; all steps passed, including import, audit, prediction capture, ranking validation, and research-only commit.
+- The audit for JST date `20261227` reports `snapshot_rows=0`, `unique_races=0`, and `latest_captured_at=null`, status `no_same_day_official_snapshots_yet`. Therefore this run proves the import/capture pipeline works, but does not yet prove same-day official beforeinfo was available.
+- The capture produced 192 predictions for 2026-12-27, all 192 passing full 24-combination ranking validation. The records show `exhibition_count=0` / missing `exhibition_time` in this early capture, so it must not be treated as near-deadline informed prediction.
+- Research branch data only was committed as `c2daa02`; main/production prediction logic was not changed.
+- No settled forward performance / hit-rate / ROI conclusion is available from this capture. Next validation should occur after main's same-day official collector has written snapshots, then check imported coverage and whether prediction inputs actually include them.
