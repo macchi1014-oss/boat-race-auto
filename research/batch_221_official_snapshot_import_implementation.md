@@ -32,3 +32,11 @@ Branch: `research/multi-team-pilot`
 - Production prediction code and `main` branch unchanged.
 - No scheduled relay was added; the collector remains push-triggered, not a recurring five-minute research job.
 - Adoption status: HOLD until a completed run proves import coverage and a forward cohort can be evaluated.
+
+
+## Follow-up execution debugging (2026-12-27)
+
+- First run reached the import validation step and failed with `ModuleNotFoundError: No module named 'snapshot_storage'` because executing a script under `research/` places that folder, not the repository root, first on `sys.path`.
+- Fixed `research/import_official_snapshots.py` to add the repository root to `sys.path` before importing `snapshot_storage`.
+- The earlier active run was still using an older workflow revision and had not reached the import step at the time of the last check. A fresh run for the helper fix had not yet appeared in the Actions listing.
+- Final implementation therefore remains unverified until the new run completes. Do not interpret the prior failure as a data-source failure.
