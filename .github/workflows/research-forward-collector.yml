@@ -97,4 +97,15 @@ jobs:
             exit 0
           fi
           git commit -m "Capture research full-ranking predictions and results"
-          git push origin HEAD:research/multi-team-pilot
+          # A report or another research-only commit may land while capture runs.
+          # Rebase on the latest branch before each push attempt; never force-push.
+          for attempt in 1 2 3; do
+            git fetch origin research/multi-team-pilot
+            git rebase origin/research/multi-team-pilot
+            if git push origin HEAD:research/multi-team-pilot; then
+              exit 0
+            fi
+            echo "Push attempt $attempt failed; retrying after fetching latest branch."
+          done
+          echo "Could not push capture data after three safe rebase attempts."
+          exit 1
