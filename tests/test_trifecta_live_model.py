@@ -53,6 +53,19 @@ class CourseAvailabilityDiagnosticsTests(unittest.TestCase):
         self.assertEqual(len(result["main_candidates"].split(";")), 3)
         self.assertEqual(len(result["backup_candidates"].split(";")), 3)
         self.assertAlmostEqual(result["probability_mass"], 1.0, places=10)
+        candidate_probabilities = json.loads(result["pl_candidate_probabilities_json"])
+        self.assertEqual(len(candidate_probabilities), 120)
+        self.assertAlmostEqual(sum(candidate_probabilities.values()), 1.0, places=9)
+        ranked_candidates = list(candidate_probabilities)
+        self.assertEqual(
+            ranked_candidates,
+            sorted(ranked_candidates, key=lambda combo: (-candidate_probabilities[combo], combo)),
+        )
+        self.assertAlmostEqual(
+            candidate_probabilities[result["main_candidates"].split(";")[0]],
+            max(candidate_probabilities.values()),
+            places=12,
+        )
         vectors = json.loads(result["feature_vectors_json"])
         self.assertEqual(len(vectors), 6)
         self.assertTrue(all(len(v) == 26 for v in vectors.values()))
