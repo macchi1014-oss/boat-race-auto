@@ -13,6 +13,8 @@ on:
       - "tests/test_hybrid_forward_evaluator.py"
       - "research/probability_retention_evaluator.py"
       - "tests/test_probability_retention_evaluator.py"
+      - "research/forward_capture_quality.py"
+      - "tests/test_forward_capture_quality.py"
       - ".github/workflows/research-candidate-ranking-test.yml"
       - "requirements.txt"
   workflow_dispatch:
@@ -39,10 +41,11 @@ jobs:
             pip install -r requirements.txt
           fi
       - name: Compile prediction and research policy modules
-        run: python -m py_compile main.py research/hybrid_candidate_policy.py research/probability_retention_evaluator.py
+        run: python -m py_compile main.py research/hybrid_candidate_policy.py research/probability_retention_evaluator.py research/forward_capture_quality.py
       - name: Run candidate ranking and hybrid policy tests
         run: |
           python -m unittest discover -s tests -p "test_candidate_ranking_capture.py" -v
           python -m unittest discover -s tests -p "test_hybrid_candidate_policy.py" -v
           python -m unittest discover -s tests -p "test_hybrid_forward_evaluator.py" -v
           python -m unittest discover -s tests -p "test_probability_retention_evaluator.py" -v
+          python -m unittest discover -s tests -p "test_forward_capture_quality.py" -v
