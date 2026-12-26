@@ -110,10 +110,9 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/predictions.csv data/predictions_probability_shadow.csv data/race_results.csv data/research_official_snapshot_import_audit.json
-          today=$(TZ=Asia/Tokyo date +%Y%m%d)
-          if [ -f "data/snapshots/official/${today}.part000.jsonl" ]; then
-            git add "data/snapshots/official/${today}.part"*.jsonl
-          fi
+          while IFS= read -r file; do
+            [ -n "$file" ] && git add "$file"
+          done < /tmp/today-official-files.txt
           if git diff --cached --quiet; then
             echo "No tracked prediction, result, or imported official snapshot data changed."
             exit 0
