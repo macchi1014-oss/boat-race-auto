@@ -16,7 +16,7 @@ STAKE_PER_RACE_YEN = 600
 def _key(row):
     # Be tolerant of UTF-8 BOMs in CSV headers when rows are supplied directly.
     normalized = {
-        str(name).lstrip("\\ufeff"): value
+        str(name).lstrip("\ufeff"): value
         for name, value in row.items()
     }
     return tuple(str(normalized.get(field, "")).strip() for field in KEY_FIELDS)
