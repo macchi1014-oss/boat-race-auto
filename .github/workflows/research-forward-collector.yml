@@ -34,7 +34,7 @@ jobs:
         run: |
           git fetch --no-tags --depth=1 origin main
           today=$(TZ=Asia/Tokyo date +%Y%m%d)
-          git ls-tree -r --name-only FETCH_HEAD data/snapshots/official | grep -E "/${today}\\.part[0-9]{3}\\.jsonl$" > /tmp/today-official-files.txt || true
+          git ls-tree -r --name-only FETCH_HEAD data/snapshots/official | grep -E "/${today}\.part[0-9]{3}\.jsonl$" > /tmp/today-official-files.txt || true
           while IFS= read -r file; do
             [ -n "$file" ] || continue
             mkdir -p "$(dirname "$file")"
