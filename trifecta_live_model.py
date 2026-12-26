@@ -146,6 +146,11 @@ def predict_probability_from_vectors(vectors, model):
         "top1_probability": round(weights[axis] / sum(weights.values()), 8),
         "six_ticket_probability": round(sum(probabilities[x] for x in main + backup), 8),
         "probability_mass": round(sum(probabilities.values()), 12),
+        # Persist all 120 exact trifecta probabilities for research-only candidate audits.
+        "pl_candidate_probabilities_json": _canonical_json({
+            combo: round(probabilities[combo], 12)
+            for combo in ranked
+        }),
         "course_known_count": sum(bool(course_by_lane[lane]) for lane in LANES),
         "course_known_mask": course_known_mask,
         "course_by_lane": ";".join(f"{lane}:{course_by_lane[lane] or 'unknown'}" for lane in LANES),
