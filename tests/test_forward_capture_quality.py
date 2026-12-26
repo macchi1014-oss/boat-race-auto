@@ -16,10 +16,11 @@ def fixture():
         vec[9] = 0.0
         vec[12 + int(lane)-1] = 1.0
         vectors[lane] = vec
-    key = {"date":"2026-12-27","stadium_number":"1","race_number":"1"}
-    pred = {**key, "generated_at":"2026-12-27 12:00:00",
+    key = {"date":"2026-12-27","stadium_number":"1","race_number":"1",
+           "closed_at":"2026-12-27T11:56:00+09:00"}
+    pred = {**key, "generated_at":"2026-12-27T11:41:00+09:00",
             "candidate_ranking_json":json.dumps(ranking)}
-    shadow = {**key, "generated_at":"2026-12-27 12:00:00",
+    shadow = {**key, "generated_at":"2026-12-27T11:41:00+09:00",
               "pl_candidate_probabilities_json":json.dumps(probs),
               "feature_vectors_json":json.dumps(vectors),
               "course_known_count":"6",
@@ -50,7 +51,7 @@ class ForwardCaptureQualityTests(unittest.TestCase):
 
     def test_timestamp_mismatch_rejected(self):
         pred, shadow, result = fixture()
-        shadow["generated_at"] = "2026-12-27 12:01:00"
+        shadow["generated_at"] = "2026-12-27T11:42:00+09:00"
         out = audit_capture([pred], [shadow], [result])
         self.assertEqual(out["rejected"]["timestamp_mismatch"], 1)
 
@@ -65,6 +66,13 @@ class ForwardCaptureQualityTests(unittest.TestCase):
         out = audit_capture([pred, dict(pred)], [shadow], [result])
         self.assertEqual(out["eligible_settled_count"], 0)
         self.assertEqual(out["rejected"]["duplicate_prediction_key"], 1)
+
+    def test_prediction_after_deadline_rejected(self):
+        pred, shadow, result = fixture()
+        pred["generated_at"] = "2026-12-27T11:57:00+09:00"
+        shadow["generated_at"] = pred["generated_at"]
+        out = audit_capture([pred], [shadow], [result])
+        self.assertEqual(out["rejected"]["invalid_prediction_snapshot_order"], 1)
 
 
 if __name__ == "__main__":
