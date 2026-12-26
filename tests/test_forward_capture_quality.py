@@ -2,13 +2,14 @@ import json
 import unittest
 
 from research.forward_capture_quality import audit_capture
+from research.legacy_backup_score_audit import build_legacy_backup_score_audit
 
 
 def fixture():
     lanes = "123456"
     combos = [a+"-"+b+"-"+c for a in lanes for b in lanes if b != a
               for c in lanes if c not in (a, b)]
-    ranking = [{"rank": i+1, "combination": c} for i, c in enumerate(combos[:24])]
+    ranking = [{"rank": i+1, "combination": c, "score": 100-i} for i, c in enumerate(combos[:24])]
     probs = {c: 1/120 for c in combos}
     vectors = {}
     for lane in lanes:
@@ -18,8 +19,13 @@ def fixture():
         vectors[lane] = vec
     key = {"date":"2026-12-27","stadium_number":"1","race_number":"1",
            "closed_at":"2026-12-27T11:56:00+09:00"}
+    backups = ";".join(x["combination"] for x in ranking[3:6])
+    ranking_json = json.dumps(ranking)
     pred = {**key, "generated_at":"2026-12-27T11:41:00+09:00",
-            "candidate_ranking_json":json.dumps(ranking)}
+            "baseline_backup_candidates":backups,
+            "candidate_ranking_json":ranking_json,
+            "legacy_backup_score_audit_json":build_legacy_backup_score_audit(
+                backups, ranking_json)}
     shadow = {**key, "generated_at":"2026-12-27T11:41:00+09:00",
               "pl_candidate_probabilities_json":json.dumps(probs),
               "feature_vectors_json":json.dumps(vectors),
@@ -35,6 +41,15 @@ class ForwardCaptureQualityTests(unittest.TestCase):
         pred, shadow, result = fixture()
         out = audit_capture([pred], [shadow], [result])
         self.assertEqual(out["eligible_settled_count"], 1)
+
+    def test_tampered_prediction_time_backup_score_is_rejected(self):
+        pred, shadow, result = fixture()
+        audit = json.loads(pred["legacy_backup_score_audit_json"])
+        audit["tickets"][0]["score"] += 1
+        pred["legacy_backup_score_audit_json"] = json.dumps(audit)
+        out = audit_capture([pred], [shadow], [result])
+        self.assertEqual(out["eligible_settled_count"], 0)
+        self.assertEqual(out["rejected"]["invalid_prediction_time_legacy_backup_scores"], 1)
 
     def test_card_time_incomplete_inputs_are_rejected(self):
         pred, shadow, result = fixture()
