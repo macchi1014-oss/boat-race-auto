@@ -57,11 +57,11 @@ class ProbabilityRetentionEvaluatorTests(unittest.TestCase):
 
     def test_bom_prefixed_race_key_headers_are_normalized(self):
         probability = dict(self.probability_rows[0])
-        probability["\\ufeffdate"] = probability.pop("date")
+        probability["\ufeffdate"] = probability.pop("date")
         legacy = dict(self.legacy_rows[0])
-        legacy["\\ufeffdate"] = legacy.pop("date")
+        legacy["\ufeffdate"] = legacy.pop("date")
         result = dict(self.result_rows[0])
-        result["\\ufeffdate"] = result.pop("date")
+        result["\ufeffdate"] = result.pop("date")
         evaluated = evaluate_probability_retention(
             [probability], [legacy], [result], thresholds=(0.25,),
         )
