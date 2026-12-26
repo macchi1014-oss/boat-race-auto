@@ -10,6 +10,7 @@ from itertools import permutations
 import requests
 
 from snapshot_storage import iter_snapshot_rows, append_snapshot_rows, latest_by_race
+from research.legacy_backup_score_audit import build_legacy_backup_score_audit
 
 try:
     from trifecta_live_model import load_model, predict_probability_race
@@ -55,7 +56,8 @@ PREDICTION_FIELDS = [
     "missing_metrics", "baseline_main_candidates",
     "baseline_backup_candidates", "selection_model",
     "course_known_count", "candidate_ranking_schema_version",
-    "candidate_lane_scores_json", "candidate_ranking_json"
+    "candidate_lane_scores_json", "candidate_ranking_json",
+    "legacy_backup_score_audit_json"
 ]
 
 RESULT_FIELDS = [
@@ -407,7 +409,8 @@ def record_prediction_snapshots(stadiums, prediction_map, now):
                     "evaluation_details": prediction.get("evaluation_details"),
                     "candidate_ranking_schema_version": prediction.get("candidate_ranking_schema_version"),
                     "candidate_lane_scores_json": prediction.get("candidate_lane_scores_json"),
-                    "candidate_ranking_json": prediction.get("candidate_ranking_json")
+                    "candidate_ranking_json": prediction.get("candidate_ranking_json"),
+                    "legacy_backup_score_audit_json": prediction.get("legacy_backup_score_audit_json")
                 },
                 "racers": racers,
                 "preview": preview
@@ -1014,6 +1017,9 @@ def main():
                 "candidate_ranking_schema_version": candidate_ranking_schema_version,
                 "candidate_lane_scores_json": candidate_lane_scores_json,
                 "candidate_ranking_json": candidate_ranking_json,
+                "legacy_backup_score_audit_json": build_legacy_backup_score_audit(
+                    baseline_backup_text, candidate_ranking_json
+                ),
                 "generated_at": race_now.strftime("%Y-%m-%d %H:%M:%S")
             }
 
