@@ -1,0 +1,100 @@
+name: Research Forward Data Capture
+
+on:
+  push:
+    branches:
+      - research/multi-team-pilot
+    paths:
+      - '.github/workflows/research-forward-collector.yml'
+      - 'main.py'
+      - 'trifecta_live_model.py'
+      - 'snapshot_storage.py'
+      - 'requirements.txt'
+      - 'data/trifecta_probability_model.json'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: research-forward-capture
+  cancel-in-progress: false
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout research branch
+        uses: actions/checkout@v4
+        with:
+          ref: research/multi-team-pilot
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+
+      - name: Run research-branch prediction and settlement capture
+        run: |
+          python -m py_compile main.py trifecta_live_model.py snapshot_storage.py
+          python main.py
+
+      - name: Validate captured full rankings
+        run: |
+          python - <<'PY'
+          import csv, json
+          from datetime import datetime
+          from pathlib import Path
+          from zoneinfo import ZoneInfo
+
+          today = datetime.now(ZoneInfo("Asia/Tokyo")).strftime("%Y-%m-%d")
+          path = Path("data/predictions.csv")
+          if not path.exists():
+              raise SystemExit("predictions.csv was not created")
+          with path.open(newline="", encoding="utf-8-sig") as f:
+              rows = list(csv.DictReader(f))
+          today_rows = [r for r in rows if r.get("date") == today]
+          valid = 0
+          for row in today_rows:
+              if row.get("candidate_ranking_schema_version") != "legacy_rank_points_full24_v1":
+                  continue
+              ranking = json.loads(row.get("candidate_ranking_json") or "[]")
+              if len(ranking) != 24:
+                  raise SystemExit("A captured ranking does not contain 24 candidates")
+              combos = [x.get("combination") for x in ranking]
+              ranks = sorted(int(x.get("rank", 0)) for x in ranking)
+              if len(set(combos)) != 24 or ranks != list(range(1, 25)):
+                  raise SystemExit("Captured ranking failed uniqueness/rank validation")
+              valid += 1
+          print(f"Tokyo date: {today}; today's prediction rows: {len(today_rows)}; valid full rankings: {valid}")
+          if valid == 0:
+              raise SystemExit("No valid full-ranking prediction was captured today")
+
+          for name, required in (
+              ("data/predictions_probability_shadow.csv", {"main_candidates", "backup_candidates"}),
+              ("data/race_results.csv", {"winning_combination", "payout_yen"}),
+          ):
+              p = Path(name)
+              if not p.exists():
+                  raise SystemExit(f"Required paired-evaluation input missing: {name}")
+              with p.open(newline="", encoding="utf-8-sig") as f:
+                  fields = set(next(csv.reader(f), []))
+              if not required.issubset(fields):
+                  raise SystemExit(f"Required columns missing in {name}: {sorted(required-fields)}")
+          PY
+
+      - name: Commit research capture data only
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/predictions.csv data/predictions_probability_shadow.csv data/race_results.csv
+          if git diff --cached --quiet; then
+            echo "No tracked prediction or result data changed."
+            exit 0
+          fi
+          git commit -m "Capture research full-ranking predictions and results"
+          git push origin HEAD:research/multi-team-pilot
