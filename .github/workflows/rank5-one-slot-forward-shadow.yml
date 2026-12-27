@@ -1,0 +1,103 @@
+name: Rank5 One-Slot Forward Shadow (Research Only)
+
+on:
+  workflow_run:
+    workflows: ["Boat Race Auto"]
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rank5-one-slot-forward-shadow
+  cancel-in-progress: false
+
+jobs:
+  capture:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Checkout research branch
+        uses: actions/checkout@v4
+        with:
+          ref: research/multi-team-pilot
+          fetch-depth: 0
+          persist-credentials: true
+      - name: Checkout latest production inputs
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: main-source
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Refresh source predictions and results
+        run: |
+          cp main-source/data/predictions.csv data/predictions.csv
+          cp main-source/data/race_results.csv data/race_results.csv
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Build frozen rank5 shadow and evaluate settled races
+        run: |
+          python -m py_compile research/rank5_one_slot_forward_shadow.py
+          python research/rank5_one_slot_forward_shadow.py
+      - name: Validate research-only safeguards and paired portfolios
+        run: |
+          python - <<'PY'
+          import csv, json
+          from pathlib import Path
+          summary = json.loads(Path("data/rank5_one_slot_forward_summary.json").read_text(encoding="utf-8"))
+          assert summary["research_only"] is True
+          assert summary["does_not_change_live_predictions"] is True
+          assert summary["append_only"] is True
+          assert summary["rule_version"] == "rank5_one_slot_v1_frozen_2026-12-27"
+          with Path("data/rank5_one_slot_forward_shadow.csv").open(newline="", encoding="utf-8-sig") as f:
+              rows = list(csv.DictReader(f))
+          keys = [(r["date"], r["stadium_number"], r["race_number"]) for r in rows]
+          assert len(keys) == len(set(keys)), "duplicate captured race keys"
+          for r in rows:
+              baseline = r["baseline_six"].split(";")
+              candidate = r["candidate_six"].split(";")
+              assert len(baseline) == len(set(baseline)) == 6
+              assert len(candidate) == len(set(candidate)) == 6
+              assert r["baseline_main"] == ";".join(candidate[:3])
+              assert r["baseline_backup"].split(";")[:2] == r["candidate_backup"].split(";")[:2]
+              assert r["replaced_backup_ticket"] == r["baseline_backup"].split(";")[2]
+              assert r["candidate_backup"].split(";")[2] not in baseline
+              assert r["rule_version"] == summary["rule_version"]
+          with Path("data/rank5_one_slot_forward_evaluation.csv").open(newline="", encoding="utf-8-sig") as f:
+              evaluated = list(csv.DictReader(f))
+          assert len(evaluated) == summary["evaluated_races"]
+          print("Validated frozen prospective rank5 shadow:", json.dumps({
+              "captured": len(rows), "evaluated": len(evaluated),
+              "baseline": summary["baseline"], "candidate": summary["candidate"],
+              "paired": summary["paired"]
+          }, ensure_ascii=False))
+          PY
+      - name: Persist append-only shadow data to research branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/rank5_one_slot_forward_shadow.csv data/rank5_one_slot_forward_evaluation.csv data/rank5_one_slot_forward_summary.json
+          if git diff --cached --quiet; then
+            echo "No new rank5 shadow rows or evaluation changes."
+          else
+            git commit -m "Update frozen rank5 one-slot forward shadow"
+            git fetch origin research/multi-team-pilot
+            git -c rebase.autoStash=true rebase origin/research/multi-team-pilot
+            git push origin HEAD:research/multi-team-pilot
+          fi
+      - name: Upload research artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: rank5-one-slot-forward-shadow
+          path: |
+            data/rank5_one_slot_forward_shadow.csv
+            data/rank5_one_slot_forward_evaluation.csv
+            data/rank5_one_slot_forward_summary.json
