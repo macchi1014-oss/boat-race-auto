@@ -33,6 +33,18 @@ def metrics(rows):
         "roi_percent":round(100*ret/stake,2) if stake else 0
     }
 
+def ticket_slot_metrics(rows):
+    n=len(rows)
+    hits=sum(int(r["hit"]) for r in rows)
+    ret=sum(int(r["return_yen"]) for r in rows)
+    stake=n*100
+    return {
+        "ticket_slots":n,"winning_ticket_slots":hits,
+        "slot_hit_percent":round(100*hits/n,2) if n else 0,
+        "return_yen":ret,"stake_yen":stake,"profit_yen":ret-stake,
+        "roi_percent":round(100*ret/stake,2) if stake else 0
+    }
+
 def percentile(xs,p):
     xs=sorted(xs)
     if not xs: return None
@@ -152,7 +164,7 @@ def main():
                 mains.append({**r,"hit":int(t==r["actual"]),"return_yen":r["payout_yen"] if t==r["actual"] else 0})
             for t in ts[3:]:
                 backups.append({**r,"hit":int(t==r["actual"]),"return_yen":r["payout_yen"] if t==r["actual"] else 0})
-        split_groups[p]={"first_three_ticket_slots":metrics(mains),"last_three_ticket_slots":metrics(backups)}
+        split_groups[p]={"first_three_ticket_slots":ticket_slot_metrics(mains),"last_three_ticket_slots":ticket_slot_metrics(backups)}
     rows_by_policy={p:holdout[p] for p in ("baseline",*POLICIES)}
     bootstrap=paired_bootstrap(rows_by_policy,"baseline",sorted(holdout_dates))
     fields=list(joined[0])
