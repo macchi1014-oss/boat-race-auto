@@ -1,0 +1,95 @@
+name: Role Backup 3 Forward Shadow (Research Only)
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_run:
+    workflows: ["Boat Race Auto"]
+    types: [completed]
+    branches: [main]
+  push:
+    branches: [main]
+    paths:
+      - 'role_backup3_forward_shadow.py'
+      - '.github/workflows/role-backup3-forward-shadow.yml'
+      - 'adaptive_profile_shadow.py'
+      - 'data/predictions.csv'
+      - 'data/racer_history.csv'
+      - 'data/race_results.csv'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: role-backup3-forward-shadow
+  cancel-in-progress: false
+
+jobs:
+  shadow:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Compile and run frozen prospective shadow
+        run: |
+          python -m py_compile role_backup3_forward_shadow.py adaptive_profile_shadow.py
+          python role_backup3_forward_shadow.py
+      - name: Validate frozen tickets and no-lookahead timestamps
+        run: |
+          python - <<'PY'
+          import csv, json
+          from datetime import datetime
+          from pathlib import Path
+          j=json.loads(Path("data/role_backup3_forward_summary.json").read_text(encoding="utf-8"))
+          if not j.get("research_only") or not j.get("does_not_change_live_predictions"):
+              raise SystemExit("Research-only guard missing")
+          p=Path("data/role_backup3_forward_shadow.csv")
+          if p.exists():
+              with p.open(newline="",encoding="utf-8-sig") as f: rows=list(csv.DictReader(f))
+              for r in rows:
+                  close=datetime.fromisoformat(r["closed_at"].replace(" ","T"))
+                  generated=datetime.fromisoformat(r["generated_at"].replace(" ","T"))
+                  if generated >= close: raise SystemExit(f"Late capture: {r}")
+                  for field in ("baseline_main","baseline_backup","role_tickets","hybrid_tickets"):
+                      tickets=r[field].split(";")
+                      if len(tickets)!=3 and field in ("baseline_main","baseline_backup"):
+                          raise SystemExit(f"Invalid three-ticket field: {field}")
+                      if field in ("role_tickets","hybrid_tickets") and (len(tickets)!=6 or len(set(tickets))!=6):
+                          raise SystemExit(f"Invalid six-ticket field: {field}")
+          e=Path("data/role_backup3_forward_evaluation.csv")
+          if e.exists():
+              with e.open(newline="",encoding="utf-8-sig") as f: evaluated=list(csv.DictReader(f))
+              groups={}
+              for r in evaluated: groups.setdefault((r["date"],r["stadium_number"],r["race_number"]),set()).add(r["policy"])
+              if any(v != {"baseline","role_specific","hybrid_backup3"} for v in groups.values()):
+                  raise SystemExit("Settled evaluation missing one or more paired policies")
+          print(json.dumps(j,ensure_ascii=False,indent=2))
+          PY
+      - name: Commit append-only shadow data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/role_backup3_forward_shadow.csv data/role_backup3_forward_evaluation.csv data/role_backup3_forward_summary.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Update role backup3 forward shadow"
+            git fetch origin main
+            git rebase -X ours origin/main
+            git push
+          fi
+      - name: Upload research shadow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: role-backup3-forward-shadow
+          path: |
+            data/role_backup3_forward_shadow.csv
+            data/role_backup3_forward_evaluation.csv
+            data/role_backup3_forward_summary.json
+          if-no-files-found: error
+          retention-days: 14
