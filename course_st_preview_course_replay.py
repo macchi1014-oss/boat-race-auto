@@ -144,8 +144,6 @@ def main():
                     boats[lane] = boat
                 if len(boats) != 6:
                     continue
-            actual_winner = actual.split("-")[0]
-            for policy in POLICIES:
                 field = {
                     "baseline": None,
                     "snapshot_course_st_raw": "course_st_raw_policy",
