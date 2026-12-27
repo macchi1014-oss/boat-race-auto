@@ -70,6 +70,9 @@ jobs:
           cp research/preview_course_replay.csv /tmp/preview_course_replay.csv
           cp research/preview_course_replay.json /tmp/preview_course_replay.json
           git fetch origin research/multi-team-pilot
+          # Python replay may modify tracked bytecode; preserve the generated outputs in /tmp,
+          # then stash workspace changes before switching branches.
+          git stash push --include-untracked -m "temporary replay workspace before publish" || true
           git switch -C research/multi-team-pilot origin/research/multi-team-pilot
           cp /tmp/preview_course_replay.csv research/preview_course_replay.csv
           cp /tmp/preview_course_replay.json research/preview_course_replay.json
