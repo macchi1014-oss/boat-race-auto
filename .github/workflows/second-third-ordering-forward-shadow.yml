@@ -1,0 +1,107 @@
+name: Second-Third Ordering Forward Shadow
+run-name: Second-Third Ordering Forward Shadow — ${{ github.event_name }}
+
+on:
+  schedule:
+    # 00:30 JST daily, after the previous race day has settled.
+    - cron: '30 15 * * *'
+  workflow_dispatch:
+  push:
+    branches:
+      - research/multi-team-pilot
+    paths:
+      - '.github/workflows/second-third-ordering-forward-shadow.yml'
+      - 'second_third_ordering_live_shadow.py'
+      - 'second_third_ordering_evaluation.py'
+      - 'trifecta_live_model.py'
+      - 'data/trifecta_probability_model.json'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: second-third-ordering-forward-shadow
+  cancel-in-progress: false
+
+jobs:
+  replay-and-evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout research branch
+        uses: actions/checkout@v4
+        with:
+          ref: research/multi-team-pilot
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Verify frozen model matches main
+        run: |
+          git fetch --no-tags --depth=1 origin main
+          git show FETCH_HEAD:data/trifecta_probability_model.json > /tmp/main-trifecta-model.json
+          cmp data/trifecta_probability_model.json /tmp/main-trifecta-model.json
+
+      - name: Import current prediction inputs and settled results from main
+        run: |
+          git show FETCH_HEAD:data/predictions_probability_shadow.csv > data/predictions_probability_shadow.csv
+          git show FETCH_HEAD:data/race_results.csv > data/race_results.csv
+          test -s data/predictions_probability_shadow.csv
+          test -s data/race_results.csv
+
+      - name: Replay exact prediction-time inputs and evaluate
+        run: |
+          python -m py_compile trifecta_live_model.py second_third_ordering_live_shadow.py second_third_ordering_evaluation.py
+          python second_third_ordering_live_shadow.py
+          python second_third_ordering_evaluation.py
+
+      - name: Validate research outputs and unchanged live model
+        run: |
+          python - <<'PY'
+          import csv, json
+          from pathlib import Path
+
+          audit = json.loads(Path("data/second_third_ordering_provenance_audit.json").read_text(encoding="utf-8"))
+          evaluation = json.loads(Path("data/second_third_ordering_evaluation.json").read_text(encoding="utf-8"))
+          shadow = Path("data/second_third_ordering_live_shadow.csv")
+          with shadow.open(newline="", encoding="utf-8-sig") as f:
+              rows = list(csv.DictReader(f))
+          if not rows:
+              raise SystemExit("Exact-input shadow is empty")
+          if audit.get("parity_failure_count") != 0:
+              raise SystemExit("Prediction-time replay parity failed")
+          if audit.get("full_pick_parity_count") != audit.get("exact_input_replay_rows"):
+              raise SystemExit("Not all exact-input rows passed full parity")
+          if audit.get("max_probability_mass_error", 1.0) >= 1e-8:
+              raise SystemExit("Probability mass validation failed")
+          if evaluation.get("live_predictions_unchanged") is not True:
+              raise SystemExit("Live-prediction safety flag missing")
+          if evaluation.get("status") == "insufficient_sample" and evaluation.get("decision") != "wait_for_more_settled_dates_no_adoption":
+              raise SystemExit("Unexpected insufficient-sample decision")
+          if evaluation.get("decision") == "research_only_no_adoption" and evaluation.get("eligibility", {}).get("settled_valid_joined_rows", 0) <= 0:
+              raise SystemExit("Evaluation claims a result without paired settled races")
+          print(f"Exact inputs: {len(rows)}; paired settled: {evaluation.get('eligibility', {}).get('settled_valid_joined_rows', 0)}; dates: {evaluation.get('eligibility', {}).get('dates', evaluation.get('eligibility', {}).get('settled_dates', []))}")
+          PY
+
+      - name: Commit research shadow and evaluation only
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/second_third_ordering_live_shadow.csv data/second_third_ordering_provenance_audit.json data/second_third_ordering_evaluation.json
+          if git diff --cached --quiet; then
+            echo "No second/third-ordering research data changed."
+            exit 0
+          fi
+          git commit -m "Update second-third ordering forward shadow"
+          for attempt in 1 2 3; do
+            git fetch origin research/multi-team-pilot
+            git rebase origin/research/multi-team-pilot
+            if git push origin HEAD:research/multi-team-pilot; then
+              exit 0
+            fi
+            echo "Push attempt $attempt failed; retrying after safe rebase."
+          done
+          echo "Could not push research shadow after three attempts."
+          exit 1
