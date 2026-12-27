@@ -109,7 +109,8 @@ def validate(source: Path, destination: Path, expected_date: str | None):
     byte_identical = source.stat().st_size == destination.stat().st_size and source_hash == destination_hash
 
     errors: list[dict] = []
-    keys = Counter()
+    race_keys = set()
+    event_keys = Counter()
     freshness = {"under_5m": 0, "5_to_20m": 0, "20_to_60m": 0, "60m_or_more": 0}
     valid_rows = 0
     total_rows = 0
@@ -128,7 +129,8 @@ def validate(source: Path, destination: Path, expected_date: str | None):
             if metadata:
                 key, minutes = metadata
                 if key:
-                    keys[key] += 1
+                    race_keys.add(key)
+                    event_keys[(key, str(row.get("captured_at", "")))] += 1
                 if minutes is not None:
                     if minutes < 5:
                         freshness["under_5m"] += 1
@@ -143,10 +145,12 @@ def validate(source: Path, destination: Path, expected_date: str | None):
             else:
                 valid_rows += 1
 
-    duplicates = [{"race_key": list(key), "count": count}
-                  for key, count in keys.items() if count > 1]
-    if duplicates:
-        errors.append({"line": None, "errors": [f"{len(duplicates)} duplicate race keys"]})
+    duplicate_events = [
+        {"race_key": list(key[0]), "captured_at": key[1], "count": count}
+        for key, count in event_keys.items() if count > 1
+    ]
+    if duplicate_events:
+        errors.append({"line": None, "errors": [f"{len(duplicate_events)} duplicate race+capture event keys"]})
     if not byte_identical:
         errors.append({"line": None, "errors": ["source/destination byte hash mismatch"]})
 
@@ -160,8 +164,8 @@ def validate(source: Path, destination: Path, expected_date: str | None):
         "destination_bytes": destination.stat().st_size,
         "total_rows": total_rows,
         "valid_rows": valid_rows,
-        "unique_race_keys": len(keys),
-        "duplicate_race_keys": duplicates,
+        "unique_race_keys": len(race_keys),
+        "duplicate_race_capture_events": duplicate_events,
         "freshness_minutes_to_close": freshness,
         "error_count": len(errors),
         "errors": errors,
