@@ -48,6 +48,19 @@ jobs:
               rows = list(csv.DictReader(f))
           if len(rows) != summary["paired_races"] * len(policies):
               raise SystemExit("CSV row count mismatch")
+          keys_by_policy = {
+              policy: {
+                  (r["date"], r["stadium_number"], r["race_number"])
+                  for r in rows if r["policy"] == policy
+              }
+              for policy in policies
+          }
+          if any(len(keys_by_policy[p]) != counts[p] for p in policies):
+              raise SystemExit("Duplicate race key found within a policy")
+          if len({frozenset(keys_by_policy[p]) for p in policies}) != 1:
+              raise SystemExit("Policy race-key cohorts differ")
+          if not summary.get("paired_race_keys_identical"):
+              raise SystemExit("Script did not certify identical paired race keys")
           if not summary.get("preview_course_timestamp_gated") or not summary.get("preview_course_has_no_lane_fallback"):
               raise SystemExit("Preview course safety gates missing")
           print(json.dumps(summary, ensure_ascii=False, indent=2))
