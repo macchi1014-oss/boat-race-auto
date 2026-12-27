@@ -60,7 +60,7 @@ Only 20 of 24 venues appear in this captured cohort. Venues 4, 5, 12, and 14 hav
 - Selected hit rate was higher in 19 of the 20 represented venues; venue 15 was the only exception.
 - Selected ROI was higher in 15 venues and lower in 5 (7, 11, 15, 20, 22).
 - Venue 15's baseline ROI is strongly payout-skewed in this small sample; its 32 races are not enough to justify a venue-specific rule.
-- Selected ROI exceeded 100% in only three represented venues (13, 18, 19, 21 actually four); these isolated results do not offset the overall negative return.
+- Selected ROI exceeded 100% in four represented venues (13, 18, 19, 21); these isolated results do not offset the overall negative return.
 
 ## Race-number decomposition
 
