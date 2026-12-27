@@ -1,0 +1,73 @@
+name: Strict Course ST Replay (Research Only)
+
+on:
+  push:
+    branches:
+      - research/multi-team-pilot
+    paths:
+      - "research/course_st_strict_replay.py"
+      - "research/batch_283_strict_course_st_replay_preparation.md"
+      - ".github/workflows/course-st-strict-replay.yml"
+      - "second_gen_backtest.py"
+      - "data/racer_history.csv"
+      - "data/race_results.csv"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: strict-course-st-replay
+  cancel-in-progress: false
+
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout research branch
+        uses: actions/checkout@v4
+        with:
+          ref: research/multi-team-pilot
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Run strict chronological replay
+        run: python research/course_st_strict_replay.py
+
+      - name: Validate research outputs
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path("research/course_st_strict_replay.json")
+          if not p.exists():
+              raise SystemExit("Strict replay summary was not created")
+          data = json.loads(p.read_text(encoding="utf-8"))
+          expected = data.get("policies", [])
+          results = data.get("results", {})
+          if not data.get("strictly_chronological_prior_date_features"):
+              raise SystemExit("Chronological guard missing")
+          if len(expected) != len(results) or not expected:
+              raise SystemExit("Policy result set incomplete")
+          counts = {results[k]["races"] for k in expected}
+          if len(counts) != 1:
+              raise SystemExit(f"Policies are not on the same race cohort: {counts}")
+          print(json.dumps(data, ensure_ascii=False, indent=2))
+          PY
+
+      - name: Commit research outputs
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add research/course_st_strict_replay.csv research/course_st_strict_replay.json
+          if git diff --cached --quiet; then
+            echo "No research output changes"
+          else
+            git commit -m "Record strict course ST replay results"
+            git push origin research/multi-team-pilot
+          fi
