@@ -93,6 +93,49 @@ jobs:
           print("NEW_ONLY_RACES_EXCLUDED", len(new_ids - old_ids))
           print("OLD_LANE_FALLBACK_RAW", old["results"]["course_st_raw"])
           print("STRICT_SAME_COHORT_RESULTS", json.dumps(results, ensure_ascii=False))
+
+          # Paired calendar-date cluster bootstrap: strict raw course-ST vs baseline.
+          import random
+          strict_by_id = {race_id(r): r for r in strict_rows if r["policy"] == "course_st_raw"}
+          base_by_id = {race_id(r): r for r in strict_rows if r["policy"] == "baseline"}
+          if set(strict_by_id) != set(base_by_id) or set(base_by_id) != old_ids:
+              raise SystemExit("Paired bootstrap race IDs do not match exactly")
+          daily = {}
+          for rid in sorted(old_ids):
+              d = rid[0]
+              b, s = base_by_id[rid], strict_by_id[rid]
+              if b["payout_yen"] == "" or s["payout_yen"] == "":
+                  raise SystemExit(f"Unsettled race in historical cohort: {rid}")
+              x = daily.setdefault(d, [0, 0, 0, 0, 0])
+              x[0] += int(b["combo_hit"] == "1")
+              x[1] += int(s["combo_hit"] == "1")
+              x[2] += int(b["payout_yen"]) if b["combo_hit"] == "1" else 0
+              x[3] += int(s["payout_yen"]) if s["combo_hit"] == "1" else 0
+              x[4] += 1
+          dates = sorted(daily)
+          rng = random.Random(20261227)
+          hit_deltas, roi_deltas = [], []
+          for _ in range(20000):
+              sample = [daily[rng.choice(dates)] for _ in dates]
+              n = sum(x[4] for x in sample)
+              bh, sh = sum(x[0] for x in sample), sum(x[1] for x in sample)
+              br, sr = sum(x[2] for x in sample), sum(x[3] for x in sample)
+              hit_deltas.append((sh - bh) / n * 100)
+              roi_deltas.append((sr - br) / (600 * n) * 100)
+          def ci(values):
+              values = sorted(values)
+              return [round(values[int((len(values)-1)*q)], 3) for q in (0.025, 0.5, 0.975)]
+          observed_n = len(old_ids)
+          observed_bh = sum(int(base_by_id[r]["combo_hit"] == "1") for r in old_ids)
+          observed_sh = sum(int(strict_by_id[r]["combo_hit"] == "1") for r in old_ids)
+          observed_br = sum(int(base_by_id[r]["payout_yen"]) for r in old_ids if base_by_id[r]["combo_hit"] == "1")
+          observed_sr = sum(int(strict_by_id[r]["payout_yen"]) for r in old_ids if strict_by_id[r]["combo_hit"] == "1")
+          print("STRICT_RAW_PAIRED_BOOTSTRAP", json.dumps({
+              "date_clusters": len(dates), "resamples": 20000, "seed": 20261227,
+              "observed_hit_delta_pp": round((observed_sh-observed_bh)/observed_n*100, 3),
+              "observed_roi_delta_pp": round((observed_sr-observed_br)/(600*observed_n)*100, 3),
+              "hit_delta_ci95_pp": ci(hit_deltas), "roi_delta_ci95_pp": ci(roi_deltas)
+          }, ensure_ascii=False))
           print("COURSE_POLICY", report["unknown_snapshot_course_policy"])
           PY
       - name: Upload strict comparison outputs
