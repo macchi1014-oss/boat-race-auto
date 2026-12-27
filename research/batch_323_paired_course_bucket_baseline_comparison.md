@@ -7,7 +7,7 @@ This is a paired, race-key-level retrospective comparison using predictions and 
 - Settled probability-shadow outcomes: `data/results_probability_shadow.csv`, blob SHA `0e4f14ab7c64a29727eacd750642c6ff88119af7`
 - `main.py` selector source SHA: `fb4249eaa9437c7883ddfbad23abf6767a83a79d`
 - Baseline rows were joined on date/venue/race and required exact `generated_at` equality with the probability prediction. 1,742/1,743 populated baseline rows matched generated_at; the remaining one row was excluded by exact equality.
-- 1,537 settled races had all three records (probability prediction, same-time baseline tickets, settled result). Period: Dec18–27, 2026 (10 dates).
+- 1,537 races had probability prediction, populated baseline tickets, and a settled result; after requiring exact `generated_at` equality, 1,536 races remained in the paired analysis. Period: Dec18–27, 2026 (10 dates).
 - Course count uses the stored pre-race `course_known_count`. 1–5 bucket is the production fallback branch and its tickets exactly equal rank baseline.
 
 ## Paired results
