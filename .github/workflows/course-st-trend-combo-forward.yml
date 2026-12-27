@@ -47,7 +47,16 @@ jobs:
             git add data/course_st_trend_combo_forward_v2.json data/course_st_trend_combo_forward_v2_scored.csv
             if [[ -f data/course_st_trend_combo_forward_v2.csv ]]; then git add data/course_st_trend_combo_forward_v2.csv; fi
             git commit -m 'Update combined course ST and recent form shadow'
-            git fetch origin main
-            git rebase origin/main
-            git push
+            # Another research workflow may update main between fetch and push.
+            # Retry with a fresh rebase; never force-push shared research data.
+            for attempt in 1 2 3; do
+              git fetch origin main
+              git rebase origin/main
+              if git push; then
+                exit 0
+              fi
+              echo "Push attempt ${attempt} was rejected; refreshing main and retrying."
+            done
+            echo "Could not push after 3 safe retries."
+            exit 1
           fi
