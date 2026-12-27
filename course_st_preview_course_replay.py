@@ -21,8 +21,8 @@ import second_gen_backtest as engine
 DATA_DIR = "data"
 HISTORY_FILE = os.path.join(DATA_DIR, "racer_history.csv")
 RESULT_FILE = os.path.join(DATA_DIR, "race_results.csv")
-CSV_FILE = os.path.join("research", "course_st_strict_replay.csv")
-JSON_FILE = os.path.join("research", "course_st_strict_replay.json")
+CSV_FILE = os.path.join("research", "preview_course_replay.csv")
+JSON_FILE = os.path.join("research", "preview_course_replay.json")
 STAKE_PER_RACE = 600
 K_VALUES = (0, 2, 5, 10, 20)
 POLICIES = ["baseline", "snapshot_course_st_raw", "preview_course_gated_raw", "preview_course_gated_k5"]
