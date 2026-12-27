@@ -7,7 +7,14 @@ No production files are modified.
 import csv
 import json
 import os
+import sys
 from collections import defaultdict
+
+# The workflow executes this file from research/; expose the repository root
+# so the shared research engine at ./second_gen_backtest.py is importable.
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if REPO_ROOT not in sys.path:
+    sys.path.insert(0, REPO_ROOT)
 
 import second_gen_backtest as engine
 
