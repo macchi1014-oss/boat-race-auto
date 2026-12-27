@@ -70,6 +70,39 @@ class RaceSnapshotSyncValidatorTests(unittest.TestCase):
         self.assertFalse(report["eligible_for_shadow_import"])
         self.assertTrue(any("exactly 3 tickets" in error for item in report["errors"] for error in item["errors"]))
 
+    def test_source_destination_hash_mismatch_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / "source.jsonl"
+            destination = root / "destination.jsonl"
+            payload = json.dumps(make_row()) + "\\n"
+            source.write_text(payload, encoding="utf-8")
+            destination.write_text(payload + " ", encoding="utf-8")
+            report = validate(source, destination, "2026-12-28")
+            self.assertFalse(report["eligible_for_shadow_import"])
+            self.assertFalse(report["byte_identical"])
+
+    def test_wrong_partition_date_is_rejected(self):
+        row = make_row()
+        row["date"] = "2026-12-27"
+        report = self.run_validation([row])
+        self.assertFalse(report["eligible_for_shadow_import"])
+        self.assertTrue(any("date mismatch" in error for item in report["errors"] for error in item["errors"]))
+
+    def test_duplicate_racer_ids_are_rejected(self):
+        row = make_row()
+        row["racers"]["6"]["number"] = row["racers"]["5"]["number"]
+        report = self.run_validation([row])
+        self.assertFalse(report["eligible_for_shadow_import"])
+        self.assertTrue(any("not unique" in error for item in report["errors"] for error in item["errors"]))
+
+    def test_duplicate_ticket_within_group_is_rejected(self):
+        row = make_row()
+        row["prediction"]["main_candidates"] = "1-2-3;1-2-3;1-2-4"
+        report = self.run_validation([row])
+        self.assertFalse(report["eligible_for_shadow_import"])
+        self.assertTrue(any("duplicate tickets" in error for item in report["errors"] for error in item["errors"]))
+
 
 if __name__ == "__main__":
     unittest.main()
