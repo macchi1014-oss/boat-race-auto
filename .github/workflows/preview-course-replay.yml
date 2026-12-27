@@ -65,6 +65,15 @@ jobs:
               raise SystemExit("Preview course safety gates missing")
           print(json.dumps(summary, ensure_ascii=False, indent=2))
           PY
+      - name: Preserve replay outputs as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: preview-course-replay-output
+          path: |
+            research/preview_course_replay.csv
+            research/preview_course_replay.json
+          if-no-files-found: error
+          retention-days: 14
       - name: Publish outputs to research branch
         run: |
           cp research/preview_course_replay.csv /tmp/preview_course_replay.csv
