@@ -75,7 +75,7 @@ class RaceSnapshotSyncValidatorTests(unittest.TestCase):
             root = Path(temp)
             source = root / "source.jsonl"
             destination = root / "destination.jsonl"
-            payload = json.dumps(make_row()) + "\\n"
+            payload = json.dumps(make_row()) + "\n"
             source.write_text(payload, encoding="utf-8")
             destination.write_text(payload + " ", encoding="utf-8")
             report = validate(source, destination, "2026-12-28")
