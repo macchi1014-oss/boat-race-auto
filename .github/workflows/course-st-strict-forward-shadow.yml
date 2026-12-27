@@ -50,12 +50,16 @@ jobs:
           if not summary.get("history_uses_prior_calendar_dates_only"):
               raise SystemExit("Prior-date-only history guard missing")
           n = summary.get("settled_paired_races", 0)
-          if n <= 0 or any(summary.get(k, {}).get("races") != n for k in required):
+          if any(summary.get(k, {}).get("races") != n for k in required):
               raise SystemExit(f"Candidate cohorts are not paired: n={n}")
           with Path("data/course_st_strict_forward_shadow_evaluation.csv").open(newline="", encoding="utf-8-sig") as f:
               rows = list(csv.DictReader(f))
           if len(rows) != n:
               raise SystemExit(f"CSV/JSON settled count mismatch: {len(rows)} != {n}")
+          if n == 0:
+              if summary.get("shadow_predictions_total", 0) != 0:
+                  raise SystemExit("Zero settled rows despite existing frozen shadow predictions")
+              print("No eligible pre-deadline races yet; strict shadow is idle and will retry on the next schedule.")
           print(json.dumps(summary, ensure_ascii=False, indent=2))
           PY
       - name: Commit append-only strict shadow and scorecard
