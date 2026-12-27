@@ -1,0 +1,67 @@
+name: Timestamp-Gated Preview Course Replay (Research Only)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'course_st_preview_course_replay.py'
+      - '.github/workflows/preview-course-replay.yml'
+      - 'data/racer_history.csv'
+      - 'data/race_results.csv'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: preview-course-replay
+  cancel-in-progress: false
+
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Run chronological paired replay
+        run: |
+          python -m py_compile course_st_preview_course_replay.py
+          python course_st_preview_course_replay.py
+      - name: Validate identical paired cohorts
+        run: |
+          python - <<'PY'
+          import csv, json
+          from pathlib import Path
+          summary = json.loads(Path("research/preview_course_replay.json").read_text(encoding="utf-8"))
+          policies = summary["policies"]
+          counts = summary["policy_row_counts"]
+          if len(set(counts.values())) != 1:
+              raise SystemExit(f"Policy row counts differ: {counts}")
+          if counts.get("baseline", 0) != summary.get("paired_races", -1):
+              raise SystemExit("Paired race count does not match baseline")
+          with Path("research/preview_course_replay.csv").open(newline="", encoding="utf-8-sig") as f:
+              rows = list(csv.DictReader(f))
+          if len(rows) != summary["paired_races"] * len(policies):
+              raise SystemExit("CSV row count mismatch")
+          if not summary.get("preview_course_timestamp_gated") or not summary.get("preview_course_has_no_lane_fallback"):
+              raise SystemExit("Preview course safety gates missing")
+          print(json.dumps(summary, ensure_ascii=False, indent=2))
+          PY
+      - name: Publish outputs to research branch
+        run: |
+          cp research/preview_course_replay.csv /tmp/preview_course_replay.csv
+          cp research/preview_course_replay.json /tmp/preview_course_replay.json
+          git fetch origin research/multi-team-pilot
+          git switch -C research/multi-team-pilot origin/research/multi-team-pilot
+          cp /tmp/preview_course_replay.csv research/preview_course_replay.csv
+          cp /tmp/preview_course_replay.json research/preview_course_replay.json
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add research/preview_course_replay.csv research/preview_course_replay.json
+          git commit -m "Run timestamp-gated preview course replay" || echo "No replay output changes"
+          git push origin research/multi-team-pilot
