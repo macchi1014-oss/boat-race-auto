@@ -28,9 +28,9 @@ This exactly reproduces Batch318's 117/180 (65.0%) changed and 63/180 (35.0%) un
 
 ## Capture freshness correction
 Using each row's `closed_at` and common `generated_at` timestamp:
-- Earliest close: NaN minutes after capture.
-- Median close: NaN minutes after capture.
-- Latest close: NaN minutes after capture.
+- Earliest close: 481.6333333333333 minutes after capture.
+- Median close: 800.6333333333333 minutes after capture.
+- Latest close: 1211.6333333333334 minutes after capture.
 - All 180 rows were captured more than 60 minutes before close; none belong to the 60–20m, 20–5m, or final-under-5m cohorts.
 
 This is an early cohort, not a near-deadline test. It should not be pooled with late-capture evaluations.
