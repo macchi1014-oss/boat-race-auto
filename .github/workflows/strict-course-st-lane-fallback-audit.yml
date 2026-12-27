@@ -1,0 +1,79 @@
+name: Strict Course ST Lane-Fallback Audit
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'research/second_gen_course_st_reliability_strict.py'
+      - '.github/workflows/strict-course-st-lane-fallback-audit.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: strict-course-st-lane-fallback-audit
+  cancel-in-progress: true
+
+jobs:
+  strict-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Compile strict research script
+        run: python -m py_compile second_gen_backtest.py research/second_gen_course_st_reliability_strict.py
+      - name: Run strict no-lane-fallback replay
+        run: python research/second_gen_course_st_reliability_strict.py
+      - name: Validate identical race cohort and summarize
+        run: |
+          python - <<'PY'
+          import csv, json
+          from pathlib import Path
+
+          old_csv = Path("data/second_gen_course_st_reliability.csv")
+          new_csv = Path("data/second_gen_course_st_reliability_strict.csv")
+          new_json = Path("data/second_gen_course_st_reliability_strict.json")
+          if not all(p.exists() and p.stat().st_size for p in (old_csv, new_csv, new_json)):
+              raise SystemExit("Required old/new outputs are missing")
+
+          def read(path):
+              with path.open(newline="", encoding="utf-8-sig") as f:
+                  return list(csv.DictReader(f))
+          old_rows, new_rows = read(old_csv), read(new_csv)
+          def ids(rows):
+              return {(r["date"], r["stadium_number"], r["race_number"])
+                      for r in rows if r["policy"] == "baseline"}
+          old_ids, new_ids = ids(old_rows), ids(new_rows)
+          if old_ids != new_ids:
+              raise SystemExit(f"Race cohort mismatch: old={len(old_ids)} new={len(new_ids)} overlap={len(old_ids & new_ids)}")
+          report = json.loads(new_json.read_text(encoding="utf-8"))
+          if report.get("unknown_snapshot_course_policy") != "remain_missing; never substitute entry lane":
+              raise SystemExit("Strict unknown-course safeguard missing")
+          if report.get("does_not_change_live_predictions") is not True:
+              raise SystemExit("Research-only safeguard missing")
+          if report.get("paired_races") != len(new_ids):
+              raise SystemExit("Paired race count does not match baseline IDs")
+          for policy, result in report["results"].items():
+              if result["races"] != len(new_ids):
+                  raise SystemExit(f"Unequal policy sample for {policy}")
+          old = json.loads(Path("data/second_gen_course_st_reliability.json").read_text(encoding="utf-8"))
+          print("SAME_COHORT_RACES", len(new_ids))
+          print("OLD_LANE_FALLBACK_RAW", old["results"]["course_st_raw"])
+          print("STRICT_NO_FALLBACK_RAW", report["results"]["course_st_raw"])
+          print("STRICT_BASELINE", report["results"]["baseline"])
+          print("STRICT_POLICY_RESULTS", json.dumps(report["results"], ensure_ascii=False))
+          print("COURSE_POLICY", report["unknown_snapshot_course_policy"])
+          PY
+      - name: Upload strict comparison outputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: strict-course-st-lane-fallback-audit
+          path: |
+            data/second_gen_course_st_reliability_strict.csv
+            data/second_gen_course_st_reliability_strict.json
