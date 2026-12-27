@@ -3,6 +3,7 @@
 import csv
 import json
 import random
+from datetime import datetime, timezone, timedelta
 from collections import defaultdict
 from pathlib import Path
 
@@ -15,6 +16,19 @@ PRIMARY = 0.25
 STAKE = 600
 BOOTSTRAPS = 2000
 SEED = 20261225
+JST = timezone(timedelta(hours=9))
+
+
+def parse_timestamp(value):
+    if not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=JST)
+        return parsed.astimezone(timezone.utc)
+    except (TypeError, ValueError):
+        return None
 
 
 def read_csv(path):
@@ -133,7 +147,9 @@ def main():
             continue
         if lag < 0 or lag > 300:
             continue
-        if r.get("race_snapshot_captured_at") >= r.get("closed_at"):
+        snapshot_at = parse_timestamp(r.get("race_snapshot_captured_at"))
+        closed_at = parse_timestamp(r.get("closed_at"))
+        if snapshot_at is None or closed_at is None or snapshot_at >= closed_at:
             continue
         probs = json.loads(r["probabilities_json"])
         if len(probs) != 120 or abs(sum(probs.values()) - 1.0) >= 1e-8:
