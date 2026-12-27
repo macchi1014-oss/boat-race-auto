@@ -1,0 +1,89 @@
+name: Role-Specific + Baseline Backup Hybrid Test (Research Only)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'role_backup_hybrid_holdout.py'
+      - '.github/workflows/role-backup-hybrid-holdout.yml'
+      - 'data/second_gen_role_specific_shadow.csv'
+      - 'data/second_gen_role_specific_shadow_evaluation.json'
+      - 'data/second_gen_hierarchical_st_combo.csv'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: role-backup-hybrid-holdout
+  cancel-in-progress: true
+
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Run frozen-weight hybrid holdout comparison
+        run: |
+          python -m py_compile role_backup_hybrid_holdout.py
+          python role_backup_hybrid_holdout.py
+      - name: Validate identical six-ticket portfolios and paired cohorts
+        run: |
+          python - <<'PY'
+          import csv,json
+          from pathlib import Path
+          j=json.loads(Path("research/role_backup_hybrid_holdout.json").read_text(encoding="utf-8"))
+          if j["holdout_races"] < 1 or len(j["holdout_dates"]) < 1:
+              raise SystemExit("Empty holdout")
+          with Path("research/role_backup_hybrid_holdout.csv").open(newline="",encoding="utf-8-sig") as f:
+              rows=list(csv.DictReader(f))
+          for r in rows:
+              tickets=r["tickets"].split(";")
+              if len(tickets)!=6 or len(set(tickets))!=6:
+                  raise SystemExit(f"Invalid six-ticket portfolio: {r}")
+          if not j["does_not_change_live_predictions"] or not j["research_only"]:
+              raise SystemExit("Research-only guard missing")
+          print(json.dumps(j,ensure_ascii=False,indent=2))
+          PY
+      - name: Upload hybrid holdout outputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: role-backup-hybrid-holdout-output
+          path: |
+            research/role_backup_hybrid_holdout.csv
+            research/role_backup_hybrid_holdout.json
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    needs: replay
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: research/multi-team-pilot
+      - uses: actions/download-artifact@v4
+        with:
+          name: role-backup-hybrid-holdout-output
+          path: hybrid-output
+      - name: Publish from clean research-branch checkout
+        run: |
+          mkdir -p research
+          cp hybrid-output/role_backup_hybrid_holdout.csv research/role_backup_hybrid_holdout.csv
+          cp hybrid-output/role_backup_hybrid_holdout.json research/role_backup_hybrid_holdout.json
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add research/role_backup_hybrid_holdout.csv research/role_backup_hybrid_holdout.json
+          if git diff --cached --quiet; then
+            echo "Hybrid holdout outputs are unchanged."
+          else
+            git commit -m "Publish role-specific backup hybrid holdout outputs"
+            git push origin HEAD:research/multi-team-pilot
+          fi
