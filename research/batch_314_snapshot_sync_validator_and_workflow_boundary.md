@@ -47,3 +47,12 @@ Therefore the observed branch gap is real, but the precise producing step for th
 - The validator has NOT yet been executed against a runner-side source/destination pair. Byte-equality, JSONL validity, and end-to-end copy are therefore NOT operationally verified.
 - No workflow file, production prediction code, scoring weights, ticket selection, staking, or schedule was changed.
 - Continue with source-step attribution and a controlled research-only copy test. Keep early and near-deadline cohorts separate.
+
+
+## Follow-up correction (Batch 315)
+
+The first validator draft treated repeated race keys as duplicates. That was too strict for append-only snapshots, where one race can legitimately have multiple captures at different timestamps. The validator now rejects only an identical (race key, captured_at) event repeated twice, while reporting unique race keys separately. See `research/batch_315_race_snapshot_producer_attribution.md` and `research/tools/test_validate_race_snapshot_sync.py`.
+
+The race partition producer was also attributed more precisely: `main.py` calls `append_snapshot_rows("race", records)`; `snapshot_storage.py` writes the date-partitioned `data/snapshots/race/` files; `.github/workflows/main.yml` commits generated data. The missing import is in the same-cycle research-engine checkout step of `near-deadline-snapshot.yml`, which copies/stages official partitions but not race partitions.
+
+The synthetic test file has been saved but has not yet been executed in a runner. Operational copy/hash verification remains pending.
