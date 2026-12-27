@@ -168,11 +168,16 @@ def main():
                     "feature_available_boats": active,
                     "payout_yen": int(payout) if payout is not None else "",
                 })
-        # Keep only races with a prediction from every policy. Equal row counts
-        # alone do not prove that policies were evaluated on identical race keys.
-        daily_by_policy = {row["policy"]: row for row in daily_rows}
-        if all(policy in daily_by_policy for policy in POLICIES):
-            output.extend(daily_by_policy[policy] for policy in POLICIES)
+        # Pair predictions by the full race key first, then by policy.
+        # Grouping by policy alone would overwrite all but one race per date.
+        daily_by_race = defaultdict(dict)
+        for row in daily_rows:
+            race_key = (row["date"], row["stadium_number"], row["race_number"])
+            daily_by_race[race_key][row["policy"]] = row
+        for race_key in sorted(daily_by_race, key=lambda x: (int(x[1]), int(x[2]))):
+            policy_rows = daily_by_race[race_key]
+            if all(policy in policy_rows for policy in POLICIES):
+                output.extend(policy_rows[policy] for policy in POLICIES)
         # Update history only after all races on this date have been evaluated.
         for _key, rows in by_date[date]:
             for row in rows:
