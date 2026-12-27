@@ -30,7 +30,7 @@ jobs:
         run: python -m py_compile second_gen_backtest.py research/second_gen_course_st_reliability_strict.py
       - name: Run strict no-lane-fallback replay
         run: python research/second_gen_course_st_reliability_strict.py
-      - name: Validate identical race cohort and summarize
+      - name: Validate same historical cohort and summarize
         run: |
           python - <<'PY'
           import csv, json
@@ -46,28 +46,53 @@ jobs:
               with path.open(newline="", encoding="utf-8-sig") as f:
                   return list(csv.DictReader(f))
           old_rows, new_rows = read(old_csv), read(new_csv)
-          def ids(rows):
-              return {(r["date"], r["stadium_number"], r["race_number"])
-                      for r in rows if r["policy"] == "baseline"}
-          old_ids, new_ids = ids(old_rows), ids(new_rows)
-          if old_ids != new_ids:
-              raise SystemExit(f"Race cohort mismatch: old={len(old_ids)} new={len(new_ids)} overlap={len(old_ids & new_ids)}")
+          def race_id(r):
+              return (r["date"], r["stadium_number"], r["race_number"])
+          old_ids = {race_id(r) for r in old_rows if r["policy"] == "baseline"}
+          new_ids = {race_id(r) for r in new_rows if r["policy"] == "baseline"}
+          if not old_ids.issubset(new_ids):
+              raise SystemExit(f"Strict replay is missing old cohort rows: old={len(old_ids)} new={len(new_ids)} overlap={len(old_ids & new_ids)}")
+
           report = json.loads(new_json.read_text(encoding="utf-8"))
           if report.get("unknown_snapshot_course_policy") != "remain_missing; never substitute entry lane":
               raise SystemExit("Strict unknown-course safeguard missing")
           if report.get("does_not_change_live_predictions") is not True:
               raise SystemExit("Research-only safeguard missing")
           if report.get("paired_races") != len(new_ids):
-              raise SystemExit("Paired race count does not match baseline IDs")
-          for policy, result in report["results"].items():
-              if result["races"] != len(new_ids):
-                  raise SystemExit(f"Unequal policy sample for {policy}")
+              raise SystemExit("Strict replay paired race count mismatch")
+
+          # New history contains 256 additional race rows. Compare only the
+          # exact 2,313-race legacy cohort to avoid mixing data-window changes.
+          strict_rows = [r for r in new_rows if race_id(r) in old_ids]
           old = json.loads(Path("data/second_gen_course_st_reliability.json").read_text(encoding="utf-8"))
-          print("SAME_COHORT_RACES", len(new_ids))
+          policies = sorted({r["policy"] for r in strict_rows})
+          def summarize(rows):
+              n = len(rows)
+              settled = [r for r in rows if r["payout_yen"] != ""]
+              hits = sum(r["combo_hit"] == "1" for r in rows)
+              returned = sum(int(r["payout_yen"]) for r in settled if r["combo_hit"] == "1")
+              stake = len(settled) * 600
+              return {
+                  "races": n,
+                  "six_ticket_hits": hits,
+                  "six_ticket_hit_rate_percent": round(hits / n * 100, 2) if n else 0,
+                  "feature_active_races": sum(r["feature_active"] == "1" for r in rows),
+                  "feature_active_rate_percent": round(sum(r["feature_active"] == "1" for r in rows) / n * 100, 2) if n else 0,
+                  "assumed_stake_yen": stake,
+                  "assumed_return_yen": returned,
+                  "assumed_profit_yen": returned - stake,
+                  "assumed_roi_percent": round(returned / stake * 100, 2) if stake else 0,
+              }
+          results = {}
+          for policy in policies:
+              rows = [r for r in strict_rows if r["policy"] == policy]
+              if len(rows) != len(old_ids):
+                  raise SystemExit(f"Unequal strict same-cohort sample for {policy}: {len(rows)}")
+              results[policy] = summarize(rows)
+          print("SAME_COHORT_RACES", len(old_ids))
+          print("NEW_ONLY_RACES_EXCLUDED", len(new_ids - old_ids))
           print("OLD_LANE_FALLBACK_RAW", old["results"]["course_st_raw"])
-          print("STRICT_NO_FALLBACK_RAW", report["results"]["course_st_raw"])
-          print("STRICT_BASELINE", report["results"]["baseline"])
-          print("STRICT_POLICY_RESULTS", json.dumps(report["results"], ensure_ascii=False))
+          print("STRICT_SAME_COHORT_RESULTS", json.dumps(results, ensure_ascii=False))
           print("COURSE_POLICY", report["unknown_snapshot_course_policy"])
           PY
       - name: Upload strict comparison outputs
