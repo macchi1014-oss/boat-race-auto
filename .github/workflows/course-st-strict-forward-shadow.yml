@@ -1,0 +1,72 @@
+name: Strict Course ST Forward Shadow (Research Only)
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_run:
+    workflows: ["Boat Race Auto"]
+    types: [completed]
+  push:
+    branches: [main]
+    paths:
+      - 'course_st_strict_forward_shadow.py'
+      - 'course_st_live_shadow.py'
+      - 'adaptive_profile_shadow.py'
+      - '.github/workflows/course-st-strict-forward-shadow.yml'
+      - 'data/predictions.csv'
+      - 'data/racer_history.csv'
+      - 'data/race_results.csv'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: strict-course-st-forward-shadow
+  cancel-in-progress: false
+
+jobs:
+  shadow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Freeze and score strict no-fallback shadow
+        run: |
+          python -m py_compile adaptive_profile_shadow.py course_st_live_shadow.py course_st_strict_forward_shadow.py
+          python course_st_strict_forward_shadow.py
+      - name: Validate paired research scorecard
+        run: |
+          python - <<'PY'
+          import csv, json
+          from pathlib import Path
+          summary = json.loads(Path("data/course_st_strict_forward_shadow_evaluation.json").read_text(encoding="utf-8"))
+          required = ["baseline", "course_st_raw", "course_st_shrunk"]
+          if not summary.get("created_strictly_before_deadline"):
+              raise SystemExit("Pre-deadline freeze guard missing")
+          if not summary.get("history_uses_prior_calendar_dates_only"):
+              raise SystemExit("Prior-date-only history guard missing")
+          n = summary.get("settled_paired_races", 0)
+          if n <= 0 or any(summary.get(k, {}).get("races") != n for k in required):
+              raise SystemExit(f"Candidate cohorts are not paired: n={n}")
+          with Path("data/course_st_strict_forward_shadow_evaluation.csv").open(newline="", encoding="utf-8-sig") as f:
+              rows = list(csv.DictReader(f))
+          if len(rows) != n:
+              raise SystemExit(f"CSV/JSON settled count mismatch: {len(rows)} != {n}")
+          print(json.dumps(summary, ensure_ascii=False, indent=2))
+          PY
+      - name: Commit append-only strict shadow and scorecard
+        run: |
+          if [[ -n "$(git status --porcelain data/course_st_strict_forward_shadow.csv data/course_st_strict_forward_shadow_evaluation.csv data/course_st_strict_forward_shadow_evaluation.json)" ]]; then
+            git config user.name github-actions[bot]
+            git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+            git add data/course_st_strict_forward_shadow_evaluation.json data/course_st_strict_forward_shadow_evaluation.csv
+            if [[ -f data/course_st_strict_forward_shadow.csv ]]; then git add data/course_st_strict_forward_shadow.csv; fi
+            git commit -m 'Update strict no-fallback course ST forward shadow'
+            git fetch origin main
+            git rebase origin/main
+            git push
+          fi
