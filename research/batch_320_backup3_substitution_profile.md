@@ -46,7 +46,7 @@ Reserved ticket first-place lane among changed rows:
 | 5 | 16 |
 | 6 | 26 |
 
-The reserved ticket equals the role-specific sixth ticket in 0 changed rows. This confirms that the substitution rule is not simply inserting the reserved ticket in every case; in overlap cases the sixth role-specific ticket is used instead.
+The reserved ticket is already present in the role-specific top five in 43 races; in those cases the rule falls back to the role-specific sixth ticket. In 20 additional races, the reserved ticket already equals the role-specific sixth ticket, so the resulting six-ticket set is unchanged. These 20 are included in the 63 identical-portfolio races. This is why the fallback condition must be distinguished from a true ticket-set change.
 
 ## Interpretation
 This profile is a cohort description only. Venue/race-band counts are not evidence that the candidate performs better at any venue or race number. Do not tune or exclude strata based on these counts. Once results settle, use the same strata as descriptive slices while preserving the all-race paired comparison and the 117 changed-ticket denominator.
