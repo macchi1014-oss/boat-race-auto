@@ -57,9 +57,10 @@ jobs:
           if len(rows) != n:
               raise SystemExit(f"CSV/JSON settled count mismatch: {len(rows)} != {n}")
           if n == 0:
-              if summary.get("shadow_predictions_total", 0) != 0:
-                  raise SystemExit("Zero settled rows despite existing frozen shadow predictions")
-              print("No eligible pre-deadline races yet; strict shadow is idle and will retry on the next schedule.")
+              print(
+                  "No settled paired races yet; frozen pre-deadline shadow predictions "
+                  "remain pending and will be evaluated after results settle."
+              )
           print(json.dumps(summary, ensure_ascii=False, indent=2))
           PY
       - name: Commit append-only strict shadow and scorecard
