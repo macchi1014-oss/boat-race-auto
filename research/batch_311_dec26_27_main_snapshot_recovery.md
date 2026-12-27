@@ -42,7 +42,7 @@ The selected set is the six tickets stored in the latest pre-deadline snapshot. 
 | Date | Races | Rank baseline hits | Baseline hit rate | Baseline return | Baseline ROI | Selected hits | Selected hit rate | Selected return | Selected ROI |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Dec26 | 144 | 28 | 19.44% | ¥72,600 | 84.03% | 47 | 32.64% | ¥85,100 | 98.50% |
-| Dec27 | 192 | 38 | 19.79% | ¥82,180 | 19.79% | 49 | 25.52% | ¥60,260 | 52.31% |
+| Dec27 | 192 | 38 | 19.79% | ¥82,180 | 71.34% | 49 | 25.52% | ¥60,260 | 52.31% |
 | Total | 336 | 66 | 19.64% | ¥154,780 | 76.78% | 96 | 28.57% | ¥145,360 | 72.10% |
 
 Total stake was ¥201,600. Rank baseline profit was -¥46,820; selected-ticket profit was -¥56,240. Selected hit rate improved by 8.93 percentage points, but selected ROI was 4.67 points lower. Selected hit rate was higher on both dates; selected ROI was higher on Dec26 and lower on Dec27.
