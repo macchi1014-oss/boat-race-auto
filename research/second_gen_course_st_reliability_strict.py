@@ -3,7 +3,14 @@
 import csv
 import json
 import os
+import sys
+from pathlib import Path
 from collections import defaultdict
+
+# Running a script from research/ puts that directory, not the repository root,
+# on sys.path. Add the root so the shared backtest engine can be imported.
+REPO_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO_ROOT))
 
 import second_gen_backtest as engine
 
@@ -41,16 +48,14 @@ def picks(boats, field=None):
     top = sorted(scores, key=lambda lane: (-scores[lane], int(lane)))[:4]
     combos = []
     for first, second, third in permutations(top, 3):
-        combos.append((scores[first] * 3 + scores[second] * 2 + scores[third],
-                       first, second, third))
+        combos.append((scores[first] * 3 + scores[second] * 2 + scores[third], first, second, third))
     combos.sort(key=lambda x: (-x[0], int(x[1]), int(x[2]), int(x[3])))
     main = combos[:3]
     if len(main) != 3:
         return None
     axis = main[0][1]
     main_set = {tuple(x[1:]) for x in main}
-    backup = [x for x in combos
-              if x[1] != axis and tuple(x[1:]) not in main_set][:3]
+    backup = [x for x in combos if x[1] != axis and tuple(x[1:]) not in main_set][:3]
     tickets = [tuple(x[1:]) for x in main + backup]
     if len(backup) != 3 or len(set(tickets)) != 6:
         return None
@@ -111,7 +116,6 @@ def main():
                 boat.update(engine.historical_features(racer, course, stats))
                 overall_st = engine.number(boat.get("overall_avg_st"))
                 course_st = engine.number(boat.get("course_avg_st"))
-                # Use valid ST observations, not course starts.
                 st_observations = engine.number(boat.get("course_st_observations")) or 0
                 boat["course_st_raw_policy"] = course_st
                 for k in (2, 5, 10, 20):
@@ -119,8 +123,6 @@ def main():
                         boat[f"course_st_k{k}"] = (course_st * st_observations + overall_st * k) / (st_observations + k)
                     else:
                         boat[f"course_st_k{k}"] = course_st if course_st is not None else overall_st
-                # Fallback policy: use course ST where available, otherwise overall prior ST;
-                # shrink course estimates toward overall ST according to course sample count.
                 if overall_st is not None:
                     boat["course_st_fallback_k5"] = (
                         (course_st * st_observations + overall_st * 5) / (st_observations + 5)
@@ -157,7 +159,6 @@ def main():
                     "payout_yen": int(payout) if payout is not None else "",
                 })
         output.extend(daily_rows)
-        # Update history only after all races on this date have been evaluated.
         for _key, rows in by_date[date]:
             for row in rows:
                 racer = str(row.get("racer_number", ""))
