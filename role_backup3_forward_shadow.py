@@ -258,6 +258,7 @@ def main():
     if new_rows:
         existing.extend(new_rows)
         existing.sort(key=lambda r: (r["date"], int(r["stadium_number"]), int(r["race_number"])))
+    if not SHADOW.exists() or new_rows:
         write_rows(SHADOW, FIELDS, existing)
 
     result_map = {base.key(r.get("date"), r.get("stadium_number"), r.get("race_number")): r for r in results}
@@ -293,6 +294,7 @@ def main():
             eval_keys.add(ek)
     if evaluated:
         evaluated.sort(key=lambda r: (r["date"], int(r["stadium_number"]), int(r["race_number"]), r["policy"]))
+    if not EVALUATION.exists() or evaluated:
         write_rows(EVALUATION, EVAL_FIELDS, evaluated)
 
     by_policy = {p: [r for r in evaluated if r["policy"] == p] for p in POLICIES}
