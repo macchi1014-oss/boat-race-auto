@@ -74,19 +74,30 @@ jobs:
             research/preview_course_replay.json
           if-no-files-found: error
           retention-days: 14
-      - name: Publish outputs to research branch
+
+  publish:
+    needs: replay
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: research/multi-team-pilot
+      - uses: actions/download-artifact@v4
+        with:
+          name: preview-course-replay-output
+          path: replay-output
+      - name: Publish from a clean research-branch checkout
         run: |
-          cp research/preview_course_replay.csv /tmp/preview_course_replay.csv
-          cp research/preview_course_replay.json /tmp/preview_course_replay.json
-          git fetch origin research/multi-team-pilot
-          # Python replay may modify tracked bytecode; preserve the generated outputs in /tmp,
-          # then stash workspace changes before switching branches.
-          git stash push --include-untracked -m "temporary replay workspace before publish" || true
-          git switch -C research/multi-team-pilot origin/research/multi-team-pilot
-          cp /tmp/preview_course_replay.csv research/preview_course_replay.csv
-          cp /tmp/preview_course_replay.json research/preview_course_replay.json
+          mkdir -p research
+          cp replay-output/preview_course_replay.csv research/preview_course_replay.csv
+          cp replay-output/preview_course_replay.json research/preview_course_replay.json
           git config user.name github-actions[bot]
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
           git add research/preview_course_replay.csv research/preview_course_replay.json
-          git commit -m "Run timestamp-gated preview course replay" || echo "No replay output changes"
-          git push origin research/multi-team-pilot
+          if git diff --cached --quiet; then
+            echo "Research replay outputs are unchanged."
+          else
+            git commit -m "Publish timestamp-gated preview course replay outputs"
+            git push origin HEAD:research/multi-team-pilot
+          fi
