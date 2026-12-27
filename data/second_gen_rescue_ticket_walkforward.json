@@ -5,31 +5,31 @@
   "same_day_results_excluded_from_rule_selection": true,
   "six_tickets_fixed": true,
   "method": "Select rescue feature rule using prior-date missed-winner recovery rate. On each test date, keep main three and two strongest existing backups, replace the weakest backup with the highest-ranked unique trifecta containing the selected outsider. Compare paired six-ticket hit rate, high-payout hits and ROI.",
-  "paired_races": 1820,
-  "fold_count": 29,
+  "paired_races": 1845,
+  "fold_count": 30,
   "selected_rule_frequency": {
     "boat_top_2_percent+motor_top_2_percent": 11,
-    "motor_top_2_percent+average_start_timing": 18
+    "motor_top_2_percent+average_start_timing": 19
   },
   "baseline": {
-    "races": 1820,
-    "hits": 343,
-    "hit_rate_percent": 18.85,
+    "races": 1845,
+    "hits": 347,
+    "hit_rate_percent": 18.81,
     "high_payout_hits_10000_plus": 9,
-    "stake_yen": 1092000,
-    "return_yen": 642170,
-    "profit_yen": -449830,
-    "roi_percent": 58.81
+    "stake_yen": 1107000,
+    "return_yen": 649810,
+    "profit_yen": -457190,
+    "roi_percent": 58.7
   },
   "rescue_ticket_policy": {
-    "races": 1820,
-    "hits": 342,
-    "hit_rate_percent": 18.79,
+    "races": 1845,
+    "hits": 345,
+    "hit_rate_percent": 18.7,
     "high_payout_hits_10000_plus": 6,
-    "stake_yen": 1092000,
-    "return_yen": 620170,
-    "profit_yen": -471830,
-    "roi_percent": 56.79
+    "stake_yen": 1107000,
+    "return_yen": 621890,
+    "profit_yen": -485110,
+    "roi_percent": 56.18
   },
   "folds": [
     {
@@ -901,6 +901,36 @@
         "roi_percent": 69.76
       },
       "rescue_tickets_available": 42
+    },
+    {
+      "test_date": "2026-12-27",
+      "train_end": "2026-12-26",
+      "train_misses": 1856,
+      "selected_rule": [
+        "motor_top_2_percent",
+        "average_start_timing"
+      ],
+      "test_baseline": {
+        "races": 25,
+        "hits": 4,
+        "hit_rate_percent": 16.0,
+        "high_payout_hits_10000_plus": 0,
+        "stake_yen": 15000,
+        "return_yen": 7640,
+        "profit_yen": -7360,
+        "roi_percent": 50.93
+      },
+      "test_rescue": {
+        "races": 25,
+        "hits": 3,
+        "hit_rate_percent": 12.0,
+        "high_payout_hits_10000_plus": 0,
+        "stake_yen": 15000,
+        "return_yen": 1720,
+        "profit_yen": -13280,
+        "roi_percent": 11.47
+      },
+      "rescue_tickets_available": 25
     }
   ],
   "caveats": [
