@@ -71,3 +71,17 @@ Continue collecting pre-deadline frozen prospective rows for the course-ST and m
 - explicit check that any candidate is not merely shifting wins from main to backup or vice versa.
 
 No production changes are authorized by this report.
+
+
+## Main vs backup split
+
+A supplementary check decomposed the six-ticket result into the three main tickets and three backup tickets, using the same settled paired race cohorts.
+
+| Candidate | Ticket group | Baseline hits / rate | Candidate hits / rate | Baseline ROI | Candidate ROI |
+|---|---|---:|---:|---:|---:|
+| Course ST raw | Main 3 | 325 / 8.75% | 356 / 9.59% | 57.92% | 66.54% |
+| Course ST raw | Backup 3 | 275 / 7.41% | 276 / 7.43% | 67.76% | 72.13% |
+| Motor replacement | Main 3 | 265 / 8.56% | 311 / 10.05% | 59.42% | 61.46% |
+| Motor replacement | Backup 3 | 233 / 7.53% | 234 / 7.56% | 67.73% | 67.84% |
+
+The six-ticket hit gains are concentrated almost entirely in the main-three group for both candidates. Backup hit rates are essentially unchanged. This argues against the apparent six-ticket improvement being merely a transfer of hits from backup to main; rather, the candidate mainly changes the main ticket set. It does not establish profitability, and the same ROI/uncertainty caveats still apply.
