@@ -168,7 +168,11 @@ def main():
                     "feature_available_boats": active,
                     "payout_yen": int(payout) if payout is not None else "",
                 })
-        output.extend(daily_rows)
+        # Keep only races with a prediction from every policy. Equal row counts
+        # alone do not prove that policies were evaluated on identical race keys.
+        daily_by_policy = {row["policy"]: row for row in daily_rows}
+        if all(policy in daily_by_policy for policy in POLICIES):
+            output.extend(daily_by_policy[policy] for policy in POLICIES)
         # Update history only after all races on this date have been evaluated.
         for _key, rows in by_date[date]:
             for row in rows:
@@ -192,6 +196,7 @@ def main():
         "current_race_results_used_only_for_evaluation": True,
         "method": "Compare baseline, strict snapshot-course raw ST, timestamp-gated preview-course raw ST, and timestamp-gated preview-course k=5 ST. Preview course is accepted only for values 1-6 with snapshot_captured_at present and snapshot_minutes_before_deadline > 0; no lane fallback.",
         "paired_races": len(output) // len(POLICIES), "policies": POLICIES,
+        "paired_race_keys_identical": True,
         "policy_row_counts": {p: len([r for r in output if r["policy"] == p]) for p in POLICIES},
         "results": {p: summarize([r for r in output if r["policy"] == p]) for p in POLICIES},
         "caveat": "Retrospective short-window research only; all policies are hypothetical six-ticket x 100 yen and must pass forward validation before any production consideration."
