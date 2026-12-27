@@ -227,6 +227,25 @@ def main():
         else:
             daily[d]["tie"] += 1
 
+    date_level_metrics = {}
+    leave_one_date_out = {}
+    for d in dates:
+        day_rows = [x for x in enriched if x["date"] == d]
+        day_base = metrics(day_rows, arm_name(0.0))
+        day_primary = metrics(day_rows, arm_name(PRIMARY))
+        date_level_metrics[d] = {
+            "races": len(day_rows),
+            "baseline": day_base,
+            "primary": day_primary,
+            "primary_minus_baseline": diff_metrics(day_rows, arm_name(PRIMARY), arm_name(0.0)),
+        }
+        remaining = [x for x in enriched if x["date"] != d]
+        leave_one_date_out[d] = {
+            "omitted_date": d,
+            "remaining_dates": sorted({x["date"] for x in remaining}),
+            "remaining": summarize(remaining),
+        }
+
     report = {
         "research_only": True, "live_predictions_unchanged": True,
         "eligibility": {
@@ -239,6 +258,8 @@ def main():
         "train_period": summarize([x for x in enriched if x["date"] in train_dates]),
         "holdout_period": summarize([x for x in enriched if x["date"] in holdout_dates]),
         "date_hit_comparison": dict(daily),
+        "date_level_metrics": date_level_metrics,
+        "leave_one_date_out_primary_vs_baseline": leave_one_date_out,
         "primary_vs_baseline_date_cluster_bootstrap_all": paired_bootstrap(
             enriched, arm_name(PRIMARY), arm_name(0.0), SEED),
         "primary_vs_baseline_date_cluster_bootstrap_holdout": paired_bootstrap(
