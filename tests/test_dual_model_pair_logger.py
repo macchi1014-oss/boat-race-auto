@@ -67,7 +67,7 @@ class DualPairLoggerTests(unittest.TestCase):
             seen.append(("pl", id(payload)))
             return self.pl
         with patch.object(logger.live_logic, "predict_race", side_effect=rank), \
-             patch.object(logger.live_logic, "race_with_official_beforeinfo", return_value=self.race), \\
+             patch.object(logger.live_logic, "race_with_official_beforeinfo", return_value=self.race), \
              patch.object(logger, "predict_probability_race", side_effect=pl):
             logger.build_pair_record(self.item, {}, generated_at=self.now)
         self.assertEqual(seen[0][1], seen[1][1])
