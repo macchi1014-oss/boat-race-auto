@@ -69,7 +69,7 @@ class DualPairCaptureTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             records, skipped = capture.collect_items(payload, self.now, directory, {}, {})
         self.assertEqual(records, [])
-        self.assertEqual(skipped["invalid_or_settled"], 1)
+        self.assertEqual(skipped["settled"], 1)
 
 if __name__ == "__main__":
     unittest.main()
