@@ -41,7 +41,7 @@ class DualPairLoggerTests(unittest.TestCase):
         self.rank_tuple = (
             "1-2-3;1-3-2;1-2-4",
             "2-1-3;2-3-1;3-1-2",
-        ) + (None,) * 9
+        ) + (None,) * 6 + ("legacy_rank_points_full24_v1", None, None)
 
     def test_pair_uses_one_frozen_input_and_keeps_models_separate(self):
         with patch.object(logger.live_logic, "predict_race", return_value=self.rank_tuple), \
