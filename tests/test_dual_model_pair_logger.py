@@ -85,6 +85,16 @@ class DualPairLoggerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "post-outcome"):
             logger.build_pair_record(self.item, {}, generated_at=self.now)
 
+    def test_accepts_null_result_placeholders_before_settlement(self):
+        self.item["race"]["result"] = {
+            "racers": {str(i): {"place_number": None} for i in range(1, 7)}
+        }
+        with patch.object(logger.live_logic, "predict_race", return_value=self.rank_tuple), \
+             patch.object(logger.live_logic, "race_with_official_beforeinfo", return_value=self.race), \
+             patch.object(logger, "predict_probability_race", return_value=self.pl):
+            row = logger.build_pair_record(self.item, {}, generated_at=self.now)
+        self.assertTrue(row["same_frozen_input_for_both_models"])
+
     def test_rejects_duplicate_tickets(self):
         with self.assertRaisesRegex(ValueError, "unique"):
             logger.validate_tickets(
