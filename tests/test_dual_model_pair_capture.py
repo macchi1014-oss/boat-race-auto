@@ -45,7 +45,7 @@ class DualPairCaptureTests(unittest.TestCase):
     def test_skips_race_already_present_in_prior_pair_file(self):
         with tempfile.TemporaryDirectory() as directory:
             old = Path(directory) / "dual_prediction_pairs_20261229_095000.jsonl"
-            old.write_text(json.dumps({"date": "2026-12-29", "stadium_number": "1", "race_number": "1"}) + "\\n", encoding="utf-8")
+            old.write_text(json.dumps({"date": "2026-12-29", "stadium_number": "1", "race_number": "1"}) + chr(10), encoding="utf-8")
             with patch.object(capture, "build_pair_record") as builder:
                 records, skipped = capture.collect_items(self.payload, self.now, directory, {}, {})
             self.assertEqual(records, [])
