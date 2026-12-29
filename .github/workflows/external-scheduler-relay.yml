@@ -25,7 +25,14 @@ jobs:
           echo "UTC minute: $minute"
 
           gh workflow run near-deadline-snapshot.yml --repo "$GH_REPO" --ref main
-          gh workflow run research-paired-model-capture.yml --repo "$GH_REPO" --ref main
+
+          jst_hour=$(TZ=Asia/Tokyo date +%H)
+          if [ "$jst_hour" -ge 7 ] && [ "$jst_hour" -le 22 ]; then
+            gh workflow run research-paired-model-capture.yml --repo "$GH_REPO" --ref main
+            echo "Dispatched paired research capture during JST daytime window."
+          else
+            echo "Skipped paired research capture outside JST 07:00-22:59."
+          fi
 
           if [ "$((10#$minute % 15))" -eq 0 ]; then
             gh workflow run main.yml --repo "$GH_REPO" --ref main
