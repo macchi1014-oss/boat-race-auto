@@ -1,7 +1,12 @@
 import unittest
-from entry_course_trifecta_shadow import (infer_course_distribution, infer_course_distributions_from_index, empty_history_index, add_history_row, norm_changed, vector_from_snapshot)
+from entry_course_trifecta_shadow import (infer_course_distribution, infer_course_distributions_from_index, empty_history_index, add_history_row, norm_changed, vector_from_snapshot, snapshot_match_delta_minutes)
 
 class EntryCourseTrifectaShadowTests(unittest.TestCase):
+    def test_snapshot_match_accepts_only_pre_prediction_snapshot_within_window(self):
+        self.assertEqual(snapshot_match_delta_minutes("2026-12-30T09:58:00", "2026-12-30T10:00:00"), 2.0)
+        self.assertIsNone(snapshot_match_delta_minutes("2026-12-30T10:01:00", "2026-12-30T10:00:00"))
+        self.assertIsNone(snapshot_match_delta_minutes("2026-12-30T09:54:59", "2026-12-30T10:00:00"))
+
     def test_conditional_distribution_excludes_entry(self):
         p = norm_changed([10, 0, 2, 0, 0, 0], 1)
         self.assertEqual(p[0], 0.0)
