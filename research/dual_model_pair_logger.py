@@ -69,6 +69,14 @@ def build_pair_record(item, model, generated_at=None):
     if any(key not in item for key in required):
         raise ValueError("Each item requires date, stadium_number, race_number, race")
     race = item["race"]
+    # Cross-check wrapper identity against the payload whenever the source provides it.
+    for key in ("date", "stadium_number", "race_number"):
+        wrapper_value = str(item.get(key, "")).strip()
+        if not wrapper_value:
+            raise ValueError(f"Race wrapper has empty identity field: {key}")
+        payload_value = race.get(key)
+        if payload_value not in (None, "") and str(payload_value).strip() != wrapper_value:
+            raise ValueError(f"Race wrapper/payload identity mismatch: {key}")
     if race.get("result"):
         raise ValueError("Refusing post-outcome race payload: race.result is populated")
 
