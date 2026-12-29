@@ -64,6 +64,25 @@ def course_mask(pl_result):
     return mask, count
 
 
+def has_settled_result(race):
+    """Return True only when an actual outcome is populated.
+
+    The official API may include a result object with null place_number
+    placeholders before settlement. Do not reject those pre-race payloads.
+    """
+    result = race.get("result") or {}
+    result_racers = result.get("racers") or {}
+    if any(
+        (racer or {}).get("place_number") not in (None, "")
+        for racer in result_racers.values()
+    ):
+        return True
+    # Also reject explicit outcome fields used by alternate/API-normalized payloads.
+    return any(result.get(key) not in (None, "", [], {}) for key in (
+        "winner", "winning_combination", "trifecta", "winning_ticket",
+    ))
+
+
 def build_pair_record(item, model, generated_at=None):
     required = ("date", "stadium_number", "race_number", "race")
     if any(key not in item for key in required):
@@ -77,7 +96,7 @@ def build_pair_record(item, model, generated_at=None):
         payload_value = race.get(key)
         if payload_value not in (None, "") and str(payload_value).strip() != wrapper_value:
             raise ValueError(f"Race wrapper/payload identity mismatch: {key}")
-    if race.get("result"):
+    if has_settled_result(race):
         raise ValueError("Refusing post-outcome race payload: race.result is populated")
 
     now = generated_at or datetime.now(JST)
