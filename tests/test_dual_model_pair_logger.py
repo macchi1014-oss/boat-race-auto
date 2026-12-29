@@ -49,6 +49,7 @@ class DualPairLoggerTests(unittest.TestCase):
              patch.object(logger, "predict_probability_race", return_value=self.pl):
             row = logger.build_pair_record(self.item, {}, generated_at=self.now)
         self.assertEqual(row["schema_version"], "dual_prediction_pair_v1")
+        self.assertEqual(row["rank_model_version"], "legacy_rank_points_full24_v1")
         self.assertEqual(row["rank_main_candidates"], row["pl_main_candidates"])
         self.assertEqual(row["rank_backup_candidates"], row["pl_backup_candidates"])
         self.assertEqual(row["course_known_count"], 0)
@@ -56,6 +57,20 @@ class DualPairLoggerTests(unittest.TestCase):
         self.assertEqual(len(row["input_sha256"]), 64)
         self.assertTrue(row["same_frozen_input_for_both_models"])
         self.assertTrue(row["rank_six_unique"] and row["pl_six_unique"])
+
+    def test_both_predictors_receive_identical_enriched_object(self):
+        seen = []
+        def rank(payload):
+            seen.append(("rank", id(payload)))
+            return self.rank_tuple
+        def pl(payload, model=None):
+            seen.append(("pl", id(payload)))
+            return self.pl
+        with patch.object(logger.live_logic, "predict_race", side_effect=rank), \\
+             patch.object(logger.live_logic, "race_with_official_beforeinfo", return_value=self.race), \\
+             patch.object(logger, "predict_probability_race", side_effect=pl):
+            logger.build_pair_record(self.item, {}, generated_at=self.now)
+        self.assertEqual(seen[0][1], seen[1][1])
 
     def test_rejects_post_outcome_payload(self):
         self.item["race"]["result"] = {"winner": "1-2-3"}
