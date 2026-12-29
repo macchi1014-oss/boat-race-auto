@@ -23,6 +23,7 @@ on:
       - 'first_axis_swap_portfolio.py'
       - 'test_first_axis_swap_portfolio.py'
       - 'second_gen_risk_audit.py'
+      - 'racer_top3_residual_forward.py'
   workflow_dispatch:
   schedule:
     # 05:15 JST daily; research-only and artifact-based.
@@ -81,6 +82,12 @@ jobs:
             outputs: |
               data/second_gen_risk_audit.json
               data/second_gen_risk_audit_daily.csv
+          - team: Racer top-three residual validation
+            id: racer-top3-residual
+            script: racer_top3_residual_forward.py
+            outputs: |
+              data/racer_top3_residual_forward.json
+              data/racer_top3_residual_forward.csv
 
     steps:
       - name: Checkout frozen repository revision
@@ -173,7 +180,8 @@ jobs:
               {"id":"racer-form","artifact":"research-team-racer-form"},
               {"id":"race-flow","artifact":"research-team-race-flow"},
               {"id":"axis-reliability","artifact":"research-team-axis-reliability"},
-              {"id":"risk-robustness","artifact":"research-team-risk-robustness"}
+              {"id":"risk-robustness","artifact":"research-team-risk-robustness"},
+              {"id":"racer-top3-residual","artifact":"research-team-racer-top3-residual"}
             ],
             "interpretation": "Each team is isolated. A failed team is incomplete, not evidence against its hypothesis. This pilot does not automatically combine results or alter production."
           }
