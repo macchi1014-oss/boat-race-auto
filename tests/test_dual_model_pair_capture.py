@@ -21,9 +21,10 @@ class DualPairCaptureTests(unittest.TestCase):
             input_path = Path(directory) / "today.json"
             input_path.write_text(json.dumps(self.payload), encoding="utf-8")
             expected = {"date": "2026-12-29", "stadium_number": "1", "race_number": "1"}
-            with patch.object(capture, "load_model", return_value={}), \\
-                 patch.object(capture.live_logic, "load_official_beforeinfo_map", return_value={}), \\
-                 patch.object(capture, "build_pair_record", return_value=expected):
+            with patch.object(capture, "load_model", return_value={}):
+                with patch.object(capture.live_logic, "load_official_beforeinfo_map", return_value={}):
+                    with patch.object(capture, "build_pair_record", return_value=expected):
+                        result = capture.capture(input_path, directory, now=self.now)
                 result = capture.capture(input_path, directory, now=self.now)
             self.assertEqual(result["records_written"], 1)
             output = Path(result["output"])
