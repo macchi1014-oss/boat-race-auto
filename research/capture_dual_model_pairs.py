@@ -9,6 +9,13 @@ import json
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
+import sys
+
+# Running this file directly sets sys.path[0] to research/, not the repository root.
+# Add the root explicitly so main.py and the research package resolve in GitHub Actions.
+REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 
 import main as live_logic
 from research.dual_model_pair_logger import build_pair_record, canonical_json
