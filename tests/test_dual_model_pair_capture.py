@@ -25,7 +25,6 @@ class DualPairCaptureTests(unittest.TestCase):
                 with patch.object(capture.live_logic, "load_official_beforeinfo_map", return_value={}):
                     with patch.object(capture, "build_pair_record", return_value=expected):
                         result = capture.capture(input_path, directory, now=self.now)
-                result = capture.capture(input_path, directory, now=self.now)
             self.assertEqual(result["records_written"], 1)
             output = Path(result["output"])
             rows = [json.loads(x) for x in output.read_text(encoding="utf-8").splitlines()]
