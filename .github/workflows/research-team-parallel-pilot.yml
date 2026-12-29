@@ -24,6 +24,7 @@ on:
       - 'test_first_axis_swap_portfolio.py'
       - 'second_gen_risk_audit.py'
       - 'racer_top3_residual_forward.py'
+      - 'racer_top3_residual_cluster_audit.py'
   workflow_dispatch:
   schedule:
     # 05:15 JST daily; research-only and artifact-based.
@@ -88,6 +89,8 @@ jobs:
             outputs: |
               data/racer_top3_residual_forward.json
               data/racer_top3_residual_forward.csv
+              data/racer_top3_residual_cluster_audit.json
+              data/racer_top3_residual_daily_audit.csv
 
     steps:
       - name: Checkout frozen repository revision
@@ -111,6 +114,10 @@ jobs:
         run: |
           python -m py_compile "${{ matrix.script }}"
           python "${{ matrix.script }}"
+          if [ "${{ matrix.id }}" = "racer-top3-residual" ]; then
+            python -m py_compile racer_top3_residual_cluster_audit.py
+            python racer_top3_residual_cluster_audit.py
+          fi
           if [ "${{ matrix.id }}" = "race-flow" ]; then
             python -m py_compile entry_course_change_shadow.py
             python entry_course_change_shadow.py
