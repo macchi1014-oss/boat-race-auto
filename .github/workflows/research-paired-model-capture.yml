@@ -1,0 +1,127 @@
+name: Research Only — Paired Model Capture
+run-name: Research Paired Capture — ${{ github.event_name }}
+
+on:
+  schedule:
+    # 07:02–22:57 JST, every five minutes (GitHub cron uses UTC).
+    - cron: '2-57/5 22-23,0-13 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Share the writer lock with the existing research-branch data collector.
+# This workflow never runs main.py and never writes to the main branch.
+concurrency:
+  group: research-forward-capture
+  cancel-in-progress: false
+
+jobs:
+  paired-capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout research branch only
+        uses: actions/checkout@v4
+        with:
+          ref: research/multi-team-pilot
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Import same-day official beforeinfo snapshots from main
+        run: |
+          git fetch --no-tags --depth=1 origin main
+          today=$(TZ=Asia/Tokyo date +%Y%m%d)
+          git ls-tree -r --name-only FETCH_HEAD data/snapshots/official | grep -E "/${today}\\.part[0-9]{3}\\.jsonl$" > /tmp/today-official-files.txt || true
+          while IFS= read -r file; do
+            [ -n "$file" ] || continue
+            mkdir -p "$(dirname "$file")"
+            git show "FETCH_HEAD:$file" > "$file"
+          done < /tmp/today-official-files.txt
+          echo "Imported $(wc -l < /tmp/today-official-files.txt) same-day official snapshot partitions."
+          python research/import_official_snapshots.py
+
+      - name: Fetch current official race program
+        run: |
+          curl --fail --silent --show-error --location \
+            https://boatraceopenapi.github.io/api/v1/today.json \
+            --output /tmp/boat-race-today.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          payload = json.loads(Path("/tmp/boat-race-today.json").read_text(encoding="utf-8"))
+          programs = payload.get("programs") or {}
+          if not isinstance(programs.get("stadiums"), dict):
+              raise SystemExit("Official API payload has no programs.stadiums mapping")
+          print("Official API payload validated; stadiums:", len(programs["stadiums"]))
+          PY
+
+      - name: Capture paired predictions in fixed 12–20 minute window
+        run: |
+          python -m py_compile research/dual_model_pair_logger.py research/capture_dual_model_pairs.py
+          python research/capture_dual_model_pairs.py \
+            --input /tmp/boat-race-today.json \
+            --output-dir data \
+            --model data/trifecta_probability_model.json | tee /tmp/pair-capture-result.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          result = json.loads(Path("/tmp/pair-capture-result.json").read_text(encoding="utf-8"))
+          if result.get("research_only") is not True:
+              raise SystemExit("Capture did not declare research_only")
+          print(json.dumps(result, ensure_ascii=False))
+          PY
+
+      - name: Validate newly created frozen pair files
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          files = sorted(Path("data").glob("dual_prediction_pairs_*.jsonl"))
+          new_files = [p for p in files if not __import__("subprocess").run(
+              ["git", "ls-files", "--error-unmatch", str(p)],
+              stdout=__import__("subprocess").DEVNULL,
+              stderr=__import__("subprocess").DEVNULL).returncode == 0]
+          # Existing files are already tracked; only validate untracked new capture files here.
+          if not new_files:
+              print("No new eligible races in this five-minute window.")
+              raise SystemExit(0)
+          count = 0
+          for path in new_files:
+              for line in path.read_text(encoding="utf-8").splitlines():
+                  row = json.loads(line)
+                  if row.get("research_only") is not True or row.get("same_frozen_input_for_both_models") is not True:
+                      raise SystemExit(f"Unsafe or unpaired record: {path}")
+                  if row.get("rank_six_unique") is not True or row.get("pl_six_unique") is not True:
+                      raise SystemExit(f"Ticket uniqueness validation failed: {path}")
+                  if not 12.0 <= float(row.get("capture_minutes_before_deadline", -1)) <= 20.0:
+                      raise SystemExit(f"Record outside fixed capture window: {path}")
+                  count += 1
+          if count == 0:
+              raise SystemExit("New capture files contain no records")
+          print(f"Validated {count} new paired records.")
+          PY
+
+      - name: Commit new paired records to research branch only
+        run: |
+          mapfile -t files < <(git ls-files --others --exclude-standard 'data/dual_prediction_pairs_*.jsonl')
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "No new paired records to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- "${files[@]}"
+          git commit -m "Capture frozen rank and PL prediction pairs"
+          git fetch origin research/multi-team-pilot
+          git rebase origin/research/multi-team-pilot
+          git push origin HEAD:refs/heads/research/multi-team-pilot
