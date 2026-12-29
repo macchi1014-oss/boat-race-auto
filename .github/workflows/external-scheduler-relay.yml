@@ -25,6 +25,7 @@ jobs:
           echo "UTC minute: $minute"
 
           gh workflow run near-deadline-snapshot.yml --repo "$GH_REPO" --ref main
+          gh workflow run research-paired-model-capture.yml --repo "$GH_REPO" --ref main
 
           if [ "$((10#$minute % 15))" -eq 0 ]; then
             gh workflow run main.yml --repo "$GH_REPO" --ref main
