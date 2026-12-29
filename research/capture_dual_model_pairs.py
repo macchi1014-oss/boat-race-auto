@@ -42,12 +42,34 @@ def existing_race_keys(output_dir):
     return keys
 
 
+def has_settled_result(race):
+    """A result object may exist with null placeholders before settlement.
+
+    Treat the race as settled only when at least one official finishing place
+    is populated. The API schema documents null place_number values for races
+    that were not held.
+    """
+    result = race.get("result") or {}
+    result_racers = result.get("racers") or {}
+    return any(
+        (racer or {}).get("place_number") not in (None, "")
+        for racer in result_racers.values()
+    )
+
+
 def collect_items(payload, now, output_dir, model, official_map):
     programs = payload.get("programs") or {}
     stadiums = programs.get("stadiums") or {}
     captured_keys = existing_race_keys(output_dir)
     records = []
-    skipped = {"outside_window": 0, "already_captured": 0, "invalid_or_settled": 0}
+    skipped = {
+        "outside_window": 0,
+        "already_captured": 0,
+        "missing_deadline": 0,
+        "deadline_passed": 0,
+        "settled": 0,
+        "incomplete_racers": 0,
+    }
 
     for stadium_number, stadium in stadiums.items():
         for race_number, race in (stadium.get("races") or {}).items():
@@ -57,15 +79,21 @@ def collect_items(payload, now, output_dir, model, official_map):
                 skipped["already_captured"] += 1
                 continue
             deadline = live_logic.parse_deadline(race.get("closed_at"))
-            if deadline is None or deadline <= now or race.get("result"):
-                skipped["invalid_or_settled"] += 1
+            if deadline is None:
+                skipped["missing_deadline"] += 1
+                continue
+            if deadline <= now:
+                skipped["deadline_passed"] += 1
+                continue
+            if has_settled_result(race):
+                skipped["settled"] += 1
                 continue
             minutes_left = (deadline - now).total_seconds() / 60.0
             if not MINUTES_LEFT <= minutes_left <= MAX_MINUTES_LEFT:
                 skipped["outside_window"] += 1
                 continue
             if len(race.get("racers") or {}) != 6:
-                skipped["invalid_or_settled"] += 1
+                skipped["incomplete_racers"] += 1
                 continue
 
             item = {
