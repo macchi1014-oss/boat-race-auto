@@ -1,3 +1,6 @@
+import json
+import tempfile
+from pathlib import Path
 import unittest
 from datetime import datetime, timedelta
 from unittest.mock import patch
@@ -95,6 +98,31 @@ class DualPairLoggerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "already passed"):
             logger.build_pair_record(self.item, {}, generated_at=self.now)
 
+
+    def test_cli_writes_jsonl_once_and_preserves_record(self):
+        with tempfile.TemporaryDirectory() as directory:
+            input_path = Path(directory) / "input.json"
+            output_path = Path(directory) / "pairs.jsonl"
+            input_path.write_text(json.dumps({"races": [self.item]}), encoding="utf-8")
+            expected = {"schema_version": "dual_prediction_pair_v1", "date": "2026-12-29"}
+            with patch("sys.argv", ["dual_model_pair_logger", "--input", str(input_path),
+                                    "--output", str(output_path)]), \
+                 patch.object(logger, "load_model", return_value={}), \
+                 patch.object(logger, "build_pair_record", return_value=expected):
+                logger.main()
+            self.assertEqual(json.loads(output_path.read_text(encoding="utf-8")), expected)
+
+    def test_cli_refuses_to_overwrite_existing_frozen_output(self):
+        with tempfile.TemporaryDirectory() as directory:
+            input_path = Path(directory) / "input.json"
+            output_path = Path(directory) / "pairs.jsonl"
+            input_path.write_text(json.dumps({"races": [self.item]}), encoding="utf-8")
+            output_path.write_text("immutable\n", encoding="utf-8")
+            with patch("sys.argv", ["dual_model_pair_logger", "--input", str(input_path),
+                                    "--output", str(output_path)]):
+                with self.assertRaises(SystemExit):
+                    logger.main()
+            self.assertEqual(output_path.read_text(encoding="utf-8"), "immutable\n")
 
 if __name__ == "__main__":
     unittest.main()
