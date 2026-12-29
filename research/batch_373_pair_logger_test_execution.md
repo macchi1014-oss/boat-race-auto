@@ -6,11 +6,11 @@ Status: unit tests passed; prospective pair capture not yet established; HOLD.
 
 ## Work completed
 
-1. Rechecked the exact research-branch Actions run for commit `0098b3bf4992915eaa0e84209eff54810dccba7f`.
+1. Rechecked the exact research-branch Actions run for commit `82864cd061cb67f3659aa2ad6282166d2ca53f6d`.
 2. `Prediction Logic Tests` completed successfully:
-   - 54 tests ran.
-   - All 54 passed.
-   - The six `test_dual_model_pair_logger` cases all passed, including identical enriched input identity, separate six-ticket portfolios, race-key mismatch rejection, duplicate rejection, passed-deadline rejection, and post-outcome rejection.
+   - 56 tests ran.
+   - All 56 passed.
+   - The eight `test_dual_model_pair_logger` cases all passed, including identical enriched input identity, separate six-ticket portfolios, race-key mismatch rejection, duplicate rejection, passed-deadline rejection, post-outcome rejection, create-once JSONL writing, and refusal to overwrite an existing frozen output.
 3. `Snapshot Storage Migration Checks` completed successfully:
    - Python compile checks passed.
    - Migration preflight found no unreviewed legacy snapshot readers.
@@ -25,7 +25,7 @@ Status: unit tests passed; prospective pair capture not yet established; HOLD.
 
 - No `dual_prediction_pairs_*.jsonl` or similarly named frozen paired-capture file exists in the current research-branch `data/` directory listing. Therefore no same-time prospective rank-vs-PL cohort has yet been produced.
 - No new hit-rate, return, ROI, or calibration result can be calculated from this test run.
-- The logger's CLI exclusive-create JSONL write path is implemented. Two additional CLI tests have now been added to verify one-time JSONL creation and refusal to overwrite an existing frozen output; their CI result is pending. No real pre-deadline source payload has yet been captured.
+- The logger's CLI exclusive-create JSONL write path is implemented and both CLI tests passed. A separate fixed-window capture runner is being developed; no real pre-deadline source payload has yet been captured.
 - Wrapper date/stadium/race identity is now cross-checked against the race payload's corresponding fields whenever those fields are present; mismatches are rejected and covered by a passing test.
 - Existing branch-provenance caution remains: the 2026-12-29 morning audit recorded PR #44 as Draft/unmerged and the research branch as substantially diverged from main. Keep all work on the research branch; do not merge, rebase, reset, force-push, or change production workflows as part of this batch.
 
@@ -34,7 +34,7 @@ Status: unit tests passed; prospective pair capture not yet established; HOLD.
 **HOLD — software test gate passed, prediction evaluation gate not met.**
 
 The logger is now unit-tested successfully, but it has not yet created a prospective frozen paired cohort. The next valid comparison must:
-1. Confirm the new CLI create-only tests pass in CI.
+1. Validate the separate fixed-window capture runner in CI, then obtain an actual same-input pre-deadline capture.
 2. Capture both models from the same frozen, pre-deadline input.
 3. Verify the exact pushed research-branch SHA and persisted output path.
 4. Join outcomes by exact date/stadium/race key only.
