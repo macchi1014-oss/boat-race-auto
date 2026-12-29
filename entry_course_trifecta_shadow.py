@@ -47,6 +47,15 @@ def dt(value):
                 pass
     return None
 
+def snapshot_match_delta_minutes(captured_at, generated_at):
+    """Return minutes before prediction; reject post-prediction snapshots."""
+    stamp = dt(captured_at)
+    generated = dt(generated_at)
+    if not stamp or not generated:
+        return None
+    delta = (generated - stamp).total_seconds() / 60
+    return delta if 0 <= delta <= MAX_SNAPSHOT_DELTA_MINUTES else None
+
 
 def lane(value):
     try:
@@ -299,9 +308,8 @@ def main():
             continue
         choices = []
         for captured, boats in by_race.get(key, []):
-            stamp = dt(captured)
-            delta = abs((stamp - generated).total_seconds()) / 60
-            if delta <= MAX_SNAPSHOT_DELTA_MINUTES:
+            delta = snapshot_match_delta_minutes(captured, pred.get("generated_at"))
+            if delta is not None:
                 choices.append((delta, captured, boats))
         if not choices:
             continue
