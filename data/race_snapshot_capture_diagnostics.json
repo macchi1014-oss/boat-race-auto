@@ -8,20 +8,11 @@
         "workflow_file": "main.yml",
         "runs_checked": 100,
         "event_counts": {
-          "schedule": 4,
-          "workflow_dispatch": 96
+          "workflow_dispatch": 96,
+          "schedule": 4
         },
         "workflow_dispatch_count": 96,
         "latest_runs": [
-          {
-            "run_id": 52525931010,
-            "event": "workflow_dispatch",
-            "created_at": "2026-12-29T13:00:22+00:00",
-            "run_started_at": "2026-12-29T13:00:22+00:00",
-            "queue_delay_seconds": 0.0,
-            "status": "completed",
-            "conclusion": "success"
-          },
           {
             "run_id": 52528493998,
             "event": "workflow_dispatch",
@@ -192,6 +183,15 @@
             "queue_delay_seconds": 0.0,
             "status": "completed",
             "conclusion": "success"
+          },
+          {
+            "run_id": 52578119355,
+            "event": "workflow_dispatch",
+            "created_at": "2026-12-29T17:45:26+00:00",
+            "run_started_at": "2026-12-29T17:45:26+00:00",
+            "queue_delay_seconds": 0.0,
+            "status": "pending",
+            "conclusion": null
           }
         ],
         "schedule_run_count": 4,
@@ -226,7 +226,7 @@
             "current_event": "schedule"
           }
         ],
-        "successful_run_count": 99,
+        "successful_run_count": 98,
         "max_successful_run_gap_minutes": 30.08,
         "successful_run_gaps_over_7_minutes": [
           {
@@ -503,15 +503,6 @@
         "max_any_run_gap_minutes": 15.45,
         "all_run_gaps_over_7_minutes": [
           {
-            "from": "2026-12-29T10:00:20+00:00",
-            "to": "2026-12-29T10:15:10+00:00",
-            "gap_minutes": 14.83,
-            "previous_run_id": 52496453111,
-            "current_run_id": 52498936932,
-            "previous_event": "workflow_dispatch",
-            "current_event": "workflow_dispatch"
-          },
-          {
             "from": "2026-12-29T10:15:10+00:00",
             "to": "2026-12-29T10:30:16+00:00",
             "gap_minutes": 15.1,
@@ -771,6 +762,15 @@
             "current_run_id": 52575385110,
             "previous_event": "workflow_dispatch",
             "current_event": "workflow_dispatch"
+          },
+          {
+            "from": "2026-12-29T17:37:08+00:00",
+            "to": "2026-12-29T17:45:26+00:00",
+            "gap_minutes": 8.3,
+            "previous_run_id": 52576628584,
+            "current_run_id": 52578119355,
+            "previous_event": "schedule",
+            "current_event": "workflow_dispatch"
           }
         ],
         "queue_delay_seconds": {
@@ -783,21 +783,12 @@
         "workflow_file": "near-deadline-snapshot.yml",
         "runs_checked": 100,
         "event_counts": {
-          "workflow_run": 93,
-          "workflow_dispatch": 4,
+          "workflow_dispatch": 5,
+          "workflow_run": 92,
           "schedule": 3
         },
-        "workflow_dispatch_count": 4,
+        "workflow_dispatch_count": 5,
         "latest_runs": [
-          {
-            "run_id": 52529007194,
-            "event": "workflow_run",
-            "created_at": "2026-12-29T13:18:06+00:00",
-            "run_started_at": "2026-12-29T13:18:06+00:00",
-            "queue_delay_seconds": 0.0,
-            "status": "completed",
-            "conclusion": "success"
-          },
           {
             "run_id": 52531544919,
             "event": "workflow_run",
@@ -966,6 +957,15 @@
             "created_at": "2026-12-29T17:39:39+00:00",
             "run_started_at": "2026-12-29T17:39:39+00:00",
             "queue_delay_seconds": 0.0,
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "run_id": 52578111417,
+            "event": "workflow_dispatch",
+            "created_at": "2026-12-29T17:45:23+00:00",
+            "run_started_at": "2026-12-29T17:45:23+00:00",
+            "queue_delay_seconds": 0.0,
             "status": "in_progress",
             "conclusion": null
           }
@@ -996,15 +996,6 @@
         "successful_run_count": 98,
         "max_successful_run_gap_minutes": 27.55,
         "successful_run_gaps_over_7_minutes": [
-          {
-            "from": "2026-12-29T10:08:27+00:00",
-            "to": "2026-12-29T10:18:01+00:00",
-            "gap_minutes": 9.57,
-            "previous_run_id": 52497829720,
-            "current_run_id": 52499410193,
-            "previous_event": "workflow_run",
-            "current_event": "workflow_run"
-          },
           {
             "from": "2026-12-29T10:18:01+00:00",
             "to": "2026-12-29T10:32:54+00:00",
@@ -1265,6 +1256,15 @@
             "current_run_id": 52575374804,
             "previous_event": "workflow_dispatch",
             "current_event": "workflow_dispatch"
+          },
+          {
+            "from": "2026-12-29T17:30:25+00:00",
+            "to": "2026-12-29T17:39:39+00:00",
+            "gap_minutes": 9.23,
+            "previous_run_id": 52575374804,
+            "current_run_id": 52577070815,
+            "previous_event": "workflow_dispatch",
+            "current_event": "workflow_run"
           }
         ],
         "max_any_run_gap_minutes": 19.73,
