@@ -72,6 +72,11 @@ class DualPairLoggerTests(unittest.TestCase):
             logger.build_pair_record(self.item, {}, generated_at=self.now)
         self.assertEqual(seen[0][1], seen[1][1])
 
+    def test_rejects_wrapper_payload_race_identity_mismatch(self):
+        self.item["race"]["stadium_number"] = "2"
+        with self.assertRaisesRegex(ValueError, "identity mismatch: stadium_number"):
+            logger.build_pair_record(self.item, {}, generated_at=self.now)
+
     def test_rejects_post_outcome_payload(self):
         self.item["race"]["result"] = {"winner": "1-2-3"}
         with self.assertRaisesRegex(ValueError, "post-outcome"):
