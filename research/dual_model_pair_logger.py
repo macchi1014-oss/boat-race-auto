@@ -84,6 +84,7 @@ def build_pair_record(item, model, generated_at=None):
     if baseline is None:
         raise ValueError("Rank baseline could not produce six tickets")
     baseline_main_text, baseline_backup_text = baseline[0], baseline[1]
+    rank_schema_version = baseline[8] if len(baseline) > 8 else "unknown"
     baseline_main, baseline_backup = validate_tickets(
         baseline_main_text, baseline_backup_text, "rank"
     )
@@ -111,7 +112,7 @@ def build_pair_record(item, model, generated_at=None):
         "generated_at": now.isoformat(),
         "closed_at": race.get("closed_at", ""),
         "input_sha256": sha256(frozen_input),
-        "rank_model_version": "rank_points_v1",
+        "rank_model_version": rank_schema_version,
         "rank_main_candidates": ";".join(baseline_main),
         "rank_backup_candidates": ";".join(baseline_backup),
         "pl_model_version": challenger.get("model_version", "unknown"),
