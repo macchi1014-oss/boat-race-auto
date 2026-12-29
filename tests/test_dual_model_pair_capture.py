@@ -52,9 +52,19 @@ class DualPairCaptureTests(unittest.TestCase):
             self.assertEqual(skipped["already_captured"], 1)
             builder.assert_not_called()
 
+    def test_accepts_null_result_placeholders_before_settlement(self):
+        race = dict(self.race)
+        race["result"] = {"racers": {str(i): {"place_number": None} for i in range(1, 7)}}
+        payload = {"programs": {"stadiums": {"1": {"races": {"1": race}}}}}
+        with tempfile.TemporaryDirectory() as directory:
+            with patch.object(capture, "build_pair_record", return_value={"race_number": "1"}):
+                records, skipped = capture.collect_items(payload, self.now, directory, {}, {})
+        self.assertEqual(len(records), 1)
+        self.assertEqual(skipped["settled"], 0)
+
     def test_skips_settled_or_incomplete_races(self):
         race = dict(self.race)
-        race["result"] = {"winning_combination": "1-2-3"}
+        race["result"] = {"racers": {"1": {"place_number": 1}}}
         payload = {"programs": {"stadiums": {"1": {"races": {"1": race}}}}}
         with tempfile.TemporaryDirectory() as directory:
             records, skipped = capture.collect_items(payload, self.now, directory, {}, {})
