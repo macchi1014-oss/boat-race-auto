@@ -8,20 +8,11 @@
         "workflow_file": "main.yml",
         "runs_checked": 100,
         "event_counts": {
-          "schedule": 4,
-          "workflow_dispatch": 96
+          "workflow_dispatch": 96,
+          "schedule": 4
         },
         "workflow_dispatch_count": 96,
         "latest_runs": [
-          {
-            "run_id": 52583554561,
-            "event": "workflow_dispatch",
-            "created_at": "2026-12-29T18:15:29+00:00",
-            "run_started_at": "2026-12-29T18:15:29+00:00",
-            "queue_delay_seconds": 0.0,
-            "status": "completed",
-            "conclusion": "success"
-          },
           {
             "run_id": 52586279242,
             "event": "workflow_dispatch",
@@ -192,6 +183,15 @@
             "queue_delay_seconds": 0.0,
             "status": "completed",
             "conclusion": "success"
+          },
+          {
+            "run_id": 52632601840,
+            "event": "workflow_dispatch",
+            "created_at": "2026-12-29T23:00:36+00:00",
+            "run_started_at": "2026-12-29T23:00:36+00:00",
+            "queue_delay_seconds": 0.0,
+            "status": "pending",
+            "conclusion": null
           }
         ],
         "schedule_run_count": 4,
@@ -226,7 +226,7 @@
             "current_event": "schedule"
           }
         ],
-        "successful_run_count": 99,
+        "successful_run_count": 98,
         "max_successful_run_gap_minutes": 30.08,
         "successful_run_gaps_over_7_minutes": [
           {
@@ -503,15 +503,6 @@
         "max_any_run_gap_minutes": 15.45,
         "all_run_gaps_over_7_minutes": [
           {
-            "from": "2026-12-29T15:15:11+00:00",
-            "to": "2026-12-29T15:30:16+00:00",
-            "gap_minutes": 15.08,
-            "previous_run_id": 52550071377,
-            "current_run_id": 52552933975,
-            "previous_event": "workflow_dispatch",
-            "current_event": "workflow_dispatch"
-          },
-          {
             "from": "2026-12-29T15:30:16+00:00",
             "to": "2026-12-29T15:45:10+00:00",
             "gap_minutes": 14.9,
@@ -771,6 +762,15 @@
             "current_run_id": 52630302128,
             "previous_event": "workflow_dispatch",
             "current_event": "workflow_dispatch"
+          },
+          {
+            "from": "2026-12-29T22:52:39+00:00",
+            "to": "2026-12-29T23:00:36+00:00",
+            "gap_minutes": 7.95,
+            "previous_run_id": 52631395856,
+            "current_run_id": 52632601840,
+            "previous_event": "schedule",
+            "current_event": "workflow_dispatch"
           }
         ],
         "queue_delay_seconds": {
@@ -783,21 +783,12 @@
         "workflow_file": "near-deadline-snapshot.yml",
         "runs_checked": 100,
         "event_counts": {
-          "workflow_run": 72,
-          "workflow_dispatch": 25,
+          "workflow_dispatch": 26,
+          "workflow_run": 71,
           "schedule": 3
         },
-        "workflow_dispatch_count": 25,
+        "workflow_dispatch_count": 26,
         "latest_runs": [
-          {
-            "run_id": 52586273178,
-            "event": "workflow_dispatch",
-            "created_at": "2026-12-29T18:30:27+00:00",
-            "run_started_at": "2026-12-29T18:30:27+00:00",
-            "queue_delay_seconds": 0.0,
-            "status": "completed",
-            "conclusion": "success"
-          },
           {
             "run_id": 52589017761,
             "event": "workflow_dispatch",
@@ -966,6 +957,15 @@
             "created_at": "2026-12-29T22:54:54+00:00",
             "run_started_at": "2026-12-29T22:54:54+00:00",
             "queue_delay_seconds": 0.0,
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "run_id": 52632593107,
+            "event": "workflow_dispatch",
+            "created_at": "2026-12-29T23:00:33+00:00",
+            "run_started_at": "2026-12-29T23:00:33+00:00",
+            "queue_delay_seconds": 0.0,
             "status": "in_progress",
             "conclusion": null
           }
@@ -996,15 +996,6 @@
         "successful_run_count": 98,
         "max_successful_run_gap_minutes": 27.55,
         "successful_run_gaps_over_7_minutes": [
-          {
-            "from": "2026-12-29T15:18:07+00:00",
-            "to": "2026-12-29T15:33:35+00:00",
-            "gap_minutes": 15.47,
-            "previous_run_id": 52550643471,
-            "current_run_id": 52553574842,
-            "previous_event": "workflow_run",
-            "current_event": "workflow_run"
-          },
           {
             "from": "2026-12-29T15:33:35+00:00",
             "to": "2026-12-29T15:47:47+00:00",
@@ -1265,6 +1256,15 @@
             "current_run_id": 52630294853,
             "previous_event": "workflow_dispatch",
             "current_event": "workflow_dispatch"
+          },
+          {
+            "from": "2026-12-29T22:45:36+00:00",
+            "to": "2026-12-29T22:54:54+00:00",
+            "gap_minutes": 9.3,
+            "previous_run_id": 52630294853,
+            "current_run_id": 52631742698,
+            "previous_event": "workflow_dispatch",
+            "current_event": "workflow_run"
           }
         ],
         "max_any_run_gap_minutes": 19.73,
@@ -1553,7 +1553,7 @@
   "stadium_count": 16,
   "race_count": 192,
   "valid_deadline_count": 192,
-  "races_in_window_count": 10,
+  "races_in_window_count": 11,
   "preview_race_count": 192,
   "preview_racer_count": 1152,
   "preview_racer_rows_checked": 1152,
@@ -1567,95 +1567,74 @@
     "start_timing": 0,
     "exhibition_time": 0
   },
-  "preview_racer_rows_in_window": 60,
-  "new_snapshot_records": 10,
-  "minutes_left_min": 39.15,
-  "minutes_left_max": 117.15,
+  "preview_racer_rows_in_window": 66,
+  "new_snapshot_records": 11,
+  "minutes_left_min": 33.06,
+  "minutes_left_max": 119.06,
   "sample_window_races": [
     {
       "date": "2026-12-30",
       "stadium_number": "14",
       "race_number": "1",
-      "minutes_left": 39.15
+      "minutes_left": 33.06
     },
     {
       "date": "2026-12-30",
       "stadium_number": "14",
       "race_number": "2",
-      "minutes_left": 65.15
+      "minutes_left": 59.06
     },
     {
       "date": "2026-12-30",
       "stadium_number": "14",
       "race_number": "3",
-      "minutes_left": 91.15
+      "minutes_left": 85.06
     },
     {
       "date": "2026-12-30",
       "stadium_number": "14",
       "race_number": "4",
-      "minutes_left": 117.15
+      "minutes_left": 111.06
     },
     {
       "date": "2026-12-30",
       "stadium_number": "21",
       "race_number": "1",
-      "minutes_left": 55.15
+      "minutes_left": 49.06
     },
     {
       "date": "2026-12-30",
       "stadium_number": "21",
       "race_number": "2",
-      "minutes_left": 81.15
+      "minutes_left": 75.06
     },
     {
       "date": "2026-12-30",
       "stadium_number": "21",
       "race_number": "3",
-      "minutes_left": 107.15
+      "minutes_left": 101.06
     },
     {
       "date": "2026-12-30",
       "stadium_number": "23",
       "race_number": "1",
-      "minutes_left": 47.15
+      "minutes_left": 41.06
     },
     {
       "date": "2026-12-30",
       "stadium_number": "23",
       "race_number": "2",
-      "minutes_left": 73.15
+      "minutes_left": 67.06
     },
     {
       "date": "2026-12-30",
       "stadium_number": "23",
       "race_number": "3",
-      "minutes_left": 99.15
+      "minutes_left": 93.06
     }
   ],
   "preview_readiness_by_minutes_left": {
     "30-39": {
-      "races": 1,
-      "racer_rows": 6,
-      "course_number": 0,
-      "start_timing": 0,
-      "exhibition_time": 0
-    },
-    "60-69": {
-      "races": 1,
-      "racer_rows": 6,
-      "course_number": 0,
-      "start_timing": 0,
-      "exhibition_time": 0
-    },
-    "90-99": {
-      "races": 2,
-      "racer_rows": 12,
-      "course_number": 0,
-      "start_timing": 0,
-      "exhibition_time": 0
-    },
-    "110-119": {
       "races": 1,
       "racer_rows": 6,
       "course_number": 0,
@@ -1676,6 +1655,27 @@
       "start_timing": 0,
       "exhibition_time": 0
     },
+    "110-119": {
+      "races": 2,
+      "racer_rows": 12,
+      "course_number": 0,
+      "start_timing": 0,
+      "exhibition_time": 0
+    },
+    "40-49": {
+      "races": 2,
+      "racer_rows": 12,
+      "course_number": 0,
+      "start_timing": 0,
+      "exhibition_time": 0
+    },
+    "70-79": {
+      "races": 1,
+      "racer_rows": 6,
+      "course_number": 0,
+      "start_timing": 0,
+      "exhibition_time": 0
+    },
     "100-109": {
       "races": 1,
       "racer_rows": 6,
@@ -1683,14 +1683,14 @@
       "start_timing": 0,
       "exhibition_time": 0
     },
-    "40-49": {
+    "60-69": {
       "races": 1,
       "racer_rows": 6,
       "course_number": 0,
       "start_timing": 0,
       "exhibition_time": 0
     },
-    "70-79": {
+    "90-99": {
       "races": 1,
       "racer_rows": 6,
       "course_number": 0,
