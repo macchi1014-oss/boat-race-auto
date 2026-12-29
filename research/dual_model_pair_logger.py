@@ -77,7 +77,10 @@ def build_pair_record(item, model, generated_at=None):
     if deadline is None or deadline <= now:
         raise ValueError("Race deadline missing or already passed; cannot freeze pre-race")
 
-    baseline = live_logic.predict_race(race)
+    official_snapshot = item.get("official_snapshot")
+    # Apply the identical frozen beforeinfo-enriched payload to BOTH models.
+    model_race = live_logic.race_with_official_beforeinfo(race, official_snapshot)
+    baseline = live_logic.predict_race(model_race)
     if baseline is None:
         raise ValueError("Rank baseline could not produce six tickets")
     baseline_main_text, baseline_backup_text = baseline[0], baseline[1]
@@ -85,8 +88,6 @@ def build_pair_record(item, model, generated_at=None):
         baseline_main_text, baseline_backup_text, "rank"
     )
 
-    official_snapshot = item.get("official_snapshot")
-    model_race = live_logic.race_with_official_beforeinfo(race, official_snapshot)
     challenger = predict_probability_race(model_race, model=model)
     if challenger is None:
         raise ValueError("PL challenger could not produce six tickets")
