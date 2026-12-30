@@ -1,0 +1,40 @@
+name: Dual pair forward evaluation
+
+on:
+  push:
+    branches:
+      - research/multi-team-pilot
+    paths:
+      - "research/dual_pair_forward_evaluator.py"
+      - "data/dual_prediction_pairs_*.jsonl"
+      - "data/race_results.csv"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dual-pair-forward-evaluation
+  cancel-in-progress: true
+
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: research/multi-team-pilot
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile and run aggregate paired evaluation
+        run: |
+          python -m py_compile research/dual_pair_forward_evaluator.py
+          python research/dual_pair_forward_evaluator.py --output data/dual_pair_forward_evaluation.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dual-pair-forward-evaluation
+          path: data/dual_pair_forward_evaluation.json
+          if-no-files-found: error
+          retention-days: 30
