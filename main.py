@@ -905,6 +905,10 @@ def main():
 
             shadow = None
             official_snapshot = None
+            # Both models must receive the same race payload. The official
+            # before-info snapshot can add course_number and exhibition_time;
+            # apply it before either rank or PL inference.
+            model_race = race
             if probability_model is not None and predict_probability_race is not None:
                 try:
                     official_key = (str(date), str(stadium_no), str(race_no))
@@ -915,7 +919,7 @@ def main():
                     shadow = None
                     print(f"確率モデル影予想エラー {stadium_no}R{race_no}: {type(exc).__name__}: {exc}")
 
-            prediction = predict_race(race)
+            prediction = predict_race(model_race)
             if prediction is None:
                 continue
 
