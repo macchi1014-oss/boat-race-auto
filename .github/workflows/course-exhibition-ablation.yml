@@ -1,0 +1,57 @@
+name: Course Exhibition Ablation Research
+
+on:
+  push:
+    branches: [research/course-exhibition-ablation]
+    paths:
+      - 'course_exhibition_ablation_validation.py'
+      - '.github/workflows/course-exhibition-ablation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Run leakage-safe same-sample ablation
+        run: |
+          python -m py_compile course_exhibition_ablation_validation.py
+          python course_exhibition_ablation_validation.py
+      - name: Validate research safeguards and accounting
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path("data/course_exhibition_ablation_validation.json")
+          if not p.exists():
+              raise SystemExit("Missing output")
+          d = json.loads(p.read_text(encoding="utf-8"))
+          for flag in ("research_only", "live_model_changed_false",
+                       "strict_prior_calendar_date_features",
+                       "same_race_sample_for_exhibition_ablation",
+                       "whole_date_chronological_split",
+                       "weights_selected_on_train_only"):
+              if d.get(flag) is not True:
+                  raise SystemExit("Missing safeguard: " + flag)
+          if d["train_races"] < 300 or d["test_races"] < 200:
+              raise SystemExit("Insufficient sample")
+          if set(d["results"]) != {"exhibition_on", "exhibition_off"}:
+              raise SystemExit("Both exhibition modes required")
+          for mode in d["results"].values():
+              for section in ("baseline", "course_order", "course_and_history"):
+                  if mode[section]["test"]["races"] != d["test_races"]:
+                      raise SystemExit("Test sample mismatch")
+          print("Validated same-sample holdout:", d["test_races"], "races across",
+                len(d["test_dates"]), "dates")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: course-exhibition-ablation-report
+          path: data/course_exhibition_ablation_validation.json
