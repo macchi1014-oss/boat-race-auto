@@ -1,0 +1,409 @@
+{
+  "scope": "research-only frozen paired predictions; exact race-key settlement join",
+  "capture_window_minutes": [
+    12,
+    20
+  ],
+  "total_frozen_pair_rows": 189,
+  "unique_frozen_races": 189,
+  "settled_matched_races": 189,
+  "pending_unsettled_races": 0,
+  "accounting": "6 unique tickets per model; 100 yen per ticket; 600 yen per race; one payout maximum",
+  "current_selector_rule": "Use PL when course_known_count is 0 or 6; otherwise use rank_points (1-5). Mirrors main.py shadow selection.",
+  "raw": {
+    "rank_points": {
+      "races": 189,
+      "hits": 28,
+      "hit_rate_percent": 14.81,
+      "stake_yen": 113400,
+      "return_yen": 66200,
+      "net_yen": -47200,
+      "roi_percent": 58.38
+    },
+    "pl_probability": {
+      "races": 189,
+      "hits": 37,
+      "hit_rate_percent": 19.58,
+      "stake_yen": 113400,
+      "return_yen": 115410,
+      "net_yen": 2010,
+      "roi_percent": 101.77
+    },
+    "current_main_selector": {
+      "races": 189,
+      "hits": 45,
+      "hit_rate_percent": 23.81,
+      "stake_yen": 113400,
+      "return_yen": 79200,
+      "net_yen": -34200,
+      "roi_percent": 69.84
+    }
+  },
+  "payout_cap_sensitivity": {
+    "5000": {
+      "rank_points": {
+        "races": 189,
+        "hits": 28,
+        "hit_rate_percent": 14.81,
+        "stake_yen": 113400,
+        "return_yen": 50710,
+        "net_yen": -62690,
+        "roi_percent": 44.72
+      },
+      "pl_probability": {
+        "races": 189,
+        "hits": 37,
+        "hit_rate_percent": 19.58,
+        "stake_yen": 113400,
+        "return_yen": 62460,
+        "net_yen": -50940,
+        "roi_percent": 55.08
+      },
+      "current_main_selector": {
+        "races": 189,
+        "hits": 45,
+        "hit_rate_percent": 23.81,
+        "stake_yen": 113400,
+        "return_yen": 76030,
+        "net_yen": -37370,
+        "roi_percent": 67.05
+      }
+    },
+    "10000": {
+      "rank_points": {
+        "races": 189,
+        "hits": 28,
+        "hit_rate_percent": 14.81,
+        "stake_yen": 113400,
+        "return_yen": 61150,
+        "net_yen": -52250,
+        "roi_percent": 53.92
+      },
+      "pl_probability": {
+        "races": 189,
+        "hits": 37,
+        "hit_rate_percent": 19.58,
+        "stake_yen": 113400,
+        "return_yen": 70190,
+        "net_yen": -43210,
+        "roi_percent": 61.9
+      },
+      "current_main_selector": {
+        "races": 189,
+        "hits": 45,
+        "hit_rate_percent": 23.81,
+        "stake_yen": 113400,
+        "return_yen": 79200,
+        "net_yen": -34200,
+        "roi_percent": 69.84
+      }
+    },
+    "20000": {
+      "rank_points": {
+        "races": 189,
+        "hits": 28,
+        "hit_rate_percent": 14.81,
+        "stake_yen": 113400,
+        "return_yen": 66200,
+        "net_yen": -47200,
+        "roi_percent": 58.38
+      },
+      "pl_probability": {
+        "races": 189,
+        "hits": 37,
+        "hit_rate_percent": 19.58,
+        "stake_yen": 113400,
+        "return_yen": 80190,
+        "net_yen": -33210,
+        "roi_percent": 70.71
+      },
+      "current_main_selector": {
+        "races": 189,
+        "hits": 45,
+        "hit_rate_percent": 23.81,
+        "stake_yen": 113400,
+        "return_yen": 79200,
+        "net_yen": -34200,
+        "roi_percent": 69.84
+      }
+    }
+  },
+  "paired_hit_outcomes": {
+    "pl_only": 26,
+    "rank_only": 17,
+    "both": 11,
+    "neither": 135
+  },
+  "current_selector_vs_rank": {
+    "selector_only": 22,
+    "rank_only": 5,
+    "both": 23,
+    "neither": 139
+  },
+  "course_known_strata": {
+    "0": {
+      "rank_points": {
+        "races": 78,
+        "hits": 9,
+        "hit_rate_percent": 11.54,
+        "stake_yen": 46800,
+        "return_yen": 21680,
+        "net_yen": -25120,
+        "roi_percent": 46.32
+      },
+      "pl_probability": {
+        "races": 78,
+        "hits": 24,
+        "hit_rate_percent": 30.77,
+        "stake_yen": 46800,
+        "return_yen": 42210,
+        "net_yen": -4590,
+        "roi_percent": 90.19
+      },
+      "current_main_selector": {
+        "races": 78,
+        "hits": 24,
+        "hit_rate_percent": 30.77,
+        "stake_yen": 46800,
+        "return_yen": 42210,
+        "net_yen": -4590,
+        "roi_percent": 90.19
+      }
+    },
+    "1": {
+      "rank_points": {
+        "races": 14,
+        "hits": 4,
+        "hit_rate_percent": 28.57,
+        "stake_yen": 8400,
+        "return_yen": 9260,
+        "net_yen": 860,
+        "roi_percent": 110.24
+      },
+      "pl_probability": {
+        "races": 14,
+        "hits": 2,
+        "hit_rate_percent": 14.29,
+        "stake_yen": 8400,
+        "return_yen": 56690,
+        "net_yen": 48290,
+        "roi_percent": 674.88
+      },
+      "current_main_selector": {
+        "races": 14,
+        "hits": 4,
+        "hit_rate_percent": 28.57,
+        "stake_yen": 8400,
+        "return_yen": 9260,
+        "net_yen": 860,
+        "roi_percent": 110.24
+      }
+    },
+    "2": {
+      "rank_points": {
+        "races": 14,
+        "hits": 1,
+        "hit_rate_percent": 7.14,
+        "stake_yen": 8400,
+        "return_yen": 2380,
+        "net_yen": -6020,
+        "roi_percent": 28.33
+      },
+      "pl_probability": {
+        "races": 14,
+        "hits": 0,
+        "hit_rate_percent": 0.0,
+        "stake_yen": 8400,
+        "return_yen": 0,
+        "net_yen": -8400,
+        "roi_percent": 0.0
+      },
+      "current_main_selector": {
+        "races": 14,
+        "hits": 1,
+        "hit_rate_percent": 7.14,
+        "stake_yen": 8400,
+        "return_yen": 2380,
+        "net_yen": -6020,
+        "roi_percent": 28.33
+      }
+    },
+    "3": {
+      "rank_points": {
+        "races": 12,
+        "hits": 0,
+        "hit_rate_percent": 0.0,
+        "stake_yen": 7200,
+        "return_yen": 0,
+        "net_yen": -7200,
+        "roi_percent": 0.0
+      },
+      "pl_probability": {
+        "races": 12,
+        "hits": 0,
+        "hit_rate_percent": 0.0,
+        "stake_yen": 7200,
+        "return_yen": 0,
+        "net_yen": -7200,
+        "roi_percent": 0.0
+      },
+      "current_main_selector": {
+        "races": 12,
+        "hits": 0,
+        "hit_rate_percent": 0.0,
+        "stake_yen": 7200,
+        "return_yen": 0,
+        "net_yen": -7200,
+        "roi_percent": 0.0
+      }
+    },
+    "4": {
+      "rank_points": {
+        "races": 26,
+        "hits": 4,
+        "hit_rate_percent": 15.38,
+        "stake_yen": 15600,
+        "return_yen": 7320,
+        "net_yen": -8280,
+        "roi_percent": 46.92
+      },
+      "pl_probability": {
+        "races": 26,
+        "hits": 2,
+        "hit_rate_percent": 7.69,
+        "stake_yen": 15600,
+        "return_yen": 1830,
+        "net_yen": -13770,
+        "roi_percent": 11.73
+      },
+      "current_main_selector": {
+        "races": 26,
+        "hits": 4,
+        "hit_rate_percent": 15.38,
+        "stake_yen": 15600,
+        "return_yen": 7320,
+        "net_yen": -8280,
+        "roi_percent": 46.92
+      }
+    },
+    "5": {
+      "rank_points": {
+        "races": 18,
+        "hits": 4,
+        "hit_rate_percent": 22.22,
+        "stake_yen": 10800,
+        "return_yen": 3950,
+        "net_yen": -6850,
+        "roi_percent": 36.57
+      },
+      "pl_probability": {
+        "races": 18,
+        "hits": 1,
+        "hit_rate_percent": 5.56,
+        "stake_yen": 10800,
+        "return_yen": 600,
+        "net_yen": -10200,
+        "roi_percent": 5.56
+      },
+      "current_main_selector": {
+        "races": 18,
+        "hits": 4,
+        "hit_rate_percent": 22.22,
+        "stake_yen": 10800,
+        "return_yen": 3950,
+        "net_yen": -6850,
+        "roi_percent": 36.57
+      }
+    },
+    "6": {
+      "rank_points": {
+        "races": 27,
+        "hits": 6,
+        "hit_rate_percent": 22.22,
+        "stake_yen": 16200,
+        "return_yen": 21610,
+        "net_yen": 5410,
+        "roi_percent": 133.4
+      },
+      "pl_probability": {
+        "races": 27,
+        "hits": 8,
+        "hit_rate_percent": 29.63,
+        "stake_yen": 16200,
+        "return_yen": 14080,
+        "net_yen": -2120,
+        "roi_percent": 86.91
+      },
+      "current_main_selector": {
+        "races": 27,
+        "hits": 8,
+        "hit_rate_percent": 29.63,
+        "stake_yen": 16200,
+        "return_yen": 14080,
+        "net_yen": -2120,
+        "roi_percent": 86.91
+      }
+    }
+  },
+  "by_date": {
+    "2026-12-29": {
+      "rank_points": {
+        "races": 2,
+        "hits": 0,
+        "hit_rate_percent": 0.0,
+        "stake_yen": 1200,
+        "return_yen": 0,
+        "net_yen": -1200,
+        "roi_percent": 0.0
+      },
+      "pl_probability": {
+        "races": 2,
+        "hits": 0,
+        "hit_rate_percent": 0.0,
+        "stake_yen": 1200,
+        "return_yen": 0,
+        "net_yen": -1200,
+        "roi_percent": 0.0
+      },
+      "current_main_selector": {
+        "races": 2,
+        "hits": 0,
+        "hit_rate_percent": 0.0,
+        "stake_yen": 1200,
+        "return_yen": 0,
+        "net_yen": -1200,
+        "roi_percent": 0.0
+      }
+    },
+    "2026-12-30": {
+      "rank_points": {
+        "races": 187,
+        "hits": 28,
+        "hit_rate_percent": 14.97,
+        "stake_yen": 112200,
+        "return_yen": 66200,
+        "net_yen": -46000,
+        "roi_percent": 59.0
+      },
+      "pl_probability": {
+        "races": 187,
+        "hits": 37,
+        "hit_rate_percent": 19.79,
+        "stake_yen": 112200,
+        "return_yen": 115410,
+        "net_yen": 3210,
+        "roi_percent": 102.86
+      },
+      "current_main_selector": {
+        "races": 187,
+        "hits": 45,
+        "hit_rate_percent": 24.06,
+        "stake_yen": 112200,
+        "return_yen": 79200,
+        "net_yen": -33000,
+        "roi_percent": 70.59
+      }
+    }
+  },
+  "inference_note": "Do not infer stable ROI from one date. Prefer at least 8 independent settled dates; report date-block uncertainty before adoption."
+}
