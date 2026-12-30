@@ -6,8 +6,8 @@
   "whole_calendar_dates_only": true,
   "selected_rule_by_prior_missed_winner_recovery_rate": true,
   "metric_scope": "Winner-in-candidate coverage only; not trifecta ticket hit rate or ROI.",
-  "paired_races": 2452,
-  "date_count": 35,
+  "paired_races": 2512,
+  "date_count": 36,
   "out_of_sample_dates": [
     "2026-11-28",
     "2026-11-29",
@@ -40,19 +40,20 @@
     "2026-12-26",
     "2026-12-27",
     "2026-12-28",
-    "2026-12-29"
+    "2026-12-29",
+    "2026-12-30"
   ],
-  "fold_count": 32,
-  "out_of_sample_races": 1984,
-  "baseline_top4_winner_coverage_percent": 86.49,
-  "expanded_top5_winner_coverage_percent": 94.56,
-  "rescue_additional_winners": 160,
-  "high_payout_races": 314,
-  "high_payout_baseline_misses": 102,
+  "fold_count": 33,
+  "out_of_sample_races": 2044,
+  "baseline_top4_winner_coverage_percent": 86.5,
+  "expanded_top5_winner_coverage_percent": 94.47,
+  "rescue_additional_winners": 163,
+  "high_payout_races": 327,
+  "high_payout_baseline_misses": 104,
   "high_payout_rescued": 61,
   "selected_rule_frequency": {
     "boat_top_2_percent+motor_top_2_percent": 11,
-    "motor_top_2_percent+average_start_timing": 21
+    "motor_top_2_percent+average_start_timing": 22
   },
   "folds": [
     {
@@ -1461,6 +1462,50 @@
         "high_payout_races": 8,
         "high_payout_baseline_misses": 2,
         "high_payout_rescued": 1
+      }
+    },
+    {
+      "test_date": "2026-12-30",
+      "train_start": "2026-11-25",
+      "train_end": "2026-12-29",
+      "train_races": 2452,
+      "train_baseline_misses": 332,
+      "selected_rule": [
+        "motor_top_2_percent",
+        "average_start_timing"
+      ],
+      "selected_train": {
+        "races": 2452,
+        "baseline_top4_winner_coverage": 86.46,
+        "baseline_misses": 332,
+        "rescue_eligible_baseline_misses": 332,
+        "rescue_coverage_percent_of_eligible_misses": 60.84,
+        "expanded_top5_winner_coverage": 94.7,
+        "high_payout_races": 398,
+        "high_payout_baseline_misses": 120,
+        "high_payout_rescued": 71
+      },
+      "test": {
+        "races": 60,
+        "baseline_top4_winner_coverage": 86.67,
+        "baseline_misses": 8,
+        "rescue_eligible_baseline_misses": 8,
+        "rescue_coverage_percent_of_eligible_misses": 37.5,
+        "expanded_top5_winner_coverage": 91.67,
+        "high_payout_races": 13,
+        "high_payout_baseline_misses": 2,
+        "high_payout_rescued": 0
+      },
+      "test_high_payout": {
+        "races": 13,
+        "baseline_top4_winner_coverage": 84.62,
+        "baseline_misses": 2,
+        "rescue_eligible_baseline_misses": 2,
+        "rescue_coverage_percent_of_eligible_misses": 0.0,
+        "expanded_top5_winner_coverage": 84.62,
+        "high_payout_races": 13,
+        "high_payout_baseline_misses": 2,
+        "high_payout_rescued": 0
       }
     }
   ],
