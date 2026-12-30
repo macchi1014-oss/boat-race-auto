@@ -90,3 +90,11 @@ The official BOAT RACE payout page for 2026-12-30 lists 16-venue results. Reposi
 7. Review PR #44's production-entry/model-file diffs and isolate research instrumentation before any review-ready transition.
 
 No main-branch file, production selection rule, stake setting, or PR merge state was changed.
+
+
+## Post-integration workflow repair and latest status
+- The first collector run after adding `data/statistics.csv` to the staging allowlist (run `52773674850`, head `f0e5882...`) completed import, prediction/settlement capture, and ranking validation successfully. Its commit step failed during safe rebase with the explicit error: `cannot rebase: You have unstaged changes`. The local commit had already included the updated statistics file, confirming the staging fix worked; the push did not complete.
+- Updated the research-only collector workflow again (commit `f41f61b782c481d36ac4e21cf2250ddb7df0c438`) to stash remaining ephemeral tracked/untracked workspace outputs after the allowlisted data commit and before fetching/rebasing. No force-push is used.
+- A new Research Forward Data Capture run `52774138988` was created for head `f41f61b...`; it was still pending at the final check. Snapshot Storage Migration Checks run `52774138946` was in progress. Neither has a final conclusion yet.
+- Current compare after these research-only commits: diverged, 1,259 ahead / 3,976 behind; merge base remains `5a4e62641046a0430738b78db16a66baba15a91a`. PR #44 remains Draft, open, unmerged, and `mergeable=false`; current head is `f41f61b...`.
+- The corrected research statistics CSV remains present and internally matches the 5,826 research result rows. The next collector run must confirm that the new stash-before-rebase logic completes a push and that both result and statistics files are persisted at the same remote commit.
