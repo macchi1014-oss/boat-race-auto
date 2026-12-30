@@ -119,6 +119,11 @@ jobs:
             exit 0
           fi
           git commit -m "Capture research predictions and imported official snapshots"
+          # main.py may leave local-only generated payloads outside the explicit persistence allowlist.
+          # Stash those ephemeral leftovers before rebasing the committed research outputs.
+          if [ -n "$(git status --porcelain)" ]; then
+            git stash push --include-untracked -m "research collector ephemeral outputs"
+          fi
           for attempt in 1 2 3; do
             git fetch origin research/multi-team-pilot
             git rebase origin/research/multi-team-pilot
