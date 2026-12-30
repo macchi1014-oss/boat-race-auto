@@ -107,6 +107,10 @@ def evaluate(data_dir):
             "course_known_count": row["course_known_count"],
             "rank": {"hit": winning in row["rank_tickets"], "payout": payout},
             "pl": {"hit": winning in row["pl_tickets"], "payout": payout},
+            "current_selector": {
+                "hit": winning in (row["pl_tickets"] if row["course_known_count"] in (0, 6) else row["rank_tickets"]),
+                "payout": payout,
+            },
         })
 
     if any(x["course_known_count"] not in range(7) for x in paired):
@@ -120,14 +124,17 @@ def evaluate(data_dir):
         "settled_matched_races": len(paired),
         "pending_unsettled_races": len(frozen) - len(paired),
         "accounting": "6 unique tickets per model; 100 yen per ticket; 600 yen per race; one payout maximum",
+        "current_selector_rule": "Use PL when course_known_count is 0 or 6; otherwise use rank_points (1-5). Mirrors main.py shadow selection.",
         "raw": {
             "rank_points": metric(paired, "rank"),
             "pl_probability": metric(paired, "pl"),
+            "current_main_selector": metric(paired, "current_selector"),
         },
         "payout_cap_sensitivity": {
             str(cap): {
                 "rank_points": metric(paired, "rank", cap),
                 "pl_probability": metric(paired, "pl", cap),
+                "current_main_selector": metric(paired, "current_selector", cap),
             } for cap in CAPS
         },
         "paired_hit_outcomes": {
@@ -135,6 +142,12 @@ def evaluate(data_dir):
             "rank_only": sum(x["rank"]["hit"] and not x["pl"]["hit"] for x in paired),
             "both": sum(x["rank"]["hit"] and x["pl"]["hit"] for x in paired),
             "neither": sum(not x["rank"]["hit"] and not x["pl"]["hit"] for x in paired),
+        },
+        "current_selector_vs_rank": {
+            "selector_only": sum(x["current_selector"]["hit"] and not x["rank"]["hit"] for x in paired),
+            "rank_only": sum(x["rank"]["hit"] and not x["current_selector"]["hit"] for x in paired),
+            "both": sum(x["rank"]["hit"] and x["current_selector"]["hit"] for x in paired),
+            "neither": sum(not x["rank"]["hit"] and not x["current_selector"]["hit"] for x in paired),
         },
         "course_known_strata": {},
         "by_date": {},
@@ -147,12 +160,14 @@ def evaluate(data_dir):
             report["course_known_strata"][str(count)] = {
                 "rank_points": metric(subset, "rank"),
                 "pl_probability": metric(subset, "pl"),
+                "current_main_selector": metric(subset, "current_selector"),
             }
     for date in sorted({x["date"] for x in paired}):
         subset = [x for x in paired if x["date"] == date]
         report["by_date"][date] = {
             "rank_points": metric(subset, "rank"),
             "pl_probability": metric(subset, "pl"),
+            "current_main_selector": metric(subset, "current_selector"),
         }
     return report
 
@@ -170,7 +185,7 @@ def main():
     print(json.dumps({k: report[k] for k in (
         "total_frozen_pair_rows", "unique_frozen_races", "settled_matched_races",
         "pending_unsettled_races", "raw", "payout_cap_sensitivity",
-        "paired_hit_outcomes", "course_known_strata", "by_date",
+        "paired_hit_outcomes", "current_selector_vs_rank", "course_known_strata", "by_date",
     )}, ensure_ascii=False, indent=2))
     print(f"Aggregate report: {out}")
 
