@@ -139,6 +139,26 @@ def evaluate(races,weight,stats_by_key):
       "top2_percent":round(100*top2/n,3) if n else None,
       "top4_percent":round(100*top4/n,3) if n else None}
 
+def selection_metrics(races,weight,stats_by_key):
+    """Training-only stability guard; raw payouts remain untouched in evaluate()."""
+    daily=defaultdict(lambda:{"n":0,"hits":0,"capped_return":0.0})
+    for race in races:
+        picks,_=predict(race,weight,stats_by_key[race["key"]])
+        d=daily[race["date"]];d["n"]+=1
+        hit=race["winner"] in picks
+        d["hits"]+=int(hit)
+        if hit:
+            d["capped_return"]+=min(float(race["payout"]),10000.0)
+    n=sum(v["n"] for v in daily.values())
+    capped=sum(v["capped_return"] for v in daily.values())
+    positive=sum(1 for v in daily.values()
+                 if v["capped_return"] >= 600.0*v["n"])
+    return {"capped_return_yen":round(capped),
+      "capped_roi_percent":round(100*capped/(600*n),3) if n else None,
+      "positive_roi_days":positive,"evaluated_days":len(daily),
+      "daily_hit_rates_percent":[round(100*v["hits"]/v["n"],3)
+                                  for _,v in sorted(daily.items())]}
+
 def main():
     results={ (r["date"],str(r["stadium_number"]),str(r["race_number"])):r for r in read(RESULTS)}
     grouped=defaultdict(list)
@@ -165,12 +185,26 @@ def main():
         for race in day:update_stats(stats,race)
     test_stats={};frozen=stats_copy(stats)
     for race in test:test_stats[race["key"]]=frozen
+    # Select only on training dates. Keep the hit-rate-first objective, but
+    # reject settings that reduce hit rate or robust (capped) recovery versus
+    # the unchanged baseline. Capping each winning payout at 10,000 yen keeps
+    # one exceptional dividend from dominating weight selection; raw ROI is
+    # still reported separately and is never altered.
     leaderboard=[]
     for w in WEIGHTS:
         m=evaluate(train,w,train_stats)
-        leaderboard.append({"weight":w,"training":m})
-    chosen=max(leaderboard,key=lambda x:(x["training"]["hit_rate_percent"] or -1,
-       x["training"]["top1_percent"] or -1,-x["weight"]))
+        robust=selection_metrics(train,w,train_stats)
+        leaderboard.append({"weight":w,"training":m,"selection_metrics":robust})
+    base_row=next(x for x in leaderboard if x["weight"]==0.0)
+    eligible=[x for x in leaderboard
+      if x["training"]["hit_rate_percent"] is not None
+      and x["training"]["hit_rate_percent"] >= base_row["training"]["hit_rate_percent"]
+      and x["selection_metrics"]["capped_roi_percent"] >= base_row["selection_metrics"]["capped_roi_percent"]
+      and x["selection_metrics"]["positive_roi_days"] >= base_row["selection_metrics"]["positive_roi_days"]]
+    chosen=max(eligible or [base_row],key=lambda x:(
+      x["training"]["hit_rate_percent"] or -1,
+      x["selection_metrics"]["capped_roi_percent"],
+      x["selection_metrics"]["positive_roi_days"],-x["weight"]))
     weight=chosen["weight"]
     baseline=evaluate(test,0.0,test_stats)
     hybrid=evaluate(test,weight,test_stats)
@@ -188,7 +222,7 @@ def main():
       "train_dates":[min(train_dates),max(train_dates),len(train_dates)],
       "test_dates":[min(test_dates),max(test_dates),len(test_dates)],
       "train_races":len(train),"test_races":len(test),
-      "selected_weight":weight,"selection_objective":"training six-ticket hit rate, then winner top1; not ROI",
+      "selected_weight":weight,"selection_objective":"training hit rate first, constrained not to fall below baseline; capped ROI and positive-ROI days must also meet baseline; per-hit payout cap 10000 yen used only for selection",
       "test_baseline":baseline,"test_course_only":course_only,"test_hybrid":hybrid,
       "test_hybrid_minus_baseline":{"hit_rate_pp":round(hybrid["hit_rate_percent"]-baseline["hit_rate_percent"],3),
         "roi_pp":round(hybrid["roi_percent"]-baseline["roi_percent"],3),
@@ -196,7 +230,7 @@ def main():
       "test_at_least_5min":{"races":len(fresh),"baseline":fresh_base,"hybrid":fresh_hybrid},
       "test_lead_time_bands":lead_bands,
       "test_paired_daily_robustness":paired_diagnostics(test,weight,test_stats),
-      "training_leaderboard":leaderboard,
+      "training_leaderboard":leaderboard,"selected_weight_metrics":chosen["selection_metrics"],"selection_fallback_to_baseline":not bool(eligible),
       "caveats":["Course priors are trained only on earlier whole dates; training rows use expanding out-of-fold priors.",
       "Test holdout is untouched by weight selection.","Six-ticket hit rate/ROI are evaluated at fixed six tickets and 600 yen per race.",
       "Only races with six unique pre-deadline snapshot courses and settled payout are included.",
