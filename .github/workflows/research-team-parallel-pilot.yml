@@ -18,6 +18,7 @@ on:
       - 'entry_course_destination_conditional_shadow.py'
       - 'test_entry_course_destination_conditional_shadow.py'
       - 'entry_course_trifecta_shadow.py'
+      - 'entry_course_trifecta_cluster_audit.py'
       - 'test_entry_course_trifecta_shadow.py'
       - 'first_axis_reliability_research.py'
       - 'first_axis_swap_portfolio.py'
@@ -70,6 +71,7 @@ jobs:
               data/entry_course_destination_conditional_shadow_predictions.csv
               data/entry_course_trifecta_shadow.json
               data/entry_course_trifecta_shadow_predictions.csv
+              data/entry_course_trifecta_cluster_audit.json
           - team: First-axis reliability analysis
             id: axis-reliability
             script: first_axis_reliability_research.py
@@ -131,6 +133,8 @@ jobs:
             python -m py_compile entry_course_trifecta_shadow.py
             python entry_course_trifecta_shadow.py
             python -m unittest -v test_entry_course_trifecta_shadow.py
+            python -m py_compile entry_course_trifecta_cluster_audit.py
+            python entry_course_trifecta_cluster_audit.py
           fi
           if [ "${{ matrix.id }}" = "racer-form" ]; then
             python -m py_compile racer_term_multivariate_shadow.py
