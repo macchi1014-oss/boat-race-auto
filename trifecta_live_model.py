@@ -113,6 +113,29 @@ def predict_probability_race(race, model=None, model_path="data/trifecta_probabi
     backup = [combo for combo in ranked if combo[0] != axis][:3]
     if len(main) != 3 or len(backup) != 3 or len(set(main + backup)) != 6:
         return None
+
+    # Research-only challenger: preserve the four strongest current tickets,
+    # then reserve two slots for second-place lanes 4-6, exactly matching the
+    # historical select_second_longshot() rule.
+    second_slot = list((main + backup)[:4])
+    second_slot_extras = []
+    for second_lane in "456":
+        candidate = next((combo for combo in ranked
+                          if combo[1] == second_lane and combo not in second_slot), None)
+        if candidate is not None:
+            second_slot_extras.append(candidate)
+    second_slot_extras.sort(key=lambda combo: (-probabilities[combo], combo))
+    for combo in second_slot_extras:
+        if combo not in second_slot and len(second_slot) < 6:
+            second_slot.append(combo)
+    for combo in ranked:
+        if len(second_slot) == 6:
+            break
+        if combo not in second_slot:
+            second_slot.append(combo)
+    if len(second_slot) != 6 or len(set(second_slot)) != 6:
+        return None
+
     course_by_lane = {}
     preview_racers = (race.get("preview") or {}).get("racers") or {}
     for lane in LANES:
@@ -125,6 +148,8 @@ def predict_probability_race(race, model=None, model_path="data/trifecta_probabi
         "model_version": model.get("model_version", "unknown"),
         "main_candidates": ";".join(main),
         "backup_candidates": ";".join(backup),
+        "second_slot_candidates": ";".join(second_slot),
+        "second_slot_eligible": int(sum(bool(course_by_lane[lane]) for lane in LANES) in (0, 6)),
         "top1_lane": axis,
         "top1_probability": round(weights[axis] / sum(weights.values()), 8),
         "six_ticket_probability": round(sum(probabilities[x] for x in main + backup), 8),
