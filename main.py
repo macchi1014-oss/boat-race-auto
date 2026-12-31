@@ -26,7 +26,7 @@ STATS_FILE = os.path.join(DATA_DIR, "statistics.csv")
 PROBABILITY_SHADOW_FILE = os.path.join(DATA_DIR, "predictions_probability_shadow.csv")
 PROBABILITY_SHADOW_FIELDS = [
     "date", "stadium_number", "race_number", "closed_at", "model_version",
-    "main_candidates", "backup_candidates", "top1_lane", "top1_probability",
+    "main_candidates", "backup_candidates", "second_slot_candidates", "second_slot_eligible", "top1_lane", "top1_probability",
     "six_ticket_probability", "probability_mass", "course_known_count",
     "course_known_mask", "course_by_lane", "api_course_known_mask",
     "official_course_known_mask", "official_snapshot_captured_at",
@@ -37,7 +37,7 @@ PROBABILITY_SHADOW_RESULT_FILE = os.path.join(DATA_DIR, "results_probability_sha
 PROBABILITY_SHADOW_RESULT_FIELDS = [
     "date", "stadium_number", "race_number", "model_version", "winning_combination",
     "payout_yen", "main_hit", "backup_hit", "total_stake_yen",
-    "total_return_yen", "profit_yen", "top1_lane", "top1_won", "settled_at"
+    "total_return_yen", "profit_yen", "top1_lane", "top1_won", "second_slot_hit", "second_slot_return_yen", "second_slot_eligible", "settled_at"
 ]
 API_URL = "https://boatraceopenapi.github.io/api/v1/today.json"
 
@@ -555,6 +555,11 @@ def settle_probability_shadow_results(stadiums, predictions, results):
             backup = (prediction.get("backup_candidates") or "").split(";")
             main_hit = winning in main
             backup_hit = winning in backup
+            second_slot_text = (prediction.get("second_slot_candidates") or "").strip()
+            second_slot = second_slot_text.split(";") if second_slot_text else []
+            second_slot_hit = int(winning in second_slot) if second_slot else ""
+            second_slot_return = payout if second_slot and winning in second_slot else (0 if second_slot else "")
+            second_slot_eligible = int(prediction.get("second_slot_eligible", 0) or 0)
             total_return = (payout if main_hit else 0) + (payout if backup_hit else 0)
             row = {
                 "date": date,
@@ -570,6 +575,9 @@ def settle_probability_shadow_results(stadiums, predictions, results):
                 "profit_yen": total_return - 600,
                 "top1_lane": prediction.get("top1_lane", ""),
                 "top1_won": int(str(prediction.get("top1_lane", "")) == winning.split("-")[0]),
+                "second_slot_hit": second_slot_hit,
+                "second_slot_return_yen": second_slot_return,
+                "second_slot_eligible": second_slot_eligible,
                 "settled_at": now_text
             }
             results.append(row)
@@ -916,6 +924,8 @@ def main():
                     shadow["top1_probability"] = ""
                     shadow["six_ticket_probability"] = ""
                     shadow["probability_mass"] = ""
+                    shadow["second_slot_candidates"] = ";".join(baseline_main_text.split(";") + baseline_backup_text.split(";"))
+                    shadow["second_slot_eligible"] = 0
                     selection_model = "rank_points_v1_partial_course"
                 else:
                     # Prospective paired shadow results across 2,077 settled races:
