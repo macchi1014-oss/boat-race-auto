@@ -1,7 +1,7 @@
 import unittest
 from datetime import datetime, timedelta, timezone
 
-from official_beforeinfo_late_shadow import select_time_safe_baseline_pair
+from official_beforeinfo_late_shadow import baseline_model_race, select_time_safe_baseline_pair
 
 JST = timezone(timedelta(hours=9))
 
@@ -25,6 +25,25 @@ def official_snapshot(minutes_left=10, flag="NORMAL", exhibition_time=6.95):
 
 
 class TimeSafeBaselineSelectionTests(unittest.TestCase):
+    def test_frozen_snapshot_inputs_keep_their_preview(self):
+        racers = {str(lane): {"national_win_rate": 5.0} for lane in range(1, 7)}
+        source = {"racers": racers, "preview": {"course_known": "as-of-baseline"}}
+
+        model_race = baseline_model_race(source, {}, ("2027-01-01", "1", "1"))
+
+        self.assertEqual(model_race["racers"], racers)
+        self.assertEqual(model_race["preview"], {"course_known": "as-of-baseline"})
+
+    def test_csv_fallback_does_not_use_current_preview(self):
+        racers = {str(lane): {"national_win_rate": 5.0} for lane in range(1, 7)}
+        current_race = {"racers": racers, "preview": {"course_known": "later-preview"}}
+
+        model_race = baseline_model_race(None, {("2027-01-01", "1", "1"): current_race},
+                                         ("2027-01-01", "1", "1"))
+
+        self.assertEqual(model_race["racers"], racers)
+        self.assertEqual(model_race["preview"], {})
+
     def test_uses_latest_frozen_baseline_with_a_later_complete_snapshot(self):
         baseline_1 = {"main_candidates": "1-2-3;1-3-2;2-1-3"}
         baseline_2 = {"main_candidates": "2-1-3;2-3-1;1-2-3"}
