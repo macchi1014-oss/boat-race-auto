@@ -14,6 +14,8 @@ on:
       - 'data/predictions.csv'
       - 'data/race_results.csv'
       - 'tests/test_official_beforeinfo_late_shadow.py'
+      - 'limited_slot_late_refresh_analysis.py'
+      - 'tests/test_limited_slot_late_refresh_analysis.py'
 
 permissions:
   contents: read
@@ -37,10 +39,13 @@ jobs:
         run: python -m pip install -r requirements.txt
       - name: Compile and test time-safe selector
         run: |
-          python -m py_compile official_beforeinfo_late_shadow.py snapshot_storage.py main.py
+          python -m py_compile official_beforeinfo_late_shadow.py limited_slot_late_refresh_analysis.py snapshot_storage.py main.py
           python -m unittest discover -s tests -p 'test_official_beforeinfo_late_shadow.py' -v
+          python -m unittest discover -s tests -p 'test_limited_slot_late_refresh_analysis.py' -v
       - name: Run frozen-baseline shadow replay
         run: python official_beforeinfo_late_shadow.py
+      - name: Evaluate limited one-slot and two-slot backup replacements
+        run: python limited_slot_late_refresh_analysis.py
       - name: Validate paired replay outputs
         run: |
           python - <<'PY'
@@ -50,9 +55,16 @@ jobs:
 
           report_path = Path("data/official_beforeinfo_late_shadow.json")
           history_path = Path("data/official_beforeinfo_late_shadow_history.csv")
-          if not report_path.exists() or not history_path.exists():
+          limited_path = Path("data/limited_slot_late_refresh_analysis.json")
+          limited_csv = Path("data/limited_slot_late_refresh_races.csv")
+          if not report_path.exists() or not history_path.exists() or not limited_path.exists() or not limited_csv.exists():
               raise SystemExit("Replay outputs are missing")
           report = json.loads(report_path.read_text(encoding="utf-8"))
+          limited = json.loads(limited_path.read_text(encoding="utf-8"))
+          if limited.get("research_only") is not True or limited.get("live_prediction_model_changed") is not False:
+              raise SystemExit("Limited-slot research safeguards failed")
+          if limited.get("counts", {}).get("settled_paired_races", 0) < 1:
+              raise SystemExit("Limited-slot replay has no settled paired races")
           for key in ("research_only", "does_not_change_live_predictions", "prediction_time_safe"):
               if report.get(key) is not True:
                   raise SystemExit(f"Research safeguard failed: {key}")
@@ -87,5 +99,7 @@ jobs:
           path: |
             data/official_beforeinfo_late_shadow.json
             data/official_beforeinfo_late_shadow_history.csv
+            data/limited_slot_late_refresh_analysis.json
+            data/limited_slot_late_refresh_races.csv
           if-no-files-found: warn
           retention-days: 14
