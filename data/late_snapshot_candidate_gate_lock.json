@@ -1,0 +1,32 @@
+{
+  "schema_version": "late_snapshot_candidate_gate_lock_v1",
+  "research_only": true,
+  "does_not_change_live_predictions": true,
+  "live_prediction_model_changed": false,
+  "locked_at": "2027-01-02T04:30:00+09:00",
+  "eligible_from_date": "2027-01-02",
+  "allowed_baseline_sources": ["race_snapshot"],
+  "rule_id": "course_mismatch_2plus_and_fastest_exhibition_absent_from_main_first_v1",
+  "eligibility": {
+    "entry_course_mismatch_count_min": 2,
+    "fastest_exhibition_lane_must_be_absent_from_baseline_main_first_lanes": true,
+    "all_six_boats_must_have_complete_official_course_start_timing_and_exhibition_time": true,
+    "selected_official_snapshot_must_be_at_or_after_locked_at": true,
+    "selected_official_snapshot_must_be_before_each_race_deadline": true
+  },
+  "ticket_policy": {
+    "keep_baseline_main_tickets": 3,
+    "keep_baseline_backup_tickets": 2,
+    "replace_backup_slots": 1,
+    "replacement": "first distinct shadow backup candidate",
+    "total_unique_tickets": 6,
+    "stake_yen_per_ticket": 100,
+    "stake_yen_per_race": 600
+  },
+  "evaluation": {
+    "settled_results_used_only_after_prediction": true,
+    "minimum_independent_dates_before_stability_review": 8,
+    "report_top_five_positive_race_delta_sensitivity": true,
+    "no_production_adoption_without_separate_approval": true
+  }
+}
