@@ -171,10 +171,13 @@ def select_time_safe_baseline_pair(prediction_rows, official_rows, deadline):
     for generated, prediction, source_record in sorted(
         prediction_rows, key=lambda row: row[0]
     ):
-        if generated is None or generated >= deadline:
+        # A frozen race snapshot carries the deadline known at that capture.
+        # Use that row-specific value; the argument is only a fallback for CSV rows.
+        row_deadline = parse_time(source_record.get("closed_at")) if source_record else deadline
+        if generated is None or row_deadline is None or generated >= row_deadline:
             continue
         for captured, item in official_rows:
-            if captured <= generated or captured >= deadline:
+            if captured <= generated or captured >= row_deadline:
                 continue
             minutes_left = engine.number(item.get("minutes_left"))
             if minutes_left is None or minutes_left < MINUTES_LEFT:
@@ -265,16 +268,10 @@ def main():
         if race_rows:
             # Prefer the latest frozen prediction-time snapshot that still has
             # a later complete official preview. Never use a post-preview row.
-            deadline_candidates = [
-                parse_time(item.get("closed_at"))
-                for _, _, item in race_rows
-                if parse_time(item.get("closed_at")) is not None
-            ]
-            deadline = max(deadline_candidates) if deadline_candidates else None
-            if deadline is not None:
-                pair = select_time_safe_baseline_pair(
-                    race_rows, official_rows, deadline
-                )
+            # Each frozen row is paired against its own captured deadline.
+            pair = select_time_safe_baseline_pair(
+                race_rows, official_rows, None
+            )
 
         baseline_source = "race_snapshot"
         if pair is None and key in prediction_map:
