@@ -259,6 +259,13 @@ def main() -> None:
             str(threshold): high_payout_capture(eligible, REPLACED_BACKUPS, threshold)
             for threshold in (10000, 30000)
         },
+        "high_payout_capture_by_replacement_count": {
+            str(count): {
+                str(threshold): high_payout_capture(eligible, count, threshold)
+                for threshold in (10000, 30000)
+            }
+            for count in (0, 1, 2, 3)
+        },
         "replacement_count_sensitivity": {
             str(count): {
                 "results": evaluate(eligible, count),
