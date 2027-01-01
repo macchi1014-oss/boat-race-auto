@@ -1,3 +1,4 @@
+# Regression coverage for the time-safe frozen-baseline selector.
 import unittest
 from datetime import datetime, timedelta, timezone
 
