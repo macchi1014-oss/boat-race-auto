@@ -315,7 +315,9 @@ jobs:
         env:
           OFFICIAL_ODDS_PREDICTIONS_PATH: research-engine/data/predictions.csv
           GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_RUN_STARTED_AT: ${{ github.run_started_at }}
         run: |
+          rm -f data/.official_odds_audit_skip
           python - <<'PY'
           import json, os
           from pathlib import Path
@@ -361,6 +363,39 @@ jobs:
               "prediction_source": "research-engine/data/predictions.csv",
           }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
           PY
+            exit 0
+          fi
+          python - <<'PY'
+          import csv, json, os
+          from datetime import datetime, timezone, timedelta
+          from pathlib import Path
+          source = Path("research-engine/data/predictions.csv")
+          started = datetime.fromisoformat(os.environ["GITHUB_RUN_STARTED_AT"].replace("Z", "+00:00"))
+          latest = None
+          with source.open(newline="", encoding="utf-8-sig") as handle:
+              for row in csv.DictReader(handle):
+                  value = (row.get("generated_at") or "").strip()
+                  if not value:
+                      continue
+                  parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+                  if parsed.tzinfo is None:
+                      parsed = parsed.replace(tzinfo=timezone(timedelta(hours=9)))
+                  latest = parsed if latest is None or parsed > latest else latest
+          if latest is None or latest < started:
+              reason = "prediction_csv_has_no_current_run_generated_at"
+              Path("data/official_odds_locked_policy_audit.json").write_text(json.dumps({
+                  "research_only": True, "production_predictions_changed": False,
+                  "skipped": True, "skip_reason": reason,
+                  "run_id": os.environ["GITHUB_RUN_ID"],
+                  "latest_prediction_generated_at": latest.isoformat() if latest else None,
+                  "run_started_at": started.isoformat(),
+                  "prediction_source": str(source),
+              }, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+              Path("data/.official_odds_audit_skip").write_text(reason, encoding="utf-8")
+              print("Stale research predictions rejected:", reason)
+          PY
+          if [ -f data/.official_odds_audit_skip ]; then
+            rm -f data/.official_odds_audit_skip
             exit 0
           fi
           python -m py_compile official_odds_locked_policy_audit.py
