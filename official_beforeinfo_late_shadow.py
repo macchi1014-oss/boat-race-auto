@@ -232,6 +232,20 @@ def summarize_timing_windows(rows):
     return output
 
 
+
+def latest_rows_by_source(rows):
+    """Keep newly time-safe events separate from legacy rows lacking provenance."""
+    cohorts = {"current_policy": {}, "legacy_unclassified": {}}
+    for row in rows:
+        source = str(row.get("baseline_source") or "").strip()
+        cohort = "current_policy" if source in {"race_snapshot", "predictions_csv"} else "legacy_unclassified"
+        key = race_key(row)
+        previous = cohorts[cohort].get(key)
+        if previous is None or row.get("snapshot_at", "") > previous.get("snapshot_at", ""):
+            cohorts[cohort][key] = row
+    return {name: list(values.values()) for name, values in cohorts.items()}
+
+
 def main():
     predictions = read_csv(PREDICTIONS)
     results = {race_key(row): row for row in read_csv(RESULTS)}
@@ -374,14 +388,15 @@ def main():
         writer.writeheader()
         writer.writerows(ordered_history)
 
-    latest_by_race = {}
-    for row in ordered_history:
-        key = race_key(row)
-        if key not in latest_by_race or row.get("snapshot_at", "") > latest_by_race[key].get("snapshot_at", ""):
-            latest_by_race[key] = row
-    latest_rows = list(latest_by_race.values())
+    cohorts = latest_rows_by_source(ordered_history)
+    # Only rows with explicit baseline provenance belong in the current-policy
+    # headline. Older rows have no source marker and must not be mixed into it.
+    latest_rows = cohorts["current_policy"]
+    legacy_latest_rows = cohorts["legacy_unclassified"]
     baseline_summary = summarize(latest_rows, "baseline")
     shadow_summary = summarize(latest_rows, "shadow")
+    legacy_baseline_summary = summarize(legacy_latest_rows, "baseline")
+    legacy_shadow_summary = summarize(legacy_latest_rows, "shadow")
     paired = baseline_summary["races"] == shadow_summary["races"]
     roi_delta = None
     hit_delta = None
@@ -416,6 +431,11 @@ def main():
             "new_shadow_events_this_run": new_events,
             "unique_races_with_shadow": len(latest_rows),
             "settled_unique_races": len(settled_latest),
+            "legacy_unclassified_unique_races_with_shadow": len(legacy_latest_rows),
+            "baseline_source_event_counts": {
+                source: sum(str(row.get("baseline_source") or "").strip() == source for row in ordered_history)
+                for source in ("race_snapshot", "predictions_csv")
+            },
             "invalid_baseline_ticket_sets": invalid_baseline,
             "missing_daily_race_data": missing_race_data,
             "shadow_scorer_unavailable": scorer_unavailable,
@@ -435,10 +455,17 @@ def main():
             ),
             "main_axis_changed_races": sum(int(row.get("main_axis_changed") or 0) for row in latest_rows),
         },
+        "legacy_unclassified_shadow_per_race": {
+            "baseline": legacy_baseline_summary,
+            "late_snapshot_refresh": legacy_shadow_summary,
+            "paired": legacy_baseline_summary["races"] == legacy_shadow_summary["races"],
+            "note": "Historical rows without baseline_source are reported separately and excluded from the current-policy headline.",
+        },
         "limitations": [
             "This is a replayed shadow refresh, not a record of a real-time wager.",
             "The current scorer uses official exhibition time and course; exhibition ST is only a completeness gate, not a model feature.",
-            "Frozen prediction-time race snapshots are preferred; predictions.csv is used only as a time-safe fallback. Latest shadow event per race is used in the headline comparison.",
+            "Frozen prediction-time race snapshots are preferred; predictions.csv is used only as a time-safe fallback.",
+            "Historical rows without baseline_source are excluded from the current-policy headline and reported separately.",
             "Small and changing samples are descriptive only; no deployment or profitability claim is made.",
         ],
     }
