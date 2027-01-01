@@ -291,9 +291,11 @@ def main():
             }
         else:
             race = race_map.get(key) or {}
+            # Current-day API preview may have changed after the fallback
+            # prediction; do not feed it into a historical as-of replay.
             race = {
                 "racers": race.get("racers") or {},
-                "preview": race.get("preview") or {},
+                "preview": {},
             }
         if len(race.get("racers") or {}) != 6:
             missing_race_data += 1
