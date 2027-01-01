@@ -205,6 +205,38 @@ def group_summary(rows, field, bins):
     return result
 
 
+def summarize_candidate_hypothesis(rows):
+    """Evaluate one exploratory gate, with an explicit chronological split."""
+    def eligible(row):
+        main_first_lanes = [ticket.split("-")[0] for ticket in row.get("baseline_picks", "").split(";")[:3]]
+        return int(row.get("entry_course_mismatch_count", 0)) >= 2 and row.get("exhibition_best_lane") not in main_first_lanes
+
+    def detail(group):
+        one_deltas = [float(r.get("limited1_return", 0) or 0) - float(r.get("baseline_return", 0) or 0) for r in group]
+        top5 = sum(sorted((value for value in one_deltas if value > 0), reverse=True)[:5])
+        return {
+            "races": len(group),
+            "dates": len({row.get("date", "") for row in group}),
+            "baseline": summarize(group, "baseline_hit", "baseline_return"),
+            "one_slot": summarize(group, "limited1_hit", "limited1_return"),
+            "return_delta_yen": round(sum(one_deltas), 2),
+            "return_delta_ex_top5_positive_races_yen": round(sum(one_deltas) - top5, 2),
+            "new_only_hits": sum(int(r.get("limited1_hit", 0)) == 1 and int(r.get("baseline_hit", 0)) == 0 for r in group),
+            "baseline_only_hits": sum(int(r.get("limited1_hit", 0)) == 0 and int(r.get("baseline_hit", 0)) == 1 for r in group),
+        }
+
+    selected = [row for row in rows if eligible(row)]
+    early = [row for row in selected if row.get("date", "") <= "2026-12-21"]
+    later = [row for row in selected if row.get("date", "") >= "2026-12-27"]
+    return {
+        "definition": "At least two boats have official course_number different from entry_number AND the fastest-exhibition lane is absent from the first-place positions of all three frozen baseline main tickets. Test only the already-defined one-backup-slot replacement; this is an exploratory hypothesis, not a production rule.",
+        "all": detail(selected),
+        "earlier_dates_through_2026_12_21": detail(early),
+        "later_dates_from_2026_12_27": detail(later),
+        "interpretation": "Historical split is descriptive only. If the incremental return disappears after removing the five largest positive race deltas, do not treat it as robust.",
+    }
+
+
 def main():
     history = latest_current_history(read_csv(HISTORY))
     limited_rows = read_csv(LIMITED)
@@ -307,6 +339,7 @@ def main():
             "two_slots": summarize(joined, "limited2_hit", "limited2_return"),
         },
         "stratified": metrics,
+        "candidate_hypothesis": summarize_candidate_hypothesis(joined),
         "caveat": "Descriptive subgroup associations only; features are not randomized and multiple comparisons are exploratory. Do not infer causality or adopt rules from these tables alone.",
         "decision": "research_only_no_adoption",
     }
