@@ -33,8 +33,8 @@ class TimeSafeBaselineSelectionTests(unittest.TestCase):
             (stamp(8, 2), baseline_2, {"id": "latest"}),
         ]
         official = [
-            (stamp(8, 1), official_snapshot(), {"id": "before-latest"}),
-            (stamp(8, 3), official_snapshot(), {"id": "after-latest"}),
+            (stamp(8, 1), {**official_snapshot(), "id": "before-latest"}),
+            (stamp(8, 3), {**official_snapshot(), "id": "after-latest"}),
         ]
 
         selected = select_time_safe_baseline_pair(rows, official, stamp(8, 30))
@@ -49,9 +49,9 @@ class TimeSafeBaselineSelectionTests(unittest.TestCase):
         baseline = {"main_candidates": "1-2-3;1-3-2;2-1-3"}
         rows = [(stamp(8, 0), baseline, {"id": "baseline"})]
         official = [
-            (stamp(8, 1), official_snapshot(flag="F"), {"id": "incomplete"}),
-            (stamp(8, 2), official_snapshot(), {"id": "complete"}),
-            (stamp(8, 3), official_snapshot(), {"id": "later"}),
+            (stamp(8, 1), {**official_snapshot(flag="F"), "id": "incomplete"}),
+            (stamp(8, 2), {**official_snapshot(), "id": "complete"}),
+            (stamp(8, 3), {**official_snapshot(), "id": "later"}),
         ]
 
         selected = select_time_safe_baseline_pair(rows, official, stamp(8, 30))
@@ -63,9 +63,9 @@ class TimeSafeBaselineSelectionTests(unittest.TestCase):
         baseline = {"main_candidates": "1-2-3;1-3-2;2-1-3"}
         rows = [(stamp(8, 10), baseline, {"id": "baseline"})]
         official = [
-            (stamp(8, 9), official_snapshot(), {"id": "pre-prediction"}),
-            (stamp(8, 20), official_snapshot(minutes_left=1.5), {"id": "under-two-minutes"}),
-            (stamp(8, 30), official_snapshot(), {"id": "at-deadline"}),
+            (stamp(8, 9), {**official_snapshot(), "id": "pre-prediction"}),
+            (stamp(8, 20), {**official_snapshot(minutes_left=1.5), "id": "under-two-minutes"}),
+            (stamp(8, 30), {**official_snapshot(), "id": "at-deadline"}),
         ]
 
         selected = select_time_safe_baseline_pair(rows, official, stamp(8, 30))
