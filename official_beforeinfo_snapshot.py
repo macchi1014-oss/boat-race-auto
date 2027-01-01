@@ -125,7 +125,8 @@ def fetch_preview(session, date8, stadium, race_no, now):
         )
 
     boats = {str(n): {
-        "entry_number": n, "course_number": None, "start_timing": None,
+        "entry_number": n, "course_number": None, "exhibition_course_number": None,
+        "start_table_course_number": None, "start_timing": None,
         "start_timing_source": None, "start_timing_value": None,
         "start_timing_flag": "UNKNOWN", "weight": None, "exhibition_time": None,
         "tilt_adjustment": None, "propeller": None,
@@ -184,6 +185,7 @@ def fetch_preview(session, date8, stadium, race_no, now):
         elif len(cells) >= 8:
             course_value = number(cells[-1].get_text(" ", strip=True))
         if course_value is not None and int(course_value) in range(1, 7):
+            boat["exhibition_course_number"] = int(course_value)
             boat["course_number"] = int(course_value)
 
     start_body = start_table.find("tbody")
@@ -195,6 +197,7 @@ def fetch_preview(session, date8, stadium, race_no, now):
         if entry is None or int(entry) not in range(1, 7):
             continue
         boat = boats[str(int(entry))]
+        boat["start_table_course_number"] = course
         boat["course_number"] = course
         st, st_value, st_flag, raw_st = parse_st_fields(
             time_node.get_text(" ", strip=True) if time_node else ""
@@ -242,9 +245,73 @@ def fetch_preview(session, date8, stadium, race_no, now):
             + json.dumps(debug, ensure_ascii=False, separators=(",", ":"))
         )
 
+    counts = field_counts(boats)
+    incomplete = (
+        counts["exhibition_time"] != 6
+        or counts["exhibition_course_number"] != 6
+        or counts["start_table_course_number"] != 6
+        or counts["course_number"] != 6
+        or counts["start_timing"] != 6
+    )
+    parse_diagnostics = None
+    if incomplete:
+        def compact_cells(row, limit=12):
+            return [
+                {
+                    "text": cell.get_text(" ", strip=True)[:120],
+                    "classes": cell.get("class", []),
+                }
+                for cell in row.find_all(["th", "td"], recursive=False)[:limit]
+            ]
+
+        exhibition_rows = []
+        for tbody in exhibition_table.find_all("tbody", recursive=False):
+            tr = tbody.find("tr", recursive=False)
+            if tr is None:
+                continue
+            cells = tr.find_all("td", recursive=False)
+            entry = number(cells[0].get_text(" ", strip=True)) if cells else None
+            if entry is not None and int(entry) in range(1, 7):
+                exhibition_rows.append({
+                    "entry_number": int(entry),
+                    "cells": compact_cells(tr),
+                })
+        start_rows_diag = []
+        for course, tr in enumerate(start_rows, 1):
+            number_node = tr.select_one(".table1_boatImage1Number")
+            entry = number(number_node.get_text(" ", strip=True)) if number_node else None
+            if entry is not None and int(entry) in range(1, 7):
+                time_node = tr.select_one(".table1_boatImage1Time")
+                start_rows_diag.append({
+                    "course_row": course,
+                    "entry_number": int(entry),
+                    "row_text": tr.get_text(" ", strip=True)[:300],
+                    "boat_number_text": number_node.get_text(" ", strip=True)[:80],
+                    "start_time_text": time_node.get_text(" ", strip=True)[:80] if time_node else None,
+                    "cells": compact_cells(tr),
+                })
+        parse_diagnostics = {
+            "reason": "partial_preview_parse",
+            "field_counts": counts,
+            "boats": {
+                str(n): {
+                    "exhibition_course_number": boats[str(n)]["exhibition_course_number"],
+                    "start_table_course_number": boats[str(n)]["start_table_course_number"],
+                    "exhibition_time": boats[str(n)]["exhibition_time"],
+                    "start_timing_source": boats[str(n)]["start_timing_source"],
+                    "start_timing_flag": boats[str(n)]["start_timing_flag"],
+                }
+                for n in range(1, 7)
+            },
+            "exhibition_rows": exhibition_rows,
+            "start_rows": start_rows_diag,
+        }
+
     edge = response.headers.get("server-timing", "")
     return {
         "boats": boats,
+        "field_counts": counts,
+        "parse_diagnostics": parse_diagnostics,
         "http_status": response.status_code,
         "response_seconds": round(response.elapsed.total_seconds(), 3),
         "server_timing": edge,
@@ -256,6 +323,8 @@ def field_counts(boats):
     return {
         "exhibition_time": sum(boats[str(n)]["exhibition_time"] is not None for n in range(1, 7)),
         "course_number": sum(boats[str(n)]["course_number"] is not None for n in range(1, 7)),
+        "exhibition_course_number": sum(boats[str(n)]["exhibition_course_number"] is not None for n in range(1, 7)),
+        "start_table_course_number": sum(boats[str(n)]["start_table_course_number"] is not None for n in range(1, 7)),
         "start_timing": sum(boats[str(n)]["start_timing"] is not None for n in range(1, 7)),
         "start_timing_value": sum(boats[str(n)]["start_timing_value"] is not None for n in range(1, 7)),
         "start_timing_f_flag": sum(boats[str(n)]["start_timing_flag"] == "F" for n in range(1, 7)),
@@ -331,8 +400,8 @@ def main():
     latest = load_latest(now.strftime("%Y%m%d"))
     attempts, saved, complete = 0, 0, 0
     errors, not_ready, counts_total = [], [], {
-        "exhibition_time": 0, "course_number": 0, "start_timing": 0,
-        "start_timing_value": 0, "start_timing_f_flag": 0, "start_timing_l_flag": 0,
+        "exhibition_time": 0, "course_number": 0, "exhibition_course_number": 0,
+        "start_table_course_number": 0, "start_timing": 0, "start_timing_value": 0, "start_timing_f_flag": 0, "start_timing_l_flag": 0,
     }
     records = []
     date_today = now.strftime("%Y-%m-%d")
@@ -379,6 +448,7 @@ def main():
                     "closed_at": deadline.isoformat(), "captured_at": now.isoformat(timespec="seconds"),
                     "minutes_left": round(minutes_left, 2), "source": "boatrace.jp/owpc/pc/race/beforeinfo",
                     "boats": boats, "field_counts": counts,
+                    "parse_diagnostics": result.get("parse_diagnostics"),
                     "all_six_exhibition_times": counts["exhibition_time"] == 6,
                     "all_six_courses": counts["course_number"] == 6,
                     "all_six_start_timings": counts["start_timing"] == 6,
