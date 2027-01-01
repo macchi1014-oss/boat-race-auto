@@ -65,6 +65,22 @@ class TimeSafeBaselineSelectionTests(unittest.TestCase):
         self.assertEqual(selected[3], stamp(8, 3))
         self.assertEqual(selected[4]["id"], "after-latest")
 
+    def test_uses_each_frozen_rows_own_deadline(self):
+        early = {"main_candidates": "1-2-3;1-3-2;2-1-3"}
+        late = {"main_candidates": "2-1-3;2-3-1;1-2-3"}
+        rows = [
+            (stamp(8, 0), early, {"id": "early", "closed_at": "2027-01-01T08:10:00+09:00"}),
+            (stamp(8, 5), late, {"id": "late", "closed_at": "2027-01-01T08:30:00+09:00"}),
+        ]
+        official = [(stamp(8, 15), {**official_snapshot(), "id": "after-early-deadline"})]
+
+        selected = select_time_safe_baseline_pair(rows, official, None)
+
+        self.assertIsNotNone(selected)
+        self.assertEqual(selected[0], stamp(8, 5))
+        self.assertEqual(selected[2]["id"], "late")
+        self.assertEqual(selected[3], stamp(8, 15))
+
     def test_skips_incomplete_official_snapshot_and_uses_first_complete_after_baseline(self):
         baseline = {"main_candidates": "1-2-3;1-3-2;2-1-3"}
         rows = [(stamp(8, 0), baseline, {"id": "baseline"})]
