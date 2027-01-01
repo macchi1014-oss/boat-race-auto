@@ -17,6 +17,7 @@ def official_snapshot(minutes_left=10, flag="NORMAL", exhibition_time=6.95):
             str(lane): {
                 "start_timing_flag": flag,
                 "start_timing_value": 0.12,
+                "course_number": lane,
                 "exhibition_time": exhibition_time,
             }
             for lane in range(1, 7)
@@ -77,6 +78,17 @@ class TimeSafeBaselineSelectionTests(unittest.TestCase):
 
         self.assertEqual(selected[3], stamp(8, 2))
         self.assertEqual(selected[4]["id"], "complete")
+
+    def test_rejects_snapshot_with_missing_course_even_if_st_and_exhibition_exist(self):
+        baseline = {"main_candidates": "1-2-3;1-3-2;2-1-3"}
+        rows = [(stamp(8, 0), baseline, {"id": "baseline"})]
+        incomplete = official_snapshot()
+        incomplete["boats"]["4"]["course_number"] = None
+        official = [(stamp(8, 2), incomplete)]
+
+        selected = select_time_safe_baseline_pair(rows, official, stamp(8, 30))
+
+        self.assertIsNone(selected)
 
     def test_rejects_pre_prediction_post_deadline_and_too_late_snapshots(self):
         baseline = {"main_candidates": "1-2-3;1-3-2;2-1-3"}
