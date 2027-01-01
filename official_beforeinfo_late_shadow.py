@@ -173,7 +173,9 @@ def select_time_safe_baseline_pair(prediction_rows, official_rows, deadline):
     ):
         # A frozen race snapshot carries the deadline known at that capture.
         # Use that row-specific value; the argument is only a fallback for CSV rows.
-        row_deadline = parse_time(source_record.get("closed_at")) if source_record else deadline
+        row_deadline = parse_time(source_record.get("closed_at")) if source_record else None
+        if row_deadline is None:
+            row_deadline = deadline
         if generated is None or row_deadline is None or generated >= row_deadline:
             continue
         for captured, item in official_rows:
