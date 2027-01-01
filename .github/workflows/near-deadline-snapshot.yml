@@ -341,10 +341,14 @@ jobs:
                   "run_id": run_id,
                   "prediction_source": "research-engine/data/predictions.csv",
               }
-              output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+              output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+              Path("data/.official_odds_audit_skip").write_text(reason, encoding="utf-8")
               print("Official-odds audit skipped safely:", json.dumps(report, ensure_ascii=False))
-              raise SystemExit(0)
           PY
+          if [ -f data/.official_odds_audit_skip ]; then
+            rm -f data/.official_odds_audit_skip
+            exit 0
+          fi
           if [ ! -s research-engine/data/predictions.csv ]; then
             echo "Current-run research predictions are missing or empty; audit skipped."
             python - <<'PY'
@@ -355,7 +359,7 @@ jobs:
               "skipped": True, "skip_reason": "research_predictions_missing_or_empty",
               "run_id": os.environ["GITHUB_RUN_ID"],
               "prediction_source": "research-engine/data/predictions.csv",
-          }, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+          }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
           PY
             exit 0
           fi
@@ -368,6 +372,11 @@ jobs:
           if not path.exists():
               raise SystemExit("Official odds audit output is missing")
           report = json.loads(path.read_text(encoding="utf-8"))
+          if report.get("skipped") is True:
+              if report.get("research_only") is not True or report.get("production_predictions_changed") is not False:
+                  raise SystemExit("Unsafe skipped-audit report")
+              print("Official-odds audit safely skipped:", report.get("skip_reason"))
+              raise SystemExit(0)
           if report.get("research_only") is not True:
               raise SystemExit("Official odds audit must remain research-only")
           if report.get("eligibility", {}).get("strict_temporal_order") != "prediction_generated_at <= odds_captured_at < closed_at":
