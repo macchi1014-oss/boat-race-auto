@@ -88,7 +88,9 @@ jobs:
             -exec cp -f {} research-engine/data/snapshots/official/ \;
           # Preserve the frozen pre-preview prediction/racer inputs so the
           # research late-shadow evaluator can pair them with later official data.
-          find data/snapshots/race -maxdepth 1 -type f -name "${today}.part*.jsonl" \
+          # Backfill every frozen prediction partition, not only today. The
+          # research branch can lag main after missed/failed capture windows.
+          find data/snapshots/race -maxdepth 1 -type f -name "*.jsonl" \
             -exec cp -f {} research-engine/data/snapshots/race/ \;
           cd research-engine
           set +e
