@@ -125,7 +125,8 @@ def fetch_preview(session, date8, stadium, race_no, now):
         )
 
     boats = {str(n): {
-        "entry_number": n, "course_number": None, "start_timing": None,
+        "entry_number": n, "course_number": None, "exhibition_course_number": None,
+        "start_table_course_number": None, "start_timing": None,
         "start_timing_source": None, "start_timing_value": None,
         "start_timing_flag": "UNKNOWN", "weight": None, "exhibition_time": None,
         "tilt_adjustment": None, "propeller": None,
@@ -184,6 +185,7 @@ def fetch_preview(session, date8, stadium, race_no, now):
         elif len(cells) >= 8:
             course_value = number(cells[-1].get_text(" ", strip=True))
         if course_value is not None and int(course_value) in range(1, 7):
+            boat["exhibition_course_number"] = int(course_value)
             boat["course_number"] = int(course_value)
 
     start_body = start_table.find("tbody")
@@ -195,6 +197,7 @@ def fetch_preview(session, date8, stadium, race_no, now):
         if entry is None or int(entry) not in range(1, 7):
             continue
         boat = boats[str(int(entry))]
+        boat["start_table_course_number"] = course
         boat["course_number"] = course
         st, st_value, st_flag, raw_st = parse_st_fields(
             time_node.get_text(" ", strip=True) if time_node else ""
