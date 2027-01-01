@@ -45,3 +45,6 @@ jobs:
         run: python migrate_snapshot_storage.py
       - name: Test snapshot storage helper
         run: python -m unittest discover -s tests -p "test_snapshot_storage.py"
+
+      - name: Test official odds audit safeguards
+        run: python -m unittest -v test_official_odds_locked_policy_audit.py

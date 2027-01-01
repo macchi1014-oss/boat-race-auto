@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import csv
 import json
+import hashlib
+import os
 from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
@@ -18,8 +20,9 @@ from statistics import median
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / "data"
 SNAPSHOTS = DATA / "official_trifecta_odds_snapshots.jsonl"
-PREDICTIONS = DATA / "predictions.csv"
+PREDICTIONS = Path(os.environ.get("OFFICIAL_ODDS_PREDICTIONS_PATH", str(DATA / "predictions.csv")))
 RESULTS = DATA / "race_results.csv"
+RUN_STATUS = Path(os.environ.get("OFFICIAL_ODDS_RUN_STATUS_PATH", str(DATA / "official_odds_research_run_status.json")))
 STAKE_PER_RACE = 600
 MAX_MINUTES_TO_DEADLINE = 15.0
 REPLACED_BACKUPS = 2
@@ -51,6 +54,43 @@ def candidates(row: dict[str, str]) -> list[str]:
         for x in (row.get("main_candidates", "") + ";" + row.get("backup_candidates", "")).split(";")
         if x.strip()
     ]
+
+
+def has_six_unique_tickets(tickets: list[str]) -> bool:
+    return len(tickets) == 6 and len(set(tickets)) == 6
+
+
+def verify_run_status(expected_run_id: str | None, status_path: Path, predictions_path: Path) -> dict | None:
+    """Fail closed unless the prediction file is proven fresh for this workflow run."""
+    if not expected_run_id:
+        return None
+    if not status_path.is_file():
+        raise SystemExit("Research run status missing; refusing stale prediction CSV.")
+    try:
+        status = json.loads(status_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise SystemExit(f"Research run status is unreadable; audit skipped: {exc}") from exc
+    if not isinstance(status, dict) or status.get("research_only") is not True:
+        raise SystemExit("Research run status is invalid or not marked research-only.")
+    if str(status.get("github_run_id")) != str(expected_run_id):
+        raise SystemExit("Research run status belongs to a different GitHub run; audit skipped.")
+    if status.get("capture_pipeline_success") is not True:
+        raise SystemExit("Research prediction pipeline failed; official-odds audit skipped.")
+    pipeline = status.get("pipeline_status")
+    if not isinstance(pipeline, dict) or not pipeline or any(value != 0 for value in pipeline.values()):
+        raise SystemExit("Research pipeline stage status is incomplete or unsuccessful.")
+    if status.get("prediction_file_changed_this_run") is not True:
+        raise SystemExit("Prediction CSV was not confirmed fresh in this run; audit skipped.")
+    if status.get("predictions_path") != "research-engine/data/predictions.csv":
+        raise SystemExit("Unexpected research prediction path; audit skipped.")
+    if not predictions_path.is_file():
+        raise SystemExit("Research prediction CSV missing; audit skipped.")
+    actual_hash = hashlib.sha256(predictions_path.read_bytes()).hexdigest()
+    if actual_hash != status.get("predictions_sha256"):
+        raise SystemExit("Research prediction CSV changed after capture; audit skipped.")
+    if predictions_path.stat().st_size != status.get("predictions_size_bytes"):
+        raise SystemExit("Research prediction CSV size mismatch; audit skipped.")
+    return status
 
 
 def evaluate(rows: list[dict], replacement_count: int) -> dict:
@@ -165,6 +205,8 @@ def high_payout_capture(rows: list[dict], replacement_count: int, threshold_yen:
 
 
 def main() -> None:
+    expected_run_id = os.environ.get("OFFICIAL_ODDS_EXPECTED_RUN_ID")
+    run_status = verify_run_status(expected_run_id, RUN_STATUS, PREDICTIONS)
     predictions = read_csv(PREDICTIONS)
     results = read_csv(RESULTS)
     latest: dict[tuple[str, str, str], dict] = {}
@@ -210,6 +252,9 @@ def main() -> None:
         if len(ticket_list) != 6:
             exclusions["invalid_six_ticket_prediction"] += 1
             continue
+        if not has_six_unique_tickets(ticket_list):
+            exclusions["duplicate_ticket_prediction"] += 1
+            continue
         eligible.append({
             "key": key,
             "date": key[0],
@@ -227,6 +272,9 @@ def main() -> None:
 
     report = {
         "research_only": True,
+        "prediction_source": str(PREDICTIONS),
+        "expected_github_run_id": expected_run_id,
+        "run_status_verified": bool(expected_run_id and run_status and run_status.get("capture_pipeline_success") is True),
         "locked_policy": "replace exactly 2 backup tickets with the two lowest-odds combinations not in original six",
         "eligibility": {
             "strict_temporal_order": "prediction_generated_at <= odds_captured_at < closed_at",
