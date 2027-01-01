@@ -49,5 +49,43 @@ class CourseAvailabilityDiagnosticsTests(unittest.TestCase):
         self.assertAlmostEqual(result["probability_mass"], 1.0, places=10)
 
 
+    def test_second_slot_reserves_highest_ranked_second_place_lanes_4_and_5(self):
+        racers = {
+            str(lane): {
+                "national_win_rate": 5.5,
+                "local_win_rate": 5.5,
+                "motor_top_2_percent": 35.0,
+                "average_start_timing": 0.17,
+                "age": 40,
+            }
+            for lane in range(1, 7)
+        }
+        model = {
+            "model_version": "test",
+            "feature_count": 26,
+            "scaler_mean": [0.0] * 26,
+            "scaler_scale": [1.0] * 26,
+            "coefficient": [0.0] * 26,
+            "intercept": 0.0,
+        }
+
+        result = predict_probability_race(
+            {"racers": racers, "preview": {"racers": {}}},
+            model=model,
+        )
+
+        self.assertIsNotNone(result)
+        production = (
+            result["main_candidates"].split(";")
+            + result["backup_candidates"].split(";")
+        )
+        shadow = result["second_slot_candidates"].split(";")
+        self.assertEqual(shadow[:4], production[:4])
+        self.assertEqual(len(shadow), 6)
+        self.assertEqual(len(set(shadow)), 6)
+        self.assertEqual({combo.split("-")[1] for combo in shadow[4:]}, {"4", "5"})
+        self.assertNotIn("6", {combo.split("-")[1] for combo in shadow[4:]})
+
+
 if __name__ == "__main__":
     unittest.main()
