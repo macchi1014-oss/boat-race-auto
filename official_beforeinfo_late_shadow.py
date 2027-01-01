@@ -187,6 +187,21 @@ def select_time_safe_baseline_pair(prediction_rows, official_rows, deadline):
     return max(eligible, key=lambda row: row[0]) if eligible else None
 
 
+def baseline_model_race(source_record, race_map, key):
+    """Build model inputs as-of the frozen baseline, never from a later preview."""
+    if source_record is not None:
+        return {
+            "racers": source_record.get("racers") or {},
+            "preview": source_record.get("preview") or {},
+        }
+    race = race_map.get(key) or {}
+    return {
+        "racers": race.get("racers") or {},
+        # A current-day API preview may be newer than this CSV fallback baseline.
+        "preview": {},
+    }
+
+
 def summarize_timing_windows(rows):
     """Compare paired six-ticket results by snapshot minutes remaining."""
     output = {}
@@ -284,19 +299,7 @@ def main():
             invalid_baseline += 1
             continue
 
-        if source_record is not None:
-            race = {
-                "racers": source_record.get("racers") or {},
-                "preview": source_record.get("preview") or {},
-            }
-        else:
-            race = race_map.get(key) or {}
-            # Current-day API preview may have changed after the fallback
-            # prediction; do not feed it into a historical as-of replay.
-            race = {
-                "racers": race.get("racers") or {},
-                "preview": {},
-            }
+        race = baseline_model_race(source_record, race_map, key)
         if len(race.get("racers") or {}) != 6:
             missing_race_data += 1
             continue
