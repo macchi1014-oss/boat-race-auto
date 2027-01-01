@@ -223,7 +223,8 @@ def main():
             incomplete_official += 1
             continue
         features = extract_features(baseline, official)
-        joined.append({**row, **features})
+        baseline_picks = (history_row.get("baseline_main_candidates", "") + ";" + history_row.get("baseline_backup_candidates", "")).split(";")
+        joined.append({**row, **features, "baseline_picks": ";".join(x for x in baseline_picks if x)})
 
     for row in joined:
         for feature, lane_field in (("st_best_lane", "st_best_lane"), ("exhibition_best_lane", "exhibition_best_lane")):
