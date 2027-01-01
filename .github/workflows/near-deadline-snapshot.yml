@@ -390,7 +390,7 @@ jobs:
                   "latest_prediction_generated_at": latest.isoformat() if latest else None,
                   "run_started_at": started.isoformat(),
                   "prediction_source": str(source),
-              }, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+              }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
               Path("data/.official_odds_audit_skip").write_text(reason, encoding="utf-8")
               print("Stale research predictions rejected:", reason)
           PY
