@@ -121,7 +121,7 @@ def predict_probability_race(race, model=None, model_path="data/trifecta_probabi
     second_slot_extras = []
     for second_lane in "456":
         candidate = next((combo for combo in ranked
-                          if combo[1] == second_lane and combo not in second_slot), None)
+                          if combo.split("-")[1] == second_lane and combo not in second_slot), None)
         if candidate is not None:
             second_slot_extras.append(candidate)
     second_slot_extras.sort(key=lambda combo: (-probabilities[combo], combo))
