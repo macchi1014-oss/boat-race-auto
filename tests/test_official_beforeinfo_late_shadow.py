@@ -2,7 +2,7 @@
 import unittest
 from datetime import datetime, timedelta, timezone
 
-from official_beforeinfo_late_shadow import baseline_model_race, select_time_safe_baseline_pair
+from official_beforeinfo_late_shadow import baseline_model_race, latest_rows_by_source, select_time_safe_baseline_pair
 
 JST = timezone(timedelta(hours=9))
 
@@ -27,6 +27,21 @@ def official_snapshot(minutes_left=10, flag="NORMAL", exhibition_time=6.95):
 
 
 class TimeSafeBaselineSelectionTests(unittest.TestCase):
+    def test_legacy_rows_do_not_replace_current_policy_headline(self):
+        current = {
+            "date": "2027-01-01", "stadium_number": "1", "race_number": "1",
+            "baseline_source": "race_snapshot", "snapshot_at": "2027-01-01T08:05:00+09:00",
+        }
+        legacy = {
+            "date": "2027-01-01", "stadium_number": "1", "race_number": "1",
+            "baseline_source": "", "snapshot_at": "2027-01-01T08:10:00+09:00",
+        }
+
+        cohorts = latest_rows_by_source([current, legacy])
+
+        self.assertEqual(cohorts["current_policy"], [current])
+        self.assertEqual(cohorts["legacy_unclassified"], [legacy])
+
     def test_frozen_snapshot_inputs_keep_their_preview(self):
         racers = {str(lane): {"national_win_rate": 5.0} for lane in range(1, 7)}
         source = {"racers": racers, "preview": {"course_known": "as-of-baseline"}}
