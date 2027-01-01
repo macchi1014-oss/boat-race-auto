@@ -24,6 +24,7 @@ on:
       - 'official_beforeinfo_12_20_shadow.py'
       - 'official_beforeinfo_ablation.py'
       - 'test_official_beforeinfo_snapshot.py'
+      - 'test_official_odds_locked_policy_audit.py'
       - 'official_odds_locked_policy_audit.py'
 
 permissions:
@@ -52,13 +53,10 @@ jobs:
           python-version: '3.11'
       - name: Install Python dependencies
         run: python -m pip install -r requirements.txt
-      - name: Capture official trifecta odds
-        continue-on-error: true # Odds collection is research-only and must not block other snapshots.
-        run: |
-          python -m py_compile official_trifecta_odds_snapshot.py
-          python official_trifecta_odds_snapshot.py
       - name: Test official pre-race ST parsing
         run: python -m unittest -v test_official_beforeinfo_snapshot.py
+      - name: Test official odds audit safeguards
+        run: python -m unittest -v test_official_odds_locked_policy_audit.py
       - name: Capture near-deadline snapshots
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -81,6 +79,7 @@ jobs:
         continue-on-error: true # Research failures must never block official snapshot capture.
         env:
           TZ: Asia/Tokyo
+          GITHUB_RUN_ID: ${{ github.run_id }}
         run: |
           today=$(date +%Y%m%d)
           mkdir -p research-engine/data/snapshots/official research-engine/data/snapshots/race
@@ -115,6 +114,12 @@ jobs:
           print(f"Verified {len(files)} frozen race snapshot partitions ({total_bytes} bytes) by SHA-256.")
           PY
           cd research-engine
+          rm -f data/forward_capture_quality_audit.json data/official_odds_research_run_status.json
+          if [ -f data/predictions.csv ]; then
+            export RESEARCH_PREDICTIONS_SHA_BEFORE="$(sha256sum data/predictions.csv | cut -d' ' -f1)"
+          else
+            export RESEARCH_PREDICTIONS_SHA_BEFORE=""
+          fi
           set +e
           python -m py_compile main.py trifecta_live_model.py snapshot_storage.py research/forward_capture_quality.py
           compile_status=$?
@@ -131,6 +136,37 @@ jobs:
           export RESEARCH_COMPILE_STATUS="$compile_status"
           export RESEARCH_IMPORT_STATUS="$import_status"
           export RESEARCH_PREDICTION_STATUS="$prediction_status"
+          # Write a per-run gate before optional quality analysis. The old marker
+          # was removed above, so a failed capture cannot reuse a previous run.
+          python - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          predictions = Path("data/predictions.csv")
+          digest = hashlib.sha256(predictions.read_bytes()).hexdigest() if predictions.is_file() else None
+          statuses = {
+              "compile_exit_code": int(os.environ["RESEARCH_COMPILE_STATUS"]),
+              "snapshot_import_exit_code": int(os.environ["RESEARCH_IMPORT_STATUS"]),
+              "prediction_pipeline_exit_code": int(os.environ["RESEARCH_PREDICTION_STATUS"]),
+          }
+          current_hash = digest
+          previous_hash = os.environ.get("RESEARCH_PREDICTIONS_SHA_BEFORE") or None
+          pipeline_success = all(value == 0 for value in statuses.values())
+          predictions_fresh = bool(current_hash and current_hash != previous_hash)
+          status = {
+              "research_only": True,
+              "github_run_id": str(os.environ["GITHUB_RUN_ID"]),
+              "capture_pipeline_success": pipeline_success and predictions_fresh,
+              "pipeline_status": statuses,
+              "prediction_file_changed_this_run": predictions_fresh,
+              "predictions_path": "research-engine/data/predictions.csv",
+              "predictions_sha256": digest,
+              "predictions_size_bytes": predictions.stat().st_size if predictions.is_file() else None,
+          }
+          Path("data/official_odds_research_run_status.json").write_text(
+              json.dumps(status, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+          )
+          print(json.dumps(status, ensure_ascii=False))
+          PY
           python - <<'PY'
           import csv, json, os
           from pathlib import Path
@@ -307,7 +343,16 @@ jobs:
                       raise SystemExit(f"Invalid six-ticket set in {variant}")
           print("Validated paired exhibition/course ablation:", json.dumps(d.get("counts", {}), ensure_ascii=False))
           PY
+      - name: Capture official trifecta odds
+        continue-on-error: true # Capture only after this run's research prediction attempt.
+        run: |
+          python -m py_compile official_trifecta_odds_snapshot.py
+          python official_trifecta_odds_snapshot.py
       - name: Run strict forward audit of locked official-odds policy
+        env:
+          OFFICIAL_ODDS_PREDICTIONS_PATH: research-engine/data/predictions.csv
+          OFFICIAL_ODDS_RUN_STATUS_PATH: research-engine/data/official_odds_research_run_status.json
+          OFFICIAL_ODDS_EXPECTED_RUN_ID: ${{ github.run_id }}
         run: |
           python -m py_compile official_odds_locked_policy_audit.py
           python official_odds_locked_policy_audit.py
