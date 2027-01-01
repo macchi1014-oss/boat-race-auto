@@ -242,9 +242,71 @@ def fetch_preview(session, date8, stadium, race_no, now):
             + json.dumps(debug, ensure_ascii=False, separators=(",", ":"))
         )
 
+    counts = field_counts(boats)
+    incomplete = (
+        counts["exhibition_time"] != 6
+        or counts["course_number"] != 6
+        or counts["start_timing"] != 6
+    )
+    parse_diagnostics = None
+    if incomplete:
+        def compact_cells(row, limit=12):
+            return [
+                {
+                    "text": cell.get_text(" ", strip=True)[:120],
+                    "classes": cell.get("class", []),
+                }
+                for cell in row.find_all(["th", "td"], recursive=False)[:limit]
+            ]
+
+        exhibition_rows = []
+        for tbody in exhibition_table.find_all("tbody", recursive=False):
+            tr = tbody.find("tr", recursive=False)
+            if tr is None:
+                continue
+            cells = tr.find_all("td", recursive=False)
+            entry = number(cells[0].get_text(" ", strip=True)) if cells else None
+            if entry is not None and int(entry) in range(1, 7):
+                exhibition_rows.append({
+                    "entry_number": int(entry),
+                    "cells": compact_cells(tr),
+                })
+        start_rows_diag = []
+        for course, tr in enumerate(start_rows, 1):
+            number_node = tr.select_one(".table1_boatImage1Number")
+            entry = number(number_node.get_text(" ", strip=True)) if number_node else None
+            if entry is not None and int(entry) in range(1, 7):
+                time_node = tr.select_one(".table1_boatImage1Time")
+                start_rows_diag.append({
+                    "course_row": course,
+                    "entry_number": int(entry),
+                    "row_text": tr.get_text(" ", strip=True)[:300],
+                    "boat_number_text": number_node.get_text(" ", strip=True)[:80],
+                    "start_time_text": time_node.get_text(" ", strip=True)[:80] if time_node else None,
+                    "cells": compact_cells(tr),
+                })
+        parse_diagnostics = {
+            "reason": "partial_preview_parse",
+            "field_counts": counts,
+            "boats": {
+                str(n): {
+                    "exhibition_course_number": boats[str(n)]["exhibition_course_number"],
+                    "start_table_course_number": boats[str(n)]["start_table_course_number"],
+                    "exhibition_time": boats[str(n)]["exhibition_time"],
+                    "start_timing_source": boats[str(n)]["start_timing_source"],
+                    "start_timing_flag": boats[str(n)]["start_timing_flag"],
+                }
+                for n in range(1, 7)
+            },
+            "exhibition_rows": exhibition_rows,
+            "start_rows": start_rows_diag,
+        }
+
     edge = response.headers.get("server-timing", "")
     return {
         "boats": boats,
+        "field_counts": counts,
+        "parse_diagnostics": parse_diagnostics,
         "http_status": response.status_code,
         "response_seconds": round(response.elapsed.total_seconds(), 3),
         "server_timing": edge,
@@ -379,6 +441,7 @@ def main():
                     "closed_at": deadline.isoformat(), "captured_at": now.isoformat(timespec="seconds"),
                     "minutes_left": round(minutes_left, 2), "source": "boatrace.jp/owpc/pc/race/beforeinfo",
                     "boats": boats, "field_counts": counts,
+                    "parse_diagnostics": result.get("parse_diagnostics"),
                     "all_six_exhibition_times": counts["exhibition_time"] == 6,
                     "all_six_courses": counts["course_number"] == 6,
                     "all_six_start_timings": counts["start_timing"] == 6,
