@@ -16,6 +16,8 @@ on:
       - 'tests/test_official_beforeinfo_late_shadow.py'
       - 'limited_slot_late_refresh_analysis.py'
       - 'tests/test_limited_slot_late_refresh_analysis.py'
+      - 'late_snapshot_feature_analysis.py'
+      - 'tests/test_late_snapshot_feature_analysis.py'
 
 permissions:
   contents: read
@@ -39,13 +41,16 @@ jobs:
         run: python -m pip install -r requirements.txt
       - name: Compile and test time-safe selector
         run: |
-          python -m py_compile official_beforeinfo_late_shadow.py limited_slot_late_refresh_analysis.py snapshot_storage.py main.py
+          python -m py_compile official_beforeinfo_late_shadow.py limited_slot_late_refresh_analysis.py late_snapshot_feature_analysis.py snapshot_storage.py main.py
           python -m unittest discover -s tests -p 'test_official_beforeinfo_late_shadow.py' -v
           python -m unittest discover -s tests -p 'test_limited_slot_late_refresh_analysis.py' -v
+          python -m unittest discover -s tests -p 'test_late_snapshot_feature_analysis.py' -v
       - name: Run frozen-baseline shadow replay
         run: python official_beforeinfo_late_shadow.py
       - name: Evaluate limited one-slot and two-slot backup replacements
         run: python limited_slot_late_refresh_analysis.py
+      - name: Analyze course, exhibition-time, and start-timing snapshot features
+        run: python late_snapshot_feature_analysis.py
       - name: Validate paired replay outputs
         run: |
           python - <<'PY'
@@ -57,10 +62,16 @@ jobs:
           history_path = Path("data/official_beforeinfo_late_shadow_history.csv")
           limited_path = Path("data/limited_slot_late_refresh_analysis.json")
           limited_csv = Path("data/limited_slot_late_refresh_races.csv")
-          if not report_path.exists() or not history_path.exists() or not limited_path.exists() or not limited_csv.exists():
+          feature_path = Path("data/late_snapshot_feature_analysis.json")
+          if not report_path.exists() or not history_path.exists() or not limited_path.exists() or not limited_csv.exists() or not feature_path.exists():
               raise SystemExit("Replay outputs are missing")
           report = json.loads(report_path.read_text(encoding="utf-8"))
           limited = json.loads(limited_path.read_text(encoding="utf-8"))
+          features = json.loads(feature_path.read_text(encoding="utf-8"))
+          if features.get("research_only") is not True or features.get("live_prediction_model_changed") is not False:
+              raise SystemExit("Feature audit research safeguards failed")
+          if features.get("counts", {}).get("joined_complete_rows", 0) < 1:
+              raise SystemExit("Feature audit could not join any frozen and official snapshots")
           if limited.get("research_only") is not True or limited.get("live_prediction_model_changed") is not False:
               raise SystemExit("Limited-slot research safeguards failed")
           if limited.get("counts", {}).get("settled_paired_races", 0) < 1:
@@ -101,5 +112,6 @@ jobs:
             data/official_beforeinfo_late_shadow_history.csv
             data/limited_slot_late_refresh_analysis.json
             data/limited_slot_late_refresh_races.csv
+            data/late_snapshot_feature_analysis.json
           if-no-files-found: warn
           retention-days: 14
