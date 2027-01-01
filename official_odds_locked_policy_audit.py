@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import csv
 import json
+import os
 from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
@@ -18,7 +19,7 @@ from statistics import median
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / "data"
 SNAPSHOTS = DATA / "official_trifecta_odds_snapshots.jsonl"
-PREDICTIONS = DATA / "predictions.csv"
+PREDICTIONS = Path(os.environ.get("OFFICIAL_ODDS_PREDICTIONS_PATH", str(DATA / "predictions.csv")))
 RESULTS = DATA / "race_results.csv"
 STAKE_PER_RACE = 600
 MAX_MINUTES_TO_DEADLINE = 15.0
