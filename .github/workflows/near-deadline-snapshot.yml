@@ -52,11 +52,6 @@ jobs:
           python-version: '3.11'
       - name: Install Python dependencies
         run: python -m pip install -r requirements.txt
-      - name: Capture official trifecta odds
-        continue-on-error: true # Odds collection is research-only and must not block other snapshots.
-        run: |
-          python -m py_compile official_trifecta_odds_snapshot.py
-          python official_trifecta_odds_snapshot.py
       - name: Test official pre-race ST parsing
         run: python -m unittest -v test_official_beforeinfo_snapshot.py
       - name: Capture near-deadline snapshots
@@ -115,6 +110,8 @@ jobs:
           print(f"Verified {len(files)} frozen race snapshot partitions ({total_bytes} bytes) by SHA-256.")
           PY
           cd research-engine
+          # Remove any prior-run success marker before this run begins.
+          rm -f data/forward_capture_quality_audit.json
           set +e
           python -m py_compile main.py trifecta_live_model.py snapshot_storage.py research/forward_capture_quality.py
           compile_status=$?
@@ -154,6 +151,7 @@ jobs:
           }
           summary = {
               "research_only": True,
+              "run_id": os.environ.get("GITHUB_RUN_ID"),
               "production_predictions_changed": False,
               "capture_pipeline_success": all(value == 0 for value in statuses.values()),
               "pipeline_status": statuses,
@@ -196,6 +194,12 @@ jobs:
           else
             echo "No research prediction or official snapshot changes to save."
           fi
+
+      - name: Capture official trifecta odds
+        continue-on-error: true # Odds collection is research-only and must not block other snapshots.
+        run: |
+          python -m py_compile official_trifecta_odds_snapshot.py
+          python official_trifecta_odds_snapshot.py
 
       - name: Audit exhibition and actual start timing
         run: python official_beforeinfo_st_audit.py
@@ -308,7 +312,53 @@ jobs:
           print("Validated paired exhibition/course ablation:", json.dumps(d.get("counts", {}), ensure_ascii=False))
           PY
       - name: Run strict forward audit of locked official-odds policy
+        env:
+          OFFICIAL_ODDS_PREDICTIONS_PATH: research-engine/data/predictions.csv
+          GITHUB_RUN_ID: ${{ github.run_id }}
         run: |
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          status_path = Path("research-engine/data/forward_capture_quality_audit.json")
+          output = Path("data/official_odds_locked_policy_audit.json")
+          run_id = os.environ["GITHUB_RUN_ID"]
+          if not status_path.is_file():
+              reason = "current_run_quality_status_missing"
+          else:
+              status = json.loads(status_path.read_text(encoding="utf-8"))
+              if str(status.get("run_id")) != run_id:
+                  reason = "quality_status_run_id_mismatch"
+              elif status.get("capture_pipeline_success") is not True:
+                  reason = "research_prediction_pipeline_not_successful"
+              else:
+                  reason = None
+          if reason:
+              report = {
+                  "research_only": True,
+                  "production_predictions_changed": False,
+                  "skipped": True,
+                  "skip_reason": reason,
+                  "run_id": run_id,
+                  "prediction_source": "research-engine/data/predictions.csv",
+              }
+              output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+              print("Official-odds audit skipped safely:", json.dumps(report, ensure_ascii=False))
+              raise SystemExit(0)
+          PY
+          if [ ! -s research-engine/data/predictions.csv ]; then
+            echo "Current-run research predictions are missing or empty; audit skipped."
+            python - <<'PY'
+          import json, os
+          from pathlib import Path
+          Path("data/official_odds_locked_policy_audit.json").write_text(json.dumps({
+              "research_only": True, "production_predictions_changed": False,
+              "skipped": True, "skip_reason": "research_predictions_missing_or_empty",
+              "run_id": os.environ["GITHUB_RUN_ID"],
+              "prediction_source": "research-engine/data/predictions.csv",
+          }, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+          PY
+            exit 0
+          fi
           python -m py_compile official_odds_locked_policy_audit.py
           python official_odds_locked_policy_audit.py
           python - <<'PY'
