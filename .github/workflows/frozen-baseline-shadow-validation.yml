@@ -63,7 +63,8 @@ jobs:
           limited_path = Path("data/limited_slot_late_refresh_analysis.json")
           limited_csv = Path("data/limited_slot_late_refresh_races.csv")
           feature_path = Path("data/late_snapshot_feature_analysis.json")
-          if not report_path.exists() or not history_path.exists() or not limited_path.exists() or not limited_csv.exists() or not feature_path.exists():
+          feature_csv = Path("data/late_snapshot_feature_races.csv")
+          if not report_path.exists() or not history_path.exists() or not limited_path.exists() or not limited_csv.exists() or not feature_path.exists() or not feature_csv.exists():
               raise SystemExit("Replay outputs are missing")
           report = json.loads(report_path.read_text(encoding="utf-8"))
           limited = json.loads(limited_path.read_text(encoding="utf-8"))
@@ -113,5 +114,6 @@ jobs:
             data/limited_slot_late_refresh_analysis.json
             data/limited_slot_late_refresh_races.csv
             data/late_snapshot_feature_analysis.json
+            data/late_snapshot_feature_races.csv
           if-no-files-found: warn
           retention-days: 14
