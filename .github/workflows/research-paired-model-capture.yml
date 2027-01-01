@@ -132,5 +132,6 @@ jobs:
           fi
           git commit -m "Refresh paired model evaluation and capture data"
           git fetch origin research/multi-team-pilot
-          git rebase origin/research/multi-team-pilot
+          # Preserve evaluator-generated tracked changes made after the data commit.
+          git -c rebase.autoStash=true rebase origin/research/multi-team-pilot
           git push origin HEAD:refs/heads/research/multi-team-pilot
