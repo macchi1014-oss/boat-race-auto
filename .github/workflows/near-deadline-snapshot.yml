@@ -314,6 +314,7 @@ jobs:
       - name: Run strict forward audit of locked official-odds policy
         env:
           OFFICIAL_ODDS_PREDICTIONS_PATH: research-engine/data/predictions.csv
+          OFFICIAL_ODDS_MIN_GENERATED_AT: ${{ github.run_started_at }}
           GITHUB_RUN_ID: ${{ github.run_id }}
           GITHUB_RUN_STARTED_AT: ${{ github.run_started_at }}
         run: |
