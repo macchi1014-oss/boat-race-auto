@@ -1,6 +1,6 @@
 import unittest
 
-from late_snapshot_feature_analysis import extract_features, ticket_coverage, quantile
+from late_snapshot_feature_analysis import extract_features, ticket_coverage, quantile, summarize_candidate_hypothesis
 
 
 class LateSnapshotFeatureTests(unittest.TestCase):
@@ -39,6 +39,23 @@ class LateSnapshotFeatureTests(unittest.TestCase):
         self.assertEqual(ticket_coverage(picks, "4", 0), 1)
         self.assertEqual(ticket_coverage(picks, "4", 1), 0)
         self.assertIsNone(ticket_coverage(picks, None))
+
+    def test_candidate_hypothesis_uses_course_shift_and_exhibition_conflict_gate(self):
+        rows = [{
+            "date": "2026-12-04",
+            "entry_course_mismatch_count": 2,
+            "exhibition_best_lane": "5",
+            "baseline_picks": "1-2-3;2-1-3;3-1-2;1-3-2;2-3-1;3-2-1",
+            "baseline_hit": 0,
+            "baseline_return": 0,
+            "limited1_hit": 1,
+            "limited1_return": 1200,
+        }]
+        result = summarize_candidate_hypothesis(rows)
+        self.assertEqual(result["all"]["races"], 1)
+        self.assertEqual(result["all"]["new_only_hits"], 1)
+        self.assertEqual(result["all"]["return_delta_yen"], 1200)
+        self.assertEqual(result["earlier_dates_through_2026_12_21"]["races"], 1)
 
     def test_quantile_interpolates(self):
         self.assertEqual(quantile([1, 2, 3, 4], 0.5), 2.5)
