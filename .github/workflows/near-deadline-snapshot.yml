@@ -83,9 +83,13 @@ jobs:
           TZ: Asia/Tokyo
         run: |
           today=$(date +%Y%m%d)
-          mkdir -p research-engine/data/snapshots/official
+          mkdir -p research-engine/data/snapshots/official research-engine/data/snapshots/race
           find data/snapshots/official -maxdepth 1 -type f -name "${today}.part*.jsonl" \
             -exec cp -f {} research-engine/data/snapshots/official/ \;
+          # Preserve the frozen pre-preview prediction/racer inputs so the
+          # research late-shadow evaluator can pair them with later official data.
+          find data/snapshots/race -maxdepth 1 -type f -name "${today}.part*.jsonl" \
+            -exec cp -f {} research-engine/data/snapshots/race/ \;
           cd research-engine
           set +e
           python -m py_compile main.py trifecta_live_model.py snapshot_storage.py research/forward_capture_quality.py
