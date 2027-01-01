@@ -28,7 +28,7 @@ JST = timezone(timedelta(hours=9))
 
 FIELDS = [
     "date", "stadium_number", "race_number",
-    "baseline_generated_at", "snapshot_at", "minutes_left",
+    "baseline_generated_at", "baseline_source", "snapshot_at", "minutes_left",
     "snapshot_delay_minutes",
     "baseline_main_candidates", "baseline_backup_candidates",
     "shadow_main_candidates", "shadow_backup_candidates",
@@ -104,6 +104,7 @@ def complete_normal_snapshot(item):
     return all(
         str(boat.get("start_timing_flag") or "").upper() == "NORMAL"
         and engine.number(boat.get("start_timing_value")) is not None
+        and engine.number(boat.get("course_number")) is not None
         and engine.number(boat.get("exhibition_time")) is not None
         for boat in boats.values()
     )
@@ -142,6 +143,71 @@ def summarize(rows, prefix):
     }
 
 
+
+def read_prediction_snapshots():
+    """Read frozen prediction-time rows from the append-only race snapshot stream."""
+    grouped = defaultdict(list)
+    for item in iter_snapshot_rows("race"):
+        captured = parse_time(item.get("captured_at"))
+        prediction = item.get("prediction") or {}
+        if not captured or tickets(
+            prediction.get("main_candidates"), prediction.get("backup_candidates")
+        ) is None:
+            continue
+        grouped[race_key(item)].append((captured, item))
+    for values in grouped.values():
+        values.sort(key=lambda pair: pair[0])
+    return grouped
+
+
+def select_time_safe_baseline_pair(prediction_rows, official_rows, deadline):
+    """Choose the latest frozen baseline that has a later eligible official snapshot.
+
+    prediction_rows contain (captured_at, prediction, source_record) tuples.
+    The returned official snapshot is the first complete NORMAL snapshot after
+    that baseline, before the deadline, and with at least MINUTES_LEFT remaining.
+    """
+    eligible = []
+    for generated, prediction, source_record in sorted(
+        prediction_rows, key=lambda row: row[0]
+    ):
+        # A frozen race snapshot carries the deadline known at that capture.
+        # Use that row-specific value; the argument is only a fallback for CSV rows.
+        row_deadline = parse_time(source_record.get("closed_at")) if source_record else None
+        if row_deadline is None:
+            row_deadline = deadline
+        if generated is None or row_deadline is None or generated >= row_deadline:
+            continue
+        for captured, item in official_rows:
+            if captured <= generated or captured >= row_deadline:
+                continue
+            minutes_left = engine.number(item.get("minutes_left"))
+            if minutes_left is None or minutes_left < MINUTES_LEFT:
+                continue
+            if complete_normal_snapshot(item):
+                eligible.append((
+                    generated, prediction, source_record,
+                    captured, item, minutes_left,
+                ))
+                break
+    return max(eligible, key=lambda row: row[0]) if eligible else None
+
+
+def baseline_model_race(source_record, race_map, key):
+    """Build model inputs as-of the frozen baseline, never from a later preview."""
+    if source_record is not None:
+        return {
+            "racers": source_record.get("racers") or {},
+            "preview": source_record.get("preview") or {},
+        }
+    race = race_map.get(key) or {}
+    return {
+        "racers": race.get("racers") or {},
+        # A current-day API preview may be newer than this CSV fallback baseline.
+        "preview": {},
+    }
+
+
 def summarize_timing_windows(rows):
     """Compare paired six-ticket results by snapshot minutes remaining."""
     output = {}
@@ -177,6 +243,7 @@ def main():
             if key not in prediction_map or generated > prediction_map[key][0]:
                 prediction_map[key] = (generated, row)
 
+    race_prediction_snapshots = read_prediction_snapshots()
     race_map = read_races()
     snapshots = read_snapshots()
     history = {}
@@ -191,43 +258,54 @@ def main():
     missing_race_data = 0
     invalid_baseline = 0
     scorer_unavailable = 0
-    for key, (generated, prediction) in prediction_map.items():
+    baseline_keys = set(prediction_map) | set(race_prediction_snapshots)
+
+    for key in baseline_keys:
+        official_rows = snapshots.get(key, [])
+        race_rows = [
+            (generated, item.get("prediction") or {}, item)
+            for generated, item in race_prediction_snapshots.get(key, [])
+        ]
+        pair = None
+        if race_rows:
+            # Prefer the latest frozen prediction-time snapshot that still has
+            # a later complete official preview. Never use a post-preview row.
+            # Each frozen row is paired against its own captured deadline.
+            pair = select_time_safe_baseline_pair(
+                race_rows, official_rows, None
+            )
+
+        baseline_source = "race_snapshot"
+        if pair is None and key in prediction_map:
+            generated, prediction = prediction_map[key]
+            deadline = parse_time(prediction.get("closed_at"))
+            if deadline is not None:
+                pair = select_time_safe_baseline_pair(
+                    [(generated, prediction, None)], official_rows, deadline
+                )
+            baseline_source = "predictions_csv"
+
+        if pair is None:
+            continue
+        generated, prediction, source_record, snapshot_at, snapshot_item, minutes_left = pair
         event_key = (key, generated.isoformat())
         if event_key in history:
             continue
+
         baseline_tickets = tickets(
             prediction.get("main_candidates"), prediction.get("backup_candidates")
         )
         if baseline_tickets is None:
             invalid_baseline += 1
             continue
-        deadline = parse_time(prediction.get("closed_at"))
-        if deadline is None:
-            continue
-        candidates = snapshots.get(key, [])
-        selected = None
-        for captured, item in candidates:
-            if captured <= generated or captured >= deadline:
-                continue
-            minutes_left = engine.number(item.get("minutes_left"))
-            if minutes_left is None or minutes_left < MINUTES_LEFT:
-                continue
-            if complete_normal_snapshot(item):
-                selected = (captured, item, minutes_left)
-                break
-        if selected is None:
-            continue
-        race = race_map.get(key)
-        if not race or len(race.get("racers") or {}) != 6:
+
+        race = baseline_model_race(source_record, race_map, key)
+        if len(race.get("racers") or {}) != 6:
             missing_race_data += 1
             continue
 
         # Deliberately pass only pre-race fields. Result/payout data never enters inference.
-        model_race = {
-            "racers": race.get("racers") or {},
-            "preview": race.get("preview") or {},
-        }
-        model_race = engine.race_with_official_beforeinfo(model_race, selected[1])
+        model_race = engine.race_with_official_beforeinfo(race, snapshot_item)
         shadow = engine.predict_race(model_race)
         if shadow is None:
             scorer_unavailable += 1
@@ -243,9 +321,10 @@ def main():
             "stadium_number": key[1],
             "race_number": key[2],
             "baseline_generated_at": generated.isoformat(),
-            "snapshot_at": selected[0].isoformat(),
-            "minutes_left": round(selected[2], 2),
-            "snapshot_delay_minutes": round((selected[0] - generated).total_seconds() / 60, 3),
+            "baseline_source": baseline_source,
+            "snapshot_at": snapshot_at.isoformat(),
+            "minutes_left": round(minutes_left, 2),
+            "snapshot_delay_minutes": round((snapshot_at - generated).total_seconds() / 60, 3),
             "baseline_main_candidates": prediction.get("main_candidates", ""),
             "baseline_backup_candidates": prediction.get("backup_candidates", ""),
             "shadow_main_candidates": shadow_main,
@@ -322,7 +401,7 @@ def main():
         "live_prediction_model_changed": False,
         "prediction_time_safe": True,
         "minimum_minutes_before_deadline": MINUTES_LEFT,
-        "selection_policy": "First complete six-boat NORMAL exhibition-ST/time snapshot captured after the saved prediction and at least two minutes before deadline.",
+        "selection_policy": "Latest frozen prediction-time snapshot with a subsequent complete six-boat NORMAL official exhibition-ST/time snapshot before deadline and at least two minutes remaining.",
         "inference_input_policy": "Only racer program fields and preview fields are passed to the existing scorer; the official snapshot overrides course and exhibition time.",
         "official_exhibition_st_used_as_model_feature": False,
         "official_exhibition_st_used_as_snapshot_quality_gate": True,
@@ -330,7 +409,9 @@ def main():
         "hypothetical_stake": "600 yen per race; six unique tickets x 100 yen; not actual purchases.",
         "counts": {
             "saved_predictions": len(prediction_map),
-            "snapshot_matched_predictions": sum(1 for key in prediction_map if key in snapshots),
+            "frozen_prediction_snapshot_races": len(race_prediction_snapshots),
+            "frozen_prediction_snapshot_rows": sum(len(rows) for rows in race_prediction_snapshots.values()),
+            "snapshot_matched_predictions": sum(1 for key in baseline_keys if key in snapshots),
             "historical_shadow_events": len(ordered_history),
             "new_shadow_events_this_run": new_events,
             "unique_races_with_shadow": len(latest_rows),
@@ -357,7 +438,7 @@ def main():
         "limitations": [
             "This is a replayed shadow refresh, not a record of a real-time wager.",
             "The current scorer uses official exhibition time and course; exhibition ST is only a completeness gate, not a model feature.",
-            "Latest shadow event per race is used in the headline comparison to avoid counting repeated snapshots as separate races.",
+            "Frozen prediction-time race snapshots are preferred; predictions.csv is used only as a time-safe fallback. Latest shadow event per race is used in the headline comparison.",
             "Small and changing samples are descriptive only; no deployment or profitability claim is made.",
         ],
     }
