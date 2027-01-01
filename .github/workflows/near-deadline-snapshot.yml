@@ -92,6 +92,28 @@ jobs:
           # research branch can lag main after missed/failed capture windows.
           find data/snapshots/race -maxdepth 1 -type f -name "*.jsonl" \
             -exec cp -f {} research-engine/data/snapshots/race/ \;
+          # Verify every frozen prediction partition was copied byte-for-byte.
+          # This research-only step may fail without blocking official capture.
+          python - <<'PY'
+          from hashlib import sha256
+          from pathlib import Path
+
+          source = Path("data/snapshots/race")
+          target = Path("research-engine/data/snapshots/race")
+          files = sorted(source.glob("*.jsonl"))
+          if not files:
+              raise SystemExit("No frozen race snapshot partitions found on main")
+          mismatches = []
+          total_bytes = 0
+          for src in files:
+              dst = target / src.name
+              if not dst.is_file() or sha256(src.read_bytes()).digest() != sha256(dst.read_bytes()).digest():
+                  mismatches.append(src.name)
+              total_bytes += src.stat().st_size
+          if mismatches:
+              raise SystemExit("Frozen race snapshot sync mismatch: " + ", ".join(mismatches))
+          print(f"Verified {len(files)} frozen race snapshot partitions ({total_bytes} bytes) by SHA-256.")
+          PY
           cd research-engine
           set +e
           python -m py_compile main.py trifecta_live_model.py snapshot_storage.py research/forward_capture_quality.py
