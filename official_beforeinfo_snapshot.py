@@ -245,6 +245,8 @@ def fetch_preview(session, date8, stadium, race_no, now):
     counts = field_counts(boats)
     incomplete = (
         counts["exhibition_time"] != 6
+        or counts["exhibition_course_number"] != 6
+        or counts["start_table_course_number"] != 6
         or counts["course_number"] != 6
         or counts["start_timing"] != 6
     )
@@ -318,6 +320,8 @@ def field_counts(boats):
     return {
         "exhibition_time": sum(boats[str(n)]["exhibition_time"] is not None for n in range(1, 7)),
         "course_number": sum(boats[str(n)]["course_number"] is not None for n in range(1, 7)),
+        "exhibition_course_number": sum(boats[str(n)]["exhibition_course_number"] is not None for n in range(1, 7)),
+        "start_table_course_number": sum(boats[str(n)]["start_table_course_number"] is not None for n in range(1, 7)),
         "start_timing": sum(boats[str(n)]["start_timing"] is not None for n in range(1, 7)),
         "start_timing_value": sum(boats[str(n)]["start_timing_value"] is not None for n in range(1, 7)),
         "start_timing_f_flag": sum(boats[str(n)]["start_timing_flag"] == "F" for n in range(1, 7)),
@@ -393,8 +397,8 @@ def main():
     latest = load_latest(now.strftime("%Y%m%d"))
     attempts, saved, complete = 0, 0, 0
     errors, not_ready, counts_total = [], [], {
-        "exhibition_time": 0, "course_number": 0, "start_timing": 0,
-        "start_timing_value": 0, "start_timing_f_flag": 0, "start_timing_l_flag": 0,
+        "exhibition_time": 0, "course_number": 0, "exhibition_course_number": 0,
+        "start_table_course_number": 0, "start_timing": 0, "start_timing_value": 0, "start_timing_f_flag": 0, "start_timing_l_flag": 0,
     }
     records = []
     date_today = now.strftime("%Y-%m-%d")
