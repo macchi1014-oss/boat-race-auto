@@ -17,6 +17,7 @@ DATA = Path("data")
 HISTORY = DATA / "official_beforeinfo_late_shadow_history.csv"
 LIMITED = DATA / "limited_slot_late_refresh_races.csv"
 OUTPUT = DATA / "late_snapshot_feature_analysis.json"
+OUTPUT_CSV = DATA / "late_snapshot_feature_races.csv"
 JST = timezone(timedelta(hours=9))
 
 
@@ -179,13 +180,27 @@ def group_summary(rows, field, bins):
         group = [row for row in rows if predicate(row.get(field))]
         if len(group) < 15:
             continue
+        one_deltas = [float(r.get("limited1_return", 0) or 0) - float(r.get("baseline_return", 0) or 0) for r in group]
+        two_deltas = [float(r.get("limited2_return", 0) or 0) - float(r.get("baseline_return", 0) or 0) for r in group]
+        daily_one = defaultdict(float)
+        daily_two = defaultdict(float)
+        for row, one_delta, two_delta in zip(group, one_deltas, two_deltas):
+            daily_one[row.get("date", "")] += one_delta
+            daily_two[row.get("date", "")] += two_delta
+        top5_one = sum(sorted((value for value in one_deltas if value > 0), reverse=True)[:5])
+        top5_two = sum(sorted((value for value in two_deltas if value > 0), reverse=True)[:5])
         result[label] = {
             "n": len(group),
             "baseline": summarize(group, "baseline_hit", "baseline_return"),
             "one_slot": summarize(group, "limited1_hit", "limited1_return"),
             "two_slots": summarize(group, "limited2_hit", "limited2_return"),
-            "one_slot_return_delta_yen": round(sum(float(r.get("limited1_return", 0) or 0) - float(r.get("baseline_return", 0) or 0) for r in group), 2),
-            "two_slot_return_delta_yen": round(sum(float(r.get("limited2_return", 0) or 0) - float(r.get("baseline_return", 0) or 0) for r in group), 2),
+            "one_slot_return_delta_yen": round(sum(one_deltas), 2),
+            "one_slot_delta_ex_top5_positive_races_yen": round(sum(one_deltas) - top5_one, 2),
+            "one_slot_positive_negative_flat_days": [sum(v > 0 for v in daily_one.values()), sum(v < 0 for v in daily_one.values()), sum(v == 0 for v in daily_one.values())],
+            "two_slot_return_delta_yen": round(sum(two_deltas), 2),
+            "two_slot_delta_ex_top5_positive_races_yen": round(sum(two_deltas) - top5_two, 2),
+            "two_slot_positive_negative_flat_days": [sum(v > 0 for v in daily_two.values()), sum(v < 0 for v in daily_two.values()), sum(v == 0 for v in daily_two.values())],
+            "days": len(set(row.get("date", "") for row in group)),
         }
     return result
 
@@ -296,6 +311,18 @@ def main():
         "decision": "research_only_no_adoption",
     }
     OUTPUT.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    csv_fields = [
+        "date", "stadium_number", "race_number", "minutes_left",
+        "entry_course_mismatch_count", "entry_course_shift_abs_sum", "course_mismatch_lanes",
+        "st_spread", "st_best_second_gap", "st_best_lane", "st_best_inside",
+        "exhibition_spread", "exhibition_best_second_gap", "exhibition_best_lane", "exhibition_best_inside",
+        "baseline_hit", "baseline_return", "limited1_hit", "limited1_return",
+        "limited2_hit", "limited2_return",
+    ]
+    with OUTPUT_CSV.open("w", encoding="utf-8-sig", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=csv_fields, extrasaction="ignore")
+        writer.writeheader()
+        writer.writerows(joined)
     print(json.dumps(report, ensure_ascii=False, indent=2))
 
 
