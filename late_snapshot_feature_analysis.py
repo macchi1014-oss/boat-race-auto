@@ -271,7 +271,7 @@ def main():
             continue
         features = extract_features(baseline, official)
         baseline_picks = (history_row.get("baseline_main_candidates", "") + ";" + history_row.get("baseline_backup_candidates", "")).split(";")
-        joined.append({**row, **features, "baseline_picks": ";".join(x for x in baseline_picks if x), "baseline_main_first_lanes": ";".join(x for x in history_row.get("baseline_main_candidates", "").split(";")[:3] if x)})
+        joined.append({**row, **features, "baseline_picks": ";".join(x for x in baseline_picks if x), "baseline_main_first_lanes": ";".join(ticket.split("-")[0] for ticket in history_row.get("baseline_main_candidates", "").split(";")[:3] if len(ticket.split("-")) == 3)})
 
     for row in joined:
         for feature, lane_field in (("st_best_lane", "st_best_lane"), ("exhibition_best_lane", "exhibition_best_lane")):
