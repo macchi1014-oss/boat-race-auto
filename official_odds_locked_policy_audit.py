@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import csv
 import json
+import os
 from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
@@ -18,7 +19,7 @@ from statistics import median
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / "data"
 SNAPSHOTS = DATA / "official_trifecta_odds_snapshots.jsonl"
-PREDICTIONS = DATA / "predictions.csv"
+PREDICTIONS = Path(os.environ.get("OFFICIAL_ODDS_PREDICTIONS_PATH", str(DATA / "predictions.csv")))
 RESULTS = DATA / "race_results.csv"
 STAKE_PER_RACE = 600
 MAX_MINUTES_TO_DEADLINE = 15.0
@@ -165,7 +166,16 @@ def high_payout_capture(rows: list[dict], replacement_count: int, threshold_yen:
 
 
 def main() -> None:
-    predictions = read_csv(PREDICTIONS)
+    all_predictions = read_csv(PREDICTIONS)
+    minimum_generated_at = os.environ.get("OFFICIAL_ODDS_MIN_GENERATED_AT")
+    if minimum_generated_at:
+        cutoff = parse_jst(minimum_generated_at)
+        predictions = {
+            key: row for key, row in all_predictions.items()
+            if row.get("generated_at") and parse_jst(row["generated_at"]) >= cutoff
+        }
+    else:
+        predictions = all_predictions
     results = read_csv(RESULTS)
     latest: dict[tuple[str, str, str], dict] = {}
     with SNAPSHOTS.open(encoding="utf-8") as f:
@@ -234,6 +244,9 @@ def main() -> None:
             "verified_mapping_only": True,
             "required_odds_combinations": 120,
             "eligible_races": len(eligible),
+            "prediction_rows_source": len(all_predictions),
+            "prediction_rows_current_run": len(predictions),
+            "minimum_prediction_generated_at": minimum_generated_at,
             "exclusions": dict(exclusions),
             "capture_minutes_median": round(median(x["minutes"] for x in eligible), 2) if eligible else None,
         },
@@ -245,6 +258,13 @@ def main() -> None:
         "high_payout_capture": {
             str(threshold): high_payout_capture(eligible, REPLACED_BACKUPS, threshold)
             for threshold in (10000, 30000)
+        },
+        "high_payout_capture_by_replacement_count": {
+            str(count): {
+                str(threshold): high_payout_capture(eligible, count, threshold)
+                for threshold in (10000, 30000)
+            }
+            for count in (0, 1, 2, 3)
         },
         "replacement_count_sensitivity": {
             str(count): {
