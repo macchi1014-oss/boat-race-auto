@@ -112,6 +112,7 @@ jobs:
           cd research-engine
           # Remove any prior-run success marker before this run begins.
           rm -f data/forward_capture_quality_audit.json
+          export RESEARCH_RUN_STARTED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           set +e
           python -m py_compile main.py trifecta_live_model.py snapshot_storage.py research/forward_capture_quality.py
           compile_status=$?
@@ -152,6 +153,7 @@ jobs:
           summary = {
               "research_only": True,
               "run_id": os.environ.get("GITHUB_RUN_ID"),
+              "run_started_at": os.environ.get("RESEARCH_RUN_STARTED_AT"),
               "production_predictions_changed": False,
               "capture_pipeline_success": all(value == 0 for value in statuses.values()),
               "pipeline_status": statuses,
@@ -314,11 +316,16 @@ jobs:
       - name: Run strict forward audit of locked official-odds policy
         env:
           OFFICIAL_ODDS_PREDICTIONS_PATH: research-engine/data/predictions.csv
-          OFFICIAL_ODDS_MIN_GENERATED_AT: ${{ github.run_started_at }}
           GITHUB_RUN_ID: ${{ github.run_id }}
-          GITHUB_RUN_STARTED_AT: ${{ github.run_started_at }}
         run: |
           rm -f data/.official_odds_audit_skip
+          export OFFICIAL_ODDS_MIN_GENERATED_AT="$(python - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path("research-engine/data/forward_capture_quality_audit.json")
+          print(json.loads(p.read_text(encoding="utf-8")).get("run_started_at", "") if p.is_file() else "")
+          PY
+          )"
           python - <<'PY'
           import json, os
           from pathlib import Path
@@ -371,7 +378,7 @@ jobs:
           from datetime import datetime, timezone, timedelta
           from pathlib import Path
           source = Path("research-engine/data/predictions.csv")
-          started = datetime.fromisoformat(os.environ["GITHUB_RUN_STARTED_AT"].replace("Z", "+00:00"))
+          started = datetime.fromisoformat(os.environ["OFFICIAL_ODDS_MIN_GENERATED_AT"].replace("Z", "+00:00"))
           latest = None
           with source.open(newline="", encoding="utf-8-sig") as handle:
               for row in csv.DictReader(handle):
