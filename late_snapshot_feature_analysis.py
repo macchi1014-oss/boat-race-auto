@@ -271,7 +271,7 @@ def main():
             continue
         features = extract_features(baseline, official)
         baseline_picks = (history_row.get("baseline_main_candidates", "") + ";" + history_row.get("baseline_backup_candidates", "")).split(";")
-        joined.append({**row, **features, "baseline_picks": ";".join(x for x in baseline_picks if x)})
+        joined.append({**row, **features, "baseline_picks": ";".join(x for x in baseline_picks if x), "baseline_main_first_lanes": ";".join(x for x in history_row.get("baseline_main_candidates", "").split(";")[:3] if x)})
 
     for row in joined:
         for feature, lane_field in (("st_best_lane", "st_best_lane"), ("exhibition_best_lane", "exhibition_best_lane")):
@@ -345,8 +345,8 @@ def main():
     }
     OUTPUT.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     csv_fields = [
-        "date", "stadium_number", "race_number", "minutes_left",
-        "entry_course_mismatch_count", "entry_course_shift_abs_sum", "course_mismatch_lanes",
+        "date", "stadium_number", "race_number", "baseline_source", "snapshot_at", "minutes_left",
+        "baseline_main_first_lanes", "entry_course_mismatch_count", "entry_course_shift_abs_sum", "course_mismatch_lanes",
         "st_spread", "st_best_second_gap", "st_best_lane", "st_best_inside",
         "exhibition_spread", "exhibition_best_second_gap", "exhibition_best_lane", "exhibition_best_inside",
         "baseline_hit", "baseline_return", "limited1_hit", "limited1_return",
