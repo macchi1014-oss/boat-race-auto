@@ -151,6 +151,9 @@ def build_pair_record(item, model, generated_at=None):
         "pl_feature_schema_version": challenger.get("feature_schema_version", ""),
         "pl_feature_payload_sha256": challenger.get("feature_payload_sha256", ""),
         "pl_model_parameters_sha256": challenger.get("model_parameters_sha256", ""),
+        # Preserve the full 120-combination distribution for research-only ticket construction audits.
+        "pl_candidate_probabilities_json": challenger.get("pl_candidate_probabilities_json", ""),
+        "pl_feature_vectors_json": challenger.get("feature_vectors_json", ""),
         "course_known_count": known_count,
         "course_known_mask": mask,
         "official_snapshot_sha256": sha256(official_snapshot) if official_snapshot else "",
