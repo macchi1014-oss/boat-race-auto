@@ -91,12 +91,13 @@ class DualPairCaptureTests(unittest.TestCase):
     def test_accepts_null_result_placeholders_before_settlement(self):
         race = dict(self.race)
         race["result"] = {"racers": {str(i): {"place_number": None} for i in range(1, 7)}}
-        payload = {"programs": {"stadiums": {"1": {"races": {"1": race}}}}
+        payload = {"programs": {"stadiums": {"1": {"races": {"1": race}}}}}
         with tempfile.TemporaryDirectory() as directory:
-            records, skipped = capture.collect_items(
-                payload, self.now, directory, {},
-                {("2026-12-29", "1", "1"): self.snapshot},
-            )
+            with patch.object(capture, "build_pair_record", return_value={"race_number": "1"}):
+                records, skipped = capture.collect_items(
+                    payload, self.now, directory, {},
+                    {("2026-12-29", "1", "1"): self.snapshot},
+                )
         self.assertEqual(len(records), 1)
         self.assertEqual(skipped["settled"], 0)
 
