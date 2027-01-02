@@ -113,5 +113,5 @@ jobs:
           git commit -m "Capture as-of verified official paired predictions"
           branch="${GITHUB_REF_NAME}"
           git fetch origin "$branch"
-          git rebase "origin/$branch"
+          git -c rebase.autoStash=true rebase "origin/$branch"
           git push origin "HEAD:$branch"
