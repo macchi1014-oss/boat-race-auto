@@ -104,7 +104,7 @@ class DualPairCaptureTests(unittest.TestCase):
     def test_skips_settled_or_incomplete_races(self):
         race = dict(self.race)
         race["result"] = {"racers": {"1": {"place_number": 1}}}
-        payload = {"programs": {"stadiums": {"1": {"races": {"1": race}}}}
+        payload = {"programs": {"stadiums": {"1": {"races": {"1": race}}}}}
         with tempfile.TemporaryDirectory() as directory:
             records, skipped = capture.collect_items(payload, self.now, directory, {}, {})
         self.assertEqual(records, [])
