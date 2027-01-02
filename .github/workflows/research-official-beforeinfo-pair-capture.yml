@@ -1,0 +1,117 @@
+name: Research Official Beforeinfo Paired Capture
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - research/multi-team-pilot
+      - research/official-snapshot-asof-fix
+    paths:
+      - ".github/workflows/research-official-beforeinfo-pair-capture.yml"
+      - "research/capture_dual_model_pairs.py"
+      - "tests/test_dual_model_pair_capture.py"
+      - "research/import_official_snapshots.py"
+      - "main.py"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: research-official-beforeinfo-pair-capture
+  cancel-in-progress: false
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Checkout research branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Import today's official snapshots and API payload from main
+        id: import
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin main
+          today=$(TZ=Asia/Tokyo date +%Y%m%d)
+          input="data/${today}.json"
+          mkdir -p data
+          git show "FETCH_HEAD:$input" > "$input"
+          git ls-tree -r --name-only FETCH_HEAD data/snapshots/official \
+            | grep -E "^data/snapshots/official/${today}\\.part[0-9]{3}\\.jsonl$" \
+            > /tmp/today-official-files.txt || true
+          while IFS= read -r file; do
+            [ -n "$file" ] || continue
+            mkdir -p "$(dirname "$file")"
+            git show "FETCH_HEAD:$file" > "$file"
+          done < /tmp/today-official-files.txt
+          echo "today=$today" >> "$GITHUB_OUTPUT"
+          echo "input=$input" >> "$GITHUB_OUTPUT"
+          echo "Imported $(wc -l < /tmp/today-official-files.txt) official snapshot partitions for $today."
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: python -m pip install requests==2.32.5
+
+      - name: Run capture regression tests
+        run: |
+          python -m py_compile main.py research/capture_dual_model_pairs.py tests/test_dual_model_pair_capture.py
+          python -m unittest discover -s tests -p "test_dual_model_pair_capture.py" -v
+
+      - name: Audit imported official snapshot coverage
+        run: python research/import_official_snapshots.py
+
+      - name: Capture only pairs with valid as-of official information
+        run: |
+          python research/capture_dual_model_pairs.py --input "${{ steps.import.outputs.input }}" | tee /tmp/capture-result.json
+
+      - name: Validate newly captured pair files
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          result = json.loads(Path("/tmp/capture-result.json").read_text(encoding="utf-8"))
+          output = result.get("output")
+          if output:
+              path = Path(output)
+              for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                  if not line.strip():
+                      continue
+                  row = json.loads(line)
+                  if not row.get("official_snapshot_sha256"):
+                      raise SystemExit(f"Missing official snapshot hash: {path}:{line_number}")
+                  if row.get("research_only") is not True:
+                      raise SystemExit(f"Research-only flag missing: {path}:{line_number}")
+              print(f"Validated new paired capture file: {path}")
+          else:
+              print("No eligible race had a valid as-of official snapshot; no pair was written.")
+          PY
+
+      - name: Commit imported evidence and research-only pairs
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/research_official_snapshot_import_audit.json
+          if [ -d "data/snapshots/official" ]; then
+            git add -A "data/snapshots/official"
+          fi
+          today="${{ steps.import.outputs.today }}"
+          for file in data/dual_prediction_pairs_${today}_*.jsonl; do
+            [ -f "$file" ] && git add "$file"
+          done
+          if git diff --cached --quiet; then
+            echo "No imported snapshot or paired-capture changes to commit."
+            exit 0
+          fi
+          git commit -m "Capture as-of verified official paired predictions"
+          branch="${GITHUB_REF_NAME}"
+          git fetch origin "$branch"
+          git -c rebase.autoStash=true rebase "origin/$branch"
+          git push origin "HEAD:$branch"
