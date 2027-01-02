@@ -38,7 +38,7 @@ jobs:
           today=$(TZ=Asia/Tokyo date +%Y%m%d)
           input="data/${today}.json"
           mkdir -p data
-git show "FETCH_HEAD:$input" > "$input"
+          git show "FETCH_HEAD:$input" > "$input"
           git ls-tree -r --name-only FETCH_HEAD data/snapshots/official \
             | grep -E "^data/snapshots/official/${today}\\.part[0-9]{3}\\.jsonl$" \
             > /tmp/today-official-files.txt || true
