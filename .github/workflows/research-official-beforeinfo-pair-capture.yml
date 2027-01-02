@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - research/multi-team-pilot
+      - research/official-snapshot-asof-fix
     paths:
       - ".github/workflows/research-official-beforeinfo-pair-capture.yml"
       - "research/capture_dual_model_pairs.py"
@@ -26,7 +27,7 @@ jobs:
       - name: Checkout research branch
         uses: actions/checkout@v4
         with:
-          ref: research/multi-team-pilot
+          ref: ${{ github.ref_name }}
 
       - name: Import today's official snapshots and API payload from main
         id: import
@@ -67,16 +68,17 @@ jobs:
 
       - name: Capture only pairs with valid as-of official information
         run: |
-          python research/capture_dual_model_pairs.py --input "${{ steps.import.outputs.input }}"
+          python research/capture_dual_model_pairs.py --input "${{ steps.import.outputs.input }}" | tee /tmp/capture-result.json
 
       - name: Validate newly captured pair files
         run: |
           python - <<'PY'
           import json
           from pathlib import Path
-          today = "${{ steps.import.outputs.today }}"
-          files = sorted(Path("data").glob(f"dual_prediction_pairs_{today}_*.jsonl"))
-          for path in files:
+          result = json.loads(Path("/tmp/capture-result.json").read_text(encoding="utf-8"))
+          output = result.get("output")
+          if output:
+              path = Path(output)
               for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
                   if not line.strip():
                       continue
@@ -85,7 +87,9 @@ jobs:
                       raise SystemExit(f"Missing official snapshot hash: {path}:{line_number}")
                   if row.get("research_only") is not True:
                       raise SystemExit(f"Research-only flag missing: {path}:{line_number}")
-          print(f"Validated paired capture files for {today}: {len(files)} files.")
+              print(f"Validated new paired capture file: {path}")
+          else:
+              print("No eligible race had a valid as-of official snapshot; no pair was written.")
           PY
 
       - name: Commit imported evidence and research-only pairs
@@ -105,6 +109,7 @@ jobs:
             exit 0
           fi
           git commit -m "Capture as-of verified official paired predictions"
-          git fetch origin research/multi-team-pilot
-          git rebase origin/research/multi-team-pilot
-          git push origin HEAD:research/multi-team-pilot
+          branch="${GITHUB_REF_NAME}"
+          git fetch origin "$branch"
+          git rebase "origin/$branch"
+          git push origin "HEAD:$branch"
