@@ -180,7 +180,8 @@ def evaluate(data_dir):
             str(cap): {
                 "rank_points": metric(paired, "rank", cap),
                 "pl_probability": metric(paired, "pl", cap),
-                "global_top6": metric(paired, "global_top6", cap),
+                "global_top6": metric(paired_prob, "global_top6", cap),
+                "pl_probability_same_sample": metric(paired_prob, "pl", cap),
                 "current_main_selector": metric(paired, "current_selector", cap),
             } for cap in CAPS
         },
@@ -216,6 +217,7 @@ def evaluate(data_dir):
                 "rank_points": metric(subset, "rank"),
                 "pl_probability": metric(subset, "pl"),
                 "global_top6": metric([x for x in subset if x["global_top6"] is not None], "global_top6"),
+                "pl_probability_same_sample": metric([x for x in subset if x["global_top6"] is not None], "pl"),
                 "current_main_selector": metric(subset, "current_selector"),
             }
     for date in sorted({x["date"] for x in paired}):
