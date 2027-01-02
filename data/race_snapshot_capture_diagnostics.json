@@ -958,8 +958,8 @@
             "created_at": "2027-01-02T10:58:24+00:00",
             "run_started_at": "2027-01-02T10:58:24+00:00",
             "queue_delay_seconds": 0.0,
-            "status": "in_progress",
-            "conclusion": null
+            "status": "completed",
+            "conclusion": "success"
           },
           {
             "run_id": 53287980484,
@@ -967,7 +967,7 @@
             "created_at": "2027-01-02T11:00:25+00:00",
             "run_started_at": "2027-01-02T11:00:25+00:00",
             "queue_delay_seconds": 0.0,
-            "status": "pending",
+            "status": "in_progress",
             "conclusion": null
           }
         ],
@@ -994,18 +994,9 @@
             "current_event": "schedule"
           }
         ],
-        "successful_run_count": 98,
+        "successful_run_count": 99,
         "max_successful_run_gap_minutes": 15.52,
         "successful_run_gaps_over_7_minutes": [
-          {
-            "from": "2027-01-02T03:15:17+00:00",
-            "to": "2027-01-02T03:28:37+00:00",
-            "gap_minutes": 13.33,
-            "previous_run_id": 53240740912,
-            "current_run_id": 53242129611,
-            "previous_event": "workflow_dispatch",
-            "current_event": "workflow_run"
-          },
           {
             "from": "2027-01-02T03:30:29+00:00",
             "to": "2027-01-02T03:45:30+00:00",
@@ -1266,6 +1257,15 @@
             "current_run_id": 53286452094,
             "previous_event": "workflow_dispatch",
             "current_event": "workflow_dispatch"
+          },
+          {
+            "from": "2027-01-02T10:45:18+00:00",
+            "to": "2027-01-02T10:58:24+00:00",
+            "gap_minutes": 13.1,
+            "previous_run_id": 53286452094,
+            "current_run_id": 53287773971,
+            "previous_event": "workflow_dispatch",
+            "current_event": "workflow_run"
           }
         ],
         "max_any_run_gap_minutes": 15.52,
@@ -1554,109 +1554,88 @@
   "stadium_count": 17,
   "race_count": 204,
   "valid_deadline_count": 204,
-  "races_in_window_count": 12,
+  "races_in_window_count": 11,
   "preview_race_count": 204,
   "preview_racer_count": 1224,
   "preview_racer_rows_checked": 1224,
   "preview_non_null_field_counts_all_races": {
-    "course_number": 1021,
-    "start_timing": 1021,
-    "exhibition_time": 1019
+    "course_number": 1027,
+    "start_timing": 1027,
+    "exhibition_time": 1025
   },
   "preview_non_null_field_counts_in_window": {
     "course_number": 11,
     "start_timing": 11,
     "exhibition_time": 11
   },
-  "preview_racer_rows_in_window": 72,
-  "new_snapshot_records": 12,
-  "minutes_left_min": 0.38,
-  "minutes_left_max": 109.38,
+  "preview_racer_rows_in_window": 66,
+  "new_snapshot_records": 11,
+  "minutes_left_min": 0.82,
+  "minutes_left_max": 103.82,
   "sample_window_races": [
     {
       "date": "2027-01-02",
       "stadium_number": "1",
       "race_number": "11",
-      "minutes_left": 16.38
+      "minutes_left": 10.82
     },
     {
       "date": "2027-01-02",
       "stadium_number": "1",
       "race_number": "12",
-      "minutes_left": 43.38
-    },
-    {
-      "date": "2027-01-02",
-      "stadium_number": "7",
-      "race_number": "11",
-      "minutes_left": 0.38
+      "minutes_left": 37.82
     },
     {
       "date": "2027-01-02",
       "stadium_number": "7",
       "race_number": "12",
-      "minutes_left": 29.38
+      "minutes_left": 23.82
     },
     {
       "date": "2027-01-02",
       "stadium_number": "15",
       "race_number": "11",
-      "minutes_left": 11.38
+      "minutes_left": 5.82
     },
     {
       "date": "2027-01-02",
       "stadium_number": "15",
       "race_number": "12",
-      "minutes_left": 39.38
+      "minutes_left": 33.82
     },
     {
       "date": "2027-01-02",
       "stadium_number": "19",
       "race_number": "11",
-      "minutes_left": 6.38
+      "minutes_left": 0.82
     },
     {
       "date": "2027-01-02",
       "stadium_number": "19",
       "race_number": "12",
-      "minutes_left": 34.38
+      "minutes_left": 28.82
     },
     {
       "date": "2027-01-02",
       "stadium_number": "24",
       "race_number": "7",
-      "minutes_left": 23.38
+      "minutes_left": 17.82
     },
     {
       "date": "2027-01-02",
       "stadium_number": "24",
       "race_number": "8",
-      "minutes_left": 57.38
+      "minutes_left": 51.82
+    },
+    {
+      "date": "2027-01-02",
+      "stadium_number": "24",
+      "race_number": "9",
+      "minutes_left": 77.82
     }
   ],
   "preview_readiness_by_minutes_left": {
     "10-19": {
-      "races": 2,
-      "racer_rows": 12,
-      "course_number": 0,
-      "start_timing": 0,
-      "exhibition_time": 0
-    },
-    "40-49": {
-      "races": 1,
-      "racer_rows": 6,
-      "course_number": 0,
-      "start_timing": 0,
-      "exhibition_time": 0
-    },
-    "00-09": {
-      "races": 2,
-      "racer_rows": 12,
-      "course_number": 11,
-      "start_timing": 11,
-      "exhibition_time": 11
-    },
-    "20-29": {
       "races": 2,
       "racer_rows": 12,
       "course_number": 0,
@@ -1670,6 +1649,20 @@
       "start_timing": 0,
       "exhibition_time": 0
     },
+    "20-29": {
+      "races": 2,
+      "racer_rows": 12,
+      "course_number": 0,
+      "start_timing": 0,
+      "exhibition_time": 0
+    },
+    "00-09": {
+      "races": 2,
+      "racer_rows": 12,
+      "course_number": 11,
+      "start_timing": 11,
+      "exhibition_time": 11
+    },
     "50-59": {
       "races": 1,
       "racer_rows": 6,
@@ -1677,7 +1670,7 @@
       "start_timing": 0,
       "exhibition_time": 0
     },
-    "80-89": {
+    "70-79": {
       "races": 1,
       "racer_rows": 6,
       "course_number": 0,
