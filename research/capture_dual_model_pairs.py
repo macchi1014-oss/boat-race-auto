@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Capture one frozen rank-vs-PL pair per race in the fixed 12-20 minute window.
 
-Research-only. Reads the official API payload already saved by main.py, uses the
-latest imported official beforeinfo snapshot, and writes create-once JSONL files.
+Research-only. Uses only official beforeinfo snapshots captured no later than
+the paired prediction timestamp. Races without a valid as-of snapshot are held.
 """
 import argparse
 import json
@@ -11,8 +11,6 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 import sys
 
-# Running this file directly sets sys.path[0] to research/, not the repository root.
-# Add the root explicitly so main.py and the research package resolve in GitHub Actions.
 REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
@@ -24,6 +22,37 @@ from trifecta_live_model import load_model
 JST = ZoneInfo("Asia/Tokyo")
 MINUTES_LEFT = 12.0
 MAX_MINUTES_LEFT = 20.0
+
+
+def parse_snapshot_time(value):
+    if not value:
+        return None
+    try:
+        stamp = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if stamp.tzinfo is None:
+        stamp = stamp.replace(tzinfo=JST)
+    return stamp.astimezone(JST)
+
+
+def load_official_beforeinfo_map_as_of(date_filter, as_of):
+    """Latest official snapshot per race, strictly no later than as_of."""
+    snapshots = {}
+    for item in live_logic.iter_snapshot_rows("official", date_filter=date_filter):
+        key = (
+            str(item.get("date", "")),
+            str(item.get("stadium_number", "")),
+            str(item.get("race_number", "")),
+        )
+        captured = parse_snapshot_time(item.get("captured_at"))
+        if not all(key) or captured is None or captured > as_of:
+            continue
+        previous = snapshots.get(key)
+        previous_time = parse_snapshot_time(previous.get("captured_at")) if previous else None
+        if previous_time is None or captured > previous_time:
+            snapshots[key] = item
+    return snapshots
 
 
 def existing_race_keys(output_dir):
@@ -43,12 +72,7 @@ def existing_race_keys(output_dir):
 
 
 def has_settled_result(race):
-    """A result object may exist with null placeholders before settlement.
-
-    Treat the race as settled only when at least one official finishing place
-    is populated. The API schema documents null place_number values for races
-    that were not held.
-    """
+    """Treat a race as settled only when an official finishing place is populated."""
     result = race.get("result") or {}
     result_racers = result.get("racers") or {}
     return any(
@@ -69,6 +93,7 @@ def collect_items(payload, now, output_dir, model, official_map):
         "deadline_passed": 0,
         "settled": 0,
         "incomplete_racers": 0,
+        "missing_or_future_official_snapshot": 0,
     }
 
     for stadium_number, stadium in stadiums.items():
@@ -96,12 +121,18 @@ def collect_items(payload, now, output_dir, model, official_map):
                 skipped["incomplete_racers"] += 1
                 continue
 
+            snapshot = official_map.get(key)
+            snapshot_time = parse_snapshot_time(snapshot.get("captured_at")) if snapshot else None
+            if snapshot_time is None or snapshot_time > now:
+                skipped["missing_or_future_official_snapshot"] += 1
+                continue
+
             item = {
                 "date": date,
                 "stadium_number": str(stadium_number),
                 "race_number": str(race_number),
                 "race": race,
-                "official_snapshot": official_map.get(key),
+                "official_snapshot": snapshot,
             }
             record = build_pair_record(item, model, generated_at=now)
             record["capture_minutes_before_deadline"] = round(minutes_left, 3)
@@ -119,7 +150,7 @@ def capture(input_path, output_dir="data", model_path="data/trifecta_probability
     payload = json.loads(Path(input_path).read_text(encoding="utf-8"))
     model = load_model(model_path)
     date_filter = now.strftime("%Y%m%d")
-    official_map = live_logic.load_official_beforeinfo_map(date_filter)
+    official_map = load_official_beforeinfo_map_as_of(date_filter, now)
     records, skipped = collect_items(payload, now, output_dir, model, official_map)
 
     if not records:
@@ -143,7 +174,7 @@ def main():
     args = parser.parse_args()
     result = capture(args.input, args.output_dir, args.model)
     print(json.dumps(result, ensure_ascii=False))
-    
+
 
 if __name__ == "__main__":
     main()
