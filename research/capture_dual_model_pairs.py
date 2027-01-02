@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Capture one frozen rank-vs-PL pair per race in the fixed 12-20 minute window.
+"""Capture one frozen rank-vs-PL pair per race in the fixed 1-13 minute window.
 
 Research-only. Uses only official beforeinfo snapshots captured no later than
 the paired prediction timestamp. Races without a valid as-of snapshot are held.
@@ -20,8 +20,8 @@ from research.dual_model_pair_logger import build_pair_record, canonical_json
 from trifecta_live_model import load_model
 
 JST = ZoneInfo("Asia/Tokyo")
-MINUTES_LEFT = 12.0
-MAX_MINUTES_LEFT = 20.0
+MINUTES_LEFT = 1.0
+MAX_MINUTES_LEFT = 13.0
 
 
 def parse_snapshot_time(value):
