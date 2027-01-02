@@ -132,5 +132,5 @@ jobs:
           fi
           git commit -m "Refresh paired model evaluation and capture data"
           git fetch origin research/multi-team-pilot
-          git rebase origin/research/multi-team-pilot
+          git rebase --autostash origin/research/multi-team-pilot
           git push origin HEAD:refs/heads/research/multi-team-pilot
