@@ -10,11 +10,11 @@
   "same_target_races_for_adaptive_and_baseline": true,
   "payout_used_only_as_outcome_label": true,
   "minimum_prior_settled_races": 100,
-  "eligible_matched_source_races": 2787,
-  "evaluated_dates": 37,
+  "eligible_matched_source_races": 2842,
+  "evaluated_dates": 38,
   "evaluated_date_range": [
     "2026-11-26",
-    "2027-01-01"
+    "2027-01-02"
   ],
   "daily_decisions": [
     {
@@ -1015,161 +1015,188 @@
         "profit_yen": 4560,
         "roi_percent": 108.44
       }
+    },
+    {
+      "date": "2027-01-02",
+      "prior_settled_races": 2787,
+      "target_races": 55,
+      "selected_weight": 1.0,
+      "selected_shrink_k": 5,
+      "selected_train_roi_percent": 71.41,
+      "selected_train_hit_rate_percent": 23.36,
+      "selected_test": {
+        "races": 55,
+        "hits": 14,
+        "hit_rate_percent": 25.45,
+        "stake_yen": 33000,
+        "return_yen": 27620,
+        "profit_yen": -5380,
+        "roi_percent": 83.7
+      },
+      "baseline_test": {
+        "races": 55,
+        "hits": 13,
+        "hit_rate_percent": 23.64,
+        "stake_yen": 33000,
+        "return_yen": 32550,
+        "profit_yen": -450,
+        "roi_percent": 98.64
+      }
     }
   ],
   "aggregate_test_metrics": {
     "walkforward_selected": {
-      "races": 2631,
-      "hits": 605,
-      "hit_rate_percent": 23.0,
-      "stake_yen": 1578600,
-      "return_yen": 1080620,
-      "profit_yen": -497980,
-      "roi_percent": 68.45
+      "races": 2686,
+      "hits": 619,
+      "hit_rate_percent": 23.05,
+      "stake_yen": 1611600,
+      "return_yen": 1108240,
+      "profit_yen": -503360,
+      "roi_percent": 68.77
     },
     "baseline": {
-      "races": 2631,
-      "hits": 501,
-      "hit_rate_percent": 19.04,
-      "stake_yen": 1578600,
-      "return_yen": 1076320,
-      "profit_yen": -502280,
-      "roi_percent": 68.18
+      "races": 2686,
+      "hits": 514,
+      "hit_rate_percent": 19.14,
+      "stake_yen": 1611600,
+      "return_yen": 1108870,
+      "profit_yen": -502730,
+      "roi_percent": 68.81
     },
-    "roi_delta_vs_baseline_points": 0.27
+    "roi_delta_vs_baseline_points": -0.04
   },
   "fixed_policy_aggregates": [
     {
       "weight": 0.25,
       "shrink_k": 2,
-      "races": 2631,
-      "hits": 590,
-      "hit_rate_percent": 22.42,
-      "stake_yen": 1578600,
-      "return_yen": 1078550,
-      "profit_yen": -500050,
-      "roi_percent": 68.32
-    },
-    {
-      "weight": 0.25,
-      "shrink_k": 5,
-      "races": 2631,
-      "hits": 590,
-      "hit_rate_percent": 22.42,
-      "stake_yen": 1578600,
-      "return_yen": 1078550,
-      "profit_yen": -500050,
-      "roi_percent": 68.32
-    },
-    {
-      "weight": 0.25,
-      "shrink_k": 10,
-      "races": 2631,
-      "hits": 590,
-      "hit_rate_percent": 22.42,
-      "stake_yen": 1578600,
-      "return_yen": 1078550,
-      "profit_yen": -500050,
-      "roi_percent": 68.32
-    },
-    {
-      "weight": 0.25,
-      "shrink_k": 20,
-      "races": 2631,
-      "hits": 590,
-      "hit_rate_percent": 22.42,
-      "stake_yen": 1578600,
-      "return_yen": 1078550,
-      "profit_yen": -500050,
-      "roi_percent": 68.32
-    },
-    {
-      "weight": 0.5,
-      "shrink_k": 2,
-      "races": 2631,
-      "hits": 605,
-      "hit_rate_percent": 23.0,
-      "stake_yen": 1578600,
-      "return_yen": 1118510,
-      "profit_yen": -460090,
-      "roi_percent": 70.85
-    },
-    {
-      "weight": 0.5,
-      "shrink_k": 5,
-      "races": 2631,
-      "hits": 599,
-      "hit_rate_percent": 22.77,
-      "stake_yen": 1578600,
-      "return_yen": 1102180,
-      "profit_yen": -476420,
-      "roi_percent": 69.82
-    },
-    {
-      "weight": 0.5,
-      "shrink_k": 10,
-      "races": 2631,
-      "hits": 595,
-      "hit_rate_percent": 22.61,
-      "stake_yen": 1578600,
-      "return_yen": 1099850,
-      "profit_yen": -478750,
-      "roi_percent": 69.67
-    },
-    {
-      "weight": 0.5,
-      "shrink_k": 20,
-      "races": 2631,
-      "hits": 591,
-      "hit_rate_percent": 22.46,
-      "stake_yen": 1578600,
-      "return_yen": 1078290,
-      "profit_yen": -500310,
-      "roi_percent": 68.31
-    },
-    {
-      "weight": 1.0,
-      "shrink_k": 2,
-      "races": 2631,
-      "hits": 612,
-      "hit_rate_percent": 23.26,
-      "stake_yen": 1578600,
-      "return_yen": 1107860,
-      "profit_yen": -470740,
-      "roi_percent": 70.18
-    },
-    {
-      "weight": 1.0,
-      "shrink_k": 5,
-      "races": 2631,
-      "hits": 621,
-      "hit_rate_percent": 23.6,
-      "stake_yen": 1578600,
-      "return_yen": 1119910,
-      "profit_yen": -458690,
-      "roi_percent": 70.94
-    },
-    {
-      "weight": 1.0,
-      "shrink_k": 10,
-      "races": 2631,
-      "hits": 612,
-      "hit_rate_percent": 23.26,
-      "stake_yen": 1578600,
-      "return_yen": 1086970,
-      "profit_yen": -491630,
-      "roi_percent": 68.86
-    },
-    {
-      "weight": 1.0,
-      "shrink_k": 20,
-      "races": 2631,
+      "races": 2686,
       "hits": 602,
-      "hit_rate_percent": 22.88,
-      "stake_yen": 1578600,
-      "return_yen": 1092240,
-      "profit_yen": -486360,
-      "roi_percent": 69.19
+      "hit_rate_percent": 22.41,
+      "stake_yen": 1611600,
+      "return_yen": 1102940,
+      "profit_yen": -508660,
+      "roi_percent": 68.44
+    },
+    {
+      "weight": 0.25,
+      "shrink_k": 5,
+      "races": 2686,
+      "hits": 602,
+      "hit_rate_percent": 22.41,
+      "stake_yen": 1611600,
+      "return_yen": 1102940,
+      "profit_yen": -508660,
+      "roi_percent": 68.44
+    },
+    {
+      "weight": 0.25,
+      "shrink_k": 10,
+      "races": 2686,
+      "hits": 602,
+      "hit_rate_percent": 22.41,
+      "stake_yen": 1611600,
+      "return_yen": 1102940,
+      "profit_yen": -508660,
+      "roi_percent": 68.44
+    },
+    {
+      "weight": 0.25,
+      "shrink_k": 20,
+      "races": 2686,
+      "hits": 602,
+      "hit_rate_percent": 22.41,
+      "stake_yen": 1611600,
+      "return_yen": 1102940,
+      "profit_yen": -508660,
+      "roi_percent": 68.44
+    },
+    {
+      "weight": 0.5,
+      "shrink_k": 2,
+      "races": 2686,
+      "hits": 617,
+      "hit_rate_percent": 22.97,
+      "stake_yen": 1611600,
+      "return_yen": 1142900,
+      "profit_yen": -468700,
+      "roi_percent": 70.92
+    },
+    {
+      "weight": 0.5,
+      "shrink_k": 5,
+      "races": 2686,
+      "hits": 611,
+      "hit_rate_percent": 22.75,
+      "stake_yen": 1611600,
+      "return_yen": 1126570,
+      "profit_yen": -485030,
+      "roi_percent": 69.9
+    },
+    {
+      "weight": 0.5,
+      "shrink_k": 10,
+      "races": 2686,
+      "hits": 607,
+      "hit_rate_percent": 22.6,
+      "stake_yen": 1611600,
+      "return_yen": 1124240,
+      "profit_yen": -487360,
+      "roi_percent": 69.76
+    },
+    {
+      "weight": 0.5,
+      "shrink_k": 20,
+      "races": 2686,
+      "hits": 603,
+      "hit_rate_percent": 22.45,
+      "stake_yen": 1611600,
+      "return_yen": 1102680,
+      "profit_yen": -508920,
+      "roi_percent": 68.42
+    },
+    {
+      "weight": 1.0,
+      "shrink_k": 2,
+      "races": 2686,
+      "hits": 628,
+      "hit_rate_percent": 23.38,
+      "stake_yen": 1611600,
+      "return_yen": 1140370,
+      "profit_yen": -471230,
+      "roi_percent": 70.76
+    },
+    {
+      "weight": 1.0,
+      "shrink_k": 5,
+      "races": 2686,
+      "hits": 635,
+      "hit_rate_percent": 23.64,
+      "stake_yen": 1611600,
+      "return_yen": 1147530,
+      "profit_yen": -464070,
+      "roi_percent": 71.2
+    },
+    {
+      "weight": 1.0,
+      "shrink_k": 10,
+      "races": 2686,
+      "hits": 624,
+      "hit_rate_percent": 23.23,
+      "stake_yen": 1611600,
+      "return_yen": 1110740,
+      "profit_yen": -500860,
+      "roi_percent": 68.92
+    },
+    {
+      "weight": 1.0,
+      "shrink_k": 20,
+      "races": 2686,
+      "hits": 615,
+      "hit_rate_percent": 22.9,
+      "stake_yen": 1611600,
+      "return_yen": 1118540,
+      "profit_yen": -493060,
+      "roi_percent": 69.41
     }
   ],
   "caveats": [
