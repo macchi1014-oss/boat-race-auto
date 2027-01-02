@@ -12,7 +12,7 @@ class DualPairCaptureTests(unittest.TestCase):
     def setUp(self):
         self.now = datetime(2026, 12, 29, 10, 0, tzinfo=ZoneInfo("Asia/Tokyo"))
         self.race = {
-            "closed_at": (self.now + timedelta(minutes=15)).isoformat(),
+            "closed_at": (self.now + timedelta(minutes=5)).isoformat(),
             "racers": {str(i): {"national_win_rate": 5.0} for i in range(1, 7)},
         }
         self.payload = {"programs": {"stadiums": {"1": {"races": {"1": self.race}}}}}
@@ -35,7 +35,7 @@ class DualPairCaptureTests(unittest.TestCase):
             self.assertEqual(result["records_written"], 1)
             output = Path(result["output"])
             rows = [json.loads(x) for x in output.read_text(encoding="utf-8").splitlines()]
-            self.assertEqual(rows[0]["capture_minutes_before_deadline"], 15.0)
+            self.assertEqual(rows[0]["capture_minutes_before_deadline"], 5.0)
             self.assertEqual(rows[0]["race_number"], "1")
 
     def test_asof_loader_excludes_future_snapshots(self):
@@ -68,7 +68,18 @@ class DualPairCaptureTests(unittest.TestCase):
 
     def test_skips_race_outside_fixed_window(self):
         race = dict(self.race)
-        race["closed_at"] = (self.now + timedelta(minutes=25)).isoformat()
+        race["closed_at"] = (self.now + timedelta(minutes=15)).isoformat()
+        payload = {"programs": {"stadiums": {"1": {"races": {"1": race}}}}}
+        with tempfile.TemporaryDirectory() as directory:
+            with patch.object(capture, "build_pair_record") as builder:
+                records, skipped = capture.collect_items(payload, self.now, directory, {}, {})
+            self.assertEqual(records, [])
+            self.assertEqual(skipped["outside_window"], 1)
+            builder.assert_not_called()
+
+    def test_skips_race_too_close_to_deadline(self):
+        race = dict(self.race)
+        race["closed_at"] = (self.now + timedelta(seconds=30)).isoformat()
         payload = {"programs": {"stadiums": {"1": {"races": {"1": race}}}}}
         with tempfile.TemporaryDirectory() as directory:
             with patch.object(capture, "build_pair_record") as builder:
