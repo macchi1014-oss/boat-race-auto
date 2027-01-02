@@ -104,6 +104,18 @@ jobs:
                       raise SystemExit(f"Unsafe or unpaired record: {path}")
                   if row.get("rank_six_unique") is not True or row.get("pl_six_unique") is not True:
                       raise SystemExit(f"Ticket uniqueness validation failed: {path}")
+                  probabilities = json.loads(row.get("pl_candidate_probabilities_json") or "null")
+                  if not isinstance(probabilities, dict) or len(probabilities) != 120:
+                      raise SystemExit(f"Expected all 120 PL probabilities: {path}")
+                  if any(not 0 <= float(value) <= 1 for value in probabilities.values()):
+                      raise SystemExit(f"Invalid PL probability value: {path}")
+                  if abs(sum(float(value) for value in probabilities.values()) - 1.0) > 1e-6:
+                      raise SystemExit(f"PL probabilities do not sum to 1: {path}")
+                  vectors = json.loads(row.get("pl_feature_vectors_json") or "null")
+                  if not isinstance(vectors, dict) or set(vectors) != {"1", "2", "3", "4", "5", "6"}:
+                      raise SystemExit(f"Expected six PL feature vectors: {path}")
+                  if any(not isinstance(v, list) or len(v) != 26 for v in vectors.values()):
+                      raise SystemExit(f"Invalid PL feature vector dimensions: {path}")
                   if not 12.0 <= float(row.get("capture_minutes_before_deadline", -1)) <= 20.0:
                       raise SystemExit(f"Record outside fixed capture window: {path}")
                   count += 1
@@ -132,5 +144,5 @@ jobs:
           fi
           git commit -m "Refresh paired model evaluation and capture data"
           git fetch origin research/multi-team-pilot
-          git rebase origin/research/multi-team-pilot
+          git rebase --autostash origin/research/multi-team-pilot
           git push origin HEAD:refs/heads/research/multi-team-pilot
