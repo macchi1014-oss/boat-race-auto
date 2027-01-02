@@ -69,7 +69,7 @@ class DualPairCaptureTests(unittest.TestCase):
     def test_skips_race_outside_fixed_window(self):
         race = dict(self.race)
         race["closed_at"] = (self.now + timedelta(minutes=25)).isoformat()
-        payload = {"programs": {"stadiums": {"1": {"races": {"1": race}}}}
+        payload = {"programs": {"stadiums": {"1": {"races": {"1": race}}}}}
         with tempfile.TemporaryDirectory() as directory:
             with patch.object(capture, "build_pair_record") as builder:
                 records, skipped = capture.collect_items(payload, self.now, directory, {}, {})
