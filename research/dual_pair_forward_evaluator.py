@@ -39,6 +39,11 @@ def probability_top6(raw, label):
         probabilities = json.loads(raw or "null")
     except (TypeError, json.JSONDecodeError) as exc:
         raise ValueError(f"{label}: invalid probability JSON") from exc
+    # Legacy frozen pairs predate full 120-combination probability capture.
+    # Keep them in the all-model baseline, but exclude them from the top6
+    # head-to-head rather than fabricating probabilities or aborting the run.
+    if probabilities is None:
+        return None
     if not isinstance(probabilities, dict) or len(probabilities) != 120:
         raise ValueError(f"{label}: expected exactly 120 trifecta probabilities")
     total = 0.0
@@ -138,12 +143,14 @@ def evaluate(data_dir):
             "course_known_count": row["course_known_count"],
             "rank": {"hit": winning in row["rank_tickets"], "payout": payout},
             "pl": {"hit": winning in row["pl_tickets"], "payout": payout},
-            "global_top6": {"hit": winning in row["global_top6_tickets"], "payout": payout},
+            "global_top6": {"hit": winning in row["global_top6_tickets"], "payout": payout} if row["global_top6_tickets"] is not None else None,
             "current_selector": {
                 "hit": winning in (row["pl_tickets"] if row["course_known_count"] in (0, 6) else row["rank_tickets"]),
                 "payout": payout,
             },
         })
+
+    paired_prob = [x for x in paired if x["global_top6"] is not None]
 
     if any(x["course_known_count"] not in range(7) for x in paired):
         raise ValueError("invalid course-known count")
@@ -154,6 +161,7 @@ def evaluate(data_dir):
         "total_frozen_pair_rows": total_pair_rows,
         "unique_frozen_races": len(frozen),
         "settled_matched_races": len(paired),
+        "global_top6_eligible_settled_races": len(paired_prob),
         "pending_unsettled_races": len(frozen) - len(paired),
         "accounting": "6 unique tickets per model; 100 yen per ticket; 600 yen per race; one payout maximum",
         "current_selector_rule": "Use PL when course_known_count is 0 or 6; otherwise use rank_points (1-5). Mirrors main.py shadow selection.",
@@ -164,7 +172,8 @@ def evaluate(data_dir):
         "raw": {
             "rank_points": metric(paired, "rank"),
             "pl_probability": metric(paired, "pl"),
-            "global_top6": metric(paired, "global_top6"),
+            "global_top6": metric(paired_prob, "global_top6"),
+            "pl_probability_same_sample": metric(paired_prob, "pl"),
             "current_main_selector": metric(paired, "current_selector"),
         },
         "payout_cap_sensitivity": {
@@ -182,10 +191,12 @@ def evaluate(data_dir):
             "neither": sum(not x["rank"]["hit"] and not x["pl"]["hit"] for x in paired),
         },
         "global_top6_vs_pl": {
-            "global_top6_only": sum(x["global_top6"]["hit"] and not x["pl"]["hit"] for x in paired),
-            "pl_only": sum(x["pl"]["hit"] and not x["global_top6"]["hit"] for x in paired),
-            "both": sum(x["pl"]["hit"] and x["global_top6"]["hit"] for x in paired),
-            "neither": sum(not x["pl"]["hit"] and not x["global_top6"]["hit"] for x in paired),
+            "eligible_races": len(paired_prob),
+            "excluded_legacy_races": len(paired) - len(paired_prob),
+            "global_top6_only": sum(x["global_top6"]["hit"] and not x["pl"]["hit"] for x in paired_prob),
+            "pl_only": sum(x["pl"]["hit"] and not x["global_top6"]["hit"] for x in paired_prob),
+            "both": sum(x["pl"]["hit"] and x["global_top6"]["hit"] for x in paired_prob),
+            "neither": sum(not x["pl"]["hit"] and not x["global_top6"]["hit"] for x in paired_prob),
         },
         "current_selector_vs_rank": {
             "selector_only": sum(x["current_selector"]["hit"] and not x["rank"]["hit"] for x in paired),
@@ -204,7 +215,7 @@ def evaluate(data_dir):
             report["course_known_strata"][str(count)] = {
                 "rank_points": metric(subset, "rank"),
                 "pl_probability": metric(subset, "pl"),
-                "global_top6": metric(subset, "global_top6"),
+                "global_top6": metric([x for x in subset if x["global_top6"] is not None], "global_top6"),
                 "current_main_selector": metric(subset, "current_selector"),
             }
     for date in sorted({x["date"] for x in paired}):
@@ -212,7 +223,7 @@ def evaluate(data_dir):
         report["by_date"][date] = {
             "rank_points": metric(subset, "rank"),
             "pl_probability": metric(subset, "pl"),
-            "global_top6": metric(subset, "global_top6"),
+            "global_top6": metric([x for x in subset if x["global_top6"] is not None], "global_top6"),
             "current_main_selector": metric(subset, "current_selector"),
         }
     return report
