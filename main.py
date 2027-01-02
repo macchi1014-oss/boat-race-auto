@@ -1062,16 +1062,6 @@ def main():
     print(f"確率モデル影予想の結果記録数: {len(probability_results)}件")
     create_statistics(results)
 
-    # Research-only paired capture. The capture module validates that its
-    # official beforeinfo snapshot was available at or before capture time.
-    # Keep this isolated so a research capture failure cannot stop predictions.
-    try:
-        from research.capture_dual_model_pairs import capture as capture_dual_model_pairs
-        pair_capture = capture_dual_model_pairs(file_path, output_dir=DATA_DIR)
-        print(f"研究用 rank-vs-PL 比較ペア取得: {json.dumps(pair_capture, ensure_ascii=False)}")
-    except Exception as exc:
-        print(f"研究用比較ペア取得エラー（予想処理は継続）: {type(exc).__name__}: {exc}")
-
     print("===== 自動処理完了 =====")
     print(f"開催場数: {len(stadiums)}")
     print(f"新規予想: {new_count}")
